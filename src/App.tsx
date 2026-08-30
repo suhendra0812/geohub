@@ -28,6 +28,12 @@ import { AttributeTable } from './components/AttributeTable';
 import { FeatureInspector } from './components/FeatureInspector';
 import { MapNavSidebar } from './components/MapNavSidebar';
 
+const backendUrl = (path: string): string => {
+  const base = import.meta.env.VITE_BACKEND_URL as string | undefined;
+  if (!base) return path;
+  return `${base.replace(/\/$/, '')}${path}`;
+};
+
 export default function MapStudioApp() {
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -92,12 +98,12 @@ export default function MapStudioApp() {
         if (res.ok) {
           setBackendHealthy(true);
         } else {
-          const fallback = await fetch('http://localhost:8080/health');
+          const fallback = await fetch(backendUrl('/health'));
           if (fallback.ok) setBackendHealthy(true);
         }
       } catch {
         try {
-          const fallback = await fetch('http://localhost:8080/health');
+          const fallback = await fetch(backendUrl('/health'));
           if (fallback.ok) setBackendHealthy(true);
         } catch {
           setBackendHealthy(false);

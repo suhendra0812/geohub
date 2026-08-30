@@ -1,0 +1,1020 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import maplibregl, { Map as MapLibreMap, NavigationControl, ScaleControl, FullscreenControl, GeolocateControl } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+import {
+  LayerItem,
+  LayerStyle,
+  GeoDataset,
+  BasemapOption,
+  MeasurementMode,
+  DrawMode,
+  SpatialBookmark,
+  MapProjectConfig
+} from './types/geoportal';
+import { BASEMAPS, DEFAULT_BASEMAP } from './services/basemaps';
+import {
+  calculatePathDistance,
+  calculatePolygonArea,
+  getGeoJsonBounds,
+  downloadJsonFile
+} from './services/gisUtils';
+
+import { Navbar } from './components/Navbar';
+import { Sidebar } from './components/Sidebar';
+import { LayerStyler } from './components/LayerStyler';
+import { MapTools } from './components/MapTools';
+import { AttributeTable } from './components/AttributeTable';
+import { FeatureInspector } from './components/FeatureInspector';
+import { MapNavSidebar } from './components/MapNavSidebar';
+
+export default function MapStudioApp() {
+  const mapContainer = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+
+  // WebGL Support State
+  const [isWebGLSupported, setIsWebGLSupported] = useState<boolean>(true);
+
+  // Basemap & Viewport state
+  const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(DEFAULT_BASEMAP);
+  const [mapCoords, setMapCoords] = useState<{ lng: number; lat: number; zoom: number; pitch: number; bearing: number }>({
+    lng: 116.75,
+    lat: -1.05,
+    zoom: 5.2,
+    pitch: 0,
+    bearing: 0
+  });
+
+  // Layer State
+  const [layers, setLayers] = useState<LayerItem[]>([]);
+  const [editingLayer, setEditingLayer] = useState<LayerItem | null>(null);
+
+  // Feature Inspection & Attribute Table
+  const [inspectedFeature, setInspectedFeature] = useState<{
+    layerName: string;
+    geometryType: string;
+    properties: Record<string, any>;
+    coordinates?: [number, number];
+  } | null>(null);
+  const [isAttributeTableOpen, setIsAttributeTableOpen] = useState(false);
+  const [selectedTableLayerId, setSelectedTableLayerId] = useState<string | null>(null);
+
+  // Measurement state
+  const [measurementMode, setMeasurementMode] = useState<MeasurementMode>('none');
+  const [measurePoints, setMeasurePoints] = useState<[number, number][]>([]);
+
+  // Drawing state
+  const [drawMode, setDrawMode] = useState<DrawMode>('none');
+  const [drawPoints, setDrawPoints] = useState<[number, number][]>([]);
+
+  // 3D Mode
+  const [is3d, setIs3d] = useState(false);
+
+  // Backend Health
+  const [backendHealthy, setBackendHealthy] = useState(false);
+
+  // Check WebGL support on mount
+  useEffect(() => {
+    try {
+      if (!maplibregl.supported()) {
+        setIsWebGLSupported(false);
+      }
+    } catch {
+      setIsWebGLSupported(false);
+    }
+  }, []);
+
+  // Check backend health on mount
+  useEffect(() => {
+    const checkHealth = async () => {
+      try {
+        const res = await fetch('/health');
+        if (res.ok) {
+          setBackendHealthy(true);
+        } else {
+          const fallback = await fetch('http://localhost:8080/health');
+          if (fallback.ok) setBackendHealthy(true);
+        }
+      } catch {
+        try {
+          const fallback = await fetch('http://localhost:8080/health');
+          if (fallback.ok) setBackendHealthy(true);
+        } catch {
+          setBackendHealthy(false);
+        }
+      }
+    };
+    checkHealth();
+    const interval = setInterval(checkHealth, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Initialize MapLibre GL
+  useEffect(() => {
+    if (!mapContainer.current) return;
+
+    let mapInstance: MapLibreMap | null = null;
+
+    try {
+      mapInstance = new maplibregl.Map({
+        container: mapContainer.current,
+        style: currentBasemap.styleSpec,
+        center: [116.75, -1.05], // Center on Indonesia & Nusantara
+        zoom: 5.2,
+        pitch: 0,
+        bearing: 0,
+        preserveDrawingBuffer: true
+      });
+
+      mapRef.current = mapInstance;
+
+      // Safe error listener
+      mapInstance.on('error', (e) => {
+        console.warn('MapLibre notice:', e);
+      });
+
+      // Controls
+      mapInstance.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
+      mapInstance.addControl(new FullscreenControl(), 'top-right');
+      mapInstance.addControl(new ScaleControl({ maxWidth: 150, unit: 'metric' }), 'bottom-left');
+      mapInstance.addControl(
+        new GeolocateControl({
+          positionOptions: { enableHighAccuracy: true },
+          trackUserLocation: true
+        }),
+        'top-right'
+      );
+
+      // Track Coordinates
+      const updateCoords = () => {
+        if (!mapInstance) return;
+        const center = mapInstance.getCenter();
+        setMapCoords({
+          lng: center.lng,
+          lat: center.lat,
+          zoom: parseFloat(mapInstance.getZoom().toFixed(2)),
+          pitch: Math.round(mapInstance.getPitch()),
+          bearing: Math.round(mapInstance.getBearing())
+        });
+      };
+
+      mapInstance.on('move', updateCoords);
+      mapInstance.on('zoom', updateCoords);
+      mapInstance.on('pitch', updateCoords);
+      mapInstance.on('rotate', updateCoords);
+
+      // Click Handler
+      mapInstance.on('click', (e) => {
+        const coords: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+
+        // Handle Measurement
+        if (measurementMode !== 'none') {
+          setMeasurePoints((prev) => [...prev, coords]);
+          return;
+        }
+
+        // Handle Drawing
+        if (drawMode !== 'none') {
+          if (drawMode === 'point') {
+            const featName = prompt('Enter name for digitized point:', 'Point_' + Date.now());
+            if (featName) {
+              const newPointFeature: GeoJSON.Feature = {
+                type: 'Feature',
+                properties: { name: featName, created_at: new Date().toISOString() },
+                geometry: { type: 'Point', coordinates: coords }
+              };
+              const newLayer: LayerItem = {
+                id: 'user-layer-' + Date.now(),
+                name: featName,
+                itemType: 'vector',
+                geometryType: 'Point',
+                visible: true,
+                opacity: 1,
+                style: {
+                  fillColor: '#f59e0b',
+                  fillOpacity: 0.9,
+                  strokeColor: '#d97706',
+                  strokeWidth: 2,
+                  circleColor: '#f59e0b',
+                  circleRadius: 8,
+                  circleStrokeColor: '#ffffff',
+                  circleStrokeWidth: 2,
+                  labelField: 'name',
+                  showLabels: false
+                },
+                data: { type: 'FeatureCollection', features: [newPointFeature] }
+              };
+              setLayers((prev) => [newLayer, ...prev]);
+            }
+            setDrawMode('none');
+            setDrawPoints([]);
+          } else {
+            setDrawPoints((prev) => [...prev, coords]);
+          }
+          return;
+        }
+
+        // Feature Inspection
+        try {
+          const bbox: [maplibregl.PointLike, maplibregl.PointLike] = [
+            [e.point.x - 5, e.point.y - 5],
+            [e.point.x + 5, e.point.y + 5]
+          ];
+
+          const style = mapInstance.getStyle();
+          const layersInStyle = style?.layers || [];
+          const layerIds = layersInStyle
+            .map((l) => l.id)
+            .filter((id) => id.includes('-fill') || id.includes('-circle') || id.includes('-line'));
+
+          if (layerIds.length > 0) {
+            const features = mapInstance.queryRenderedFeatures(bbox, { layers: layerIds });
+            if (features.length > 0) {
+              const topFeat = features[0];
+              const layerId = topFeat.layer.id.replace(/-(fill|stroke|circle|line|label)$/, '');
+              const matchedLayer = layers.find((l) => l.id === layerId);
+
+              setInspectedFeature({
+                layerName: matchedLayer ? matchedLayer.name : layerId,
+                geometryType: topFeat.geometry.type,
+                properties: topFeat.properties || {},
+                coordinates: coords
+              });
+              return;
+            }
+          }
+          setInspectedFeature(null);
+        } catch (err) {
+          console.warn('Feature query notice:', err);
+        }
+      });
+
+      // Double click to finish line/polygon drawing
+      mapInstance.on('dblclick', (e) => {
+        if (drawMode === 'line' || drawMode === 'polygon') {
+          e.preventDefault();
+          finishDrawing();
+        }
+      });
+    } catch (err) {
+      console.error('Failed initializing MapLibre GL:', err);
+    }
+
+    return () => {
+      if (mapInstance) {
+        try {
+          mapInstance.remove();
+        } catch {}
+      }
+    };
+  }, [currentBasemap]);
+
+  // Finish multi-point drawing
+  const finishDrawing = () => {
+    if (drawPoints.length < 2 && drawMode === 'line') {
+      alert('Line requires at least 2 points.');
+      return;
+    }
+    if (drawPoints.length < 3 && drawMode === 'polygon') {
+      alert('Polygon requires at least 3 points.');
+      return;
+    }
+
+    const name = prompt(
+      'Enter name for new ' + drawMode + ':',
+      (drawMode === 'line' ? 'Digitized_Line' : 'Digitized_Polygon') + '_' + Date.now()
+    );
+    if (!name) {
+      setDrawPoints([]);
+      setDrawMode('none');
+      return;
+    }
+
+    let geometry: GeoJSON.Geometry;
+    if (drawMode === 'line') {
+      geometry = { type: 'LineString', coordinates: drawPoints };
+    } else {
+      const closed = [...drawPoints, drawPoints[0]];
+      geometry = { type: 'Polygon', coordinates: [closed] };
+    }
+
+    const feature: GeoJSON.Feature = {
+      type: 'Feature',
+      properties: {
+        name,
+        type: drawMode,
+        created_at: new Date().toISOString(),
+        vertex_count: drawPoints.length
+      },
+      geometry
+    };
+
+    const newLayer: LayerItem = {
+      id: 'user-draw-' + Date.now(),
+      name,
+      itemType: 'vector',
+      geometryType: drawMode === 'line' ? 'LineString' : 'Polygon',
+      visible: true,
+      opacity: 0.85,
+      style: {
+        fillColor: '#8b5cf6',
+        fillOpacity: 0.45,
+        strokeColor: '#7c3aed',
+        strokeWidth: 2.5,
+        circleColor: '#8b5cf6',
+        circleRadius: 7,
+        circleStrokeColor: '#ffffff',
+        circleStrokeWidth: 1.5,
+        labelField: 'name',
+        showLabels: false
+      },
+      data: { type: 'FeatureCollection', features: [feature] }
+    };
+
+    setLayers((prev) => [newLayer, ...prev]);
+    setDrawPoints([]);
+    setDrawMode('none');
+  };
+
+  // Sync Layers with MapLibre Map
+  const syncLayersToMap = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+
+    layers.forEach((layer) => {
+      try {
+        const sourceId = 'source-' + layer.id;
+        const fillLayerId = layer.id + '-fill';
+        const strokeLayerId = layer.id + '-stroke';
+        const circleLayerId = layer.id + '-circle';
+        const lineLayerId = layer.id + '-line';
+        const labelLayerId = layer.id + '-label';
+
+        // 1. Source management
+        if (!map.getSource(sourceId)) {
+          map.addSource(sourceId, {
+            type: 'geojson',
+            data: layer.data
+          });
+        } else {
+          (map.getSource(sourceId) as maplibregl.GeoJSONSource).setData(layer.data);
+        }
+
+        const visibility = layer.visible ? 'visible' : 'none';
+
+        // 2. Render Polygons
+        if (layer.geometryType === 'Polygon' || layer.geometryType === 'MultiPolygon') {
+          if (!map.getLayer(fillLayerId)) {
+            map.addLayer({
+              id: fillLayerId,
+              type: 'fill',
+              source: sourceId,
+              paint: {
+                'fill-color': layer.style.fillColor || '#0ea5e9',
+                'fill-opacity': layer.opacity * (layer.style.fillOpacity ?? 0.4)
+              },
+              layout: { visibility }
+            });
+          } else {
+            map.setLayoutProperty(fillLayerId, 'visibility', visibility);
+            map.setPaintProperty(fillLayerId, 'fill-color', layer.style.fillColor || '#0ea5e9');
+            map.setPaintProperty(fillLayerId, 'fill-opacity', layer.opacity * (layer.style.fillOpacity ?? 0.4));
+          }
+
+          if (!map.getLayer(strokeLayerId)) {
+            map.addLayer({
+              id: strokeLayerId,
+              type: 'line',
+              source: sourceId,
+              paint: {
+                'line-color': layer.style.strokeColor || '#0284c7',
+                'line-width': layer.style.strokeWidth || 2,
+                'line-opacity': layer.opacity
+              },
+              layout: { visibility }
+            });
+          } else {
+            map.setLayoutProperty(strokeLayerId, 'visibility', visibility);
+            map.setPaintProperty(strokeLayerId, 'line-color', layer.style.strokeColor || '#0284c7');
+            map.setPaintProperty(strokeLayerId, 'line-width', layer.style.strokeWidth || 2);
+            map.setPaintProperty(strokeLayerId, 'line-opacity', layer.opacity);
+          }
+        }
+
+        // 3. Render Lines
+        if (layer.geometryType === 'LineString' || layer.geometryType === 'MultiLineString') {
+          if (!map.getLayer(lineLayerId)) {
+            map.addLayer({
+              id: lineLayerId,
+              type: 'line',
+              source: sourceId,
+              paint: {
+                'line-color': layer.style.strokeColor || '#6366f1',
+                'line-width': layer.style.strokeWidth || 3,
+                'line-opacity': layer.opacity
+              },
+              layout: {
+                visibility,
+                'line-join': 'round',
+                'line-cap': 'round'
+              }
+            });
+          } else {
+            map.setLayoutProperty(lineLayerId, 'visibility', visibility);
+            map.setPaintProperty(lineLayerId, 'line-color', layer.style.strokeColor || '#6366f1');
+            map.setPaintProperty(lineLayerId, 'line-width', layer.style.strokeWidth || 3);
+            map.setPaintProperty(lineLayerId, 'line-opacity', layer.opacity);
+          }
+        }
+
+        // 4. Render Points
+        if (layer.geometryType === 'Point' || layer.geometryType === 'MultiPoint') {
+          if (!map.getLayer(circleLayerId)) {
+            map.addLayer({
+              id: circleLayerId,
+              type: 'circle',
+              source: sourceId,
+              paint: {
+                'circle-radius': layer.style.circleRadius || 8,
+                'circle-color': layer.style.circleColor || '#ec4899',
+                'circle-opacity': layer.opacity * (layer.style.fillOpacity ?? 0.9),
+                'circle-stroke-width': layer.style.circleStrokeWidth || 1.5,
+                'circle-stroke-color': layer.style.circleStrokeColor || '#ffffff'
+              },
+              layout: { visibility }
+            });
+          } else {
+            map.setLayoutProperty(circleLayerId, 'visibility', visibility);
+            map.setPaintProperty(circleLayerId, 'circle-radius', layer.style.circleRadius || 8);
+            map.setPaintProperty(circleLayerId, 'circle-color', layer.style.circleColor || '#ec4899');
+            map.setPaintProperty(circleLayerId, 'circle-opacity', layer.opacity * (layer.style.fillOpacity ?? 0.9));
+            map.setPaintProperty(circleLayerId, 'circle-stroke-width', layer.style.circleStrokeWidth || 1.5);
+            map.setPaintProperty(circleLayerId, 'circle-stroke-color', layer.style.circleStrokeColor || '#ffffff');
+          }
+        }
+
+        // 5. Labels (Text)
+        if (layer.style.showLabels && layer.style.labelField) {
+          if (!map.getLayer(labelLayerId)) {
+            map.addLayer({
+              id: labelLayerId,
+              type: 'symbol',
+              source: sourceId,
+              layout: {
+                visibility,
+                'text-field': ['get', layer.style.labelField],
+                'text-size': 12,
+                'text-offset': [0, 1.2],
+                'text-anchor': 'top'
+              },
+              paint: {
+                'text-color': '#0f172a',
+                'text-halo-color': '#ffffff',
+                'text-halo-width': 1.5
+              }
+            });
+          } else {
+            map.setLayoutProperty(labelLayerId, 'visibility', visibility);
+            map.setLayoutProperty(labelLayerId, 'text-field', ['get', layer.style.labelField]);
+          }
+        }
+      } catch (err) {
+        console.warn('Layer render notice for ' + layer.id, err);
+      }
+    });
+
+    // Remove deleted layers
+    try {
+      const currentLayerIds = new Set(layers.map((l) => l.id));
+      const styleLayers = map.getStyle()?.layers || [];
+      styleLayers.forEach((l) => {
+        const match = l.id.match(/^(.+)-(fill|stroke|circle|line|label)$/);
+        if (match && !currentLayerIds.has(match[1])) {
+          if (map.getLayer(l.id)) map.removeLayer(l.id);
+        }
+      });
+    } catch {}
+  }, [layers]);
+
+  // Synchronize layers when state changes or style loads
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (map.isStyleLoaded()) {
+      syncLayersToMap();
+    } else {
+      map.once('style.load', syncLayersToMap);
+    }
+  }, [layers, syncLayersToMap]);
+
+  // Sync Measurement Graphics
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+
+    try {
+      const measureSourceId = 'measurement-source';
+      const measureLineLayerId = 'measurement-line-layer';
+      const measurePointLayerId = 'measurement-point-layer';
+
+      const measureGeoJson: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: [
+          ...(measurePoints.length >= 2
+            ? [
+                {
+                  type: 'Feature' as const,
+                  properties: {},
+                  geometry: {
+                    type: measurementMode === 'area' ? ('Polygon' as const) : ('LineString' as const),
+                    coordinates:
+                      measurementMode === 'area'
+                        ? [[...measurePoints, measurePoints[0]]]
+                        : measurePoints
+                  }
+                }
+              ]
+            : []),
+          ...measurePoints.map((pt, i) => ({
+            type: 'Feature' as const,
+            properties: { index: i + 1 },
+            geometry: { type: 'Point' as const, coordinates: pt }
+          }))
+        ]
+      };
+
+      if (!map.getSource(measureSourceId)) {
+        map.addSource(measureSourceId, { type: 'geojson', data: measureGeoJson });
+
+        map.addLayer({
+          id: measureLineLayerId,
+          type: measurementMode === 'area' ? 'fill' : 'line',
+          source: measureSourceId,
+          paint:
+            measurementMode === 'area'
+              ? { 'fill-color': '#f43f5e', 'fill-opacity': 0.3 }
+              : { 'line-color': '#f43f5e', 'line-width': 3, 'line-dasharray': [2, 2] }
+        });
+
+        map.addLayer({
+          id: measurePointLayerId,
+          type: 'circle',
+          source: measureSourceId,
+          filter: ['==', '$type', 'Point'],
+          paint: {
+            'circle-radius': 6,
+            'circle-color': '#f43f5e',
+            'circle-stroke-width': 2,
+            'circle-stroke-color': '#ffffff'
+          }
+        });
+      } else {
+        (map.getSource(measureSourceId) as maplibregl.GeoJSONSource).setData(measureGeoJson);
+      }
+    } catch {}
+  }, [measurePoints, measurementMode]);
+
+  // Sync Drawing Graphics
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+
+    try {
+      const drawSourceId = 'drawing-source';
+      const drawLineLayerId = 'drawing-line-layer';
+      const drawPointLayerId = 'drawing-point-layer';
+
+      const drawGeoJson: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: [
+          ...(drawPoints.length >= 2
+            ? [
+                {
+                  type: 'Feature' as const,
+                  properties: {},
+                  geometry: {
+                    type: drawMode === 'polygon' ? ('Polygon' as const) : ('LineString' as const),
+                    coordinates:
+                      drawMode === 'polygon' ? [[...drawPoints, drawPoints[0]]] : drawPoints
+                  }
+                }
+              ]
+            : []),
+          ...drawPoints.map((pt, i) => ({
+            type: 'Feature' as const,
+            properties: { index: i + 1 },
+            geometry: { type: 'Point' as const, coordinates: pt }
+          }))
+        ]
+      };
+
+      if (!map.getSource(drawSourceId)) {
+        map.addSource(drawSourceId, { type: 'geojson', data: drawGeoJson });
+
+        map.addLayer({
+          id: drawLineLayerId,
+          type: drawMode === 'polygon' ? 'fill' : 'line',
+          source: drawSourceId,
+          paint:
+            drawMode === 'polygon'
+              ? { 'fill-color': '#8b5cf6', 'fill-opacity': 0.35 }
+              : { 'line-color': '#8b5cf6', 'line-width': 3 }
+        });
+
+        map.addLayer({
+          id: drawPointLayerId,
+          type: 'circle',
+          source: drawSourceId,
+          filter: ['==', '$type', 'Point'],
+          paint: {
+            'circle-radius': 5,
+            'circle-color': '#8b5cf6',
+            'circle-stroke-width': 1.5,
+            'circle-stroke-color': '#ffffff'
+          }
+        });
+      } else {
+        (map.getSource(drawSourceId) as maplibregl.GeoJSONSource).setData(drawGeoJson);
+      }
+    } catch {}
+  }, [drawPoints, drawMode]);
+
+  // Layer handlers
+  const handleToggleLayerVisibility = (layerId: string) => {
+    setLayers((prev) =>
+      prev.map((l) => (l.id === layerId ? { ...l, visible: !l.visible } : l))
+    );
+  };
+
+  const handleChangeLayerOpacity = (layerId: string, opacity: number) => {
+    setLayers((prev) =>
+      prev.map((l) => (l.id === layerId ? { ...l, opacity } : l))
+    );
+  };
+
+  const handleRemoveLayer = (layerId: string) => {
+    const map = mapRef.current;
+    if (map) {
+      ['fill', 'stroke', 'circle', 'line', 'label'].forEach((suffix) => {
+        const id = layerId + '-' + suffix;
+        if (map.getLayer(id)) map.removeLayer(id);
+      });
+      const sourceId = 'source-' + layerId;
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+    }
+    setLayers((prev) => prev.filter((l) => l.id !== layerId));
+    if (selectedTableLayerId === layerId) {
+      setSelectedTableLayerId(layers[0]?.id || null);
+    }
+  };
+
+  const handleMoveLayer = (layerId: string, direction: 'up' | 'down') => {
+    const idx = layers.findIndex((l) => l.id === layerId);
+    if (idx === -1) return;
+    const newLayers = [...layers];
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= layers.length) return;
+    const temp = newLayers[idx];
+    newLayers[idx] = newLayers[targetIdx];
+    newLayers[targetIdx] = temp;
+    setLayers(newLayers);
+  };
+
+  const handleZoomToLayer = (layerId: string) => {
+    const layer = layers.find((l) => l.id === layerId);
+    if (!layer || !mapRef.current) return;
+    const bounds = getGeoJsonBounds(layer.data);
+    if (bounds) {
+      mapRef.current.fitBounds(bounds, { padding: 80, maxZoom: 14, duration: 1500 });
+    }
+  };
+
+  const handleUpdateStyle = (layerId: string, newStyle: LayerStyle) => {
+    setLayers((prev) =>
+      prev.map((l) => (l.id === layerId ? { ...l, style: newStyle } : l))
+    );
+  };
+
+  const handleAddDataset = async (dataset: GeoDataset) => {
+    if (layers.some((l) => l.id === dataset.id)) {
+      handleZoomToLayer(dataset.id);
+      return;
+    }
+    const data = typeof dataset.fetchData === 'function' ? await dataset.fetchData() : dataset.fetchData;
+    const newLayer: LayerItem = {
+      id: dataset.id,
+      name: dataset.title,
+      description: dataset.description,
+      itemType: dataset.itemType,
+      geometryType: dataset.geometryType,
+      visible: true,
+      opacity: 0.9,
+      style: { ...dataset.defaultStyle },
+      data,
+      isLive: dataset.itemType === 'live'
+    };
+    setLayers((prev) => [newLayer, ...prev]);
+    setSelectedTableLayerId(newLayer.id);
+
+    const bounds = getGeoJsonBounds(data);
+    if (bounds && mapRef.current) {
+      mapRef.current.fitBounds(bounds, { padding: 80, maxZoom: 12, duration: 1500 });
+    }
+  };
+
+  const handleImportGeoJson = (data: GeoJSON.FeatureCollection, name: string) => {
+    const firstGeom = data.features[0]?.geometry?.type || 'Polygon';
+    const cleanType = firstGeom.replace('Multi', '') as any;
+    const newLayer: LayerItem = {
+      id: 'imported-' + Date.now(),
+      name,
+      itemType: 'vector',
+      geometryType: cleanType,
+      visible: true,
+      opacity: 0.9,
+      style: {
+        fillColor: '#38bdf8',
+        fillOpacity: 0.45,
+        strokeColor: '#0284c7',
+        strokeWidth: 2,
+        circleColor: '#38bdf8',
+        circleRadius: 7,
+        circleStrokeColor: '#ffffff',
+        circleStrokeWidth: 1.5,
+        labelField: Object.keys(data.features[0]?.properties || {})[0] || undefined,
+        showLabels: false
+      },
+      data
+    };
+    setLayers((prev) => [newLayer, ...prev]);
+    setSelectedTableLayerId(newLayer.id);
+
+    const bounds = getGeoJsonBounds(data);
+    if (bounds && mapRef.current) {
+      mapRef.current.fitBounds(bounds, { padding: 80, maxZoom: 14, duration: 1500 });
+    }
+  };
+
+  // Bookmark navigation
+  const handleSelectBookmark = (bm: SpatialBookmark) => {
+    if (!mapRef.current) return;
+    mapRef.current.flyTo({
+      center: bm.center,
+      zoom: bm.zoom,
+      pitch: bm.pitch,
+      bearing: bm.bearing,
+      duration: 2000,
+      essential: true
+    });
+  };
+
+  // 3D Pitch Toggle
+  const handleToggle3d = () => {
+    if (!mapRef.current) return;
+    const targetPitch = is3d ? 0 : 55;
+    mapRef.current.easeTo({ pitch: targetPitch, duration: 1000 });
+    setIs3d(!is3d);
+  };
+
+  // Reset Bearing / North
+  const handleResetBearing = () => {
+    if (!mapRef.current) return;
+    mapRef.current.resetNorth({ duration: 800 });
+  };
+
+  // Reset Extent
+  const handleResetExtent = () => {
+    if (!mapRef.current) return;
+    mapRef.current.flyTo({ center: [116.75, -1.05], zoom: 5.2, pitch: 0, bearing: 0, duration: 1500 });
+    setIs3d(false);
+  };
+
+  // Project Export as JSON
+  const handleExportProject = () => {
+    const config: MapProjectConfig = {
+      title: 'GeoHub Map Studio',
+      description: 'Exported geospatial configuration',
+      version: '1.0.0',
+      createdAt: new Date().toISOString(),
+      basemapId: currentBasemap.id,
+      center: [mapCoords.lng, mapCoords.lat],
+      zoom: mapCoords.zoom,
+      pitch: mapCoords.pitch,
+      bearing: mapCoords.bearing,
+      layers: layers.map((l) => ({
+        id: l.id,
+        name: l.name,
+        visible: l.visible,
+        opacity: l.opacity,
+        style: l.style,
+        data: l.data
+      }))
+    };
+    downloadJsonFile(config, 'geohub_project_' + Date.now() + '.json');
+  };
+
+  // Screenshot PNG Export
+  const handleExportScreenshot = () => {
+    if (!mapRef.current) return;
+    try {
+      const canvas = mapRef.current.getCanvas();
+      const dataUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = 'geohub_snapshot_' + Date.now() + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (err) {
+      alert('Unable to capture screenshot. Browser security might restrict cross-origin tiles.');
+    }
+  };
+
+  // Zoom to single feature
+  const handleZoomToFeature = (feature: GeoJSON.Feature) => {
+    if (!mapRef.current || !feature.geometry) return;
+    const singleFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [feature] };
+    const bounds = getGeoJsonBounds(singleFc);
+    if (bounds) {
+      mapRef.current.fitBounds(bounds, { padding: 120, maxZoom: 15, duration: 1500 });
+    }
+  };
+
+  const measurementValue = {
+    distance: measurementMode === 'distance' ? calculatePathDistance(measurePoints) : undefined,
+    area: measurementMode === 'area' ? calculatePolygonArea(measurePoints) : undefined,
+    pointCount: measurePoints.length
+  };
+
+  const totalFeatures = layers.reduce((acc, l) => acc + (l.data?.features?.length || 0), 0);
+
+  if (!isWebGLSupported) {
+    return (
+      <div className="webgl-error-container" style={{
+        height: '100vh',
+        width: '100vw',
+        background: '#0b1120',
+        color: '#f8fafc',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px'
+      }}>
+        <div style={{
+          maxWidth: '560px',
+          background: '#1e293b',
+          border: '1px solid #f59e0b',
+          borderRadius: '12px',
+          padding: '24px',
+          boxShadow: '0 20px 40px rgba(0,0,0,0.6)'
+        }}>
+          <h2 style={{ color: '#fcd34d', marginBottom: '12px', fontSize: '18px' }}>
+            ⚠️ WebGL Hardware Acceleration Required
+          </h2>
+          <p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: 1.5, marginBottom: '16px' }}>
+            MapLibre GL requires WebGL support in your browser. Please ensure hardware acceleration is enabled in your browser settings (e.g. Chrome: <code>chrome://settings/system</code> &gt; &quot;Use graphics acceleration when available&quot;).
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            style={{
+              background: '#0284c7',
+              color: 'white',
+              border: 'none',
+              padding: '8px 16px',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              fontWeight: 600
+            }}
+          >
+            Retry Initialization
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="geoportal-app">
+      {/* Full-height navigation sidebar wrapping the whole map studio */}
+      <MapNavSidebar />
+
+      <div className="map-studio-content">
+        {/* Top Navbar */}
+        <Navbar
+          currentBasemap={currentBasemap}
+          onSelectBasemap={setCurrentBasemap}
+          activeLayerCount={layers.filter((l) => l.visible).length}
+          totalFeatureCount={totalFeatures}
+          onSelectBookmark={handleSelectBookmark}
+          onExportProject={handleExportProject}
+          onExportScreenshot={handleExportScreenshot}
+          onToggleAttributeTable={() => setIsAttributeTableOpen(!isAttributeTableOpen)}
+          isAttributeTableOpen={isAttributeTableOpen}
+          backendHealthy={backendHealthy}
+        />
+
+        {/* Main Workspace Area */}
+        <div className="geoportal-main">
+          {/* Left Sidebar */}
+          <Sidebar
+          layers={layers}
+          onToggleLayerVisibility={handleToggleLayerVisibility}
+          onChangeLayerOpacity={handleChangeLayerOpacity}
+          onRemoveLayer={handleRemoveLayer}
+          onMoveLayer={handleMoveLayer}
+          onZoomToLayer={handleZoomToLayer}
+          onOpenStyler={setEditingLayer}
+          onAddDataset={handleAddDataset}
+          onImportGeoJson={handleImportGeoJson}
+          drawMode={drawMode}
+          onSetDrawMode={setDrawMode}
+          onClearDrawing={() => {
+            setDrawPoints([]);
+            setDrawMode('none');
+          }}
+          activeDrawPointsCount={drawPoints.length}
+        />
+
+        {/* Map Container View */}
+        <div className="map-view-wrapper">
+          <div ref={mapContainer} className="map-canvas" />
+
+          {/* Floating Map Tools */}
+          <MapTools
+            measurementMode={measurementMode}
+            onSetMeasurementMode={(mode) => {
+              setMeasurementMode(mode);
+              setMeasurePoints([]);
+            }}
+            onClearMeasurement={() => setMeasurePoints([])}
+            is3d={is3d}
+            onToggle3d={handleToggle3d}
+            onResetBearing={handleResetBearing}
+            onResetExtent={handleResetExtent}
+            measurementValue={measurementValue}
+          />
+
+          {/* Feature Attribute Inspector Popup */}
+          <FeatureInspector
+            featureInfo={inspectedFeature}
+            onClose={() => setInspectedFeature(null)}
+          />
+
+          {/* Real-time Map HUD / Coordinates Bar */}
+          <div className="map-hud-overlay">
+            <div className="hud-item">
+              <span className="hud-label">LAT:</span>
+              <span className="hud-val">{mapCoords.lat.toFixed(4)}°</span>
+            </div>
+            <div className="hud-item">
+              <span className="hud-label">LNG:</span>
+              <span className="hud-val">{mapCoords.lng.toFixed(4)}°</span>
+            </div>
+            <div className="hud-item">
+              <span className="hud-label">ZOOM:</span>
+              <span className="hud-val">{mapCoords.zoom}</span>
+            </div>
+            {mapCoords.pitch > 0 && (
+              <div className="hud-item">
+                <span className="hud-label">PITCH:</span>
+                <span className="hud-val">{mapCoords.pitch}°</span>
+              </div>
+            )}
+            {mapCoords.bearing !== 0 && (
+              <div className="hud-item">
+                <span className="hud-label">BEARING:</span>
+                <span className="hud-val">{mapCoords.bearing}°</span>
+              </div>
+            )}
+            <div className="hud-item hud-crs">
+              <span>WGS84 / EPSG:4326</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Expandable Bottom Attribute Data Grid */}
+      {isAttributeTableOpen && (
+        <AttributeTable
+          layers={layers}
+          selectedLayerId={selectedTableLayerId}
+          onSelectLayer={setSelectedTableLayerId}
+          onZoomToFeature={handleZoomToFeature}
+          onClose={() => setIsAttributeTableOpen(false)}
+        />
+      )}
+
+      {/* Layer Styler Modal */}
+      {editingLayer && (
+        <LayerStyler
+          layer={editingLayer}
+          onUpdateStyle={handleUpdateStyle}
+          onClose={() => setEditingLayer(null)}
+        />
+      )}
+      </div>
+      {/* /map-studio-content */}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { MOCK_MEMBERS, CURRENT_USER } from '../services/mockData';
+import React, { useEffect, useState } from 'react';
+import { fetchMembers, fetchMe, fetchOrganization, fetchAssets, fetchTeams } from '../services/api';
+import { OrgMember, UserProfile } from '../types/portal';
 import { useLanguage } from '../i18n';
 
 type OrganizationTab = 'overview' | 'members' | 'access' | 'settings';
@@ -8,8 +9,28 @@ export function OrganizationPage() {
   const { t, lang, setLang } = useLanguage();
   const [activeTab, setActiveTab] = useState<OrganizationTab>('overview');
   const [memberSearch, setMemberSearch] = useState('');
+  const [members, setMembers] = useState<OrgMember[]>([]);
+  const [me, setMe] = useState<UserProfile | null>(null);
+  const [org, setOrg] = useState<{ name: string; description: string; location: string; website: string; founded: string; storage_used: number; storage_limit: number } | null>(null);
+  const [assetTotal, setAssetTotal] = useState(0);
+  const [teamTotal, setTeamTotal] = useState(0);
 
-  const filteredMembers = MOCK_MEMBERS.filter(m =>
+  useEffect(() => {
+    fetchMembers().then(setMembers).catch(() => {});
+    fetchMe().then(setMe).catch(() => setMe(null));
+    fetchOrganization().then(setOrg).catch(() => setOrg(null));
+    fetchAssets().then(a => setAssetTotal(a.length)).catch(() => {});
+    fetchTeams().then(t => setTeamTotal(t.length)).catch(() => {});
+  }, []);
+
+  const orgName = org?.name ?? 'GeoHub Indonesia';
+  const orgDesc = org?.description ?? '';
+  const storageUsedMB = (org?.storage_used ?? 0) / 1024 / 1024;
+  const storageLimitMB = (org?.storage_limit ?? 0) / 1024 / 1024;
+  const storageUsedGB = storageUsedMB > 0 ? `${(storageUsedMB / 1024).toFixed(1)} GB` : '0 GB';
+  const storagePct = storageLimitMB > 0 ? Math.round((storageUsedMB / storageLimitMB) * 100) : 0;
+
+  const filteredMembers = members.filter(m =>
     m.name.toLowerCase().includes(memberSearch.toLowerCase()) ||
     m.email.toLowerCase().includes(memberSearch.toLowerCase()) ||
     m.username.toLowerCase().includes(memberSearch.toLowerCase())
@@ -51,22 +72,22 @@ export function OrganizationPage() {
           <div className="ent-org-card">
             <div className="ent-org-logo">🌐</div>
             <div className="ent-org-info">
-              <h2 className="ent-org-name">GeoHub Indonesia</h2>
-              <p className="ent-org-desc">Platform geospasial terpadu untuk pemerintah, lembaga riset, dan publik Indonesia.</p>
+              <h2 className="ent-org-name">{orgName}</h2>
+              <p className="ent-org-desc">{orgDesc}</p>
               <div className="ent-org-meta">
-                <span>📍 Jakarta, Indonesia</span>
-                <span>🗓 Berdiri: 15 Januari 2024</span>
-                <span>🌐 geohub.id</span>
+                {org?.location && <span>📍 {org.location}</span>}
+                {org?.founded && <span>🗓 Berdiri: {org.founded}</span>}
+                {org?.website && <span>🌐 {org.website}</span>}
               </div>
             </div>
           </div>
 
           <div className="ent-stats-grid">
             {[
-              { label: t('org.stat.totalMembers'), value: MOCK_MEMBERS.length, icon: '👤', color: '#0284c7' },
-              { label: t('org.stat.totalAssets'), value: '127', icon: '📦', color: '#059669' },
-              { label: t('org.stat.totalTeams'), value: '6', icon: '👥', color: '#7c3aed' },
-              { label: t('org.stat.storage'), value: '4.2 GB', icon: '💾', color: '#d97706' },
+              { label: t('org.stat.totalMembers'), value: members.length, icon: '👤', color: '#0284c7' },
+              { label: t('org.stat.totalAssets'), value: assetTotal, icon: '📦', color: '#059669' },
+              { label: t('org.stat.totalTeams'), value: teamTotal, icon: '👥', color: '#7c3aed' },
+              { label: t('org.stat.storage'), value: storageUsedGB, icon: '💾', color: '#d97706' },
             ].map(s => (
               <div key={s.label} className="ent-stat-card">
                 <div className="ent-stat-icon" style={{ color: s.color }}>{s.icon}</div>
@@ -79,11 +100,11 @@ export function OrganizationPage() {
           <div className="ent-storage-section">
             <h3>{t('org.storage.title')}</h3>
             <div className="ent-storage-bar">
-              <div className="ent-storage-used" style={{ width: '42%' }} />
+              <div className="ent-storage-used" style={{ width: `${Math.min(storagePct, 100)}%` }} />
             </div>
             <div className="ent-storage-legend">
-              <span>{t('org.storage.used', { used: '4.2 GB', total: '10 GB' })}</span>
-              <span>{t('org.storage.available', { n: 58 })}</span>
+              <span>{t('org.storage.used', { used: storageUsedGB, total: storageLimitMB > 0 ? `${(storageLimitMB / 1024).toFixed(1)} GB` : '10 GB' })}</span>
+              <span>{t('org.storage.available', { n: Math.max(0, 100 - storagePct) })}</span>
             </div>
           </div>
         </div>
@@ -124,7 +145,7 @@ export function OrganizationPage() {
               </thead>
               <tbody>
                 {filteredMembers.map(member => (
-                  <tr key={member.id} className={member.id === CURRENT_USER.id ? 'members-table-row--current' : ''}>
+                  <tr key={member.id} className={member.id === me?.id ? 'members-table-row--current' : ''}>
                     <td>
                       <div className="member-cell">
                         <div className="member-avatar">{member.name.charAt(0).toUpperCase()}</div>
@@ -151,13 +172,13 @@ export function OrganizationPage() {
                       {new Date(member.joinedAt).toLocaleDateString('id-ID')}
                     </td>
                     <td>
-                      {member.id !== CURRENT_USER.id && (
+                      {member.id !== me?.id && (
                         <div className="member-actions">
                           <button className="asset-action-btn" title={t('org.members.edit')}>✏️</button>
                           <button className="asset-action-btn" title={t('org.members.disable')}>🔒</button>
                         </div>
                       )}
-                      {member.id === CURRENT_USER.id && <span className="member-you-badge">{t('org.members.you')}</span>}
+                      {member.id === me?.id && <span className="member-you-badge">{t('org.members.you')}</span>}
                     </td>
                   </tr>
                 ))}
@@ -237,15 +258,15 @@ export function OrganizationPage() {
             <div className="settings-form">
               <div className="settings-field">
                 <label>{t('settings.orgName')}</label>
-                <input className="settings-input" defaultValue="GeoHub Indonesia" />
+                <input className="settings-input" defaultValue={orgName} />
               </div>
               <div className="settings-field">
                 <label>{t('settings.orgDesc')}</label>
-                <textarea className="settings-textarea" defaultValue="Platform geospasial terpadu untuk pemerintah, lembaga riset, dan publik Indonesia." />
+                <textarea className="settings-textarea" defaultValue={orgDesc} />
               </div>
               <div className="settings-field">
                 <label>{t('settings.orgWebsite')}</label>
-                <input className="settings-input" defaultValue="https://geohub.id" />
+                <input className="settings-input" defaultValue={org?.website ?? 'https://geohub.id'} />
               </div>
             </div>
           </div>
@@ -266,10 +287,6 @@ export function OrganizationPage() {
             </div>
           </div>
           <button className="btn-primary">{t('settings.save')}</button>
-          <div className="mockup-notice" style={{ marginTop: '24px' }}>
-            <span>🛠️</span>
-            <span>{t('settings.mockup')}</span>
-          </div>
         </div>
       )}
     </div>

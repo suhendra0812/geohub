@@ -1,0 +1,173 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "ikn-nusantara",
+        "name": "IKN Nusantara (New Capital City)",
+        "province": "East Kalimantan",
+        "type": "Capital Special Region",
+        "area_sqkm": 256142,
+        "planned_population": 1900000,
+        "status": "Under Construction / Active",
+        "focus_sectors": "Green Smart City, Governance, Eco-Tourism"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              116.65,
+              -0.85
+            ],
+            [
+              117.1,
+              -0.85
+            ],
+            [
+              117.15,
+              -1.25
+            ],
+            [
+              116.7,
+              -1.3
+            ],
+            [
+              116.55,
+              -1.05
+            ],
+            [
+              116.65,
+              -0.85
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "dki-jakarta",
+        "name": "DKI Jakarta Metropole",
+        "province": "DKI Jakarta",
+        "type": "Special Capital Region",
+        "area_sqkm": 661.5,
+        "population": 10562088,
+        "status": "Financial & Commercial Center",
+        "focus_sectors": "Finance, Trade, Tech, Harbor Logistics"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              106.68,
+              -6.1
+            ],
+            [
+              106.98,
+              -6.1
+            ],
+            [
+              106.96,
+              -6.37
+            ],
+            [
+              106.7,
+              -6.37
+            ],
+            [
+              106.68,
+              -6.1
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "bali-province",
+        "name": "Bali Province",
+        "province": "Bali",
+        "type": "Island Province",
+        "area_sqkm": 5780,
+        "population": 4317404,
+        "status": "Cultural & Tourism Epicenter",
+        "focus_sectors": "Tourism, Agriculture, Creative Economy"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              114.43,
+              -8.15
+            ],
+            [
+              115.7,
+              -8.1
+            ],
+            [
+              115.6,
+              -8.85
+            ],
+            [
+              114.95,
+              -8.85
+            ],
+            [
+              114.43,
+              -8.3
+            ],
+            [
+              114.43,
+              -8.15
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "west-java",
+        "name": "West Java (Jawa Barat)",
+        "province": "West Java",
+        "type": "Province",
+        "area_sqkm": 35377,
+        "population": 49405808,
+        "status": "Industrial & Manufacturing Hub",
+        "focus_sectors": "Automotive, Textile, Agriculture, Education"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              106.35,
+              -5.92
+            ],
+            [
+              108.82,
+              -6.28
+            ],
+            [
+              108.65,
+              -7.78
+            ],
+            [
+              106.4,
+              -7.45
+            ],
+            [
+              106.35,
+              -5.92
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

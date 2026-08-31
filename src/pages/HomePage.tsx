@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CURRENT_USER, MOCK_ASSETS, MOCK_ACTIVITY, PORTAL_APPS } from '../services/mockData';
+import { fetchAssets, fetchActivity, fetchMe, fetchTeams, fetchMembers, PORTAL_APPS } from '../services/api';
+import { UserProfile, PortalAsset, ActivityItem, PortalTeam, OrgMember } from '../types/portal';
 import { useLanguage } from '../i18n';
 
 function timeAgo(timestamp: string, t: (key: any, params?: Record<string, string | number>) => string): string {
@@ -21,14 +22,35 @@ const typeIcon: Record<string, string> = {
 export function HomePage() {
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [assets, setAssets] = useState<PortalAsset[]>([]);
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [teams, setTeams] = useState<PortalTeam[]>([]);
+  const [members, setMembers] = useState<OrgMember[]>([]);
+
+  useEffect(() => {
+    fetchMe().then(setUser).catch(() => setUser(null));
+    fetchAssets().then(setAssets).catch(() => {});
+    fetchActivity().then(setActivity).catch(() => {});
+    fetchTeams().then(setTeams).catch(() => {});
+    fetchMembers().then(setMembers).catch(() => {});
+  }, []);
+
+  const totalAssets = assets.length;
+  const publicAssets = assets.filter(a => a.access === 'public').length;
+  const activeTeams = teams.length;
+  const totalMembers = members.length;
 
   const stats = [
-    { label: t('stat.totalAssets'), value: '127', icon: '📦', color: '#38bdf8', glow: 'rgba(56,189,248,0.35)' },
-    { label: t('stat.publicAssets'), value: '48', icon: '🌐', color: '#34d399', glow: 'rgba(52,211,153,0.35)' },
-    { label: t('stat.activeTeams'), value: '6', icon: '👥', color: '#a78bfa', glow: 'rgba(167,139,250,0.35)' },
-    { label: t('stat.members'), value: '24', icon: '👤', color: '#fbbf24', glow: 'rgba(251,191,36,0.35)' },
+    { label: t('stat.totalAssets'), value: String(totalAssets), icon: '📦', color: '#38bdf8', glow: 'rgba(56,189,248,0.35)' },
+    { label: t('stat.publicAssets'), value: String(publicAssets), icon: '🌐', color: '#34d399', glow: 'rgba(52,211,153,0.35)' },
+    { label: t('stat.activeTeams'), value: String(activeTeams), icon: '👥', color: '#a78bfa', glow: 'rgba(167,139,250,0.35)' },
+    { label: t('stat.members'), value: String(totalMembers), icon: '👤', color: '#fbbf24', glow: 'rgba(251,191,36,0.35)' },
   ];
 
+  const greetingName = user?.name ?? '';
+  const recentAssets = assets.slice(0, 6);
+  const activityFeed = activity;
   return (
     <div className="page-home">
       {/* ── Hero Section ── */}
@@ -39,7 +61,7 @@ export function HomePage() {
             <span className="home-hero-dot" /> {t('hero.eyebrow')}
           </div>
           <h1 className="home-hero-title">
-            {t('hero.welcome', { name: CURRENT_USER.name })}
+            {t('hero.welcome', { name: greetingName })}
           </h1>
           <p className="home-hero-subtitle">
             {t('hero.subtitle')}
@@ -93,7 +115,7 @@ export function HomePage() {
               </button>
             </div>
             <div className="home-asset-grid">
-              {MOCK_ASSETS.slice(0, 6).map(asset => (
+              {recentAssets.map(asset => (
                 <div key={asset.id} className="home-asset-card">
                   <div className="home-asset-thumb">
                     <span className="home-asset-thumb-glow" aria-hidden="true" />
@@ -154,7 +176,7 @@ export function HomePage() {
               <h2 className="home-section-title">{t('home.recentActivity')}</h2>
             </div>
             <div className="home-activity-feed">
-              {MOCK_ACTIVITY.map(item => (
+              {activityFeed.map(item => (
                 <div key={item.id} className="home-activity-item">
                   <div className="home-activity-avatar">
                     {item.user.charAt(0).toUpperCase()}

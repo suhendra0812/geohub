@@ -19,11 +19,14 @@ export interface LayerItem {
   name: string;
   description?: string;
   itemType: 'vector' | 'raster' | 'live';
+  sourceType?: 'geojson' | 'vector';
   geometryType: GeometryType;
   visible: boolean;
   opacity: number;
   style: LayerStyle;
-  data: GeoJSON.FeatureCollection;
+  data?: GeoJSON.FeatureCollection;
+  tileUrl?: string;
+  sourceLayer?: string;
   url?: string;
   isLive?: boolean;
   lastUpdated?: string;
@@ -35,10 +38,13 @@ export interface GeoDataset {
   description: string;
   category: 'Administrative' | 'Infrastructure' | 'Environment' | 'Hazards' | 'Energy' | 'User';
   itemType: 'vector' | 'raster' | 'live';
+  sourceType?: 'geojson' | 'vector';
   geometryType: GeometryType;
   tags: string[];
   featureCount: number;
   defaultStyle: LayerStyle;
+  tileUrl?: string;
+  sourceLayer?: string;
   fetchData: () => Promise<GeoJSON.FeatureCollection> | GeoJSON.FeatureCollection;
 }
 

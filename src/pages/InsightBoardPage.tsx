@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { fetchDashboards } from '../services/api';
 import { useLanguage } from '../i18n';
 
 interface InsightDashboard {
@@ -8,6 +9,8 @@ interface InsightDashboard {
   owner: string;
   updated: string;
   widgets: number;
+  color: string;
+  icon: string;
 }
 
 const CARD_META = [
@@ -20,10 +23,23 @@ const CARD_META = [
 export function InsightBoardPage() {
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const dashboards = (t('insight.dashboards') as unknown as InsightDashboard[]).map((d, i) => ({
-    ...d,
-    ...(CARD_META[i] ?? CARD_META[0]),
-  }));
+  const [dashboards, setDashboards] = useState<InsightDashboard[]>([]);
+
+  useEffect(() => {
+    fetchDashboards()
+      .then(list =>
+        setDashboards(list.map((d, i) => ({
+          title: d.title,
+          description: d.description,
+          owner: d.owner,
+          updated: d.updated,
+          widgets: d.widgets,
+          ...(CARD_META[i] ?? CARD_META[0]),
+        })))
+      )
+      .catch(() => {});
+  }, []);
+
 
   return (
     <div className="page-insight">
@@ -70,10 +86,6 @@ export function InsightBoardPage() {
         ))}
       </div>
 
-      <div className="mockup-notice">
-        <span>🛠️</span>
-        <span>{t('insight.mockup')}</span>
-      </div>
     </div>
   );
 }

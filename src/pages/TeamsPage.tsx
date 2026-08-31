@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { MOCK_TEAMS } from '../services/mockData';
+import React, { useEffect, useState } from 'react';
+import { fetchTeams, toggleTeam } from '../services/api';
 import { PortalTeam } from '../types/portal';
 import { useLanguage } from '../i18n';
 
@@ -7,8 +7,23 @@ export function TeamsPage() {
   const { t } = useLanguage();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'joined' | 'public'>('all');
+  const [teams, setTeams] = useState<PortalTeam[]>([]);
 
-  const filteredTeams = MOCK_TEAMS.filter(t => {
+  useEffect(() => {
+    fetchTeams().then(setTeams).catch(() => {});
+  }, []);
+
+  const linkedTeams = teams.map(team => ({
+    ...team,
+    onToggle: async () => {
+      try {
+        const res = await toggleTeam(team.id);
+        setTeams(prev => prev.map(x => x.id === team.id ? { ...x, joined: res.joined } : x));
+      } catch { /* ignore */ }
+    },
+  }));
+
+  const filteredTeams = linkedTeams.filter(t => {
     const matchSearch = t.name.toLowerCase().includes(search.toLowerCase()) ||
       t.description.toLowerCase().includes(search.toLowerCase()) ||
       t.tags.some(tag => tag.toLowerCase().includes(search.toLowerCase()));
@@ -74,18 +89,14 @@ export function TeamsPage() {
           <button className="btn-secondary" onClick={() => { setSearch(''); setFilter('all'); }}>{t('teams.reset')}</button>
         </div>
       )}
-
-      <div className="mockup-notice">
-        <span>🛠️</span>
-        <span>{t('teams.mockup')}</span>
-      </div>
     </div>
   );
 }
 
-function TeamCard({ team }: { team: PortalTeam }) {
+function TeamCard({ team }: { team: PortalTeam & { onToggle: () => Promise<void> } }) {
   const { t } = useLanguage();
-  const [joined, setJoined] = useState(team.joined);
+  const [pending, setPending] = useState(false);
+  const joined = team.joined;
 
   const accessConfig: Record<string, { icon: string; cls: string }> = {
     private: { icon: '🔒', cls: 'access--private' },
@@ -93,6 +104,15 @@ function TeamCard({ team }: { team: PortalTeam }) {
     public: { icon: '🌐', cls: 'access--public' },
   };
   const acc = accessConfig[team.access];
+
+  const handleToggle = async () => {
+    setPending(true);
+    try {
+      await team.onToggle();
+    } finally {
+      setPending(false);
+    }
+  };
 
   return (
     <div className={`team-card ${joined ? 'team-card--joined' : ''}`}>
@@ -126,9 +146,9 @@ function TeamCard({ team }: { team: PortalTeam }) {
       <div className="team-card-actions">
         <button className="btn-secondary btn--sm">{t('teams.detail')}</button>
         {joined ? (
-          <button className="btn-danger btn--sm" onClick={() => setJoined(false)}>{t('teams.leave')}</button>
+          <button className="btn-danger btn--sm" disabled={pending} onClick={handleToggle}>{t('teams.leave')}</button>
         ) : (
-          <button className="btn-primary btn--sm" onClick={() => setJoined(true)}>
+          <button className="btn-primary btn--sm" disabled={pending} onClick={handleToggle}>
             {team.access === 'private' ? `📩 ${t('teams.requestJoin')}` : `＋ ${t('teams.join')}`}
           </button>
         )}

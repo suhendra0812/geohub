@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { MOCK_ASSETS } from '../services/mockData';
-import { PortalAsset } from '../types/portal';
+import React, { useEffect, useState } from 'react';
+import { fetchAssets, fetchMe } from '../services/api';
+import { PortalAsset, UserProfile } from '../types/portal';
 import { useLanguage } from '../i18n';
 
 const TYPE_OPTIONS = ['Semua', 'map', 'layer', 'dataset', 'application', 'document'];
@@ -17,15 +17,23 @@ export function WorkspacePage() {
   const [filterType, setFilterType] = useState('Semua');
   const [filterAccess, setFilterAccess] = useState('Semua');
   const [sortBy, setSortBy] = useState<'modified' | 'created' | 'title' | 'views'>('modified');
+  const [assets, setAssets] = useState<PortalAsset[]>([]);
+  const [me, setMe] = useState<UserProfile | null>(null);
 
-  const filteredAssets = MOCK_ASSETS.filter(a => {
+  useEffect(() => {
+    fetchAssets().then(setAssets).catch(() => {});
+    fetchMe().then(setMe).catch(() => setMe(null));
+  }, []);
+
+  const myName = me?.name ?? '';
+  const filteredAssets = assets.filter(a => {
     const matchSearch = a.title.toLowerCase().includes(search.toLowerCase()) ||
       a.description.toLowerCase().includes(search.toLowerCase()) ||
       a.tags.some(t => t.toLowerCase().includes(search.toLowerCase()));
     const matchType = filterType === 'Semua' || a.type === filterType;
     const matchAccess = filterAccess === 'Semua' || a.access === filterAccess;
     const matchTab = activeTab === 'my-assets'
-      ? a.owner === 'suhendra'
+      ? a.owner === myName
       : activeTab === 'shared'
       ? a.shared
       : a.favorited;
@@ -135,12 +143,6 @@ export function WorkspacePage() {
           </button>
         </div>
       )}
-
-      {/* Mockup Notice */}
-      <div className="mockup-notice">
-        <span>🛠️</span>
-        <span>{t('workspace.mockup')}</span>
-      </div>
     </div>
   );
 }

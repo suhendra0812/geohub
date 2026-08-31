@@ -145,13 +145,13 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
           >
             {layers.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.name} ({t('attr.featureCount', { n: l.data.features.length })})
+                {l.name} ({t('attr.featureCount', { n: l.data?.features?.length || 0 })})
               </option>
             ))}
           </select>
 
           <span className="row-counter">
-            {t('attr.showing', { shown: processedFeatures.length, total: currentLayer.data.features.length })}
+            {t('attr.showing', { shown: processedFeatures.length, total: currentLayer.data?.features?.length || 0 })}
           </span>
         </div>
 

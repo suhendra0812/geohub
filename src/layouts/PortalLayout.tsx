@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { CURRENT_USER, PORTAL_APPS } from '../services/mockData';
+import { fetchMe, fetchNotifications, PORTAL_APPS } from '../services/api';
+import { UserProfile } from '../types/portal';
 import { useLanguage } from '../i18n';
 
 export function PortalLayout({ children }: { children: React.ReactNode }) {
@@ -9,8 +10,17 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
   const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [notifCount, setNotifCount] = useState(0);
   const launcherRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetchMe().then(setUser).catch(() => setUser(null));
+    fetchNotifications().then(p => setNotifCount(p.count)).catch(() => {});
+  }, []);
+
+  const currentUser = user ?? { name: '', username: '', accessLevel: 'member' as const, organization: '' };
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -136,7 +146,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
               <path d="M13.73 21a2 2 0 0 1-3.46 0" />
             </svg>
-            <span className="portal-notif-badge">3</span>
+            {notifCount > 0 && <span className="portal-notif-badge">{notifCount}</span>}
           </button>
 
           {/* User Avatar Menu */}
@@ -144,11 +154,11 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
             <button
               className="portal-avatar-btn"
               onClick={() => { setIsUserMenuOpen(!isUserMenuOpen); setIsAppLauncherOpen(false); }}
-              title={CURRENT_USER.name}
+              title={currentUser.name}
               aria-label={t('nav.profileMenu')}
             >
               <div className="portal-avatar">
-                {CURRENT_USER.name.charAt(0).toUpperCase()}
+                {currentUser.name.charAt(0).toUpperCase()}
               </div>
             </button>
 
@@ -156,13 +166,13 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
               <div className="user-menu-panel">
                 <div className="user-menu-profile">
                   <div className="user-menu-avatar-lg">
-                    {CURRENT_USER.name.charAt(0).toUpperCase()}
+                    {currentUser.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="user-menu-info">
-                    <span className="user-menu-name">{CURRENT_USER.name}</span>
-                    <span className="user-menu-username">@{CURRENT_USER.username}</span>
-                    <span className={`user-menu-role user-role--${CURRENT_USER.accessLevel}`}>
-                      {t('accessLevel.' + CURRENT_USER.accessLevel)}
+                    <span className="user-menu-name">{currentUser.name}</span>
+                    <span className="user-menu-username">@{currentUser.username}</span>
+                    <span className={`user-menu-role user-role--${currentUser.accessLevel}`}>
+                      {t('accessLevel.' + currentUser.accessLevel)}
                     </span>
                   </div>
                 </div>
@@ -171,7 +181,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
                     <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
                     <polyline points="9 22 9 12 15 12 15 22" />
                   </svg>
-                  <span>{CURRENT_USER.organization}</span>
+                  <span>{currentUser.organization}</span>
                 </div>
                 <div className="user-menu-divider" />
                 <NavLink to="/organization" className="user-menu-item" onClick={() => setIsUserMenuOpen(false)}>

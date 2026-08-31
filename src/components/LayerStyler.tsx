@@ -17,7 +17,8 @@ export const LayerStyler: React.FC<LayerStylerProps> = ({
   const { t } = useLanguage();
 
   // Extract available property keys for label field
-  const sampleProperties = layer.data.features[0]?.properties || {};
+  const features = layer.data?.features || [];
+  const sampleProperties = features[0]?.properties || {};
   const propertyKeys = Object.keys(sampleProperties);
 
   const handleSave = () => {
@@ -42,7 +43,7 @@ export const LayerStyler: React.FC<LayerStylerProps> = ({
           {/* Geometry Type Notice */}
           <div className="styler-info-bar">
             <span>{t('styler.geometry')} <strong>{layer.geometryType}</strong></span>
-            <span>{t('styler.features')} <strong>{layer.data.features.length}</strong></span>
+            <span>{t('styler.features')} <strong>{features.length}</strong></span>
           </div>
 
           {/* Color & Fill Controls for Polygons */}

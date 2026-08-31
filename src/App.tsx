@@ -357,7 +357,15 @@ export default function MapStudioApp() {
         const labelLayerId = layer.id + '-label';
 
         // 1. Source management
-        if (!map.getSource(sourceId)) {
+        if (layer.sourceType === 'vector' && layer.tileUrl) {
+          if (!map.getSource(sourceId)) {
+            map.addSource(sourceId, {
+              type: 'vector',
+              tiles: [layer.tileUrl],
+              tileSize: 512
+            });
+          }
+        } else if (!map.getSource(sourceId)) {
           map.addSource(sourceId, {
             type: 'geojson',
             data: layer.data
@@ -367,6 +375,7 @@ export default function MapStudioApp() {
         }
 
         const visibility = layer.visible ? 'visible' : 'none';
+        const srcLayer = layer.sourceType === 'vector' ? layer.sourceLayer : undefined;
 
         // 2. Render Polygons
         if (layer.geometryType === 'Polygon' || layer.geometryType === 'MultiPolygon') {
@@ -375,6 +384,7 @@ export default function MapStudioApp() {
               id: fillLayerId,
               type: 'fill',
               source: sourceId,
+              'source-layer': srcLayer,
               paint: {
                 'fill-color': layer.style.fillColor || '#0ea5e9',
                 'fill-opacity': layer.opacity * (layer.style.fillOpacity ?? 0.4)
@@ -392,6 +402,7 @@ export default function MapStudioApp() {
               id: strokeLayerId,
               type: 'line',
               source: sourceId,
+              'source-layer': srcLayer,
               paint: {
                 'line-color': layer.style.strokeColor || '#0284c7',
                 'line-width': layer.style.strokeWidth || 2,
@@ -414,6 +425,7 @@ export default function MapStudioApp() {
               id: lineLayerId,
               type: 'line',
               source: sourceId,
+              'source-layer': srcLayer,
               paint: {
                 'line-color': layer.style.strokeColor || '#6366f1',
                 'line-width': layer.style.strokeWidth || 3,
@@ -440,6 +452,7 @@ export default function MapStudioApp() {
               id: circleLayerId,
               type: 'circle',
               source: sourceId,
+              'source-layer': srcLayer,
               paint: {
                 'circle-radius': layer.style.circleRadius || 8,
                 'circle-color': layer.style.circleColor || '#ec4899',
@@ -466,6 +479,7 @@ export default function MapStudioApp() {
               id: labelLayerId,
               type: 'symbol',
               source: sourceId,
+              'source-layer': srcLayer,
               layout: {
                 visibility,
                 'text-field': ['get', layer.style.labelField],
@@ -690,7 +704,7 @@ export default function MapStudioApp() {
   const handleZoomToLayer = (layerId: string) => {
     const layer = layers.find((l) => l.id === layerId);
     if (!layer || !mapRef.current) return;
-    const bounds = getGeoJsonBounds(layer.data);
+    const bounds = layer.data ? getGeoJsonBounds(layer.data) : null;
     if (bounds) {
       mapRef.current.fitBounds(bounds, { padding: 80, maxZoom: 14, duration: 1500 });
     }
@@ -713,11 +727,14 @@ export default function MapStudioApp() {
       name: dataset.title,
       description: dataset.description,
       itemType: dataset.itemType,
+      sourceType: dataset.sourceType ?? 'geojson',
       geometryType: dataset.geometryType,
       visible: true,
       opacity: 0.9,
       style: { ...dataset.defaultStyle },
       data,
+      tileUrl: dataset.tileUrl,
+      sourceLayer: dataset.sourceLayer,
       isLive: dataset.itemType === 'live'
     };
     setLayers((prev) => [newLayer, ...prev]);

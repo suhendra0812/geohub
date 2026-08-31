@@ -1,0 +1,105 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Cirata Floating Solar PV",
+        "type": "Solar (Floating)",
+        "country": "Indonesia",
+        "capacity_mw": 192,
+        "area_ha": 250,
+        "commissioned": 2023,
+        "operator": "PLN Nusantara Power / Masdar",
+        "co2_reduction_tons_yr": 214000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          107.3625,
+          -6.7022
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Sidrap Wind Farm",
+        "type": "Wind (Onshore)",
+        "country": "Indonesia",
+        "capacity_mw": 75,
+        "turbines": 30,
+        "commissioned": 2018,
+        "operator": "UPC Renewables",
+        "co2_reduction_tons_yr": 150000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          119.8214,
+          -3.9167
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Sarulla Geothermal Power Plant",
+        "type": "Geothermal",
+        "country": "Indonesia",
+        "capacity_mw": 330,
+        "depth_m": 2500,
+        "commissioned": 2018,
+        "operator": "Sarulla Operations Ltd",
+        "co2_reduction_tons_yr": 1300000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          99.0436,
+          1.9547
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Bhadla Solar Park",
+        "type": "Solar (Ground)",
+        "country": "India",
+        "capacity_mw": 2245,
+        "area_ha": 5700,
+        "commissioned": 2020,
+        "operator": "Saurya Urja Company",
+        "co2_reduction_tons_yr": 4000000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          71.9167,
+          27.5333
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Hornsea Wind Farm Phase 2",
+        "type": "Wind (Offshore)",
+        "country": "United Kingdom",
+        "capacity_mw": 1320,
+        "turbines": 165,
+        "commissioned": 2022,
+        "operator": "Ørsted",
+        "co2_reduction_tons_yr": 2500000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1.8833,
+          53.95
+        ]
+      }
+    }
+  ]
+}

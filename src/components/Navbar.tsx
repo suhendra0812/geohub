@@ -11,7 +11,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { t } = useLanguage();
 
   return (
-    <header className="geoportal-navbar">
+    <header className="map-studio-navbar">
       {/* Left Branding */}
       <div className="navbar-brand">
         <div className="brand-text">

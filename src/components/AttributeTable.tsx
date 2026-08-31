@@ -183,7 +183,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
         {columns.length === 0 ? (
           <div className="drawer-empty">{t('attr.noProps')}</div>
         ) : (
-          <table className="geoportal-table">
+          <table className="map-studio-table">
             <thead>
               <tr>
                 <th className="th-action">{t('attr.action')}</th>

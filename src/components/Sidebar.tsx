@@ -78,7 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   });
 
   return (
-    <aside className={`geoportal-sidebar ${isCollapsed ? 'collapsed' : ''}`}>
+    <aside className={`map-studio-sidebar ${isCollapsed ? 'collapsed' : ''}`}>
       {/* Sidebar Header & Tab Bar */}
       <div className="sidebar-header">
         <div className="sidebar-tabs">
@@ -128,7 +128,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onClick={() => setIsCollapsed(!isCollapsed)}
           title={isCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
         >
-          {isCollapsed ? '▶' : '◀'}
+          {isCollapsed ? (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="5 12 19 12"></polyline>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          ) : (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="19 12 5 12"></polyline>
+              <polyline points="12 5 5 12 12 19"></polyline>
+            </svg>
+          )}
         </button>
       </div>
 

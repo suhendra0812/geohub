@@ -990,7 +990,7 @@ export default function MapStudioApp() {
   const scaleBarLabel = scale.scaleBarLabel;
 
   return (
-    <div className="geoportal-app">
+    <div className="map-studio-app">
       {/* Full-height navigation sidebar wrapping the whole map studio */}
       <MapNavSidebar />
 
@@ -1001,7 +1001,7 @@ export default function MapStudioApp() {
         />
 
         {/* Main Workspace Area */}
-        <div className="geoportal-main">
+        <div className="map-studio-main">
           {/* Left Sidebar */}
           <Sidebar
           layers={layers}

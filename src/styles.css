@@ -51,7 +51,7 @@ html, body, #root {
 }
 
 /* Base App Layout */
-.geoportal-app {
+.map-studio-app {
   display: flex;
   flex-direction: row;
   height: 100vh;
@@ -74,7 +74,7 @@ html, body, #root {
    TOP NAVBAR
    ========================================================= */
 
-.geoportal-navbar {
+.map-studio-navbar {
   height: var(--header-height);
   background: #0b1120;
   border-bottom: 1px solid var(--border-color);
@@ -333,7 +333,7 @@ html, body, #root {
    MAIN WORKSPACE & SIDEBAR
    ========================================================= */
 
-.geoportal-main {
+.map-studio-main {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -497,7 +497,7 @@ html, body, #root {
 }
 
 /* Sidebar */
-.geoportal-sidebar {
+.map-studio-sidebar {
   width: var(--sidebar-width);
   height: 100%;
   background: #0f172a;
@@ -509,7 +509,7 @@ html, body, #root {
   overflow: hidden;
 }
 
-.geoportal-sidebar.collapsed {
+.map-studio-sidebar.collapsed {
   width: 48px;
 }
 
@@ -1484,14 +1484,14 @@ html, body, #root {
   overflow: auto;
 }
 
-.geoportal-table {
+.map-studio-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;
   text-align: left;
 }
 
-.geoportal-table th {
+.map-studio-table th {
   background: #1e293b;
   position: sticky;
   top: 0;
@@ -1522,7 +1522,7 @@ html, body, #root {
   color: var(--accent-cyan);
 }
 
-.geoportal-table td {
+.map-studio-table td {
   padding: 6px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
@@ -1532,7 +1532,7 @@ html, body, #root {
   text-overflow: ellipsis;
 }
 
-.geoportal-table tr:hover td {
+.map-studio-table tr:hover td {
   background: rgba(14, 165, 233, 0.08);
 }
 
@@ -3013,7 +3013,7 @@ html, body, #root {
    Keep header fixed-height; prevent buttons/stats stretching
    vertically to fill the top container.
    ========================================================= */
-.geoportal-navbar {
+.map-studio-navbar {
   height: var(--header-height, 56px);
   min-height: var(--header-height, 56px);
   max-height: var(--header-height, 56px);
@@ -3021,17 +3021,17 @@ html, body, #root {
   overflow: visible;
 }
 
-.geoportal-navbar > .navbar-brand,
-.geoportal-navbar > .navbar-center,
-.geoportal-navbar > .navbar-right {
+.map-studio-navbar > .navbar-brand,
+.map-studio-navbar > .navbar-center,
+.map-studio-navbar > .navbar-right {
   align-items: center;
   min-height: 0;
   align-self: center;
 }
 
-.geoportal-navbar .nav-btn,
-.geoportal-navbar .nav-stat-pill,
-.geoportal-navbar .status-indicator {
+.map-studio-navbar .nav-btn,
+.map-studio-navbar .nav-stat-pill,
+.map-studio-navbar .status-indicator {
   height: 34px;
   min-height: 34px;
   max-height: 34px;
@@ -3044,7 +3044,7 @@ html, body, #root {
   box-sizing: border-box;
 }
 
-.geoportal-navbar .nav-dropdown-wrapper {
+.map-studio-navbar .nav-dropdown-wrapper {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
@@ -3193,3 +3193,34 @@ html, body, #root {
   top: 0;
   right: calc(100% + 8px);
 }
+
+
+/* =========================================================
+   SIDEBAR COLLAPSE TOGGLE - improved appearance (override)
+   ========================================================= */
+.collapse-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 0;
+  cursor: pointer;
+  border-radius: 7px;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.collapse-toggle-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border-color: var(--accent-cyan);
+}
+
+/* =========================================================
+   MAP STUDIO NAV SCHEME (renamed from geoportal)
+   ========================================================= */
+.map-studio-app { height: 100vh; width: 100vw; overflow: hidden; position: relative; }
+.map-studio-main { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }

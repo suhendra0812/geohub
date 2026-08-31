@@ -112,6 +112,7 @@ html, body, #root {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .brand-badge {
@@ -3040,4 +3041,68 @@ html, body, #root {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+}
+
+/* =========================================================
+   MAP CANVAS ICON TOOLBAR (below GPS, top-right)
+   Icon-only actions moved out of the header.
+   ========================================================= */
+.map-canvas-toolbar {
+  position: absolute;
+  top: 150px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.map-canvas-toolbar .map-tool-group {
+  position: relative;
+}
+
+.map-canvas-tool {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.map-canvas-tool:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: #475569;
+}
+
+.map-canvas-tool.active {
+  background: #0284c7;
+  border-color: var(--accent-cyan);
+  color: white;
+}
+
+.map-tool-dropdown {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+  background: #1e293b;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+  min-width: 220px;
+  padding: 6px;
+  z-index: 40;
+  animation: fadeIn 0.12s ease-out;
+}
+
+.map-tool-dropdown-basemap {
+  min-width: 280px;
 }

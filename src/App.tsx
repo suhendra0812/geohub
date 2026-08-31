@@ -24,6 +24,7 @@ import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
 import { LayerStyler } from './components/LayerStyler';
 import { MapTools } from './components/MapTools';
+import { MapCanvasToolbar } from './components/MapCanvasToolbar';
 import { AttributeTable } from './components/AttributeTable';
 import { FeatureInspector } from './components/FeatureInspector';
 import { MapNavSidebar } from './components/MapNavSidebar';
@@ -925,15 +926,8 @@ export default function MapStudioApp() {
       <div className="map-studio-content">
         {/* Top Navbar */}
         <Navbar
-          currentBasemap={currentBasemap}
-          onSelectBasemap={setCurrentBasemap}
           activeLayerCount={layers.filter((l) => l.visible).length}
           totalFeatureCount={totalFeatures}
-          onSelectBookmark={handleSelectBookmark}
-          onExportProject={handleExportProject}
-          onExportScreenshot={handleExportScreenshot}
-          onToggleAttributeTable={() => setIsAttributeTableOpen(!isAttributeTableOpen)}
-          isAttributeTableOpen={isAttributeTableOpen}
           backendHealthy={backendHealthy}
         />
 
@@ -976,6 +970,17 @@ export default function MapStudioApp() {
             onResetBearing={handleResetBearing}
             onResetExtent={handleResetExtent}
             measurementValue={measurementValue}
+          />
+
+          {/* Map Canvas Icon Toolbar (below GPS) */}
+          <MapCanvasToolbar
+            currentBasemap={currentBasemap}
+            onSelectBasemap={setCurrentBasemap}
+            onSelectBookmark={handleSelectBookmark}
+            onExportProject={handleExportProject}
+            onExportScreenshot={handleExportScreenshot}
+            onToggleAttributeTable={() => setIsAttributeTableOpen(!isAttributeTableOpen)}
+            isAttributeTableOpen={isAttributeTableOpen}
           />
 
           {/* Feature Attribute Inspector Popup */}

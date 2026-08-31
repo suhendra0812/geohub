@@ -12,6 +12,8 @@ import { InsightBoardPage } from './pages/InsightBoardPage';
 import MapStudioApp from './App';
 import { MapStudioLayout } from './layouts/MapStudioLayout';
 import { LanguageProvider } from './i18n';
+import { AuthProvider, RequireAuth } from './auth';
+import { LoginPage } from './pages/LoginPage';
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },

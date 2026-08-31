@@ -1208,26 +1208,6 @@ html, body, #root {
 }
 
 /* Real-time Map HUD */
-.map-hud-overlay {
-  position: absolute;
-  bottom: 16px;
-  right: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(6px);
-  border: 1px solid var(--border-color);
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 11px;
-  color: var(--text-secondary);
-  user-select: none;
-}
-
 /* Restore bottom-left scale bar to its default position */
 .maplibregl-ctrl-bottom-left {
   bottom: 0;
@@ -1236,29 +1216,7 @@ html, body, #root {
   margin: 10px;
 }
 
-.hud-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
 
-.hud-label {
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.hud-val {
-  color: var(--accent-blue);
-  font-family: monospace;
-  font-weight: 600;
-}
-
-.hud-crs {
-  border-left: 1px solid var(--border-color);
-  padding-left: 8px;
-  color: #64748b;
-  font-size: 10px;
-}
 
 /* =========================================================
    FEATURE INSPECTOR CARD (POPUP)

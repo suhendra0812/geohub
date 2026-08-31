@@ -1063,37 +1063,6 @@ export default function MapStudioApp() {
             onClose={() => setInspectedFeature(null)}
           />
 
-          {/* Real-time Map HUD / Coordinates Bar */}
-          <div className="map-hud-overlay">
-            <div className="hud-item">
-              <span className="hud-label">LAT:</span>
-              <span className="hud-val">{mapCoords.lat.toFixed(4)}°</span>
-            </div>
-            <div className="hud-item">
-              <span className="hud-label">LNG:</span>
-              <span className="hud-val">{mapCoords.lng.toFixed(4)}°</span>
-            </div>
-            <div className="hud-item">
-              <span className="hud-label">ZOOM:</span>
-              <span className="hud-val">{mapCoords.zoom}</span>
-            </div>
-            {mapCoords.pitch > 0 && (
-              <div className="hud-item">
-                <span className="hud-label">PITCH:</span>
-                <span className="hud-val">{mapCoords.pitch}°</span>
-              </div>
-            )}
-            {mapCoords.bearing !== 0 && (
-              <div className="hud-item">
-                <span className="hud-label">BEARING:</span>
-                <span className="hud-val">{mapCoords.bearing}°</span>
-              </div>
-            )}
-            <div className="hud-item hud-crs">
-              <span>WGS84 / EPSG:4326</span>
-            </div>
-          </div>
-
           {/* Custom Scale Bar (replaces built-in Maplibre scale) */}
           <div className="map-scale-bar" title="Approximate scale">
             <div className="map-scale-line" style={{ width: `${scaleBarWidth}px` }}></div>

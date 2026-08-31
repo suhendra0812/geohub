@@ -122,7 +122,6 @@ export const MapNavSidebar: React.FC = () => {
         >
           {collapsed ? <MenuIcon /> : <LeftArrowIcon />}
         </button>
-        {!collapsed && <span className="map-nav-title">{t('nav.home')}</span>}
       </div>
 
       <div className="map-nav-links">

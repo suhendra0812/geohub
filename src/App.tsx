@@ -122,6 +122,7 @@ export default function MapStudioApp() {
     if (!mapContainer.current) return;
 
     let mapInstance: MapLibreMap | null = null;
+    let resizeObserver: ResizeObserver | null = null;
 
     try {
       mapInstance = new maplibregl.Map({
@@ -135,6 +136,14 @@ export default function MapStudioApp() {
       });
 
       mapRef.current = mapInstance;
+
+      // Keep the map sized to its container when the sidebar collapses/expands
+      if (typeof ResizeObserver !== 'undefined' && mapContainer.current) {
+        resizeObserver = new ResizeObserver(() => {
+          if (mapInstance) mapInstance.resize();
+        });
+        resizeObserver.observe(mapContainer.current);
+      }
 
       // Safe error listener
       mapInstance.on('error', (e) => {
@@ -257,6 +266,9 @@ export default function MapStudioApp() {
     }
 
     return () => {
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
       if (mapInstance) {
         try {
           mapInstance.remove();

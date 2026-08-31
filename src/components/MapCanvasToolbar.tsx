@@ -11,6 +11,11 @@ interface MapCanvasToolbarProps {
   onExportScreenshot: () => void;
   onToggleAttributeTable: () => void;
   isAttributeTableOpen: boolean;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onToggleFullscreen: () => void;
+  onLocate: () => void;
+  isFullscreen: boolean;
 }
 
 const BOOKMARKS: SpatialBookmark[] = [
@@ -31,7 +36,12 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
   onExportProject,
   onExportScreenshot,
   onToggleAttributeTable,
-  isAttributeTableOpen
+  isAttributeTableOpen,
+  onZoomIn,
+  onZoomOut,
+  onToggleFullscreen,
+  onLocate,
+  isFullscreen
 }) => {
   const [openMenu, setOpenMenu] = useState<'bookmarks' | 'basemap' | null>(null);
   const { t } = useLanguage();

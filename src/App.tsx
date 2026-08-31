@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import maplibregl, { Map as MapLibreMap, NavigationControl, ScaleControl, FullscreenControl, GeolocateControl } from 'maplibre-gl';
+import maplibregl, { Map as MapLibreMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import {
@@ -44,6 +44,7 @@ export default function MapStudioApp() {
 
   // Basemap & Viewport state
   const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(DEFAULT_BASEMAP);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [mapCoords, setMapCoords] = useState<{ lng: number; lat: number; zoom: number; pitch: number; bearing: number }>({
     lng: 116.75,
     lat: -1.05,
@@ -139,18 +140,6 @@ export default function MapStudioApp() {
       mapInstance.on('error', (e) => {
         console.warn('MapLibre notice:', e);
       });
-
-      // Controls
-      mapInstance.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
-      mapInstance.addControl(new FullscreenControl(), 'top-right');
-      mapInstance.addControl(new ScaleControl({ maxWidth: 150, unit: 'metric' }), 'bottom-left');
-      mapInstance.addControl(
-        new GeolocateControl({
-          positionOptions: { enableHighAccuracy: true },
-          trackUserLocation: true
-        }),
-        'top-right'
-      );
 
       // Track Coordinates
       const updateCoords = () => {
@@ -814,6 +803,62 @@ export default function MapStudioApp() {
     setIs3d(false);
   };
 
+  // Custom controls (replace built-in Maplibre Navigation/Fullscreen/Geolocate/Scale)
+
+  // Zoom In
+  const handleZoomIn = () => {
+    if (!mapRef.current) return;
+    mapRef.current.zoomIn({ duration: 400 });
+  };
+
+  // Zoom Out
+  const handleZoomOut = () => {
+    if (!mapRef.current) return;
+    mapRef.current.zoomOut({ duration: 400 });
+  };
+
+  // Fullscreen Toggle
+  const handleToggleFullscreen = () => {
+    const el = document.querySelector('.map-view-wrapper') as HTMLElement | null;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      el.requestFullscreen();
+    }
+    setIsFullscreen(!document.fullscreenElement);
+  };
+
+  // Track fullscreen state changes (Esc key, etc.)
+  useEffect(() => {
+    const handler = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
+  }, []);
+
+  // Find My Location (GPS)
+  const handleLocate = () => {
+    if (!mapRef.current) return;
+    if (!navigator.geolocation) {
+      mapRef.current.flyTo({ center: [116.75, -1.05], zoom: 5.2, duration: 1000 });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        mapRef.current?.flyTo({
+          center: [pos.coords.longitude, pos.coords.latitude],
+          zoom: 14,
+          duration: 1500,
+          essential: true
+        });
+      },
+      () => {
+        mapRef.current?.flyTo({ center: [116.75, -1.05], zoom: 5.2, duration: 1000 });
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
   // Project Export as JSON
   const handleExportProject = () => {
     const config: MapProjectConfig = {
@@ -918,6 +963,22 @@ export default function MapStudioApp() {
     );
   }
 
+  const scale = (() => {
+    const latRad = (mapCoords.lat * Math.PI) / 180;
+    const metersPerPixel = (156543.03392 * Math.cos(latRad)) / Math.pow(2, mapCoords.zoom);
+    const targetPx = 90;
+    const rawMeters = metersPerPixel * targetPx;
+    const magnitude = Math.pow(10, Math.floor(Math.log10(rawMeters)));
+    const normalized = rawMeters / magnitude;
+    let nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+    const scaleMeters = nice * magnitude;
+    const widthPx = Math.round(scaleMeters / metersPerPixel);
+    const scaleBarLabel = scaleMeters >= 1000 ? `${(scaleMeters / 1000).toFixed(scaleMeters < 10000 ? 1 : 0)} km` : `${Math.round(scaleMeters)} m`;
+    return { scaleBarWidth: widthPx, scaleBarLabel };
+  })();
+  const scaleBarWidth = scale.scaleBarWidth;
+  const scaleBarLabel = scale.scaleBarLabel;
+
   return (
     <div className="geoportal-app">
       {/* Full-height navigation sidebar wrapping the whole map studio */}
@@ -981,6 +1042,11 @@ export default function MapStudioApp() {
             onExportScreenshot={handleExportScreenshot}
             onToggleAttributeTable={() => setIsAttributeTableOpen(!isAttributeTableOpen)}
             isAttributeTableOpen={isAttributeTableOpen}
+            onZoomIn={handleZoomIn}
+            onZoomOut={handleZoomOut}
+            onToggleFullscreen={handleToggleFullscreen}
+            onLocate={handleLocate}
+            isFullscreen={isFullscreen}
           />
 
           {/* Feature Attribute Inspector Popup */}

@@ -2,14 +2,10 @@ import React from 'react';
 import { useLanguage } from '../i18n';
 
 interface NavbarProps {
-  activeLayerCount: number;
-  totalFeatureCount: number;
   backendHealthy: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  activeLayerCount,
-  totalFeatureCount,
   backendHealthy
 }) => {
   const { t } = useLanguage();
@@ -20,16 +16,6 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="navbar-brand">
         <div className="brand-text">
           <div className="brand-title">Map Studio</div>
-        </div>
-      </div>
-
-      {/* Center: Active Layer Stats */}
-      <div className="navbar-center">
-        <div className="nav-stat-pill" title={t('navbar.statTitle')}>
-          <span className="stat-label">{t('navbar.active')}</span>
-          <span className="stat-val">{t('navbar.layerCount', { n: activeLayerCount })}</span>
-          <span className="stat-sep">•</span>
-          <span className="stat-val">{t('navbar.featureCount', { n: totalFeatureCount })}</span>
         </div>
       </div>
 

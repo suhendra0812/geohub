@@ -916,8 +916,6 @@ export default function MapStudioApp() {
     pointCount: measurePoints.length
   };
 
-  const totalFeatures = layers.reduce((acc, l) => acc + (l.data?.features?.length || 0), 0);
-
   if (!isWebGLSupported) {
     return (
       <div className="webgl-error-container" style={{
@@ -987,8 +985,6 @@ export default function MapStudioApp() {
       <div className="map-studio-content">
         {/* Top Navbar */}
         <Navbar
-          activeLayerCount={layers.filter((l) => l.visible).length}
-          totalFeatureCount={totalFeatures}
           backendHealthy={backendHealthy}
         />
 

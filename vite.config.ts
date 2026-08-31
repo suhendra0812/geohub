@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       host: '0.0.0.0',
+      allowedHosts: ['.suhendev.cloud', 'localhost'],
       proxy: {
         '/health': { target: backendUrl, changeOrigin: true },
         '/api': { target: backendUrl, changeOrigin: true },

@@ -52,6 +52,34 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
 
   return (
     <div className="map-canvas-toolbar">
+      {/* Navigation Controls (custom, replacing built-in Maplibre) */}
+      <button className="map-canvas-tool" onClick={onZoomIn} title="Zoom In">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button className="map-canvas-tool" onClick={onZoomOut} title="Zoom Out">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button className={`map-canvas-tool ${isFullscreen ? 'active' : ''}`} onClick={onToggleFullscreen} title="Fullscreen">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          {isFullscreen ? (
+            <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
+          ) : (
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+          )}
+        </svg>
+      </button>
+      <button className="map-canvas-tool" onClick={onLocate} title="Find My Location">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+        </svg>
+      </button>
+
       {/* Bookmarks Dropdown */}
       <div className="map-tool-group">
         <button

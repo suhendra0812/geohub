@@ -1085,6 +1085,12 @@ export default function MapStudioApp() {
               <span>WGS84 / EPSG:4326</span>
             </div>
           </div>
+
+          {/* Custom Scale Bar (replaces built-in Maplibre scale) */}
+          <div className="map-scale-bar" title="Approximate scale">
+            <div className="map-scale-line" style={{ width: `${scaleBarWidth}px` }}></div>
+            <span className="map-scale-label">{scaleBarLabel}</span>
+          </div>
         </div>
       </div>
 

@@ -3188,6 +3188,12 @@ html, body, #root {
    MOBILE RESPONSIVE — MAP STUDIO
    ========================================================= */
 
+/* Floating toggle buttons — hidden on desktop */
+.map-nav-floating-toggle,
+.map-sidebar-floating-toggle {
+  display: none;
+}
+
 /* ── TABLETS (max-width: 768px) ── */
 @media (max-width: 768px) {
 
@@ -3199,8 +3205,7 @@ html, body, #root {
   .brand-title { font-size: 14px; }
   .brand-icon { width: 28px; height: 28px; }
   .brand-icon svg { width: 16px; height: 16px; }
-  .status-text { display: none; }
-  .status-indicator { gap: 0; }
+  .status-indicator { display: none !important; }
 
   /* ── MapNavSidebar → overlay drawer ── */
   .map-nav-sidebar {
@@ -3223,6 +3228,30 @@ html, body, #root {
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6), 100vw 0 0 60vw rgba(0, 0, 0, 0.45);
   }
   .map-nav-sidebar.collapsed { width: 0; }
+  /* Floating toggle for nav sidebar */
+  .map-nav-floating-toggle {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 52px;
+    height: var(--header-height, 56px);
+    background: #0b1120;
+    border: none;
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 0 0 8px 0;
+    color: var(--text-secondary);
+    cursor: pointer;
+    z-index: 201;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, color 0.15s;
+  }
+  .map-nav-floating-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 
   /* ── Sidebar (layers) → overlay drawer ── */
   .map-studio-sidebar {
@@ -3245,6 +3274,30 @@ html, body, #root {
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6), 100vw 0 0 60vw rgba(0, 0, 0, 0.45);
   }
   .map-studio-sidebar.collapsed { width: 0; }
+  /* Floating toggle for layers sidebar */
+  .map-sidebar-floating-toggle {
+    position: fixed;
+    top: 0;
+    left: 52px;
+    height: var(--header-height, 56px);
+    padding: 0 12px;
+    background: #0f172a;
+    border: none;
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 0 0 8px 0;
+    color: var(--text-secondary);
+    cursor: pointer;
+    z-index: 211;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, color 0.15s;
+  }
+  .map-sidebar-floating-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 
   /* ── Floating toolbox ── */
   .map-floating-toolbox {

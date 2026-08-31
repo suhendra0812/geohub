@@ -113,6 +113,19 @@ export const MapNavSidebar: React.FC = () => {
   const NAV_ITEMS = getNavItems(t);
 
   return (
+    <>
+    {/* Floating hamburger toggle — visible on mobile when collapsed */}
+    {collapsed && (
+      <button
+        className="map-nav-floating-toggle"
+        onClick={() => setCollapsed(false)}
+        title={t('nav.expandMenu')}
+        aria-label={t('nav.expandMenu')}
+      >
+        <MenuIcon />
+      </button>
+    )}
+
     <nav className={`map-nav-sidebar ${collapsed ? 'collapsed' : 'expanded'}`}>
       {/* Toggle control at the top (always visible) */}
       <div className="map-nav-toggle">
@@ -155,5 +168,6 @@ export const MapNavSidebar: React.FC = () => {
         </button>
       </div>
     </nav>
+    </>
   );
 };

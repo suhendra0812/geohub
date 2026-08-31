@@ -3141,3 +3141,48 @@ html, body, #root {
   font-family: monospace;
   line-height: 1;
 }
+
+/* =========================================================
+   MAP CANVAS TOOLBAR - COLLAPSIBLE PANEL (top-right)
+   Toolbox hidden by default; toggled via kebab button.
+   ========================================================= */
+.map-canvas-toolbar {
+  top: 150px;
+  right: 16px;
+  left: auto;
+  align-items: flex-end;
+}
+
+.map-canvas-toolbar-toggle {
+  width: 40px;
+  height: 40px;
+}
+
+.map-canvas-tools-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px;
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.map-canvas-tools-panel .map-canvas-tool {
+  box-shadow: none;
+}
+
+.map-canvas-tool-divider {
+  height: 1px;
+  background: var(--border-color);
+  margin: 2px 4px;
+}
+
+/* Dropdowns inside the panel open to the left of the panel */
+.map-canvas-tools-panel .map-tool-group .map-tool-dropdown {
+  top: 0;
+  right: calc(100% + 8px);
+}

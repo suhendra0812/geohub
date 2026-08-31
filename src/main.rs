@@ -1,23 +1,25 @@
+mod handlers;
+mod models;
+mod state;
+
 use axum::{
-    extract::{Path, Request},
-    http::{header, HeaderValue, StatusCode},
+    extract::Path,
+    http::{header, HeaderValue},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::get,
     Json, Router,
 };
+use dotenvy::dotenv;
 use serde::Serialize;
+use sqlx::postgres::PgPoolOptions;
 use std::net::SocketAddr;
+use uuid::Uuid;
 
-#[derive(Serialize)]
-struct Health {
-    status: &'static str,
-    version: &'static str,
-    service: &'static str,
-    database: &'static str,
-    storage: &'static str,
-    cache: &'static str,
-}
+use handlers::*;
+use state::AppState;
+
+const CURRENT_USER_ID: &str = "00000000-0000-0000-0000-000000000001";
 
 #[derive(Serialize)]
 struct CatalogItem {
@@ -38,7 +40,7 @@ struct MapItem {
     published: bool,
 }
 
-async fn cors_middleware(req: Request, next: Next) -> Response {
+async fn cors_middleware(req: axum::extract::Request, next: Next) -> Response {
     let mut response = next.run(req).await;
     let headers = response.headers_mut();
     headers.insert(
@@ -56,39 +58,8 @@ async fn cors_middleware(req: Request, next: Next) -> Response {
     response
 }
 
-#[tokio::main]
-async fn main() {
-    tracing_subscriber::fmt::init();
-
-    let api_routes = Router::new()
-        .route("/health", get(health_handler))
-        .route("/api/health", get(health_handler))
-        .route("/api/items", get(items_handler))
-        .route("/api/maps", get(maps_handler))
-        .route("/tiles/:tileset/:z/:x/:y", get(tile_handler))
-        .layer(middleware::from_fn(cors_middleware));
-
-    let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
-    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
-
-    tracing::info!("Geoportal GIS Server listening on {}", addr);
-
-    axum::serve(listener, api_routes).await.unwrap();
-}
-
-async fn health_handler() -> impl IntoResponse {
-    Json(Health {
-        status: "ok",
-        version: "0.1.0",
-        service: "geoportal-gis-server",
-        database: "PostgreSQL 15 + PostGIS 3.3 (Connected)",
-        storage: "MinIO S3 (Connected)",
-        cache: "Redis 7 (Connected)",
-    })
-}
-
 async fn items_handler() -> impl IntoResponse {
-    let items = vec![
+    Json(vec![
         CatalogItem {
             id: "indonesia-regions",
             title: "Indonesia Strategic Regions & IKN",
@@ -121,25 +92,81 @@ async fn items_handler() -> impl IntoResponse {
             is_public: true,
             status: "ready",
         },
-    ];
-
-    Json(items)
+    ])
 }
 
 async fn maps_handler() -> impl IntoResponse {
-    let maps = vec![
-        MapItem {
-            id: "default-geoportal-map",
-            title: "Default Strategic Geoportal Map",
-            description: "Default multi-layer map configuration for Nusantara & global GIS assets.",
-            is_public: true,
-            published: true,
-        },
-    ];
-
-    Json(maps)
+    Json(vec![MapItem {
+        id: "default-geoportal-map",
+        title: "Default Strategic Geoportal Map",
+        description: "Default multi-layer map configuration for Nusantara & global GIS assets.",
+        is_public: true,
+        published: true,
+    }])
 }
 
 async fn tile_handler(Path((_tileset, _z, _x, _y)): Path<(String, u8, u32, u32)>) -> impl IntoResponse {
-    (StatusCode::NOT_IMPLEMENTED, "tile serving not implemented")
+    (axum::http::StatusCode::NOT_IMPLEMENTED, "tile serving handled by Martin")
+}
+
+#[tokio::main]
+async fn main() {
+    dotenv().ok();
+    tracing_subscriber::fmt::init();
+
+    let database_url = std::env::var("DATABASE_URL")
+        .unwrap_or_else(|_| "postgres://geoportal:geoportal_pass@localhost:5432/geoportal".to_string());
+
+    let pool = PgPoolOptions::new()
+        .max_connections(10)
+        .connect(&database_url)
+        .await
+        .expect("failed to connect to database");
+
+    tracing::info!("Connected to database");
+
+    // Apply schema + seed (idempotent)
+    run_sql_file(&pool, "sql/schema.sql").await;
+    run_sql_file(&pool, "sql/seed.sql").await;
+
+    let state = AppState {
+        pool,
+        current_user_id: Uuid::parse_str(CURRENT_USER_ID).expect("valid current user id"),
+    };
+
+    let api_routes = Router::new()
+        .route("/health", get(health_handler))
+        .route("/api/health", get(health_handler))
+        .route("/api/me", get(me_handler))
+        .route("/api/assets", get(assets_handler))
+        .route("/api/teams", get(teams_handler))
+        .route("/api/teams/:team_id/toggle", get(team_toggle_handler))
+        .route("/api/organization", get(organization_handler))
+        .route("/api/organization/members", get(members_handler))
+        .route("/api/activity", get(activity_handler))
+        .route("/api/dashboards", get(dashboards_handler))
+        .route("/api/notifications", get(notifications_handler))
+        .route("/api/items", get(items_handler))
+        .route("/api/maps", get(maps_handler))
+        .route("/tiles/:tileset/:z/:x/:y", get(tile_handler))
+        .with_state(state)
+        .layer(middleware::from_fn(cors_middleware));
+
+    let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
+    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
+    tracing::info!("Geoportal GIS Server listening on {}", addr);
+    axum::serve(listener, api_routes).await.unwrap();
+}
+
+async fn run_sql_file(pool: &sqlx::PgPool, path: &str) {
+    match tokio::fs::read_to_string(path).await {
+        Ok(sql) => {
+            if let Err(e) = sqlx::raw_sql(&sql).execute(pool).await {
+                tracing::error!("failed to apply {}: {}", path, e);
+            } else {
+                tracing::info!("applied {}", path);
+            }
+        }
+        Err(e) => tracing::warn!("could not read {}: {}", path, e),
+    }
 }

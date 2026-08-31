@@ -35,10 +35,82 @@ export interface NotificationsPayload {
 
 const BASE = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`);
-  if (!res.ok) throw new Error(`API ${res.status} on ${path}`);
+const TOKEN_KEY = 'geohub_auth_token';
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token: string | null): void {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+export function clearToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (init?.body && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const token = getToken();
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(`${BASE}${path}`, { ...init, headers });
+  if (res.status === 401 && !path.startsWith('/api/auth/')) {
+    clearToken();
+    window.dispatchEvent(new Event('geohub:unauthorized'));
+  }
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(detail || `API ${res.status} on ${path}`);
+  }
   return res.json();
+}
+
+async function get<T>(path: string): Promise<T> {
+  return request<T>(path);
+}
+
+// --- authentication ---
+export interface LoginPayload {
+  token: string;
+  user: UserProfile;
+}
+
+function mapUser(raw: Record<string, unknown>): UserProfile {
+  return {
+    id: String(raw.id),
+    name: String(raw.name),
+    username: String(raw.username),
+    email: String(raw.email),
+    accessLevel: (raw.access_level as UserProfile['accessLevel']) ?? 'member',
+    organization: String(raw.organization ?? ''),
+    joinedAt: String(raw.joined_at ?? ''),
+    lastLogin: String(raw.last_login ?? ''),
+  };
+}
+
+export async function login(username: string, password: string): Promise<LoginPayload> {
+  const res = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(detail || `Login failed (${res.status})`);
+  }
+  const raw = (await res.json()) as { token: string; user: Record<string, unknown> };
+  setToken(raw.token);
+  return { token: raw.token, user: mapUser(raw.user) };
+}
+
+export function logout(): void {
+  clearToken();
 }
 
 async function getJson(path: string): Promise<unknown> {

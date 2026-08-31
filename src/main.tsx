@@ -61,20 +61,25 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <BrowserRouter>
         <LanguageProvider>
-          <Routes>
-            {/* Portal pages — wrapped with PortalLayout header */}
-            <Route path="/" element={<PortalLayout><HomePage /></PortalLayout>} />
-            <Route path="/workspace" element={<PortalLayout><WorkspacePage /></PortalLayout>} />
-            <Route path="/teams" element={<PortalLayout><TeamsPage /></PortalLayout>} />
-            <Route path="/organization" element={<PortalLayout><OrganizationPage /></PortalLayout>} />
-            <Route path="/apps/insight-board" element={<PortalLayout><InsightBoardPage /></PortalLayout>} />
+          <AuthProvider>
+            <Routes>
+              {/* Login */}
+              <Route path="/login" element={<LoginPage />} />
 
-            {/* Map Studio — fullscreen, no portal header */}
-            <Route path="/apps/map-studio" element={<MapStudioLayout><MapStudioApp /></MapStudioLayout>} />
+              {/* Portal pages — wrapped with PortalLayout header */}
+              <Route path="/" element={<RequireAuth><PortalLayout><HomePage /></PortalLayout></RequireAuth>} />
+              <Route path="/workspace" element={<RequireAuth><PortalLayout><WorkspacePage /></PortalLayout></RequireAuth>} />
+              <Route path="/teams" element={<RequireAuth><PortalLayout><TeamsPage /></PortalLayout></RequireAuth>} />
+              <Route path="/organization" element={<RequireAuth><PortalLayout><OrganizationPage /></PortalLayout></RequireAuth>} />
+              <Route path="/apps/insight-board" element={<RequireAuth><PortalLayout><InsightBoardPage /></PortalLayout></RequireAuth>} />
 
-            {/* Fallback */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              {/* Map Studio — fullscreen, no portal header */}
+              <Route path="/apps/map-studio" element={<RequireAuth><MapStudioLayout><MapStudioApp /></MapStudioLayout></RequireAuth>} />
+
+              {/* Fallback */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </AuthProvider>
         </LanguageProvider>
       </BrowserRouter>
     </ErrorBoundary>

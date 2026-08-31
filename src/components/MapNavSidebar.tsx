@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../i18n';
+import { useAuth } from '../auth';
 
 const ICON_PROPS = { width: 20, height: 20, viewBox: '0 0 24 24' as const, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
@@ -108,6 +109,7 @@ export const MapNavSidebar: React.FC = () => {
   const [collapsed, setCollapsed] = useState(true);
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { logout } = useAuth();
   const NAV_ITEMS = getNavItems(t);
 
   return (
@@ -141,15 +143,15 @@ export const MapNavSidebar: React.FC = () => {
         ))}
       </div>
 
-      {/* Back to portal */}
+      {/* Sign Out */}
       <div className="map-nav-footer">
         <button
           className="map-nav-link map-nav-exit"
-          onClick={() => navigate('/')}
-          title={t('nav.exitPortal')}
+          onClick={logout}
+          title={t('nav.logout')}
         >
           <span className="map-nav-icon"><LogoutIcon /></span>
-          {!collapsed && <span className="map-nav-label">{t('nav.exitPortal')}</span>}
+          {!collapsed && <span className="map-nav-label">{t('nav.logout')}</span>}
         </button>
       </div>
     </nav>

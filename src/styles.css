@@ -3182,3 +3182,153 @@ html, body, #root {
    ========================================================= */
 .map-studio-app { height: 100vh; width: 100vw; overflow: hidden; position: relative; }
 .map-studio-main { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
+
+
+/* =========================================================
+   MOBILE RESPONSIVE — MAP STUDIO
+   ========================================================= */
+
+/* ── TABLETS (max-width: 768px) ── */
+@media (max-width: 768px) {
+
+  /* ── Navbar ── */
+  .map-studio-navbar {
+    padding: 0 10px;
+  }
+  .navbar-brand { gap: 6px; }
+  .brand-title { font-size: 14px; }
+  .brand-icon { width: 28px; height: 28px; }
+  .brand-icon svg { width: 16px; height: 16px; }
+  .status-text { display: none; }
+  .status-indicator { gap: 0; }
+
+  /* ── MapNavSidebar → overlay drawer ── */
+  .map-nav-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 260px;
+    height: 100vh;
+    z-index: 200;
+    background: #0b1120;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
+  }
+  .map-nav-sidebar.expanded {
+    width: 260px;
+    transform: translateX(0);
+  }
+  .map-nav-sidebar.expanded {
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6), 100vw 0 0 60vw rgba(0, 0, 0, 0.45);
+  }
+  .map-nav-sidebar.collapsed { width: 0; }
+
+  /* ── Sidebar (layers) → overlay drawer ── */
+  .map-studio-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 85vw;
+    max-width: 320px;
+    height: 100vh;
+    z-index: 210;
+    background: #0f172a;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
+    border-right: none;
+  }
+  .map-studio-sidebar:not(.collapsed) {
+    transform: translateX(0);
+    overflow: visible;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6), 100vw 0 0 60vw rgba(0, 0, 0, 0.45);
+  }
+  .map-studio-sidebar.collapsed { width: 0; }
+
+  /* ── Floating toolbox ── */
+  .map-floating-toolbox {
+    top: 8px;
+    left: 8px;
+    gap: 4px;
+  }
+
+  /* ── Canvas toolbar ── */
+  .map-canvas-toolbar {
+    top: 8px;
+    right: 8px;
+  }
+  .map-canvas-toolbar-toggle { width: 36px; height: 36px; }
+  .map-canvas-tool { width: 36px; height: 36px; }
+
+  /* ── Tool dropdowns: constrain width ── */
+  .map-tool-dropdown {
+    min-width: 0;
+    max-width: 80vw;
+    width: 200px;
+  }
+  .map-tool-dropdown-basemap {
+    min-width: 0;
+    max-width: 85vw;
+    width: 240px;
+  }
+
+  /* ── Scale bar ── */
+  .map-scale-bar {
+    bottom: 8px;
+    left: 8px;
+    padding: 4px 6px;
+  }
+
+  /* ── Attribute table drawer ── */
+  .attribute-table-drawer {
+    height: 40vh;
+  }
+}
+
+/* ── PHONES (max-width: 480px) ── */
+@media (max-width: 480px) {
+
+  /* ── Navbar ── */
+  .map-studio-navbar { padding: 0 8px; }
+  .brand-title { font-size: 13px; }
+  .navbar-brand { gap: 5px; }
+  .map-studio-navbar .status-indicator { padding: 0; }
+  .map-studio-navbar .nav-btn { width: 30px; height: 30px; }
+  .map-studio-navbar .nav-dropdown-wrapper .nav-btn { width: 30px; height: 30px; }
+
+  /* ── MapNavSidebar ── */
+  .map-nav-sidebar { width: 85vw; max-width: 260px; }
+  .map-nav-sidebar.expanded { width: 85vw; max-width: 260px; }
+
+  /* ── Sidebar (layers) ── */
+  .map-studio-sidebar { width: 90vw; max-width: 300px; }
+
+  /* ── Canvas toolbar ── */
+  .map-canvas-toolbar { top: 6px; right: 6px; }
+  .map-canvas-tools-panel { max-width: 75vw; }
+
+  /* ── Scale bar ── */
+  .map-scale-bar {
+    bottom: 6px;
+    left: 6px;
+    padding: 3px 5px;
+  }
+  .map-scale-label { font-size: 9px; }
+
+  /* ── Attribute table drawer ── */
+  .attribute-table-drawer {
+    height: 35vh;
+    font-size: 11px;
+  }
+  .drawer-header { padding: 6px 10px; }
+  .table-responsive-container { font-size: 11px; }
+  .map-studio-table { font-size: 11px; }
+  .map-studio-table th,
+  .map-studio-table td { padding: 5px 8px; }
+
+  /* ── Touch targets: ensure minimum 44px ── */
+  .map-tool-btn { min-width: 44px; min-height: 44px; }
+  .card-action-btn { min-width: 32px; min-height: 32px; }
+  .draw-btn { min-height: 44px; }
+}

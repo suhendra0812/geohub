@@ -3,10 +3,12 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { fetchMe, fetchNotifications, PORTAL_APPS } from '../services/api';
 import { UserProfile } from '../types/portal';
 import { useLanguage } from '../i18n';
+import { useAuth } from '../auth';
 
 export function PortalLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { logout } = useAuth();
   const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
@@ -191,7 +193,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
                   </svg>
                   {t('nav.settings')}
                 </NavLink>
-                <button className="user-menu-item user-menu-item--danger" onClick={() => alert(t('nav.logoutSoon'))}>
+                <button className="user-menu-item user-menu-item--danger" onClick={logout}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                     <polyline points="16 17 21 12 16 7" />

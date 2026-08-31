@@ -118,7 +118,7 @@ const idDict = {
   'teams.requestJoin': 'Minta Bergabung',
   'teams.joinedBadge': 'Anggota',
 
-  // Enterprise page
+  // Organization page
   'org.subtitle': 'Kelola organisasi, anggota, dan pengaturan level akses GeoHub Anda',
   'org.tab.overview': 'Ringkasan',
   'org.tab.members': 'Anggota',
@@ -459,7 +459,7 @@ const enDict: typeof idDict = {
   'teams.requestJoin': 'Request to Join',
   'teams.joinedBadge': 'Member',
 
-  // Enterprise page
+  // Organization page
   'org.subtitle': 'Manage your organization, members, and GeoHub access-level settings',
   'org.tab.overview': 'Overview',
   'org.tab.members': 'Members',

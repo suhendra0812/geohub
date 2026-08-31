@@ -7,7 +7,7 @@ import { PortalLayout } from './layouts/PortalLayout';
 import { HomePage } from './pages/HomePage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { TeamsPage } from './pages/TeamsPage';
-import { EnterprisePage } from './pages/EnterprisePage';
+import { OrganizationPage } from './pages/OrganizationPage';
 import { InsightBoardPage } from './pages/InsightBoardPage';
 import MapStudioApp from './App';
 import { MapStudioLayout } from './layouts/MapStudioLayout';
@@ -66,7 +66,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/" element={<PortalLayout><HomePage /></PortalLayout>} />
             <Route path="/workspace" element={<PortalLayout><WorkspacePage /></PortalLayout>} />
             <Route path="/teams" element={<PortalLayout><TeamsPage /></PortalLayout>} />
-            <Route path="/organization" element={<PortalLayout><EnterprisePage /></PortalLayout>} />
+            <Route path="/organization" element={<PortalLayout><OrganizationPage /></PortalLayout>} />
             <Route path="/apps/insight-board" element={<PortalLayout><InsightBoardPage /></PortalLayout>} />
 
             {/* Map Studio — fullscreen, no portal header */}

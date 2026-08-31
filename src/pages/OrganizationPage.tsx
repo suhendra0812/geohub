@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { MOCK_MEMBERS, CURRENT_USER } from '../services/mockData';
 import { useLanguage } from '../i18n';
 
-type EnterprisTab = 'overview' | 'members' | 'access' | 'settings';
+type OrganizationTab = 'overview' | 'members' | 'access' | 'settings';
 
-export function EnterprisePage() {
+export function OrganizationPage() {
   const { t, lang, setLang } = useLanguage();
-  const [activeTab, setActiveTab] = useState<EnterprisTab>('overview');
+  const [activeTab, setActiveTab] = useState<OrganizationTab>('overview');
   const [memberSearch, setMemberSearch] = useState('');
 
   const filteredMembers = MOCK_MEMBERS.filter(m =>
@@ -15,7 +15,7 @@ export function EnterprisePage() {
     m.username.toLowerCase().includes(memberSearch.toLowerCase())
   );
 
-  const tabs: { id: EnterprisTab; label: string; icon: string }[] = [
+  const tabs: { id: OrganizationTab; label: string; icon: string }[] = [
     { id: 'overview', label: t('org.tab.overview'), icon: '📊' },
     { id: 'members', label: t('org.tab.members'), icon: '👥' },
     { id: 'access', label: t('org.tab.access'), icon: '🔑' },
@@ -23,7 +23,7 @@ export function EnterprisePage() {
   ];
 
   return (
-    <div className="page-enterprise">
+    <div className="page-organization">
       {/* Header */}
       <div className="page-header">
         <div>

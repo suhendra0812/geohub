@@ -2,15 +2,16 @@
 -- Run by the backend on startup.
 
 -- Default admin / current user
+-- Password for every seeded account defaults to: geohub2024
 INSERT INTO users (id, username, email, password_hash, display_name, access_level, is_active)
 VALUES
-    ('00000000-0000-0000-0000-000000000001','suhendra','suhendra@geohub.id','not-used','Suhendra','admin',TRUE),
-    ('00000000-0000-0000-0000-000000000002','dewi.kartika','dewi@geohub.id','not-used','Dewi Kartika','publisher',TRUE),
-    ('00000000-0000-0000-0000-000000000003','andi.p','andi@geohub.id','not-used','Andi Prasetyo','publisher',TRUE),
-    ('00000000-0000-0000-0000-000000000004','rina.s','rina@geohub.id','not-used','Rina Susanti','member',TRUE),
-    ('00000000-0000-0000-0000-000000000005','budi.s','budi@geohub.id','not-used','Budi Santoso','member',TRUE),
-    ('00000000-0000-0000-0000-000000000006','lena.w','lena@geohub.id','not-used','Lena Wulandari','viewer',FALSE)
-ON CONFLICT (username) DO NOTHING;
+    ('00000000-0000-0000-0000-000000000001','suhendra','suhendra@geohub.id','$2b$10$rDd2r2q910abFTU.JtzjceLei.IkFAHlhIrPAcbg9gkCjbR9pF/ES','Suhendra','admin',TRUE),
+    ('00000000-0000-0000-0000-000000000002','dewi.kartika','dewi@geohub.id','$2b$10$rDd2r2q910abFTU.JtzjceLei.IkFAHlhIrPAcbg9gkCjbR9pF/ES','Dewi Kartika','publisher',TRUE),
+    ('00000000-0000-0000-0000-000000000003','andi.p','andi@geohub.id','$2b$10$rDd2r2q910abFTU.JtzjceLei.IkFAHlhIrPAcbg9gkCjbR9pF/ES','Andi Prasetyo','publisher',TRUE),
+    ('00000000-0000-0000-0000-000000000004','rina.s','rina@geohub.id','$2b$10$rDd2r2q910abFTU.JtzjceLei.IkFAHlhIrPAcbg9gkCjbR9pF/ES','Rina Susanti','member',TRUE),
+    ('00000000-0000-0000-0000-000000000005','budi.s','budi@geohub.id','$2b$10$rDd2r2q910abFTU.JtzjceLei.IkFAHlhIrPAcbg9gkCjbR9pF/ES','Budi Santoso','member',TRUE),
+    ('00000000-0000-0000-0000-000000000006','lena.w','lena@geohub.id','$2b$10$rDd2r2q910abFTU.JtzjceLei.IkFAHlhIrPAcbg9gkCjbR9pF/ES','Lena Wulandari','viewer',FALSE)
+ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash;
 
 INSERT INTO user_roles (user_id, role_id)
 SELECT u.id, r.id FROM users u, roles r

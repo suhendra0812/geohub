@@ -1,21 +1,24 @@
 // HTTP handlers — real data from the database.
 use axum::{extract::State, http::StatusCode, Json};
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use uuid::Uuid;
 
+use crate::auth::{self, AuthUser};
 use crate::models::*;
 use crate::state::AppState;
 
 const DB_ERR: (StatusCode, &'static str) = (StatusCode::INTERNAL_SERVER_ERROR, "database error");
+fn db_err() -> (StatusCode, String) {
+    (StatusCode::INTERNAL_SERVER_ERROR, "database error".to_string())
+}
+const TOKEN_TTL_SECS: i64 = 60 * 60 * 24; // 24h
 
 pub async fn health_handler(
     State(state): State<AppState>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, &'static str)> {
-    let db_ok = sqlx::query("SELECT 1")
-        .execute(&state.pool)
-        .await
-        .is_ok();
+    let db_ok = sqlx::query("SELECT 1").execute(&state.pool).await.is_ok();
     Ok(Json(serde_json::json!({
         "status": if db_ok { "ok" } else { "degraded" },
         "version": "0.2.0",
@@ -26,9 +29,73 @@ pub async fn health_handler(
     })))
 }
 
-pub async fn me_handler(
+#[derive(Debug, Deserialize)]
+pub struct LoginRequest {
+    username: String,
+    password: String,
+}
+
+#[derive(Serialize)]
+pub struct LoginResponse {
+    token: String,
+    user: Me,
+}
+
+pub async fn login_handler(
     State(state): State<AppState>,
-) -> Result<Json<Me>, (StatusCode, &'static str)> {
+    Json(body): Json<LoginRequest>,
+) -> Result<Json<LoginResponse>, (StatusCode, String)> {
+    let row = sqlx::query(
+        "SELECT id, password_hash, is_active FROM users WHERE username = $1",
+    )
+    .bind(&body.username)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|_| db_err())?;
+
+    let Some(row) = row else {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "invalid username or password".to_string(),
+        ));
+    };
+
+    let is_active: bool = row.get(2);
+    if !is_active {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "account is disabled".to_string(),
+        ));
+    }
+
+    let password_hash: String = row.get(1);
+    let valid = bcrypt::verify(&body.password, &password_hash).unwrap_or(false);
+    if !valid {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "invalid username or password".to_string(),
+        ));
+    }
+
+    let user_id: Uuid = row.get(0);
+    let token =
+        auth::encode_token(&state.jwt_secret, user_id, TOKEN_TTL_SECS).map_err(|e| {
+            (StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+        })?;
+
+    // Record last login
+    let _ = sqlx::query("UPDATE users SET last_login_at = NOW() WHERE id = $1")
+        .bind(user_id)
+        .execute(&state.pool)
+        .await;
+
+    Ok(Json(LoginResponse {
+        token,
+        user: me_from_id(&state, user_id).await?,
+    }))
+}
+
+async fn me_from_id(state: &AppState, user_id: Uuid) -> Result<Me, (StatusCode, String)> {
     let row = sqlx::query(
         "SELECT u.id, u.display_name, u.username, u.email, u.access_level,
                 o.name AS organization, u.created_at, COALESCE(u.last_login_at, u.updated_at)
@@ -36,30 +103,28 @@ pub async fn me_handler(
          LEFT JOIN organizations o ON TRUE
          WHERE u.id = $1",
     )
-    .bind(state.current_user_id)
+    .bind(user_id)
     .fetch_one(&state.pool)
     .await
-    .map_err(|_| DB_ERR)?;
+    .map_err(|_| db_err())?;
 
-    let id: Uuid = row.get(0);
-    let name: String = row.get(1);
-    let username: String = row.get(2);
-    let email: String = row.get(3);
-    let access_level: String = row.get(4);
-    let organization: String = row.get(5);
-    let joined: DateTime<Utc> = row.get(6);
-    let last_login: DateTime<Utc> = row.get(7);
+    Ok(Me {
+        id: row.get::<Uuid, _>(0).to_string(),
+        name: row.get(1),
+        username: row.get(2),
+        email: row.get(3),
+        access_level: row.get(4),
+        organization: row.get(5),
+        joined_at: row.get::<DateTime<Utc>, _>(6).to_rfc3339(),
+        last_login: row.get::<DateTime<Utc>, _>(7).to_rfc3339(),
+    })
+}
 
-    Ok(Json(Me {
-        id: id.to_string(),
-        name,
-        username,
-        email,
-        access_level,
-        organization,
-        joined_at: joined.to_rfc3339(),
-        last_login: last_login.to_rfc3339(),
-    }))
+pub async fn me_handler(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+) -> Result<Json<Me>, (StatusCode, String)> {
+    Ok(Json(me_from_id(&state, user_id).await?))
 }
 
 pub async fn assets_handler(
@@ -97,7 +162,8 @@ pub async fn assets_handler(
 
 pub async fn teams_handler(
     State(state): State<AppState>,
-) -> Result<Json<Vec<Team>>, (StatusCode, &'static str)> {
+    AuthUser(user_id): AuthUser,
+) -> Result<Json<Vec<Team>>, (StatusCode, String)> {
     let rows = sqlx::query(
         "SELECT t.id, t.name, COALESCE(t.description,''),
                 COUNT(DISTINCT tm.user_id)::bigint AS mc,
@@ -111,10 +177,10 @@ pub async fn teams_handler(
          GROUP BY t.id, t.name, t.description, t.access, t.owner_name, t.created_at
          ORDER BY t.created_at DESC",
     )
-    .bind(state.current_user_id)
+    .bind(user_id)
     .fetch_all(&state.pool)
     .await
-    .map_err(|_| DB_ERR)?;
+    .map_err(|_| db_err())?;
 
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
@@ -136,32 +202,33 @@ pub async fn teams_handler(
 
 pub async fn team_toggle_handler(
     State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
     axum::extract::Path(team_id): axum::extract::Path<Uuid>,
-) -> Result<Json<serde_json::Value>, (StatusCode, &'static str)> {
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let joined = sqlx::query(
         "SELECT EXISTS(SELECT 1 FROM team_members WHERE team_id=$1 AND user_id=$2)",
     )
     .bind(team_id)
-    .bind(state.current_user_id)
+    .bind(user_id)
     .fetch_one(&state.pool)
     .await
-    .map_err(|_| DB_ERR)?
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
     .get::<bool, _>(0);
 
     if joined {
         sqlx::query("DELETE FROM team_members WHERE team_id=$1 AND user_id=$2")
             .bind(team_id)
-            .bind(state.current_user_id)
+            .bind(user_id)
             .execute(&state.pool)
             .await
-            .map_err(|_| DB_ERR)?;
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     } else {
         sqlx::query("INSERT INTO team_members(team_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING")
             .bind(team_id)
-            .bind(state.current_user_id)
+            .bind(user_id)
             .execute(&state.pool)
             .await
-            .map_err(|_| DB_ERR)?;
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     }
     Ok(Json(serde_json::json!({ "id": team_id.to_string(), "joined": !joined })))
 }
@@ -273,14 +340,15 @@ pub async fn dashboards_handler(
 
 pub async fn notifications_handler(
     State(state): State<AppState>,
-) -> Result<Json<serde_json::Value>, (StatusCode, &'static str)> {
+    AuthUser(user_id): AuthUser,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let rows = sqlx::query(
         "SELECT id, message, read FROM notifications WHERE user_id=$1 ORDER BY created_at DESC",
     )
-    .bind(state.current_user_id)
+    .bind(user_id)
     .fetch_all(&state.pool)
     .await
-    .map_err(|_| DB_ERR)?;
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let unread = rows.iter().filter(|r| !r.get::<bool, _>(2)).count();
     let items: Vec<Notification> = rows

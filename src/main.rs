@@ -1,3 +1,4 @@
+mod auth;
 mod handlers;
 mod models;
 mod state;
@@ -14,12 +15,9 @@ use dotenvy::dotenv;
 use serde::Serialize;
 use sqlx::postgres::PgPoolOptions;
 use std::net::SocketAddr;
-use uuid::Uuid;
 
 use handlers::*;
 use state::AppState;
-
-const CURRENT_USER_ID: &str = "00000000-0000-0000-0000-000000000001";
 
 #[derive(Serialize)]
 struct CatalogItem {
@@ -129,14 +127,15 @@ async fn main() {
     run_sql_file(&pool, "sql/schema.sql").await;
     run_sql_file(&pool, "sql/seed.sql").await;
 
-    let state = AppState {
-        pool,
-        current_user_id: Uuid::parse_str(CURRENT_USER_ID).expect("valid current user id"),
-    };
+    let jwt_secret = std::env::var("JWT_SECRET")
+        .unwrap_or_else(|_| "dev-secret-change-me".to_string());
+
+    let state = AppState { pool, jwt_secret };
 
     let api_routes = Router::new()
         .route("/health", get(health_handler))
         .route("/api/health", get(health_handler))
+        .route("/api/auth/login", axum::routing::post(login_handler))
         .route("/api/me", get(me_handler))
         .route("/api/assets", get(assets_handler))
         .route("/api/teams", get(teams_handler))

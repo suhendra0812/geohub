@@ -66,7 +66,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/" element={<PortalLayout><HomePage /></PortalLayout>} />
             <Route path="/workspace" element={<PortalLayout><WorkspacePage /></PortalLayout>} />
             <Route path="/teams" element={<PortalLayout><TeamsPage /></PortalLayout>} />
-            <Route path="/enterprise" element={<PortalLayout><EnterprisePage /></PortalLayout>} />
+            <Route path="/organization" element={<PortalLayout><EnterprisePage /></PortalLayout>} />
             <Route path="/apps/insight-board" element={<PortalLayout><InsightBoardPage /></PortalLayout>} />
 
             {/* Map Studio — fullscreen, no portal header */}

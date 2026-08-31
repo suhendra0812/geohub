@@ -81,7 +81,7 @@ const getNavItems = (t: (key: import('../i18n/translations').TranslationKey) => 
   { to: '/', label: t('nav.home'), icon: <HomeIcon />, end: true },
   { to: '/workspace', label: t('nav.workspace'), icon: <BoxIcon /> },
   { to: '/teams', label: t('nav.teams'), icon: <UsersIcon /> },
-  { to: '/enterprise', label: t('nav.organization'), icon: <BuildingIcon /> },
+  { to: '/organization', label: t('nav.organization'), icon: <BuildingIcon /> },
   { to: '/apps/insight-board', label: t('nav.insights'), icon: <ChartIcon /> },
 ];
 

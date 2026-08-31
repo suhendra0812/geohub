@@ -180,7 +180,7 @@ export function HomePage() {
               {[
                 { icon: '📦', label: t('quick.workspace.label'), desc: t('quick.workspace.desc'), path: '/workspace', color: '#38bdf8' },
                 { icon: '👥', label: t('quick.teams.label'), desc: t('quick.teams.desc'), path: '/teams', color: '#a78bfa' },
-                { icon: '🏢', label: t('quick.organization.label'), desc: t('quick.organization.desc'), path: '/enterprise', color: '#34d399' },
+                { icon: '🏢', label: t('quick.organization.label'), desc: t('quick.organization.desc'), path: '/organization', color: '#34d399' },
               ].map(item => (
                 <button key={item.path} className="home-quick-btn" onClick={() => navigate(item.path)}>
                   <span className="home-quick-icon" style={{ background: item.color + '22', color: item.color }}>{item.icon}</span>

@@ -2999,3 +2999,45 @@ html, body, #root {
   .insight-list-toolbar { align-items: stretch; flex-direction: column; }
   .insight-dashboard-meta { flex-direction: column; }
 }
+
+/* =========================================================
+   MAP STUDIO NAVBAR - PROPORTIONAL FIX
+   Keep header fixed-height; prevent buttons/stats stretching
+   vertically to fill the top container.
+   ========================================================= */
+.geoportal-navbar {
+  height: var(--header-height, 56px);
+  min-height: var(--header-height, 56px);
+  max-height: var(--header-height, 56px);
+  align-items: center;
+  overflow: visible;
+}
+
+.geoportal-navbar > .navbar-brand,
+.geoportal-navbar > .navbar-center,
+.geoportal-navbar > .navbar-right {
+  align-items: center;
+  min-height: 0;
+  align-self: center;
+}
+
+.geoportal-navbar .nav-btn,
+.geoportal-navbar .nav-stat-pill,
+.geoportal-navbar .status-indicator {
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+  padding-top: 0;
+  padding-bottom: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.geoportal-navbar .nav-dropdown-wrapper {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}

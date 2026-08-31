@@ -3,7 +3,9 @@ import { defineConfig, loadEnv } from 'vite'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const backendUrl = env.VITE_BACKEND_URL || 'http://localhost:8080'
+  // Client-side VITE_BACKEND_URL stays empty (same-origin) so requests ride the
+  // secured domain; the proxy target is decoupled and only runs server-side.
+  const backendUrl = env.VITE_BACKEND_PROXY_TARGET || env.VITE_BACKEND_URL || 'http://localhost:8080'
   const martinUrl = env.MARTIN_URL || 'http://localhost:3000'
 
   return {

@@ -1118,16 +1118,20 @@ html, body, #root {
 .map-tool-btn {
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 0;
+  width: 34px;
+  height: 34px;
   background: transparent;
   border: none;
   color: var(--text-secondary);
-  padding: 6px 10px;
+  padding: 0;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.12s ease;
+  flex-shrink: 0;
 }
 
 .map-tool-btn:hover {
@@ -1138,6 +1142,9 @@ html, body, #root {
 .map-tool-btn.active {
   background: #0284c7;
   color: white;
+}
+.map-tool-btn .tool-label {
+  display: none;
 }
 
 .bold-icon {
@@ -3049,7 +3056,7 @@ html, body, #root {
    ========================================================= */
 .map-canvas-toolbar {
   position: absolute;
-  top: 150px;
+  top: 16px;
   right: 16px;
   z-index: 20;
   display: flex;
@@ -3147,7 +3154,7 @@ html, body, #root {
    Toolbox hidden by default; toggled via kebab button.
    ========================================================= */
 .map-canvas-toolbar {
-  top: 150px;
+  top: 16px;
   right: 16px;
   left: auto;
   align-items: flex-end;

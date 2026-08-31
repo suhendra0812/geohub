@@ -361,7 +361,7 @@ export default function MapStudioApp() {
           if (!map.getSource(sourceId)) {
             map.addSource(sourceId, {
               type: 'vector',
-              tiles: [layer.tileUrl],
+              tiles: [(layer.tileUrl as string).startsWith('/') ? window.location.origin + (layer.tileUrl as string) : (layer.tileUrl as string)],
               tileSize: 512
             });
           }

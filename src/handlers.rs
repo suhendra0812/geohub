@@ -160,6 +160,54 @@ pub async fn assets_handler(
     Ok(Json(out))
 }
 
+pub async fn create_asset_handler(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Json(body): Json<AssetCreate>,
+) -> Result<Json<Asset>, (StatusCode, String)> {
+    let owner_row = sqlx::query("SELECT display_name FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|_| db_err())?;
+
+    let owner_name: String = match owner_row {
+        Some(r) => r.get(0),
+        None => "unknown".to_string(),
+    };
+
+    let new_asset = sqlx::query(
+        "INSERT INTO assets (title, description, asset_type, owner_id, owner_name, access, tags, config)
+         VALUES ($1, $2, 'map', $3, $4, 'private', $5, $6)
+         RETURNING id, title, description, asset_type, COALESCE(owner_name,'unknown'), created_at, updated_at, access, tags, view_count, favorited, shared",
+    )
+    .bind(&body.title)
+    .bind(&body.description)
+    .bind(user_id)
+    .bind(&owner_name)
+    .bind(&body.tags)
+    .bind(&body.config)
+    .fetch_one(&state.pool)
+    .await
+    .map_err(|_| db_err())?;
+
+    Ok(Json(Asset {
+        id: new_asset.get::<Uuid, _>(0).to_string(),
+        title: new_asset.get(1),
+        description: new_asset.get(2),
+        asset_type: new_asset.get(3),
+        owner: new_asset.get(4),
+        created: new_asset.get::<DateTime<Utc>, _>(5).to_rfc3339(),
+        modified: new_asset.get::<DateTime<Utc>, _>(6).to_rfc3339(),
+        access: new_asset.get(7),
+        tags: new_asset.get(8),
+        view_count: new_asset.get(9),
+        favorited: new_asset.get(10),
+        shared: new_asset.get(11),
+    }))
+}
+
+// --- teams ---
 pub async fn teams_handler(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,

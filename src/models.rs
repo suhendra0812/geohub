@@ -1,5 +1,16 @@
 // Response models (serializable DTOs for the frontend)
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+#[derive(Deserialize)]
+pub struct AssetCreate {
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub config: serde_json::Value,
+}
 
 #[derive(Serialize)]
 pub struct Me {

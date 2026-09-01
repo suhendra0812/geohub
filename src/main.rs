@@ -137,7 +137,7 @@ async fn main() {
         .route("/api/health", get(health_handler))
         .route("/api/auth/login", axum::routing::post(login_handler))
         .route("/api/me", get(me_handler))
-        .route("/api/assets", get(assets_handler))
+        .route("/api/assets", get(assets_handler).post(create_asset_handler))
         .route("/api/teams", get(teams_handler))
         .route("/api/teams/:team_id/toggle", get(team_toggle_handler))
         .route("/api/organization", get(organization_handler))

@@ -148,9 +148,13 @@ CREATE TABLE IF NOT EXISTS assets (
     view_count BIGINT NOT NULL DEFAULT 0,
     favorited BOOLEAN NOT NULL DEFAULT FALSE,
     shared BOOLEAN NOT NULL DEFAULT FALSE,
+    config JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Ensure config column exists even on pre-existing databases
+ALTER TABLE assets ADD COLUMN IF NOT EXISTS config JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_assets_owner_id ON assets(owner_id);
 CREATE INDEX IF NOT EXISTS idx_assets_type ON assets(asset_type);

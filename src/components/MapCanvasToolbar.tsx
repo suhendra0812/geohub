@@ -7,7 +7,7 @@ interface MapCanvasToolbarProps {
   currentBasemap: BasemapOption;
   onSelectBasemap: (basemap: BasemapOption) => void;
   onSelectBookmark: (bookmark: SpatialBookmark) => void;
-  onExportProject: () => void;
+  onSaveMap: () => void;
   onExportScreenshot: () => void;
   onToggleAttributeTable: () => void;
   isAttributeTableOpen: boolean;
@@ -33,7 +33,7 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
   currentBasemap,
   onSelectBasemap,
   onSelectBookmark,
-  onExportProject,
+  onSaveMap,
   onExportScreenshot,
   onToggleAttributeTable,
   isAttributeTableOpen,
@@ -190,8 +190,8 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
             </svg>
           </button>
 
-          {/* Export Map JSON */}
-          <button className="map-canvas-tool" onClick={onExportProject} title={t('navbar.exportJsonTitle')}>
+          {/* Save Map as Asset */}
+          <button className="map-canvas-tool" onClick={onSaveMap} title={t('navbar.saveMapTitle')}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
               <polyline points="17 21 17 13 7 13 7 21"></polyline>

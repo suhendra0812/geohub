@@ -156,6 +156,21 @@ export async function fetchAssets(): Promise<PortalAsset[]> {
   return list.map(mapAsset);
 }
 
+export interface AssetCreatePayload {
+  title: string;
+  description?: string;
+  tags?: string[];
+  config?: Record<string, unknown>;
+}
+
+export async function createAsset(payload: AssetCreatePayload): Promise<PortalAsset> {
+  const raw = await request<Record<string, unknown>>('/api/assets', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return mapAsset(raw);
+}
+
 // --- teams ---
 function mapTeam(t: Record<string, unknown>): PortalTeam {
   const tags = Array.isArray(t.tags) ? (t.tags as string[]) : [];

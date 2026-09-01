@@ -13,11 +13,11 @@ import {
   MapProjectConfig
 } from './types/geoportal';
 import { BASEMAPS, DEFAULT_BASEMAP } from './services/basemaps';
+import { createAsset } from './services/api';
 import {
   calculatePathDistance,
   calculatePolygonArea,
-  getGeoJsonBounds,
-  downloadJsonFile
+  getGeoJsonBounds
 } from './services/gisUtils';
 
 import { Navbar } from './components/Navbar';
@@ -80,6 +80,13 @@ export default function MapStudioApp() {
 
   // Backend Health
   const [backendHealthy, setBackendHealthy] = useState(false);
+
+  // Save Map as Asset modal
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [saveTitle, setSaveTitle] = useState('');
+  const [saveDesc, setSaveDesc] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Check WebGL support on mount
   useEffect(() => {
@@ -871,28 +878,57 @@ export default function MapStudioApp() {
     );
   };
 
-  // Project Export as JSON
-  const handleExportProject = () => {
-    const config: MapProjectConfig = {
-      title: 'GeoHub Map Studio',
-      description: 'Exported geospatial configuration',
-      version: '1.0.0',
-      createdAt: new Date().toISOString(),
-      basemapId: currentBasemap.id,
-      center: [mapCoords.lng, mapCoords.lat],
-      zoom: mapCoords.zoom,
-      pitch: mapCoords.pitch,
-      bearing: mapCoords.bearing,
-      layers: layers.map((l) => ({
-        id: l.id,
-        name: l.name,
-        visible: l.visible,
-        opacity: l.opacity,
-        style: l.style,
-        data: l.data
-      }))
-    };
-    downloadJsonFile(config, 'geohub_project_' + Date.now() + '.json');
+  // Save Map as Asset
+  const buildMapConfig = (title: string, description: string): MapProjectConfig => ({
+    title,
+    description,
+    version: '1.0.0',
+    createdAt: new Date().toISOString(),
+    basemapId: currentBasemap.id,
+    center: [mapCoords.lng, mapCoords.lat],
+    zoom: mapCoords.zoom,
+    pitch: mapCoords.pitch,
+    bearing: mapCoords.bearing,
+    layers: layers.map((l) => ({
+      id: l.id,
+      name: l.name,
+      visible: l.visible,
+      opacity: l.opacity,
+      style: l.style,
+      data: l.data
+    }))
+  });
+
+  const handleSaveMap = () => {
+    setSaveTitle('');
+    setSaveDesc('');
+    setSaveMsg(null);
+    setShowSaveModal(true);
+  };
+
+  const submitSaveMap = async () => {
+    const title = saveTitle.trim();
+    if (!title) {
+      setSaveMsg({ ok: false, text: 'Judul tidak boleh kosong' });
+      return;
+    }
+    setSaving(true);
+    setSaveMsg(null);
+    try {
+      const config = buildMapConfig(title, saveDesc.trim()) as unknown as Record<string, unknown>;
+      await createAsset({
+        title,
+        description: saveDesc.trim(),
+        tags: ['map-studio', 'peta'],
+        config
+      });
+      setSaveMsg({ ok: true, text: 'Peta berhasil disimpan ke Workspace' });
+      setTimeout(() => setShowSaveModal(false), 1200);
+    } catch (err: any) {
+      setSaveMsg({ ok: false, text: err?.message || 'Gagal menyimpan peta' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Screenshot PNG Export
@@ -1046,7 +1082,7 @@ export default function MapStudioApp() {
             currentBasemap={currentBasemap}
             onSelectBasemap={setCurrentBasemap}
             onSelectBookmark={handleSelectBookmark}
-            onExportProject={handleExportProject}
+            onSaveMap={handleSaveMap}
             onExportScreenshot={handleExportScreenshot}
             onToggleAttributeTable={() => setIsAttributeTableOpen(!isAttributeTableOpen)}
             isAttributeTableOpen={isAttributeTableOpen}
@@ -1089,6 +1125,53 @@ export default function MapStudioApp() {
           onUpdateStyle={handleUpdateStyle}
           onClose={() => setEditingLayer(null)}
         />
+      )}
+
+      {/* Save Map as Asset Modal */}
+      {showSaveModal && (
+        <div className="save-map-overlay" onClick={() => !saving && setShowSaveModal(false)}>
+          <div className="save-map-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="save-map-header">
+              <h3>Simpan Peta sebagai Aset</h3>
+              <button className="save-map-close" onClick={() => !saving && setShowSaveModal(false)} disabled={saving}>&times;</button>
+            </div>
+            <div className="save-map-body">
+              <label className="save-map-field">
+                <span>Judul Peta</span>
+                <input
+                  type="text"
+                  value={saveTitle}
+                  onChange={(e) => setSaveTitle(e.target.value)}
+                  placeholder="Contoh: Peta Sebaran IKN"
+                  autoFocus
+                  disabled={saving}
+                />
+              </label>
+              <label className="save-map-field">
+                <span>Deskripsi (opsional)</span>
+                <textarea
+                  value={saveDesc}
+                  onChange={(e) => setSaveDesc(e.target.value)}
+                  placeholder="Deskripsi singkat peta"
+                  rows={3}
+                  disabled={saving}
+                />
+              </label>
+              <div className="save-map-summary">
+                {layers.length} layer ditambahkan · {currentBasemap.name}
+              </div>
+              {saveMsg && (
+                <div className={`save-map-msg ${saveMsg.ok ? 'ok' : 'err'}`}>{saveMsg.text}</div>
+              )}
+            </div>
+            <div className="save-map-footer">
+              <button className="save-map-btn cancel" onClick={() => !saving && setShowSaveModal(false)} disabled={saving}>Batal</button>
+              <button className="save-map-btn confirm" onClick={submitSaveMap} disabled={saving || !saveTitle.trim()}>
+                {saving ? 'Menyimpan…' : 'Simpan Peta'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       </div>
       {/* /map-studio-content */}

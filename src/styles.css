@@ -3389,3 +3389,139 @@ html, body, #root {
   .card-action-btn { min-width: 32px; min-height: 32px; }
   .draw-btn { min-height: 44px; }
 }
+
+
+/* =========================================================
+   SAVE MAP AS ASSET MODAL
+   ========================================================= */
+.save-map-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.6);
+  backdrop-filter: blur(3px);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.save-map-modal {
+  width: 100%;
+  max-width: 420px;
+  background: #0f172a;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  animation: fadeIn 0.15s ease-out;
+}
+.save-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-color);
+}
+.save-map-header h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+.save-map-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+  border-radius: 6px;
+}
+.save-map-close:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+.save-map-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.save-map-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.save-map-field span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.save-map-field input,
+.save-map-field textarea {
+  background: #0b1120;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--text-primary);
+  font-size: 13px;
+  resize: vertical;
+  font-family: inherit;
+}
+.save-map-field input:focus,
+.save-map-field textarea:focus {
+  outline: none;
+  border-color: var(--accent-cyan);
+}
+.save-map-summary {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 8px 10px;
+  background: rgba(14, 165, 233, 0.08);
+  border: 1px solid rgba(14, 165, 233, 0.2);
+  border-radius: 8px;
+}
+.save-map-msg {
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.save-map-msg.ok { color: #4ade80; background: rgba(74, 222, 128, 0.1); }
+.save-map-msg.err { color: #f87171; background: rgba(248, 113, 113, 0.1); }
+.save-map-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--border-color);
+}
+.save-map-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.12s ease;
+}
+.save-map-btn.cancel {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+}
+.save-map-btn.cancel:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.save-map-btn.confirm {
+  background: #0284c7;
+  color: white;
+}
+.save-map-btn.confirm:hover:not(:disabled) {
+  background: #0369a1;
+}
+.save-map-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -208,8 +208,7 @@ const idDict = {
   'navbar.dataTable': 'Tabel Data',
   'navbar.screenshotTitle': 'Tangkap & Ekspor Tangkapan Peta (PNG)',
   'navbar.screenshot': 'Tangkapan Layar',
-  'navbar.exportJsonTitle': 'Simpan & Ekspor Konfigurasi Proyek Peta sebagai JSON',
-  'navbar.exportJson': 'Ekspor JSON',
+  'navbar.saveMapTitle': 'Simpan Peta sebagai Aset di Workspace',
 
   // Map Studio Sidebar
   'sidebar.layersTitle': 'Daftar Isi Layer',
@@ -539,8 +538,7 @@ const enDict: typeof idDict = {
   'navbar.dataTable': 'Data Table',
   'navbar.screenshotTitle': 'Capture & Export Map Screenshot (PNG)',
   'navbar.screenshot': 'Screenshot',
-  'navbar.exportJsonTitle': 'Save & Export Map Project Configuration as JSON',
-  'navbar.exportJson': 'Export JSON',
+  'navbar.saveMapTitle': 'Save Map as Asset to Workspace',
 
   // Map Studio Sidebar
   'sidebar.layersTitle': 'Table of Contents',

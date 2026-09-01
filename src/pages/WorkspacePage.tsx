@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { fetchAssets, fetchMe } from '../services/api';
+import { useNavigate } from 'react-router-dom';
+import { fetchAssets, fetchMe, deleteAsset } from '../services/api';
 import { PortalAsset, UserProfile } from '../types/portal';
 import { useLanguage } from '../i18n';
 
@@ -21,9 +22,30 @@ export function WorkspacePage() {
   const [me, setMe] = useState<UserProfile | null>(null);
 
   useEffect(() => {
-    fetchAssets().then(setAssets).catch(() => {});
+    loadAssets();
     fetchMe().then(setMe).catch(() => setMe(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const navigate = useNavigate();
+
+  const loadAssets = () => {
+    fetchAssets().then(setAssets).catch(() => {});
+  };
+
+  const handleOpenAsset = (asset: PortalAsset) => {
+    if (asset.type === 'map') {
+      navigate('/apps/map-studio?asset=' + asset.id);
+    }
+  };
+
+  const handleDeleteAsset = async (asset: PortalAsset) => {
+    if (!window.confirm(t('workspace.confirmDelete') + '\n\n' + asset.title)) return;
+    try {
+      await deleteAsset(asset.id);
+      setAssets((prev) => prev.filter((a) => a.id !== asset.id));
+    } catch {}
+  };
 
   const myName = me?.name ?? '';
   const filteredAssets = assets.filter(a => {
@@ -123,13 +145,13 @@ export function WorkspacePage() {
       {viewMode === 'grid' ? (
         <div className="ws-asset-grid">
           {filteredAssets.map(asset => (
-            <AssetCard key={asset.id} asset={asset} />
+            <AssetCard key={asset.id} asset={asset} onOpen={handleOpenAsset} onDelete={handleDeleteAsset} />
           ))}
         </div>
       ) : (
         <div className="ws-asset-list">
           {filteredAssets.map(asset => (
-            <AssetListRow key={asset.id} asset={asset} />
+            <AssetListRow key={asset.id} asset={asset} onOpen={handleOpenAsset} onDelete={handleDeleteAsset} />
           ))}
         </div>
       )}
@@ -147,7 +169,7 @@ export function WorkspacePage() {
   );
 }
 
-function AssetCard({ asset }: { asset: PortalAsset }) {
+function AssetCard({ asset, onOpen, onDelete }: { asset: PortalAsset; onOpen: (a: PortalAsset) => void; onDelete: (a: PortalAsset) => void }) {
   const { t } = useLanguage();
   return (
     <div className="asset-card">
@@ -172,16 +194,17 @@ function AssetCard({ asset }: { asset: PortalAsset }) {
           {new Date(asset.modified).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
         </span>
         <div className="asset-card-actions">
-          <button className="asset-action-btn" title={t('workspace.share')}>🔗</button>
-          <button className="asset-action-btn" title={t('workspace.download')}>⬇</button>
-          <button className="asset-action-btn" title={t('workspace.delete')}>🗑</button>
+          {asset.type === 'map' && (
+            <button className="asset-action-btn" title={t('workspace.open')} onClick={() => onOpen(asset)}>▶</button>
+          )}
+          <button className="asset-action-btn" title={t('workspace.delete')} onClick={() => onDelete(asset)}>🗑</button>
         </div>
       </div>
     </div>
   );
 }
 
-function AssetListRow({ asset }: { asset: PortalAsset }) {
+function AssetListRow({ asset, onOpen, onDelete }: { asset: PortalAsset; onOpen: (a: PortalAsset) => void; onDelete: (a: PortalAsset) => void }) {
   const { t } = useLanguage();
   return (
     <div className="asset-list-row">
@@ -199,9 +222,10 @@ function AssetListRow({ asset }: { asset: PortalAsset }) {
         <span>{new Date(asset.modified).toLocaleDateString('id-ID')}</span>
       </div>
       <div className="asset-list-actions">
-        <button className="asset-action-btn" title={t('workspace.share')}>🔗</button>
-        <button className="asset-action-btn" title={t('workspace.download')}>⬇</button>
-        <button className="asset-action-btn" title={t('workspace.delete')}>🗑</button>
+        {asset.type === 'map' && (
+          <button className="asset-action-btn" title={t('workspace.open')} onClick={() => onOpen(asset)}>▶</button>
+        )}
+        <button className="asset-action-btn" title={t('workspace.delete')} onClick={() => onDelete(asset)}>🗑</button>
       </div>
     </div>
   );

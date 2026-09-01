@@ -3,10 +3,12 @@ import { useLanguage } from '../i18n';
 
 interface NavbarProps {
   backendHealthy: boolean;
+  projectName?: string;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  backendHealthy
+  backendHealthy,
+  projectName
 }) => {
   const { t } = useLanguage();
 
@@ -23,6 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
         <div className="brand-text">
           <div className="brand-title">Map Studio</div>
+          {projectName && <div className="brand-project-name">{projectName}</div>}
         </div>
       </div>
 

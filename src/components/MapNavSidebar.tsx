@@ -105,7 +105,7 @@ const getNavItems = (t: (key: import('../i18n/translations').TranslationKey) => 
   { to: '/apps/insight-board', label: t('nav.insights'), icon: <ChartIcon /> },
 ];
 
-export const MapNavSidebar: React.FC = () => {
+export const MapNavSidebar: React.FC<{ onBeforeNavigate?: () => boolean }> = ({ onBeforeNavigate }) => {
   const [collapsed, setCollapsed] = useState(true);
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -148,6 +148,11 @@ export const MapNavSidebar: React.FC = () => {
             className={({ isActive }) =>
               `map-nav-link ${isActive ? 'active' : ''}`
             }
+            onClick={(e) => {
+              if (onBeforeNavigate && !onBeforeNavigate()) {
+                e.preventDefault();
+              }
+            }}
             title={item.label}
           >
             <span className="map-nav-icon">{item.icon}</span>

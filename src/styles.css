@@ -3525,3 +3525,21 @@ html, body, #root {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Save Map project name in navbar brand */
+.brand-project-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.2;
+}

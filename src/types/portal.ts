@@ -26,6 +26,7 @@ export interface PortalAsset {
   viewCount: number;
   favorited: boolean;
   shared: boolean;
+  config?: Record<string, unknown>;
 }
 
 export interface PortalTeam {

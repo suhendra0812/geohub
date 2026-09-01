@@ -148,6 +148,7 @@ function mapAsset(a: Record<string, unknown>): PortalAsset {
     viewCount: Number(a.view_count ?? 0),
     favorited: Boolean(a.favorited),
     shared: Boolean(a.shared),
+    config: (a.config && typeof a.config === 'object' ? a.config : undefined) as Record<string, unknown> | undefined,
   };
 }
 
@@ -169,6 +170,23 @@ export async function createAsset(payload: AssetCreatePayload): Promise<PortalAs
     body: JSON.stringify(payload),
   });
   return mapAsset(raw);
+}
+
+export async function fetchAsset(id: string): Promise<PortalAsset> {
+  const raw = await request<Record<string, unknown>>(`/api/assets/${id}`);
+  return mapAsset(raw);
+}
+
+export async function updateAsset(id: string, payload: AssetCreatePayload): Promise<PortalAsset> {
+  const raw = await request<Record<string, unknown>>(`/api/assets/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return mapAsset(raw);
+}
+
+export async function deleteAsset(id: string): Promise<void> {
+  await request<{ deleted: boolean }>(`/api/assets/${id}`, { method: 'DELETE' });
 }
 
 // --- teams ---

@@ -97,6 +97,8 @@ const idDict = {
   'workspace.share': 'Bagikan',
   'workspace.download': 'Unduh',
   'workspace.delete': 'Hapus',
+  'workspace.open': 'Buka',
+  'workspace.confirmDelete': 'Hapus aset ini? Tindakan ini tidak dapat dibatalkan.',
 
   // Teams page
   'teams.subtitle': 'Bergabung dan berkolaborasi dengan tim geospasial di organisasi Anda',
@@ -208,7 +210,8 @@ const idDict = {
   'navbar.dataTable': 'Tabel Data',
   'navbar.screenshotTitle': 'Tangkap & Ekspor Tangkapan Peta (PNG)',
   'navbar.screenshot': 'Tangkapan Layar',
-  'navbar.saveMapTitle': 'Simpan Peta sebagai Aset di Workspace',
+  'navbar.saveMapTitle': 'Simpan Peta',
+  'navbar.saveAsMapTitle': 'Simpan Sebagai Peta Baru',
 
   // Map Studio Sidebar
   'sidebar.layersTitle': 'Daftar Isi Layer',
@@ -427,6 +430,8 @@ const enDict: typeof idDict = {
   'workspace.share': 'Share',
   'workspace.download': 'Download',
   'workspace.delete': 'Delete',
+  'workspace.open': 'Open',
+  'workspace.confirmDelete': 'Delete this asset? This action cannot be undone.',
 
   // Teams page
   'teams.subtitle': 'Join and collaborate with geospatial teams in your organization',
@@ -538,7 +543,8 @@ const enDict: typeof idDict = {
   'navbar.dataTable': 'Data Table',
   'navbar.screenshotTitle': 'Capture & Export Map Screenshot (PNG)',
   'navbar.screenshot': 'Screenshot',
-  'navbar.saveMapTitle': 'Save Map as Asset to Workspace',
+  'navbar.saveMapTitle': 'Save Map',
+  'navbar.saveAsMapTitle': 'Save Map As New',
 
   // Map Studio Sidebar
   'sidebar.layersTitle': 'Table of Contents',

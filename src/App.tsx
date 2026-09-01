@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import maplibregl, { Map as MapLibreMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -13,7 +14,7 @@ import {
   MapProjectConfig
 } from './types/geoportal';
 import { BASEMAPS, DEFAULT_BASEMAP } from './services/basemaps';
-import { createAsset } from './services/api';
+import { createAsset, updateAsset, fetchAsset } from './services/api';
 import {
   calculatePathDistance,
   calculatePolygonArea,
@@ -35,7 +36,11 @@ const backendUrl = (path: string): string => {
   return `${base.replace(/\/$/, '')}${path}`;
 };
 
+const AUTOSAVE_KEY = 'mapStudio_autosave_v1';
+
 export default function MapStudioApp() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
 
@@ -88,6 +93,14 @@ export default function MapStudioApp() {
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // Project / asset persistence state
+  const [currentAssetId, setCurrentAssetId] = useState<string | null>(null);
+  const [projectName, setProjectName] = useState<string>('');
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [assetLoading, setAssetLoading] = useState(false);
+  const saveModeRef = useRef<'save' | 'saveAs'>('save');
+  const baselineSnapshotRef = useRef<string>('');
+
   // Check WebGL support on mount
   useEffect(() => {
     try {
@@ -124,10 +137,127 @@ export default function MapStudioApp() {
     return () => clearInterval(interval);
   }, []);
 
+  // Load a saved map config into app state
+  const applyConfig = useCallback((config: any, title?: string, markClean = true) => {
+    if (!config) return;
+    if (config.basemapId) {
+      const bm = BASEMAPS.find((b) => b.id === config.basemapId);
+      if (bm) setCurrentBasemap(bm);
+    }
+    if (Array.isArray(config.center)) setMapCoords((p) => ({ ...p, lng: config.center[0], lat: config.center[1] }));
+    if (typeof config.zoom === 'number') setMapCoords((p) => ({ ...p, zoom: config.zoom }));
+    if (typeof config.pitch === 'number') setMapCoords((p) => ({ ...p, pitch: config.pitch }));
+    if (typeof config.bearing === 'number') setMapCoords((p) => ({ ...p, bearing: config.bearing }));
+    if (Array.isArray(config.layers)) setLayers(config.layers);
+    setProjectName(title || config.title || '');
+    if (markClean) {
+      baselineSnapshotRef.current = JSON.stringify({
+        basemapId: config.basemapId,
+        center: Array.isArray(config.center) ? config.center : null,
+        zoom: config.zoom ?? null,
+        pitch: config.pitch ?? null,
+        bearing: config.bearing ?? null,
+        layers: Array.isArray(config.layers) ? config.layers : [],
+      });
+      setHasUnsavedChanges(false);
+    }
+  }, []);
+
+  // Load asset from ?asset=<id> or auto-restore localStorage on mount
+  useEffect(() => {
+    const assetId = searchParams.get('asset');
+    if (assetId) {
+      setAssetLoading(true);
+      fetchAsset(assetId)
+        .then((asset) => {
+          const cfg = asset.config as any;
+          setCurrentAssetId(asset.id);
+          applyConfig(cfg, asset.title);
+          setHasUnsavedChanges(false);
+        })
+        .catch(() => {})
+        .finally(() => setAssetLoading(false));
+    } else {
+      // Auto-restore silently from localStorage
+      try {
+        const raw = localStorage.getItem(AUTOSAVE_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved && saved.config) {
+            applyConfig(saved.config, saved.projectName, false);
+            setCurrentAssetId(saved.assetId || null);
+            setHasUnsavedChanges(true);
+          }
+        }
+      } catch {}
+    }
+  }, [searchParams, applyConfig]);
+
+  // Auto-save current map state to localStorage (debounced) whenever map state changes
+  useEffect(() => {
+    if (assetLoading) return;
+    const { lng, lat, zoom, pitch, bearing } = mapCoords;
+    const snapshot = {
+      projectName,
+      assetId: currentAssetId,
+      config: {
+        basemapId: currentBasemap.id,
+        center: [lng, lat],
+        zoom,
+        pitch,
+        bearing,
+        layers,
+      },
+    };
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot));
+      } catch {}
+    }, 400);
+    return () => clearTimeout(t);
+  }, [layers, mapCoords, currentBasemap, projectName, currentAssetId, assetLoading]);
+
+  // Warn on tab close/refresh when there are unsaved changes
+  const currentSnapshotString = useCallback((): string => {
+    return JSON.stringify({
+      basemapId: currentBasemap.id,
+      center: [mapCoords.lng, mapCoords.lat],
+      zoom: mapCoords.zoom,
+      pitch: mapCoords.pitch,
+      bearing: mapCoords.bearing,
+      layers,
+    });
+  }, [currentBasemap.id, mapCoords, layers]);
+
+  // Recompute dirty state whenever the map document changes
+  useEffect(() => {
+    if (assetLoading) return;
+    setHasUnsavedChanges(currentSnapshotString() !== baselineSnapshotRef.current);
+  }, [currentSnapshotString, assetLoading]);
+
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [hasUnsavedChanges]);
+
+  // Block in-app navigation when there are unsaved changes
+  const handleBeforeNavigate = () => {
+    if (!hasUnsavedChanges) return true;
+    const ok = window.confirm(
+      'Ada perubahan yang belum disimpan. Tinggalkan Map Studio?'
+    );
+    return ok;
+  };
+
   // Initialize MapLibre GL
   useEffect(() => {
     if (!mapContainer.current) return;
-
     let mapInstance: MapLibreMap | null = null;
     let resizeObserver: ResizeObserver | null = null;
 
@@ -899,8 +1029,17 @@ export default function MapStudioApp() {
     }))
   });
 
-  const handleSaveMap = () => {
-    setSaveTitle('');
+    const handleSaveMap = () => {
+    saveModeRef.current = 'save';
+    setSaveTitle(currentAssetId ? projectName : '');
+    setSaveDesc('');
+    setSaveMsg(null);
+    setShowSaveModal(true);
+  };
+
+  const handleSaveAsMap = () => {
+    saveModeRef.current = 'saveAs';
+    setSaveTitle(projectName ? `${projectName} (salinan)` : '');
     setSaveDesc('');
     setSaveMsg(null);
     setShowSaveModal(true);
@@ -916,13 +1055,30 @@ export default function MapStudioApp() {
     setSaveMsg(null);
     try {
       const config = buildMapConfig(title, saveDesc.trim()) as unknown as Record<string, unknown>;
-      await createAsset({
-        title,
-        description: saveDesc.trim(),
-        tags: ['map-studio', 'peta'],
-        config
-      });
-      setSaveMsg({ ok: true, text: 'Peta berhasil disimpan ke Workspace' });
+      let asset;
+      if (currentAssetId && saveModeRef.current === 'save') {
+        asset = await updateAsset(currentAssetId, {
+          title,
+          description: saveDesc.trim(),
+          tags: ['map-studio', 'peta'],
+          config
+        });
+      } else {
+        asset = await createAsset({
+          title,
+          description: saveDesc.trim(),
+          tags: ['map-studio', 'peta'],
+          config
+        });
+      }
+      setCurrentAssetId(asset.id);
+      setProjectName(asset.title);
+      baselineSnapshotRef.current = currentSnapshotString();
+      setHasUnsavedChanges(false);
+      try {
+        localStorage.removeItem(AUTOSAVE_KEY);
+      } catch {}
+      setSaveMsg({ ok: true, text: currentAssetId && saveModeRef.current === 'save' ? 'Perubahan tersimpan' : 'Peta berhasil disimpan ke Workspace' });
       setTimeout(() => setShowSaveModal(false), 1200);
     } catch (err: any) {
       setSaveMsg({ ok: false, text: err?.message || 'Gagal menyimpan peta' });
@@ -1028,12 +1184,13 @@ export default function MapStudioApp() {
   return (
     <div className="map-studio-app">
       {/* Full-height navigation sidebar wrapping the whole map studio */}
-      <MapNavSidebar />
+      <MapNavSidebar onBeforeNavigate={handleBeforeNavigate} />
 
       <div className="map-studio-content">
         {/* Top Navbar */}
         <Navbar
           backendHealthy={backendHealthy}
+          projectName={projectName}
         />
 
         {/* Main Workspace Area */}
@@ -1083,6 +1240,7 @@ export default function MapStudioApp() {
             onSelectBasemap={setCurrentBasemap}
             onSelectBookmark={handleSelectBookmark}
             onSaveMap={handleSaveMap}
+            onSaveAsMap={handleSaveAsMap}
             onExportScreenshot={handleExportScreenshot}
             onToggleAttributeTable={() => setIsAttributeTableOpen(!isAttributeTableOpen)}
             isAttributeTableOpen={isAttributeTableOpen}

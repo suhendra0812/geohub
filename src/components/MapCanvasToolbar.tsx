@@ -8,6 +8,7 @@ interface MapCanvasToolbarProps {
   onSelectBasemap: (basemap: BasemapOption) => void;
   onSelectBookmark: (bookmark: SpatialBookmark) => void;
   onSaveMap: () => void;
+  onSaveAsMap: () => void;
   onExportScreenshot: () => void;
   onToggleAttributeTable: () => void;
   isAttributeTableOpen: boolean;
@@ -34,6 +35,7 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
   onSelectBasemap,
   onSelectBookmark,
   onSaveMap,
+  onSaveAsMap,
   onExportScreenshot,
   onToggleAttributeTable,
   isAttributeTableOpen,
@@ -196,6 +198,17 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
               <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
               <polyline points="17 21 17 13 7 13 7 21"></polyline>
               <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+          </button>
+
+          {/* Save Map As New Asset */}
+          <button className="map-canvas-tool" onClick={onSaveAsMap} title={t('navbar.saveAsMapTitle')}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+              <line x1="12" y1="8" x2="12" y2="15"></line>
+              <line x1="8.5" y1="11.5" x2="15.5" y2="11.5"></line>
             </svg>
           </button>
         </div>

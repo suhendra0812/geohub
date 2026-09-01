@@ -116,7 +116,16 @@ export function HomePage() {
             </div>
             <div className="home-asset-grid">
               {recentAssets.map(asset => (
-                <div key={asset.id} className="home-asset-card">
+                <div
+                  key={asset.id}
+                  className={`home-asset-card ${asset.type === 'map' ? 'home-asset-card--openable' : ''}`}
+                  onClick={() => {
+                    if (asset.type === 'map') {
+                      navigate('/apps/map-studio?asset=' + asset.id);
+                    }
+                  }}
+                  title={asset.type === 'map' ? t('workspace.open') : undefined}
+                >
                   <div className="home-asset-thumb">
                     <span className="home-asset-thumb-glow" aria-hidden="true" />
                     <span className="home-asset-type-icon">{typeIcon[asset.type]}</span>

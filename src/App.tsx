@@ -148,7 +148,21 @@ export default function MapStudioApp() {
     if (typeof config.zoom === 'number') setMapCoords((p) => ({ ...p, zoom: config.zoom }));
     if (typeof config.pitch === 'number') setMapCoords((p) => ({ ...p, pitch: config.pitch }));
     if (typeof config.bearing === 'number') setMapCoords((p) => ({ ...p, bearing: config.bearing }));
-    if (Array.isArray(config.layers)) setLayers(config.layers);
+    if (Array.isArray(config.layers)) {
+      setLayers(
+        config.layers
+          .filter((l: any) => l && l.id)
+          .map((l: any) => ({
+            ...l,
+            geometryType: l.geometryType || (l.data?.features?.[0]?.geometry?.type?.replace('Multi', '')) || 'Polygon',
+            itemType: l.itemType || 'vector',
+            sourceType: l.sourceType || 'geojson',
+            opacity: typeof l.opacity === 'number' ? l.opacity : 0.9,
+            visible: l.visible !== false,
+            style: l.style || {},
+          }))
+      );
+    }
     setProjectName(title || config.title || '');
     if (markClean) {
       baselineSnapshotRef.current = JSON.stringify({
@@ -1022,10 +1036,19 @@ export default function MapStudioApp() {
     layers: layers.map((l) => ({
       id: l.id,
       name: l.name,
+      description: l.description,
+      itemType: l.itemType,
+      sourceType: l.sourceType,
+      geometryType: l.geometryType,
       visible: l.visible,
       opacity: l.opacity,
       style: l.style,
-      data: l.data
+      data: l.data,
+      tileUrl: l.tileUrl,
+      sourceLayer: l.sourceLayer,
+      url: l.url,
+      isLive: l.isLive,
+      lastUpdated: l.lastUpdated
     }))
   });
 

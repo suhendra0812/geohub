@@ -3543,3 +3543,11 @@ html, body, #root {
   min-width: 0;
   line-height: 1.2;
 }
+
+/* Home asset card is clickable/openable for maps */
+.home-asset-card--openable {
+  cursor: pointer;
+}
+.home-asset-card--openable:hover {
+  transform: translateY(-2px);
+}

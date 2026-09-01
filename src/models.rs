@@ -12,6 +12,17 @@ pub struct AssetCreate {
     pub config: serde_json::Value,
 }
 
+#[derive(Deserialize)]
+pub struct AssetUpdate {
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub config: serde_json::Value,
+}
+
 #[derive(Serialize)]
 pub struct Me {
     pub id: String,
@@ -39,6 +50,8 @@ pub struct Asset {
     pub view_count: i64,
     pub favorited: bool,
     pub shared: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config: Option<serde_json::Value>,
 }
 
 #[derive(Serialize)]

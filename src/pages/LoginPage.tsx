@@ -56,7 +56,7 @@ export function LoginPage() {
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="mis. suhendra"
+            placeholder="Nama pengguna Anda"
             autoComplete="username"
             style={{ ...inputStyle }}
           />
@@ -94,10 +94,6 @@ export function LoginPage() {
             {submitting ? 'Memproses…' : 'Masuk'}
           </button>
         </form>
-
-        <p style={{ color: '#475569', fontSize: '11px', textAlign: 'center', marginTop: '20px' }}>
-          Akun demo: <strong style={{ color: '#94a3b8' }}>suhendra</strong> / <strong style={{ color: '#94a3b8' }}>geohub2024</strong>
-        </p>
       </div>
     </div>
   );

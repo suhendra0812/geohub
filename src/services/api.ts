@@ -7,7 +7,7 @@ import type {
   AppDefinition,
 } from '../types/portal';
 
-export interface Org {
+interface Org {
   id: string;
   name: string;
   description: string;
@@ -19,7 +19,7 @@ export interface Org {
   storage_used: number;
 }
 
-export interface Dashboard {
+interface Dashboard {
   id: string;
   title: string;
   description: string;
@@ -28,7 +28,7 @@ export interface Dashboard {
   widgets: number;
 }
 
-export interface NotificationsPayload {
+interface NotificationsPayload {
   count: number;
   items: { id: string; message: string; read: boolean }[];
 }
@@ -41,12 +41,12 @@ export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
-export function setToken(token: string | null): void {
+function setToken(token: string | null): void {
   if (token) localStorage.setItem(TOKEN_KEY, token);
   else localStorage.removeItem(TOKEN_KEY);
 }
 
-export function clearToken(): void {
+function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
 }
 
@@ -157,7 +157,7 @@ export async function fetchAssets(): Promise<PortalAsset[]> {
   return list.map(mapAsset);
 }
 
-export interface AssetCreatePayload {
+interface AssetCreatePayload {
   title: string;
   description?: string;
   tags?: string[];

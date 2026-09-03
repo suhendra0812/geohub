@@ -3,7 +3,7 @@
 /**
  * Calculates the Haversine distance between two coordinates in kilometers.
  */
-export function haversineDistance(
+function haversineDistance(
   [lon1, lat1]: [number, number],
   [lon2, lat2]: [number, number]
 ): number {

@@ -1,4 +1,4 @@
-export { getToken } from './api/http';
+export { getToken, isTokenExpired } from './api/http';
 
 export type { LoginPayload } from './api/auth';
 export { login, logout, fetchMe } from './api/auth';

@@ -14,6 +14,21 @@ export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+export function isTokenExpired(token?: string | null): boolean {
+  const value = token ?? getToken();
+  if (!value) return true;
+  try {
+    const [, payloadB64] = value.split('.');
+    if (!payloadB64) return true;
+    const base64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64));
+    if (typeof payload.exp !== 'number') return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
     ...(init?.headers as Record<string, string> | undefined),

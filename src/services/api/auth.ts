@@ -1,5 +1,5 @@
 import type { UserProfile } from '../../types/portal';
-import { BASE, get, request, setToken, clearToken } from './http';
+import { BASE, get, setToken, clearToken } from './http';
 
 export interface LoginPayload {
   token: string;

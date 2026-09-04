@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchMe, getToken, login as apiLogin, logout as apiLogout, LoginPayload } from './services/api';
+import { fetchMe, getToken, isTokenExpired, login as apiLogin, logout as apiLogout, LoginPayload } from './services/api';
 import { UserProfile } from './types/portal';
 
 interface AuthContextValue {
@@ -28,6 +28,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Re-fetch current user whenever the token changes.
   useEffect(() => {
     if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+    // Skip the network call entirely when the token is already expired, so a
+    // stale token doesn't fire a 401 request on every load.
+    if (isTokenExpired(token)) {
+      apiLogout();
       setUser(null);
       setLoading(false);
       return;

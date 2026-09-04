@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LayerItem, GeoDataset, DrawMode } from '../types/geoportal';
-import { DATASET_CATALOG } from '../services/datasets';
+import { DATASET_CATALOG, userDatasetFromAsset } from '../services/datasets';
+import { fetchAssets } from '../services/api';
 import { useLanguage } from '../i18n';
 
 interface SidebarProps {
@@ -16,7 +17,10 @@ interface SidebarProps {
   drawMode: DrawMode;
   onSetDrawMode: (mode: DrawMode) => void;
   onClearDrawing: () => void;
+  onFinishDrawing: () => void;
   activeDrawPointsCount: number;
+  drawTargetLayerId: string | null;
+  onSetDrawTarget: (layerId: string | null) => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -32,13 +36,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
   drawMode,
   onSetDrawMode,
   onClearDrawing,
-  activeDrawPointsCount
+  onFinishDrawing,
+  activeDrawPointsCount,
+  drawTargetLayerId,
+  onSetDrawTarget
 }) => {
   const [activeTab, setActiveTab] = useState<'layers' | 'catalog' | 'import' | 'query'>('layers');
   const [catalogFilter, setCatalogFilter] = useState('');
   const [catalogCategory, setCatalogCategory] = useState<string>('All');
+  const [userDatasets, setUserDatasets] = useState<GeoDataset[]>([]);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { t } = useLanguage();
+
+  // Load newly created vector assets (category "dataset saya") into the catalog.
+  useEffect(() => {
+    let active = true;
+    fetchAssets()
+      .then((assets) => {
+        if (!active) return;
+        const datasets = assets
+          .map(userDatasetFromAsset)
+          .filter((d): d is GeoDataset => d !== null);
+        setUserDatasets(datasets);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Merge built-in samples + user datasets into a single catalog.
+  const catalog = [...DATASET_CATALOG, ...userDatasets];
 
   // GeoJSON file upload handling
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -68,7 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     e.target.value = ''; // Reset input
   };
 
-  const filteredCatalog = DATASET_CATALOG.filter((ds) => {
+  const filteredCatalog = catalog.filter((ds) => {
     const matchesFilter =
       ds.title.toLowerCase().includes(catalogFilter.toLowerCase()) ||
       ds.description.toLowerCase().includes(catalogFilter.toLowerCase()) ||
@@ -187,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {layers.map((layer, index) => {
                     const featureCount = layer.data?.features?.length || 0;
                     return (
-                      <div key={layer.id} className={`layer-card ${layer.visible ? '' : 'layer-hidden'}`}>
+                      <div key={layer.id} className={`layer-card ${layer.visible ? '' : 'layer-hidden'} ${drawTargetLayerId === layer.id ? 'draw-target-card' : ''}`}>
                         {/* Card Top Row */}
                         <div className="layer-card-top">
                           <button
@@ -262,6 +290,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             <span>{t('sidebar.actionStyle')}</span>
                           </button>
 
+                          {layer.isUserDataset && (
+                            <button
+                              className={`card-action-btn ${drawTargetLayerId === layer.id ? 'draw-target-active' : ''}`}
+                              onClick={() => {
+                                const activate = drawTargetLayerId !== layer.id;
+                                onSetDrawTarget(activate ? layer.id : null);
+                                if (activate) onSetDrawMode('none');
+                              }}
+                              title={t('sidebar.drawTargetTitle')}
+                            >
+                              ✏️
+                              <span>{t('sidebar.drawTarget')}</span>
+                            </button>
+                          )}
+
                           <button
                             className="card-action-btn"
                             disabled={index === 0}
@@ -319,11 +362,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   className="category-select"
                 >
                   <option value="All">{t('sidebar.catAll')}</option>
-                  <option value="Administrative">{t('sidebar.cat.adm')}</option>
-                  <option value="Infrastructure">{t('sidebar.cat.inf')}</option>
-                  <option value="Hazards">{t('sidebar.cat.haz')}</option>
-                  <option value="Energy">{t('sidebar.cat.energy')}</option>
-                  <option value="Environment">{t('sidebar.cat.env')}</option>
+                  <option value="dataset saya">{t('sidebar.cat.mine')}</option>
+                  <option value="dataset sample">{t('sidebar.cat.sample')}</option>
                 </select>
               </div>
 
@@ -431,6 +471,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       {t('sidebar.drawPlaced', { n: activeDrawPointsCount })}
                     </div>
                     <div className="draw-actions">
+                      {(drawMode === 'line' || drawMode === 'polygon') && (
+                        <button
+                          className="finish-draw-btn"
+                          onClick={onFinishDrawing}
+                        >
+                          {t('sidebar.finish')}
+                        </button>
+                      )}
                       <button className="cancel-draw-btn" onClick={onClearDrawing}>
                         {t('sidebar.cancel')}
                       </button>

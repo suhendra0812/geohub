@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchDashboards } from '../services/api';
-import { useLanguage } from '../i18n';
+import { fetchDashboards } from '../../services/api';
+import { useLanguage } from '../../i18n';
 
 interface InsightDashboard {
   title: string;

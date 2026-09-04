@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { LayerItem } from '../types/geoportal';
+import { LayerItem, DatasetFieldSchema } from '../types/geoportal';
 import { downloadJsonFile } from '../services/gisUtils';
 import { useLanguage } from '../i18n';
 
@@ -8,7 +8,16 @@ interface AttributeTableProps {
   selectedLayerId: string | null;
   onSelectLayer: (layerId: string) => void;
   onZoomToFeature: (feature: GeoJSON.Feature) => void;
+  onAddFeature: (layerId: string, feature: GeoJSON.Feature) => void;
+  onUpdateFeature: (layerId: string, index: number, feature: GeoJSON.Feature) => void;
+  onDeleteFeature: (layerId: string, index: number) => void;
   onClose: () => void;
+}
+
+interface EditorState {
+  mode: 'add' | 'edit';
+  index: number;
+  values: Record<string, unknown>;
 }
 
 export const AttributeTable: React.FC<AttributeTableProps> = ({
@@ -16,16 +25,24 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   selectedLayerId,
   onSelectLayer,
   onZoomToFeature,
+  onAddFeature,
+  onUpdateFeature,
+  onDeleteFeature,
   onClose
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
+  const [editor, setEditor] = useState<EditorState | null>(null);
   const pageSize = 10;
   const { t } = useLanguage();
 
   const currentLayer = layers.find((l) => l.id === selectedLayerId) || layers[0];
+
+  const schema: DatasetFieldSchema[] = currentLayer?.schema && currentLayer.schema.length > 0
+    ? currentLayer.schema
+    : [];
 
   // Extract columns
   const columns = useMemo(() => {
@@ -112,6 +129,76 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const editableFields = schema.length > 0 ? schema.map((s) => s.name) : columns;
+
+  const openAdd = () => {
+    const values: Record<string, unknown> = { created_at: new Date().toISOString() };
+    editableFields.forEach((name) => {
+      if (!(name in values)) values[name] = '';
+    });
+    setEditor({ mode: 'add', index: -1, values });
+  };
+
+  const openEdit = (feature: GeoJSON.Feature) => {
+    const values: Record<string, unknown> = {};
+    editableFields.forEach((name) => {
+      values[name] = feature.properties ? feature.properties[name] : '';
+    });
+    setEditor({ mode: 'edit', index: processedFeatures.indexOf(feature), values });
+  };
+
+  const saveEditor = () => {
+    if (!currentLayer || !editor) return;
+    const props: Record<string, unknown> = {};
+    editableFields.forEach((name) => {
+      let raw = editor.values[name] ?? '';
+      const field = schema.find((s) => s.name === name);
+      if (typeof raw === 'string') {
+        const trimmed = raw.trim();
+        if (trimmed === '') {
+          props[name] = field?.dataType === 'integer' ? 0 : field?.dataType === 'decimal' ? 0 : '';
+          return;
+        }
+        const type = field?.dataType || 'text';
+        if (type === 'integer') props[name] = parseInt(trimmed, 10);
+        else if (type === 'decimal') props[name] = parseFloat(trimmed);
+        else if (type === 'boolean') props[name] = trimmed.toLowerCase() === 'true' || trimmed === '1' || trimmed === 'ya';
+        else props[name] = trimmed;
+      } else {
+        props[name] = raw;
+      }
+    });
+    props.created_at = props.created_at || new Date().toISOString();
+
+    if (editor.mode === 'add') {
+      const geomType = (currentLayer.geometryType || 'Point').replace('Multi', '');
+      let geometry: GeoJSON.Geometry;
+      if (geomType === 'Point') geometry = { type: 'Point', coordinates: [0, 0] };
+      else if (geomType === 'LineString') geometry = { type: 'LineString', coordinates: [] };
+      else geometry = { type: 'Polygon', coordinates: [] };
+      const feature: GeoJSON.Feature = { type: 'Feature', properties: props, geometry };
+      onAddFeature(currentLayer.id, feature);
+    } else {
+      const idx = editor.index;
+      const current = currentLayer.data?.features[idx];
+      if (current) {
+        const feature: GeoJSON.Feature = { ...current, properties: { ...current.properties, ...props } };
+        onUpdateFeature(currentLayer.id, idx, feature);
+      }
+    }
+    setEditor(null);
+  };
+
+  const confirmDelete = (feature: GeoJSON.Feature) => {
+    if (!currentLayer) return;
+    const label = feature.properties?.name
+      || (editableFields.length > 0 && feature.properties ? feature.properties[editableFields[0]] : undefined)
+      || 'fitur ini';
+    if (window.confirm(`Hapus "${String(label)}"?`)) {
+      onDeleteFeature(currentLayer.id, processedFeatures.indexOf(feature));
+    }
+  };
+
   if (!currentLayer) {
     return (
       <div className="attribute-table-drawer">
@@ -172,6 +259,12 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
             {t('attr.export')}
           </button>
 
+          {currentLayer.isUserDataset && (
+            <button className="export-table-btn add-row-btn" onClick={openAdd} title={t('attr.addTitle')}>
+              + {t('attr.addRow')}
+            </button>
+          )}
+
           <button className="drawer-close-btn" onClick={onClose} title={t('attr.closeTitle')}>
             ✕
           </button>
@@ -211,6 +304,24 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
                     >
                       🔍 {t('attr.zoom')}
                     </button>
+                    {currentLayer.isUserDataset && (
+                      <>
+                        <button
+                          className="feat-edit-btn"
+                          onClick={() => openEdit(f)}
+                          title={t('attr.editTitle')}
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          className="feat-delete-btn"
+                          onClick={() => confirmDelete(f)}
+                          title={t('attr.deleteTitle')}
+                        >
+                          🗑
+                        </button>
+                      </>
+                    )}
                   </td>
                   <td className="td-type">
                     <span className={`badge-${f.geometry?.type.toLowerCase()}`}>
@@ -252,6 +363,59 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
           >
             {t('attr.next')}
           </button>
+        </div>
+      )}
+
+      {/* Feature Editor Modal */}
+      {editor && (
+        <div className="attr-editor-overlay" onClick={() => setEditor(null)}>
+          <div className="attr-editor-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="attr-editor-header">
+              <h4>{editor.mode === 'add' ? t('attr.addTitleModal') : t('attr.editTitleModal')}</h4>
+              <button className="drawer-close-btn" onClick={() => setEditor(null)}>✕</button>
+            </div>
+            <div className="attr-editor-body">
+              {editableFields.length === 0 && (
+                <div className="attr-editor-note">{t('attr.editorNoFields')}</div>
+              )}
+              {editableFields.map((name) => {
+                const field = schema.find((s) => s.name === name);
+                const label = field?.alias || name;
+                return (
+                  <label className="attr-editor-row" key={name}>
+                    <span className="attr-editor-label">{label}</span>
+                    <input
+                      type={field?.dataType === 'integer' || field?.dataType === 'decimal' ? 'number' : 'text'}
+                      value={String(editor.values[name] ?? '')}
+                      onChange={(e) =>
+                        setEditor((prev) =>
+                          prev ? { ...prev, values: { ...prev.values, [name]: e.target.value } } : prev
+                        )
+                      }
+                      placeholder={
+                        field?.dataType === 'integer' || field?.dataType === 'decimal'
+                          ? '0'
+                          : field?.dataType === 'boolean'
+                          ? 'true/false'
+                          : '...'
+                      }
+                    />
+                  </label>
+                );
+              })}
+              {editor.mode === 'add' && (
+                <div className="attr-editor-note">{t('attr.editorGeomHint')}</div>
+              )}
+            </div>
+            <div className="attr-editor-footer">
+              <button className="attr-editor-btn cancel" onClick={() => setEditor(null)}>
+                {t('attr.cancel')}
+              </button>
+              <button className="attr-editor-btn save" onClick={saveEditor}>
+                {editor.mode === 'add' ? t('attr.addRow') : t('attr.save')}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

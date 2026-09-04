@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchAssets, fetchActivity, fetchMe, fetchTeams, fetchMembers, PORTAL_APPS } from '../services/api';
-import { UserProfile, PortalAsset, ActivityItem, PortalTeam, OrgMember } from '../types/portal';
-import { useLanguage } from '../i18n';
+import { fetchAssets, fetchActivity, fetchMe, fetchTeams, fetchMembers, PORTAL_APPS } from '../../services/api';
+import { UserProfile, PortalAsset, ActivityItem, PortalTeam, OrgMember } from '../../types/portal';
+import { useLanguage } from '../../i18n';
 
 function timeAgo(timestamp: string, t: (key: any, params?: Record<string, string | number>) => string): string {
   if (timestamp === '—') return '—';

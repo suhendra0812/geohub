@@ -14,6 +14,13 @@ export interface LayerStyle {
   showLabels?: boolean;
 }
 
+export interface DatasetFieldSchema {
+  name: string;
+  alias?: string;
+  dataType?: 'text' | 'integer' | 'decimal' | 'boolean' | 'date' | string;
+  nullable?: boolean;
+}
+
 export interface LayerItem {
   id: string;
   name: string;
@@ -30,13 +37,17 @@ export interface LayerItem {
   url?: string;
   isLive?: boolean;
   lastUpdated?: string;
+  assetId?: string;
+  schema?: DatasetFieldSchema[];
+  isUserDataset?: boolean;
+  config?: Record<string, unknown>;
 }
 
 export interface GeoDataset {
   id: string;
   title: string;
   description: string;
-  category: 'Administrative' | 'Infrastructure' | 'Environment' | 'Hazards' | 'Energy' | 'User';
+  category: 'Administrative' | 'Infrastructure' | 'Environment' | 'Hazards' | 'Energy' | 'User' | 'dataset saya' | 'dataset sample';
   itemType: 'vector' | 'raster' | 'live';
   sourceType?: 'geojson' | 'vector';
   geometryType: GeometryType;
@@ -45,6 +56,9 @@ export interface GeoDataset {
   defaultStyle: LayerStyle;
   tileUrl?: string;
   sourceLayer?: string;
+  assetId?: string;
+  schema?: DatasetFieldSchema[];
+  config?: Record<string, unknown>;
   fetchData: () => Promise<GeoJSON.FeatureCollection> | GeoJSON.FeatureCollection;
 }
 
@@ -90,6 +104,6 @@ export interface MapProjectConfig {
     visible: boolean;
     opacity: number;
     style: LayerStyle;
-    data: GeoJSON.FeatureCollection;
+    data?: GeoJSON.FeatureCollection;
   }>;
 }

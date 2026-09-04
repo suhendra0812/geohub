@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { fetchTeams, toggleTeam } from '../services/api';
-import { PortalTeam } from '../types/portal';
-import { useLanguage } from '../i18n';
+import { fetchTeams, toggleTeam } from '../../services/api';
+import { PortalTeam } from '../../types/portal';
+import { useLanguage } from '../../i18n';
 
 export function TeamsPage() {
   const { t } = useLanguage();

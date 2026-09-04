@@ -1,4 +1,10 @@
 import { GeoDataset } from '../types/geoportal';
+import { PortalAsset } from '../types/portal';
+
+// Newly created vector assets belong to the "dataset saya" (my datasets) category,
+// while the built-in samples belong to "dataset sample".
+export const CATEGORY_MY_DATASETS = 'dataset saya';
+export const CATEGORY_SAMPLE = 'dataset sample';
 
 // Pre-built GeoJSON datasets for instant offline/online GIS inspection
 const INDONESIA_GEOJSON: GeoJSON.FeatureCollection = {
@@ -519,7 +525,7 @@ export const DATASET_CATALOG: GeoDataset[] = [
     id: 'indonesia-regions',
     title: 'Indonesia Strategic Regions & IKN',
     description: 'Provinces, Capital regions, and new Nusantara Capital (IKN) boundary polygon geometries.',
-    category: 'Administrative',
+    category: CATEGORY_SAMPLE,
     itemType: 'vector',
     sourceType: 'vector',
     geometryType: 'Polygon',
@@ -545,7 +551,7 @@ export const DATASET_CATALOG: GeoDataset[] = [
     id: 'world-megacities',
     title: 'Major Global Megacities',
     description: 'World population hubs, capitals, elevation, and metropolitan statistical areas.',
-    category: 'Infrastructure',
+    category: CATEGORY_SAMPLE,
     itemType: 'vector',
     sourceType: 'vector',
     geometryType: 'Point',
@@ -571,7 +577,7 @@ export const DATASET_CATALOG: GeoDataset[] = [
     id: 'live-earthquakes',
     title: 'Live Global Earthquakes (USGS M2.5+)',
     description: 'Real-time seismic activity feed from USGS with magnitude, depth, and intensity telemetry.',
-    category: 'Hazards',
+    category: CATEGORY_SAMPLE,
     itemType: 'live',
     geometryType: 'Point',
     tags: ['Earthquakes', 'Seismic', 'Live Feed', 'USGS', 'Hazards'],
@@ -605,7 +611,7 @@ export const DATASET_CATALOG: GeoDataset[] = [
     id: 'renewable-energy',
     title: 'Renewable Energy Facilities',
     description: 'Major solar PV, onshore & offshore wind farms, and geothermal installations.',
-    category: 'Energy',
+    category: CATEGORY_SAMPLE,
     itemType: 'vector',
     sourceType: 'vector',
     geometryType: 'Point',
@@ -631,7 +637,7 @@ export const DATASET_CATALOG: GeoDataset[] = [
     id: 'protected-reserves',
     title: 'Protected Eco-Reserves & National Parks',
     description: 'Global biosphere reserves, protected conservation polygons, and biodiversity zones.',
-    category: 'Environment',
+    category: CATEGORY_SAMPLE,
     itemType: 'vector',
     sourceType: 'vector',
     geometryType: 'Polygon',
@@ -657,7 +663,7 @@ export const DATASET_CATALOG: GeoDataset[] = [
     id: 'maritime-routes',
     title: 'Global Maritime Trade Corridors',
     description: 'High-density international shipping lanes and strategic geographic chokepoints.',
-    category: 'Infrastructure',
+    category: CATEGORY_SAMPLE,
     itemType: 'vector',
     sourceType: 'vector',
     geometryType: 'LineString',
@@ -680,3 +686,74 @@ export const DATASET_CATALOG: GeoDataset[] = [
     fetchData: () => MARITIME_ROUTES_GEOJSON
   }
 ];
+
+// Build a GeoDataset (empty, ready-to-fill) from a backend vector asset.
+// Newly created vector assets are stored in the assets table with config.kind === 'vector'.
+export function userDatasetFromAsset(asset: PortalAsset): GeoDataset | null {
+  const config = (asset.config ?? {}) as Record<string, unknown>;
+  if (config.kind !== 'vector') return null;
+
+  const geometryType = (config.geometry_type as GeoDataset['geometryType']) ?? 'Point';
+  const crs = (config.crs as string) ?? 'EPSG:4326';
+  const schema = (Array.isArray(config.schema) ? config.schema : []) as Array<{
+    name: string;
+    alias?: string;
+    dataType?: string;
+    nullable?: boolean;
+  }>;
+
+  const labelField = schema.find((s) => s.name)?.name;
+  const storedData = (config.data && typeof config.data === 'object'
+    ? (config.data as GeoJSON.FeatureCollection)
+    : null);
+  const empty = storedData && Array.isArray(storedData.features) ? storedData : EMPTY_FEATURE_COLLECTION;
+
+  const geometryTypeStr = String(geometryType);
+  const isPoint = /Point/.test(geometryTypeStr);
+
+  return {
+    id: 'dataset-' + asset.id,
+    title: asset.title,
+    description: asset.description || `Dataset vektor (${crs})`,
+    category: CATEGORY_MY_DATASETS,
+    itemType: 'vector',
+    sourceType: 'geojson',
+    geometryType: normalizeGeometryType(geometryType),
+    tags: [...asset.tags, 'dataset-saya'],
+    featureCount: Array.isArray(empty.features) ? empty.features.length : 0,
+    assetId: asset.id,
+    schema,
+    config: config as Record<string, unknown>,
+    defaultStyle: {
+      fillColor: '#38bdf8',
+      fillOpacity: 0.45,
+      strokeColor: '#0284c7',
+      strokeWidth: 2,
+      circleColor: isPoint ? '#38bdf8' : '#0284c7',
+      circleRadius: 7,
+      circleStrokeColor: '#ffffff',
+      circleStrokeWidth: 1.5,
+      labelField,
+      showLabels: false,
+    },
+    fetchData: () => empty,
+  };
+}
+
+export function normalizeGeometryType(g: unknown): GeoDataset['geometryType'] {
+  const s = String(g ?? 'Point');
+  const map: Record<string, GeoDataset['geometryType']> = {
+    Point: 'Point',
+    LineString: 'LineString',
+    Polygon: 'Polygon',
+    MultiPoint: 'MultiPoint',
+    MultiLineString: 'MultiLineString',
+    MultiPolygon: 'MultiPolygon',
+  };
+  return map[s] ?? 'Point';
+}
+
+export const EMPTY_FEATURE_COLLECTION: GeoJSON.FeatureCollection = {
+  type: 'FeatureCollection',
+  features: [],
+};

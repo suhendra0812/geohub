@@ -8,6 +8,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@mapbox/mapbox-gl-draw": "^1.5.1",
     "@types/react-router-dom": "^5.3.3",
     "maplibre-gl": "^2.4.0",
     "react": "^18.2.0",
@@ -15,6 +16,7 @@
     "react-router-dom": "^6.30.6"
   },
   "devDependencies": {
+    "@types/mapbox__mapbox-gl-draw": "^1.4.9",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
     "@vitejs/plugin-react": "^4.3.1",

@@ -1,19 +1,23 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import './styles.css';
+import './styles/base.css';
+import './styles/map-studio.css';
+import './styles/portal.css';
+import './styles/responsive.css';
 
 import { PortalLayout } from './layouts/PortalLayout';
-import { HomePage } from './pages/HomePage';
-import { WorkspacePage } from './pages/WorkspacePage';
-import { TeamsPage } from './pages/TeamsPage';
-import { OrganizationPage } from './pages/OrganizationPage';
-import { InsightBoardPage } from './pages/InsightBoardPage';
+import { HomePage } from './pages/workspace/HomePage';
+import { WorkspacePage } from './pages/workspace/WorkspacePage';
+import { AddVectorAssetPage } from './pages/workspace/AddVectorAssetPage';
+import { TeamsPage } from './pages/teams/TeamsPage';
+import { OrganizationPage } from './pages/organization/OrganizationPage';
+import { InsightBoardPage } from './pages/insights/InsightBoardPage';
 import MapStudioApp from './App';
 import { MapStudioLayout } from './layouts/MapStudioLayout';
 import { LanguageProvider } from './i18n';
 import { AuthProvider, RequireAuth } from './auth';
-import { LoginPage } from './pages/LoginPage';
+import { LoginPage } from './pages/auth/LoginPage';
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -71,6 +75,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               {/* Portal pages — wrapped with PortalLayout header */}
               <Route path="/" element={<RequireAuth><PortalLayout><HomePage /></PortalLayout></RequireAuth>} />
               <Route path="/workspace" element={<RequireAuth><PortalLayout><WorkspacePage /></PortalLayout></RequireAuth>} />
+              <Route path="/workspace/asset/add-vector" element={<RequireAuth><PortalLayout><AddVectorAssetPage /></PortalLayout></RequireAuth>} />
               <Route path="/teams" element={<RequireAuth><PortalLayout><TeamsPage /></PortalLayout></RequireAuth>} />
               <Route path="/organization" element={<RequireAuth><PortalLayout><OrganizationPage /></PortalLayout></RequireAuth>} />
               <Route path="/apps/insight-board" element={<RequireAuth><PortalLayout><InsightBoardPage /></PortalLayout></RequireAuth>} />

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchAssets, fetchMe, deleteAsset } from '../services/api';
-import { PortalAsset, UserProfile } from '../types/portal';
-import { useLanguage } from '../i18n';
+import { fetchAssets, fetchMe, deleteAsset } from '../../services/api';
+import { PortalAsset, UserProfile } from '../../types/portal';
+import { useLanguage } from '../../i18n';
 
 const TYPE_OPTIONS = ['Semua', 'map', 'layer', 'dataset', 'application', 'document'];
 const ACCESS_OPTIONS = ['Semua', 'private', 'org', 'public'];
@@ -83,7 +83,7 @@ export function WorkspacePage() {
         </div>
         <div className="page-header-actions">
           <button className="btn-secondary">⬆ {t('workspace.upload')}</button>
-          <button className="btn-primary">＋ {t('workspace.create')}</button>
+          <button className="btn-primary" onClick={() => navigate('/workspace/asset/add-vector')}>＋ {t('workspace.create')}</button>
         </div>
       </div>
 

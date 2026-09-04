@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { fetchMembers, fetchMe, fetchOrganization, fetchAssets, fetchTeams } from '../services/api';
-import { OrgMember, UserProfile } from '../types/portal';
-import { useLanguage } from '../i18n';
+import { fetchMembers, fetchMe, fetchOrganization, fetchAssets, fetchTeams } from '../../services/api';
+import { OrgMember, UserProfile } from '../../types/portal';
+import { useLanguage } from '../../i18n';
 
 type OrganizationTab = 'overview' | 'members' | 'access' | 'settings';
 

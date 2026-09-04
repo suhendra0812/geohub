@@ -2,7 +2,6 @@
 use axum::{
     extract::FromRequestParts,
     http::{header, request::Parts, StatusCode},
-    async_trait,
 };
 use chrono::Utc;
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
@@ -54,7 +53,6 @@ pub fn decode_token(secret: &str, token: &str) -> Result<Uuid, ()> {
 /// unknown/inactive user.
 pub struct AuthUser(pub Uuid);
 
-#[async_trait]
 impl FromRequestParts<AppState> for AuthUser {
     type Rejection = (StatusCode, &'static str);
 

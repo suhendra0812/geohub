@@ -1,4 +1,4 @@
-FROM rust:1.72 as builder
+FROM rust:1.98 as builder
 
 WORKDIR /usr/src/app
 

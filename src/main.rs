@@ -67,13 +67,13 @@ async fn main() {
         .route("/api/me", get(me_handler))
         .route("/api/assets", get(assets_handler).post(create_asset_handler))
         .route(
-            "/api/assets/:asset_id",
+            "/api/assets/{asset_id}",
             get(get_asset_handler)
                 .put(update_asset_handler)
                 .delete(delete_asset_handler),
         )
         .route("/api/teams", get(teams_handler))
-        .route("/api/teams/:team_id/toggle", get(team_toggle_handler))
+        .route("/api/teams/{team_id}/toggle", get(team_toggle_handler))
         .route("/api/organization", get(organization_handler))
         .route("/api/organization/members", get(members_handler))
         .route("/api/activity", get(activity_handler))
@@ -81,7 +81,7 @@ async fn main() {
         .route("/api/notifications", get(notifications_handler))
         .route("/api/items", get(items_handler))
         .route("/api/maps", get(maps_handler))
-        .route("/tiles/:tileset/:z/:x/:y", get(tile_handler))
+        .route("/tiles/{tileset}/{z}/{x}/{y}", get(tile_handler))
         .with_state(state)
         .layer(middleware::from_fn(cors_middleware));
 
@@ -94,7 +94,7 @@ async fn main() {
 async fn run_sql_file(pool: &sqlx::PgPool, path: &str) {
     match tokio::fs::read_to_string(path).await {
         Ok(sql) => {
-            if let Err(e) = sqlx::raw_sql(&sql).execute(pool).await {
+            if let Err(e) = sqlx::raw_sql(sqlx::AssertSqlSafe(sql)).execute(pool).await {
                 tracing::error!("failed to apply {}: {}", path, e);
             } else {
                 tracing::info!("applied {}", path);

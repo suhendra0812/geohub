@@ -34,6 +34,8 @@ const backendUrl = (path: string): string => {
 };
 
 export default function MapStudioApp() {
+  const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(DEFAULT_BASEMAP);
+
   const {
     mapContainer,
     mapRef,
@@ -57,9 +59,8 @@ export default function MapStudioApp() {
     toggleFullscreen,
     locate,
     exportScreenshot
-  } = useMap();
+  } = useMap(currentBasemap);
 
-  const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(DEFAULT_BASEMAP);
   const [layers, setLayers] = useState<LayerItem[]>([]);
   const layersRef = useRef<LayerItem[]>([]);
   layersRef.current = layers;

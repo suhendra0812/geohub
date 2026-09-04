@@ -31,7 +31,7 @@ interface ClickContext {
   onInspect: (feat: InspectedFeature | null) => void;
 }
 
-export function useMap() {
+export function useMap(basemap: BasemapOption) {
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const drawRef = useRef<MapboxDraw | null>(null);
@@ -58,7 +58,6 @@ export function useMap() {
   const drawReadyRef = useRef(false);
   const drawModeRef = useRef<'none' | 'point' | 'line' | 'polygon'>('none');
   const handleDrawnFeatureRef = useRef<(f: GeoJSON.Feature) => void>(() => {});
-  const basemapRef = useRef<BasemapOption | null>(null);
 
   useEffect(() => {
     try {
@@ -79,7 +78,7 @@ export function useMap() {
     try {
       mapInstance = new maplibregl.Map({
         container: mapContainer.current,
-        style: basemapRef.current?.styleSpec,
+        style: basemap.styleSpec,
         center: DEFAULT_CENTER,
         zoom: DEFAULT_ZOOM,
         pitch: 0,
@@ -88,7 +87,6 @@ export function useMap() {
       });
 
       mapRef.current = mapInstance;
-      basemapRef.current = basemapRef.current || null;
 
       const draw = new MapboxDraw({
         displayControlsDefault: false,
@@ -193,7 +191,7 @@ export function useMap() {
         } catch {}
       }
     };
-  }, []);
+  }, [basemap]);
 
   useEffect(() => {
     const handler = () => setIsFullscreen(!!document.fullscreenElement);

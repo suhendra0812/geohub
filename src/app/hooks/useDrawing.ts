@@ -1,27 +1,13 @@
 import { useCallback, useRef, useState, useEffect } from 'react';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
-import { DrawMode, LayerItem } from '../../types/map';
+import { DrawMode, LayerItem, DatasetFieldSchema } from '../../types/map';
 
-function promptFeatureProperties(
-  schema?: Array<{ name: string; alias?: string; dataType?: string; nullable?: boolean }>
-): Record<string, unknown> {
-  const props: Record<string, unknown> = { created_at: new Date().toISOString() };
-  if (!schema || schema.length === 0) return props;
-  for (const field of schema) {
-    const label = field.alias || field.name;
-    const raw = prompt(`Isi nilai untuk "${label}" (${field.dataType || 'text'}):`);
-    if (raw === null) continue;
-    const trimmed = raw.trim();
-    if (trimmed === '') continue;
-    const type = field.dataType || 'text';
-    let value: unknown = trimmed;
-    if (type === 'integer') value = parseInt(trimmed, 10);
-    else if (type === 'decimal') value = parseFloat(trimmed);
-    else if (type === 'boolean') value = trimmed.toLowerCase() === 'true' || trimmed === '1' || trimmed === 'ya';
-    props[field.name] =
-      Number.isNaN(value as number) && (type === 'integer' || type === 'decimal') ? trimmed : value;
-  }
-  return props;
+export interface PendingDraw {
+  feature: GeoJSON.Feature;
+  schema: DatasetFieldSchema[];
+  targetLayer: LayerItem | null;
+  intoDataset: boolean;
+  geometryType: string;
 }
 
 export function useDrawing(options: {
@@ -37,6 +23,7 @@ export function useDrawing(options: {
   const [drawMode, setDrawMode] = useState<DrawMode>('none');
   const [drawPoints, setDrawPoints] = useState<[number, number][]>([]);
   const [drawTargetLayerId, setDrawTargetLayerId] = useState<string | null>(null);
+  const [pendingDraw, setPendingDraw] = useState<PendingDraw | null>(null);
 
   const drawModeRef = useRef<DrawMode>('none');
   const targetIdRef = useRef<string | null>(null);
@@ -46,6 +33,17 @@ export function useDrawing(options: {
     drawModeRef.current = drawMode;
     targetIdRef.current = drawTargetLayerId ?? selectedTableLayerIdRef.current;
   }, [drawMode, drawTargetLayerId, selectedTableLayerIdRef]);
+
+  const resetDraw = useCallback(() => {
+    const draw = drawRef.current;
+    if (draw && drawReadyRef.current) {
+      draw.changeMode('simple_select');
+      draw.deleteAll();
+    }
+    drawModeRef.current = 'none';
+    setDrawMode('none');
+    setDrawPoints([]);
+  }, [drawRef]);
 
   const armDrawMode = useCallback(
     (mode: DrawMode) => {
@@ -72,6 +70,7 @@ export function useDrawing(options: {
   }, [drawMode]);
 
   const setDrawModeBoth = useCallback((mode: DrawMode) => {
+    setPendingDraw(null);
     setDrawMode(mode);
     drawModeRef.current = mode;
   }, []);
@@ -83,32 +82,44 @@ export function useDrawing(options: {
   }, [drawRef]);
 
   const clearDrawing = useCallback(() => {
-    const draw = drawRef.current;
-    if (draw && drawReadyRef.current) {
-      draw.changeMode('simple_select');
-      draw.deleteAll();
-    }
-    drawModeRef.current = 'none';
-    setDrawMode('none');
-    setDrawPoints([]);
+    resetDraw();
+    setPendingDraw(null);
     setDrawTargetLayerId(null);
-  }, [drawRef]);
+  }, [resetDraw]);
 
+  // Triggered by the map's draw.create event once a geometry is finished.
   const handleDrawnFeature = useCallback(
     (feature: GeoJSON.Feature) => {
       if (!feature || !feature.geometry) return;
       const targetId = targetIdRef.current;
-      const targetLayer = layersRef.current.find((l) => l.id === targetId);
+      const targetLayer = layersRef.current.find((l) => l.id === targetId) || null;
       const intoDataset =
-        targetLayer && (targetLayer.isUserDataset || targetLayer.assetId) && targetLayer.schema;
+        !!targetLayer && !!(targetLayer.isUserDataset || targetLayer.assetId) && !!targetLayer.schema;
+      setPendingDraw({
+        feature,
+        schema: targetLayer?.schema || [],
+        targetLayer,
+        intoDataset,
+        geometryType: feature.geometry.type || 'Point'
+      });
+    },
+    [targetIdRef, layersRef]
+  );
 
+  const commitPendingDraw = useCallback(
+    (props: Record<string, unknown>, name?: string) => {
+      const pending = pendingDraw;
+      if (!pending || !pending.feature || !pending.feature.geometry) return;
+      const { feature, intoDataset, targetLayer } = pending;
       const geomType = feature.geometry.type.replace('Multi', '') || 'Point';
-      if (intoDataset) {
-        const props = promptFeatureProperties(targetLayer.schema);
-        const feat: GeoJSON.Feature = { ...feature, properties: props };
-        onAddFeature(targetId as string, feat);
+
+      if (intoDataset && targetLayer) {
+        const feat: GeoJSON.Feature = { ...feature, properties: { ...(feature.properties || {}), ...props } };
+        onAddFeature(targetLayer.id, feat);
       } else {
-        const label = String(feature.properties?.name || 'Feature_' + Date.now());
+        const label =
+          name?.trim() ||
+          String(feature.properties?.name || 'Feature_' + Date.now());
         const newLayer: LayerItem = {
           id: 'user-draw-' + Date.now(),
           name: label,
@@ -128,18 +139,21 @@ export function useDrawing(options: {
             labelField: 'name',
             showLabels: false
           },
-          data: { type: 'FeatureCollection', features: [feature] }
+          data: { type: 'FeatureCollection', features: [{ ...feature, properties: props }] }
         };
         onAddLayer(newLayer);
       }
 
-      const draw = drawRef.current;
-      if (draw) {
-        draw.deleteAll();
-      }
+      resetDraw();
+      setPendingDraw(null);
     },
-    [targetIdRef, layersRef, onAddFeature, onAddLayer, drawRef]
+    [pendingDraw, resetDraw, onAddFeature, onAddLayer]
   );
+
+  const discardPendingDraw = useCallback(() => {
+    resetDraw();
+    setPendingDraw(null);
+  }, [resetDraw]);
 
   return {
     drawMode,
@@ -148,9 +162,12 @@ export function useDrawing(options: {
     setDrawPoints,
     drawTargetLayerId,
     setDrawTargetLayerId,
+    pendingDraw,
     armDrawMode,
     finishDrawing,
     clearDrawing,
-    handleDrawnFeature
+    handleDrawnFeature,
+    commitPendingDraw,
+    discardPendingDraw
   };
 }

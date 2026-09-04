@@ -17,6 +17,8 @@ import { useMeasurement } from './app/hooks/useMeasurement';
 import { useMapProject } from './app/hooks/useMapProject';
 import { useBackendHealth } from './app/hooks/useBackendHealth';
 import { SaveMapModal } from './app/components/SaveMapModal';
+import FeatureEditorModal from './app/components/FeatureEditorModal';
+import { useLanguage } from './i18n';
 
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
@@ -34,6 +36,7 @@ const backendUrl = (path: string): string => {
 };
 
 export default function MapStudioApp() {
+  const { t } = useLanguage();
   const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(DEFAULT_BASEMAP);
 
   const {
@@ -163,10 +166,13 @@ export default function MapStudioApp() {
     setDrawPoints,
     drawTargetLayerId,
     setDrawTargetLayerId,
+    pendingDraw,
     armDrawMode,
     finishDrawing,
     clearDrawing,
-    handleDrawnFeature
+    handleDrawnFeature,
+    commitPendingDraw,
+    discardPendingDraw
   } = useDrawing({
     drawRef,
     layersRef,
@@ -430,6 +436,17 @@ export default function MapStudioApp() {
             msg={saveMsg}
             onClose={() => !saving && setShowSaveModal(false)}
             onSubmit={submitSaveMap}
+          />
+        )}
+
+        {pendingDraw && (
+          <FeatureEditorModal
+            title={t('attr.editDrawnTitle')}
+            schema={pendingDraw.schema}
+            geometryType={pendingDraw.geometryType}
+            showName={!pendingDraw.intoDataset}
+            onSave={(props, name) => commitPendingDraw(props, name)}
+            onCancel={discardPendingDraw}
           />
         )}
       </div>

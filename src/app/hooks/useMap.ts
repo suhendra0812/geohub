@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import maplibregl, { Map as MapLibreMap } from 'maplibre-gl';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import { BasemapOption } from '../../types/map';
-import { repointDrawClasses } from '../../lib/drawClasses';
+import { repointDrawClasses, getDrawStyles } from '../../lib/drawClasses';
 import { getGeoJsonBounds } from '../../services/gisUtils';
 
 export interface MapCoords {
@@ -91,7 +91,8 @@ export function useMap(basemap: BasemapOption) {
       const draw = new MapboxDraw({
         displayControlsDefault: false,
         controls: {},
-        defaultMode: 'simple_select'
+        defaultMode: 'simple_select',
+        styles: getDrawStyles() as any
       });
       mapInstance.addControl(draw as any, 'top-left');
       drawRef.current = draw;
@@ -115,7 +116,11 @@ export function useMap(basemap: BasemapOption) {
       }
 
       mapInstance.on('error', (e) => {
-        console.warn('MapLibre notice:', e);
+        const raw = (e as any)?.error;
+        const detail =
+          raw?.message ||
+          (raw && Object.prototype.toString.call(raw) === '[object Error]' ? String(raw) : (typeof e === 'object' ? JSON.stringify(e) : String(e)));
+        console.warn('MapLibre notice:', detail);
       });
 
       const updateCoords = () => {

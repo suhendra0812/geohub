@@ -8,8 +8,20 @@ pub struct AssetCreate {
     pub description: String,
     #[serde(default)]
     pub tags: Vec<String>,
+    #[serde(default = "default_asset_type")]
+    pub asset_type: String,
+    #[serde(default = "default_access")]
+    pub access: String,
     #[serde(default)]
     pub config: serde_json::Value,
+}
+
+fn default_asset_type() -> String {
+    "dataset".to_string()
+}
+
+fn default_access() -> String {
+    "private".to_string()
 }
 
 #[derive(Deserialize)]

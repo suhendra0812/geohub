@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { MeasurementMode } from '../../types/geoportal';
+import { MeasurementMode } from '../../types/map';
 import { calculatePathDistance, calculatePolygonArea } from '../../services/gisUtils';
 
 export function useMeasurement() {

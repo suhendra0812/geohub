@@ -1,4 +1,4 @@
-import { GeoDataset } from '../types/geoportal';
+import { GeoDataset } from '../types/map';
 import { PortalAsset } from '../types/portal';
 
 // Newly created vector assets belong to the "dataset saya" (my datasets) category,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BasemapOption, SpatialBookmark } from '../types/geoportal';
+import { BasemapOption, SpatialBookmark } from '../types/map';
 import { BASEMAPS } from '../services/basemaps';
 import { useLanguage } from '../i18n';
 

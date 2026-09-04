@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { LayerItem, DatasetFieldSchema } from '../types/geoportal';
+import { LayerItem, DatasetFieldSchema } from '../types/map';
 import { downloadJsonFile } from '../services/gisUtils';
 import { useLanguage } from '../i18n';
 

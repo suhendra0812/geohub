@@ -1,5 +1,5 @@
 import maplibregl from 'maplibre-gl';
-import { LayerItem } from '../types/geoportal';
+import { LayerItem } from '../types/map';
 
 const GEOMETRY_SUFFIXES = ['fill', 'stroke', 'circle', 'line', 'label'] as const;
 

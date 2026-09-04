@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayerItem, LayerStyle } from '../types/geoportal';
+import { LayerItem, LayerStyle } from '../types/map';
 import { useLanguage } from '../i18n';
 
 interface LayerStylerProps {

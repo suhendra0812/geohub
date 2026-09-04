@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import maplibregl, { Map as MapLibreMap } from 'maplibre-gl';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
-import { BasemapOption } from '../../types/geoportal';
+import { BasemapOption } from '../../types/map';
 import { repointDrawClasses } from '../../lib/drawClasses';
 import { getGeoJsonBounds } from '../../services/gisUtils';
 

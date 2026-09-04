@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/geoportal';
+import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map';
 import { BASEMAPS } from '../../services/basemaps';
 import { createAsset, updateAsset, fetchAsset } from '../../services/api';
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LayerItem, GeoDataset, DrawMode } from '../types/geoportal';
+import { LayerItem, GeoDataset, DrawMode } from '../types/map';
 import { DATASET_CATALOG, userDatasetFromAsset } from '../services/datasets';
 import { fetchAssets } from '../services/api';
 import { useLanguage } from '../i18n';

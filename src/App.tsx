@@ -8,7 +8,7 @@ import { updateAsset } from './services/api';
 import { syncLayersToMap, removeLayerFromMap } from './lib/mapSync';
 import { buildMeasurementGeoJson, buildDrawingGeoJson } from './lib/geometry';
 import { computeScaleBar } from './lib/scaleBar';
-import { LayerItem, BasemapOption } from './types/geoportal';
+import { LayerItem, BasemapOption } from './types/map';
 
 import { useMap } from './app/hooks/useMap';
 import { useLayers } from './app/hooks/useLayers';

@@ -1,4 +1,4 @@
-import { BasemapOption } from '../types/geoportal';
+import { BasemapOption } from '../types/map';
 
 // OpenFreeMap: 100% free, no API key, no registration, no limits
 // https://openfreemap.org

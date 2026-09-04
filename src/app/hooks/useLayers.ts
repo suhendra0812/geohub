@@ -3,7 +3,7 @@ import {
   LayerItem,
   LayerStyle,
   GeoDataset
-} from '../../types/geoportal';
+} from '../../types/map';
 
 export function useLayers(options: {
   layers: LayerItem[];

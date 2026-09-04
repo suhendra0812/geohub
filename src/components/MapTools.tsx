@@ -1,5 +1,5 @@
 import React from 'react';
-import { MeasurementMode } from '../types/geoportal';
+import { MeasurementMode } from '../types/map';
 import { useLanguage } from '../i18n';
 
 interface MapToolsProps {

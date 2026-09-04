@@ -1,5 +1,5 @@
 import React from 'react';
-import { BasemapOption } from '../../types/geoportal';
+import { BasemapOption } from '../../types/map';
 
 interface SaveMapModalProps {
   saving: boolean;

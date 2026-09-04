@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../i18n';
 import { TranslationKey } from '../../i18n/translations';
-import { GeometryType } from '../../types/geoportal';
+import { GeometryType } from '../../types/map';
 import { createAsset } from '../../services/api';
 
 type AssetAccess = 'private' | 'org' | 'public';

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, useEffect } from 'react';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
-import { DrawMode, LayerItem } from '../../types/geoportal';
+import { DrawMode, LayerItem } from '../../types/map';
 
 function promptFeatureProperties(
   schema?: Array<{ name: string; alias?: string; dataType?: string; nullable?: boolean }>

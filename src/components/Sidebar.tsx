@@ -45,7 +45,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [catalogFilter, setCatalogFilter] = useState('');
   const [catalogCategory, setCatalogCategory] = useState<string>('All');
   const [userDatasets, setUserDatasets] = useState<GeoDataset[]>([]);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 768px), (max-height: 620px)').matches
+  );
   const { t } = useLanguage();
 
   // Load newly created vector assets (category "dataset saya") into the catalog.
@@ -120,6 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <polyline points="2 17 12 22 22 17"></polyline>
           <polyline points="2 12 12 17 22 12"></polyline>
         </svg>
+        <span className="map-sidebar-fab-badge">{layers.length}</span>
       </button>
     )}
 

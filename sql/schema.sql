@@ -2,6 +2,13 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS postgis;
 
+-- Track applied schema versions so the health endpoint can report them.
+CREATE TABLE IF NOT EXISTS schema_versions (
+    version     VARCHAR(30) NOT NULL PRIMARY KEY,
+    description TEXT,
+    applied_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     username VARCHAR(80) NOT NULL UNIQUE,

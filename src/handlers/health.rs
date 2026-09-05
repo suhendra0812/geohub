@@ -9,9 +9,13 @@ pub async fn health_handler(
     let db_ok = sqlx::query("SELECT 1").execute(&state.pool).await.is_ok();
     Ok(Json(json!({
         "status": if db_ok { "ok" } else { "degraded" },
-        "version": "0.2.0",
+        "version": state.app_version,
         "service": "geoportal-gis-server",
-        "database": if db_ok { "PostgreSQL 15 + PostGIS 3.3 (Connected)" } else { "PostgreSQL (Unavailable)" },
+        "database": {
+            "status": if db_ok { "Connected" } else { "Unavailable" },
+            "engine": "PostgreSQL 15 + PostGIS 3.3",
+            "schema_version": state.db_schema_version,
+        },
         "storage": "PostGIS (Connected)",
         "cache": "n/a",
     })))

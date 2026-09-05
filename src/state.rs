@@ -4,4 +4,6 @@ use sqlx::postgres::PgPool;
 pub struct AppState {
     pub pool: PgPool,
     pub jwt_secret: String,
+    pub app_version: String,
+    pub db_schema_version: String,
 }

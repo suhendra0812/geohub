@@ -2,6 +2,7 @@ mod auth;
 mod handlers;
 mod models;
 mod state;
+mod version;
 
 use axum::{
     http::{header, HeaderValue},
@@ -51,14 +52,28 @@ async fn main() {
 
     tracing::info!("Connected to database");
 
+    let app_version = version::app_version().to_string();
+    tracing::info!("GeoPortal GIS Server v{}", app_version);
+
     // Apply schema + seed (idempotent)
     run_sql_file(&pool, "sql/schema.sql").await;
     run_sql_file(&pool, "sql/seed.sql").await;
 
+    // Record DB schema version
+    version::apply_db_version(&pool).await;
+    let db_schema_version = version::applied_db_version(&pool)
+        .await
+        .unwrap_or_else(|| version::DB_SCHEMA_VERSION.to_string());
+
     let jwt_secret = std::env::var("JWT_SECRET")
         .unwrap_or_else(|_| "dev-secret-change-me".to_string());
 
-    let state = AppState { pool, jwt_secret };
+    let state = AppState {
+        pool,
+        jwt_secret,
+        app_version,
+        db_schema_version,
+    };
 
     let api_routes = Router::new()
         .route("/health", get(health_handler))

@@ -1,5 +1,8 @@
 FROM rust:1.98 as builder
 
+ARG APP_VERSION
+ENV APP_VERSION=${APP_VERSION}
+
 WORKDIR /usr/src/app
 
 COPY Cargo.toml ./

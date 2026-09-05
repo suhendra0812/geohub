@@ -1,26 +1,48 @@
 import { useEffect, useState } from 'react';
 
-export function useBackendHealth(backendUrl: (path: string) => string) {
-  const [backendHealthy, setBackendHealthy] = useState(false);
+export interface BackendHealth {
+  healthy: boolean;
+  backendVersion: string | null;
+  dbSchemaVersion: string | null;
+}
+
+export function useBackendHealth(backendUrl: (path: string) => string): BackendHealth {
+  const [health, setHealth] = useState<BackendHealth>({
+    healthy: false,
+    backendVersion: null,
+    dbSchemaVersion: null,
+  });
 
   useEffect(() => {
     let cancelled = false;
+
+    const parseHealth = (data: any): { backendVersion: string | null; dbSchemaVersion: string | null } => ({
+      backendVersion: data?.version ?? null,
+      dbSchemaVersion: data?.database?.schema_version ?? null,
+    });
+
     const checkHealth = async () => {
       try {
         const res = await fetch('/health');
         if (res.ok) {
-          if (!cancelled) setBackendHealthy(true);
+          const data = await res.json();
+          if (!cancelled) setHealth({ healthy: true, ...parseHealth(data) });
           return;
         }
       } catch {}
       try {
         const fallback = await fetch(backendUrl('/health'));
-        if (fallback.ok && !cancelled) setBackendHealthy(true);
-        else if (!cancelled) setBackendHealthy(false);
+        if (fallback.ok) {
+          const data = await fallback.json();
+          if (!cancelled) setHealth({ healthy: true, ...parseHealth(data) });
+        } else if (!cancelled) {
+          setHealth({ healthy: false, backendVersion: null, dbSchemaVersion: null });
+        }
       } catch {
-        if (!cancelled) setBackendHealthy(false);
+        if (!cancelled) setHealth({ healthy: false, backendVersion: null, dbSchemaVersion: null });
       }
     };
+
     checkHealth();
     const interval = setInterval(checkHealth, 15000);
     return () => {
@@ -29,5 +51,5 @@ export function useBackendHealth(backendUrl: (path: string) => string) {
     };
   }, [backendUrl]);
 
-  return backendHealthy;
+  return health;
 }

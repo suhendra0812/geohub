@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map';
 import { BASEMAPS } from '../../services/basemaps';
 import { createAsset, updateAsset, fetchAsset } from '../../services/api';
+import { APP_VERSION } from '../../config/version';
 
 export const AUTOSAVE_KEY = 'mapStudio_autosave_v1';
 
@@ -178,7 +179,7 @@ export function useMapProject(options: {
     (title: string, description: string): MapProjectConfig => ({
       title,
       description,
-      version: '1.0.0',
+      version: APP_VERSION,
       createdAt: new Date().toISOString(),
       basemapId: currentBasemap.id,
       center: [mapCoords.lng, mapCoords.lat],

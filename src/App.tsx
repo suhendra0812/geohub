@@ -87,7 +87,7 @@ export default function MapStudioApp() {
     measurementValue
   } = useMeasurement();
 
-  const backendHealthy = useBackendHealth(backendUrl);
+  const { healthy: backendHealthy, backendVersion, dbSchemaVersion } = useBackendHealth(backendUrl);
 
   // ---- layer projection persistence (backend) ----
   const persistLayerData = useCallback(async (layer: LayerItem): Promise<boolean> => {
@@ -330,7 +330,12 @@ export default function MapStudioApp() {
       <MapNavSidebar onBeforeNavigate={handleBeforeNavigate} />
 
       <div className="map-studio-content">
-        <Navbar backendHealthy={backendHealthy} projectName={projectName} />
+        <Navbar
+          backendHealthy={backendHealthy}
+          backendVersion={backendVersion}
+          dbSchemaVersion={dbSchemaVersion}
+          projectName={projectName}
+        />
 
         <div className="map-studio-main">
           <Sidebar

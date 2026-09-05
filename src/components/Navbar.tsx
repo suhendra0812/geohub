@@ -1,16 +1,30 @@
 import React from 'react';
 import { useLanguage } from '../i18n';
+import { APP_VERSION } from '../config/version';
 
 interface NavbarProps {
   backendHealthy: boolean;
+  backendVersion?: string | null;
+  dbSchemaVersion?: string | null;
   projectName?: string;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   backendHealthy,
+  backendVersion,
+  dbSchemaVersion,
   projectName
 }) => {
   const { t } = useLanguage();
+
+  const statusTitle = [
+    t('navbar.statusTitle', { status: backendHealthy ? t('navbar.statusConnected') : t('navbar.statusConnecting') }),
+    backendVersion && `Backend: v${backendVersion}`,
+    dbSchemaVersion && `DB Schema: v${dbSchemaVersion}`,
+    `Frontend: v${APP_VERSION}`,
+  ]
+    .filter(Boolean)
+    .join(' | ');
 
   return (
     <header className="map-studio-navbar">
@@ -29,9 +43,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Right: API Status */}
+      {/* Right: API Status + Versions */}
       <div className="navbar-right">
-        <div className={`status-indicator ${backendHealthy ? 'online' : 'checking'}`} title={t('navbar.statusTitle', { status: backendHealthy ? t('navbar.statusConnected') : t('navbar.statusConnecting') })}>
+        <div className={`status-indicator ${backendHealthy ? 'online' : 'checking'}`} title={statusTitle}>
           <span className="status-dot"></span>
           <span className="status-text">{backendHealthy ? t('navbar.statusOnline') : t('navbar.statusConnecting')}</span>
         </div>

@@ -11,6 +11,7 @@ interface AttributeTableProps {
   onAddFeature: (layerId: string, feature: GeoJSON.Feature) => void;
   onUpdateFeature: (layerId: string, index: number, feature: GeoJSON.Feature) => void;
   onDeleteFeature: (layerId: string, index: number) => void;
+  onSetPlacePointHandler: (handler: ((coords: [number, number]) => void) | null) => void;
   onClose: () => void;
 }
 
@@ -28,6 +29,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   onAddFeature,
   onUpdateFeature,
   onDeleteFeature,
+  onSetPlacePointHandler,
   onClose
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -35,6 +37,8 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   const [sortAsc, setSortAsc] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [pendingCoord, setPendingCoord] = useState<[number, number] | null>(null);
+  const [placingPoint, setPlacingPoint] = useState(false);
   const pageSize = 10;
   const { t } = useLanguage();
 
@@ -136,6 +140,8 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
     editableFields.forEach((name) => {
       if (!(name in values)) values[name] = '';
     });
+    setPendingCoord(null);
+    setPlacingPoint(false);
     setEditor({ mode: 'add', index: -1, values });
   };
 
@@ -162,6 +168,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
         const type = field?.dataType || 'text';
         if (type === 'integer') props[name] = parseInt(trimmed, 10);
         else if (type === 'decimal') props[name] = parseFloat(trimmed);
+        else if (type === 'date') props[name] = trimmed;
         else if (type === 'boolean') props[name] = trimmed.toLowerCase() === 'true' || trimmed === '1' || trimmed === 'ya';
         else props[name] = trimmed;
       } else {
@@ -173,8 +180,13 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
     if (editor.mode === 'add') {
       const geomType = (currentLayer.geometryType || 'Point').replace('Multi', '');
       let geometry: GeoJSON.Geometry;
-      if (geomType === 'Point') geometry = { type: 'Point', coordinates: [0, 0] };
-      else if (geomType === 'LineString') geometry = { type: 'LineString', coordinates: [] };
+      if (geomType === 'Point') {
+        if (!pendingCoord) {
+          window.alert(t('attr.placePointFirst'));
+          return;
+        }
+        geometry = { type: 'Point', coordinates: [pendingCoord[0], pendingCoord[1]] };
+      } else if (geomType === 'LineString') geometry = { type: 'LineString', coordinates: [] };
       else geometry = { type: 'Polygon', coordinates: [] };
       const feature: GeoJSON.Feature = { type: 'Feature', properties: props, geometry };
       onAddFeature(currentLayer.id, feature);
@@ -187,6 +199,9 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
       }
     }
     setEditor(null);
+    onSetPlacePointHandler(null);
+    setPendingCoord(null);
+    setPlacingPoint(false);
   };
 
   const confirmDelete = (feature: GeoJSON.Feature) => {
@@ -197,6 +212,24 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
     if (window.confirm(`Hapus "${String(label)}"?`)) {
       onDeleteFeature(currentLayer.id, processedFeatures.indexOf(feature));
     }
+  };
+
+  const closeEditor = () => {
+    setEditor(null);
+    onSetPlacePointHandler(null);
+    setPendingCoord(null);
+    setPlacingPoint(false);
+  };
+
+  const beginPlacePoint = () => {
+    if (!currentLayer) return;
+    setPlacingPoint(true);
+    setPendingCoord(null);
+    onSetPlacePointHandler((coords) => {
+      setPendingCoord(coords);
+      setPlacingPoint(false);
+      onSetPlacePointHandler(null);
+    });
   };
 
   if (!currentLayer) {
@@ -368,24 +401,44 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
 
       {/* Feature Editor Modal */}
       {editor && (
-        <div className="attr-editor-overlay" onClick={() => setEditor(null)}>
+        <div className={`attr-editor-overlay ${placingPoint ? 'attr-editor-overlay--placing' : ''}`} onClick={closeEditor}>
           <div className="attr-editor-modal" onClick={(e) => e.stopPropagation()}>
             <div className="attr-editor-header">
               <h4>{editor.mode === 'add' ? t('attr.addTitleModal') : t('attr.editTitleModal')}</h4>
-              <button className="drawer-close-btn" onClick={() => setEditor(null)}>✕</button>
+              <button className="drawer-close-btn" onClick={closeEditor}>✕</button>
             </div>
             <div className="attr-editor-body">
+              {editor.mode === 'add' && currentLayer.geometryType.replace('Multi', '') === 'Point' && (
+                <div className="attr-editor-geom">
+                  <span className={`badge-${currentLayer.geometryType.replace('Multi', '').toLowerCase()}`}>
+                    {currentLayer.geometryType}
+                  </span>
+                  {pendingCoord ? (
+                    <span className="attr-editor-coord">
+                      {t('attr.coordSelected', { lng: pendingCoord[0].toFixed(6), lat: pendingCoord[1].toFixed(6) })}
+                    </span>
+                  ) : placingPoint ? (
+                    <span className="attr-editor-coord">{t('attr.placePointHint')}</span>
+                  ) : (
+                    <button className="attr-editor-btn place" onClick={beginPlacePoint}>
+                      📍 {t('attr.placePoint')}
+                    </button>
+                  )}
+                </div>
+              )}
               {editableFields.length === 0 && (
                 <div className="attr-editor-note">{t('attr.editorNoFields')}</div>
               )}
               {editableFields.map((name) => {
                 const field = schema.find((s) => s.name === name);
                 const label = field?.alias || name;
+                const isNumeric = field?.dataType === 'integer' || field?.dataType === 'decimal';
+                const isDate = field?.dataType === 'date';
                 return (
                   <label className="attr-editor-row" key={name}>
                     <span className="attr-editor-label">{label}</span>
                     <input
-                      type={field?.dataType === 'integer' || field?.dataType === 'decimal' ? 'number' : 'text'}
+                      type={isNumeric ? 'number' : isDate ? 'date' : 'text'}
                       value={String(editor.values[name] ?? '')}
                       onChange={(e) =>
                         setEditor((prev) =>
@@ -393,10 +446,12 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
                         )
                       }
                       placeholder={
-                        field?.dataType === 'integer' || field?.dataType === 'decimal'
+                        isNumeric
                           ? '0'
                           : field?.dataType === 'boolean'
                           ? 'true/false'
+                          : isDate
+                          ? 'yyyy-mm-dd'
                           : '...'
                       }
                     />
@@ -408,7 +463,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
               )}
             </div>
             <div className="attr-editor-footer">
-              <button className="attr-editor-btn cancel" onClick={() => setEditor(null)}>
+              <button className="attr-editor-btn cancel" onClick={closeEditor}>
                 {t('attr.cancel')}
               </button>
               <button className="attr-editor-btn save" onClick={saveEditor}>

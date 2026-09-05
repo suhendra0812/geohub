@@ -148,7 +148,7 @@ function syncPaintLayer(
       id: layerId,
       type,
       source: srcId,
-      'source-layer': srcLayer,
+      ...(srcLayer ? { 'source-layer': srcLayer } : {}),
       paint,
       layout: { visibility, ...layout }
     });
@@ -177,7 +177,7 @@ function syncSymbolLayer(
       id: layerId,
       type: 'symbol',
       source: srcId,
-      'source-layer': srcLayer,
+      ...(srcLayer ? { 'source-layer': srcLayer } : {}),
       layout: {
         visibility,
         'text-field': ['get', labelField],

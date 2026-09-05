@@ -23,6 +23,13 @@ interface SidebarProps {
   onSetDrawTarget: (layerId: string | null) => void;
 }
 
+function geometryTypeToDrawMode(geometryType: string): DrawMode {
+  const type = geometryType.replace('Multi', '');
+  if (type === 'LineString') return 'line';
+  if (type === 'Polygon') return 'polygon';
+  return 'point';
+}
+
 export const Sidebar: React.FC<SidebarProps> = ({
   layers,
   onToggleLayerVisibility,
@@ -299,7 +306,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               onClick={() => {
                                 const activate = drawTargetLayerId !== layer.id;
                                 onSetDrawTarget(activate ? layer.id : null);
-                                if (activate) onSetDrawMode('none');
+                                onSetDrawMode(activate ? geometryTypeToDrawMode(layer.geometryType) : 'none');
+                                if (activate) setActiveTab('import');
                               }}
                               title={t('sidebar.drawTargetTitle')}
                             >

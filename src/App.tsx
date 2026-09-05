@@ -77,6 +77,7 @@ export default function MapStudioApp() {
   } | null>(null);
   const [isAttributeTableOpen, setIsAttributeTableOpen] = useState(false);
   const [crudNotice, setCrudNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [placePointHandler, setPlacePointHandler] = useState<((coords: [number, number]) => void) | null>(null);
 
   const {
     measurementMode,
@@ -228,9 +229,10 @@ export default function MapStudioApp() {
       drawMode,
       layerNamesBySuffixId,
       onAddMeasurePoint: addMeasurePoint,
-      onInspect: setInspectedFeature
+      onInspect: setInspectedFeature,
+      placePointHandler
     });
-  }, [layers, measurementMode, drawMode, addMeasurePoint, setClickContext]);
+  }, [layers, measurementMode, drawMode, addMeasurePoint, setClickContext, placePointHandler]);
 
   // Sync layer sources/styles to the map.
   useEffect(() => {
@@ -408,7 +410,11 @@ export default function MapStudioApp() {
             onAddFeature={handleAddFeature}
             onUpdateFeature={handleUpdateFeature}
             onDeleteFeature={handleDeleteFeature}
-            onClose={() => setIsAttributeTableOpen(false)}
+            onSetPlacePointHandler={(handler) => setPlacePointHandler(() => handler)}
+            onClose={() => {
+              setPlacePointHandler(null);
+              setIsAttributeTableOpen(false);
+            }}
           />
         )}
 

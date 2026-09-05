@@ -29,6 +29,7 @@ interface ClickContext {
   layerNamesBySuffixId: Record<string, string>;
   onAddMeasurePoint: (pt: [number, number]) => void;
   onInspect: (feat: InspectedFeature | null) => void;
+  placePointHandler: ((coords: [number, number]) => void) | null;
 }
 
 export function useMap(basemap: BasemapOption) {
@@ -53,7 +54,8 @@ export function useMap(basemap: BasemapOption) {
     drawMode: 'none',
     layerNamesBySuffixId: {},
     onAddMeasurePoint: () => {},
-    onInspect: () => {}
+    onInspect: () => {},
+    placePointHandler: null
   });
   const drawReadyRef = useRef(false);
   const drawModeRef = useRef<'none' | 'point' | 'line' | 'polygon'>('none');
@@ -150,6 +152,10 @@ export function useMap(basemap: BasemapOption) {
           return;
         }
         if (drawModeRef.current !== 'none') {
+          return;
+        }
+        if (ctx.placePointHandler) {
+          ctx.placePointHandler(coords);
           return;
         }
 
@@ -295,16 +301,72 @@ export function useMap(basemap: BasemapOption) {
       map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 1000 });
       return;
     }
+
+    const showUserLocation = (coords: [number, number]) => {
+      const target = mapRef.current;
+      if (!target) return;
+      const apply = () => {
+        try {
+          const sourceId = 'user-location-source';
+          const geojson: GeoJSON.FeatureCollection = {
+            type: 'FeatureCollection',
+            features: [
+              { type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: {} }
+            ]
+          };
+          if (!target.getSource(sourceId)) {
+            target.addSource(sourceId, { type: 'geojson', data: geojson });
+            target.addLayer({
+              id: 'user-location-halo',
+              type: 'circle',
+              source: sourceId,
+              paint: {
+                'circle-radius': 16,
+                'circle-color': '#3b82f6',
+                'circle-opacity': 0.25,
+                'circle-stroke-width': 0
+              }
+            } as any);
+            target.addLayer({
+              id: 'user-location-dot',
+              type: 'circle',
+              source: sourceId,
+              paint: {
+                'circle-radius': 6,
+                'circle-color': '#3b82f6',
+                'circle-stroke-width': 2.5,
+                'circle-stroke-color': '#ffffff'
+              }
+            } as any);
+          } else {
+            (target.getSource(sourceId) as maplibregl.GeoJSONSource).setData(geojson);
+          }
+        } catch (err) {
+          console.warn('Failed to render user location:', err);
+        }
+      };
+      if (target.isStyleLoaded()) apply();
+      else target.once('style.load', apply);
+    };
+
+    const hideUserLocation = () => {
+      const target = mapRef.current;
+      if (!target) return;
+      try {
+        if (target.getLayer('user-location-dot')) target.removeLayer('user-location-dot');
+        if (target.getLayer('user-location-halo')) target.removeLayer('user-location-halo');
+        if (target.getSource('user-location-source')) target.removeSource('user-location-source');
+      } catch {}
+    };
+
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        mapRef.current?.flyTo({
-          center: [pos.coords.longitude, pos.coords.latitude],
-          zoom: 14,
-          duration: 1500,
-          essential: true
-        });
+        const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
+        showUserLocation(coords);
+        mapRef.current?.flyTo({ center: coords, zoom: 14, duration: 1500, essential: true });
       },
       () => {
+        hideUserLocation();
         mapRef.current?.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 1000 });
       },
       { enableHighAccuracy: true, timeout: 8000 }

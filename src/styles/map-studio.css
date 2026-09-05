@@ -1642,6 +1642,24 @@
   color: white;
   font-weight: 600;
 }
+.attr-editor-btn.place {
+  background: #059669;
+  border-color: #059669;
+  color: white;
+  font-weight: 600;
+}
+.attr-editor-overlay--placing {
+  pointer-events: none;
+  background: rgba(2, 6, 23, 0.35);
+}
+.attr-editor-overlay--placing .attr-editor-modal {
+  pointer-events: auto;
+}
+.attr-editor-coord {
+  font-size: 11px;
+  color: #4ade80;
+  font-weight: 600;
+}
 
 /* Draw target on user datasets */
 .draw-target-card {

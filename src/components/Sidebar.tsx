@@ -16,9 +16,6 @@ interface SidebarProps {
   onImportGeoJson: (data: GeoJSON.FeatureCollection, name: string) => void;
   drawMode: DrawMode;
   onSetDrawMode: (mode: DrawMode) => void;
-  onClearDrawing: () => void;
-  onFinishDrawing: () => void;
-  activeDrawPointsCount: number;
   drawTargetLayerId: string | null;
   onSetDrawTarget: (layerId: string | null) => void;
 }
@@ -42,9 +39,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onImportGeoJson,
   drawMode,
   onSetDrawMode,
-  onClearDrawing,
-  onFinishDrawing,
-  activeDrawPointsCount,
   drawTargetLayerId,
   onSetDrawTarget
 }) => {
@@ -307,7 +301,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 const activate = drawTargetLayerId !== layer.id;
                                 onSetDrawTarget(activate ? layer.id : null);
                                 onSetDrawMode(activate ? geometryTypeToDrawMode(layer.geometryType) : 'none');
-                                if (activate) setActiveTab('import');
                               }}
                               title={t('sidebar.drawTargetTitle')}
                             >
@@ -471,31 +464,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <span>{t('sidebar.drawPolygon')}</span>
                   </button>
                 </div>
-
-                {drawMode !== 'none' && (
-                  <div className="drawing-active-banner">
-                    <div className="draw-banner-content">
-                      <span className="pulsing-record">●</span>
-                      <span>{t('sidebar.drawModeTitle', { mode: drawMode.toUpperCase() })}</span>
-                    </div>
-                    <div className="draw-banner-stats">
-                      {t('sidebar.drawPlaced', { n: activeDrawPointsCount })}
-                    </div>
-                    <div className="draw-actions">
-                      {(drawMode === 'line' || drawMode === 'polygon') && (
-                        <button
-                          className="finish-draw-btn"
-                          onClick={onFinishDrawing}
-                        >
-                          {t('sidebar.finish')}
-                        </button>
-                      )}
-                      <button className="cancel-draw-btn" onClick={onClearDrawing}>
-                        {t('sidebar.cancel')}
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           )}

@@ -78,6 +78,7 @@ export default function MapStudioApp() {
   const [isAttributeTableOpen, setIsAttributeTableOpen] = useState(false);
   const [crudNotice, setCrudNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [placePointHandler, setPlacePointHandler] = useState<((coords: [number, number]) => void) | null>(null);
+  const [attributePanelWidth, setAttributePanelWidth] = useState(560);
 
   const {
     measurementMode,
@@ -352,9 +353,6 @@ export default function MapStudioApp() {
             onImportGeoJson={handleImportGeoJson}
             drawMode={drawMode}
             onSetDrawMode={setDrawMode}
-            onClearDrawing={clearDrawing}
-            onFinishDrawing={finishDrawing}
-            activeDrawPointsCount={drawPoints.length}
             drawTargetLayerId={drawTargetLayerId}
             onSetDrawTarget={setDrawTargetLayerId}
           />
@@ -398,6 +396,30 @@ export default function MapStudioApp() {
               <div className="map-scale-line" style={{ width: `${scale.width}px` }}></div>
               <span className="map-scale-label">{scale.label}</span>
             </div>
+
+            {drawMode !== 'none' && (
+              <div className="draw-banner-overlay">
+                <div className="drawing-active-banner">
+                  <div className="draw-banner-content">
+                    <span className="pulsing-record">●</span>
+                    <span>{t('sidebar.drawModeTitle', { mode: drawMode.toUpperCase() })}</span>
+                  </div>
+                  <div className="draw-banner-stats">
+                    {t('sidebar.drawPlaced', { n: drawPoints.length })}
+                  </div>
+                  <div className="draw-actions">
+                    {(drawMode === 'line' || drawMode === 'polygon') && (
+                      <button className="finish-draw-btn" onClick={finishDrawing}>
+                        {t('sidebar.finish')}
+                      </button>
+                    )}
+                    <button className="cancel-draw-btn" onClick={clearDrawing}>
+                      {t('sidebar.cancel')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -411,6 +433,8 @@ export default function MapStudioApp() {
             onUpdateFeature={handleUpdateFeature}
             onDeleteFeature={handleDeleteFeature}
             onSetPlacePointHandler={(handler) => setPlacePointHandler(() => handler)}
+            panelWidth={attributePanelWidth}
+            onPanelResize={setAttributePanelWidth}
             onClose={() => {
               setPlacePointHandler(null);
               setIsAttributeTableOpen(false);

@@ -1,30 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useLanguage } from '../i18n';
-import { APP_VERSION } from '../config/version';
 
 interface NavbarProps {
-  backendHealthy: boolean;
-  backendVersion?: string | null;
-  dbSchemaVersion?: string | null;
   projectName?: string;
+  hasUnsavedChanges?: boolean;
+  onSaveMap: () => void;
+  onSaveAsMap: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  backendHealthy,
-  backendVersion,
-  dbSchemaVersion,
-  projectName
+  projectName,
+  hasUnsavedChanges,
+  onSaveMap,
+  onSaveAsMap
 }) => {
   const { t } = useLanguage();
-
-  const statusTitle = [
-    t('navbar.statusTitle', { status: backendHealthy ? t('navbar.statusConnected') : t('navbar.statusConnecting') }),
-    backendVersion && `Backend: v${backendVersion}`,
-    dbSchemaVersion && `DB Schema: v${dbSchemaVersion}`,
-    `Frontend: v${APP_VERSION}`,
-  ]
-    .filter(Boolean)
-    .join(' | ');
+  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
 
   return (
     <header className="map-studio-navbar">
@@ -39,15 +30,59 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
         <div className="brand-text">
           <div className="brand-title">Map Studio</div>
-          {projectName && <div className="brand-project-name">{projectName}</div>}
+          <div className="brand-project-name">
+            {projectName || t('navbar.untitledProject')}
+            {hasUnsavedChanges && <span className="navbar-unsaved-dot" title={t('navbar.unsavedTitle')} />}
+          </div>
         </div>
       </div>
 
-      {/* Right: API Status + Versions */}
+      {/* Right: Save actions */}
       <div className="navbar-right">
-        <div className={`status-indicator ${backendHealthy ? 'online' : 'checking'}`} title={statusTitle}>
-          <span className="status-dot"></span>
-          <span className="status-text">{backendHealthy ? t('navbar.statusOnline') : t('navbar.statusConnecting')}</span>
+        <div className="navbar-save-group">
+          <button
+            className="navbar-save-btn"
+            onClick={onSaveMap}
+            title={t('navbar.saveMapTitle')}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span>{t('navbar.save')}</span>
+          </button>
+          <button
+            className={`navbar-save-caret ${saveMenuOpen ? 'active' : ''}`}
+            onClick={() => setSaveMenuOpen(!saveMenuOpen)}
+            aria-label={t('navbar.saveOptions')}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          {saveMenuOpen && (
+            <div className="navbar-save-menu" onMouseLeave={() => setSaveMenuOpen(false)}>
+              <button
+                className="navbar-save-menu-item"
+                onClick={() => {
+                  setSaveMenuOpen(false);
+                  onSaveMap();
+                }}
+              >
+                {t('navbar.saveMapTitle')}
+              </button>
+              <button
+                className="navbar-save-menu-item"
+                onClick={() => {
+                  setSaveMenuOpen(false);
+                  onSaveAsMap();
+                }}
+              >
+                {t('navbar.saveAsMapTitle')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

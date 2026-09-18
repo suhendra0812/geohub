@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LayerItem, GeoDataset, DrawMode } from '../types/map';
+import { LayerItem, GeoDataset } from '../types/map';
 import { DATASET_CATALOG, assetToDataset } from '../services/datasets';
 import { fetchAssets } from '../services/api';
 import { useLanguage } from '../i18n';
@@ -16,17 +16,16 @@ interface SidebarProps {
   onAddDataset: (dataset: GeoDataset) => void;
   onAddOgcLayer: (layer: LayerItem) => void;
   onImportGeoJson: (data: GeoJSON.FeatureCollection, name: string) => void;
-  drawMode: DrawMode;
-  onSetDrawMode: (mode: DrawMode) => void;
-  drawTargetLayerId: string | null;
-  onSetDrawTarget: (layerId: string | null) => void;
+  editingTargetLayerId: string | null;
+  onToggleEditingTarget: (layer: LayerItem) => void;
 }
 
-function geometryTypeToDrawMode(geometryType: string): DrawMode {
-  const type = geometryType.replace('Multi', '');
-  if (type === 'LineString') return 'line';
-  if (type === 'Polygon') return 'polygon';
-  return 'point';
+function isEditable(layer: LayerItem): boolean {
+  return (
+    layer.itemType === 'vector' &&
+    !!layer.data &&
+    Array.isArray(layer.data.features)
+  );
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -40,10 +39,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onAddDataset,
   onAddOgcLayer,
   onImportGeoJson,
-  drawMode,
-  onSetDrawMode,
-  drawTargetLayerId,
-  onSetDrawTarget
+  editingTargetLayerId,
+  onToggleEditingTarget
 }) => {
   const [activeTab, setActiveTab] = useState<'layers' | 'catalog' | 'import' | 'query'>('layers');
   const [catalogFilter, setCatalogFilter] = useState('');
@@ -223,7 +220,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {layers.map((layer, index) => {
                     const featureCount = layer.data?.features?.length || 0;
                     return (
-                      <div key={layer.id} className={`layer-card ${layer.visible ? '' : 'layer-hidden'} ${drawTargetLayerId === layer.id ? 'draw-target-card' : ''}`}>
+                      <div key={layer.id} className={`layer-card ${layer.visible ? '' : 'layer-hidden'} ${editingTargetLayerId === layer.id ? 'editing-target-card' : ''}`}>
                         {/* Card Top Row */}
                         <div className="layer-card-top">
                           <button
@@ -298,15 +295,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             <span>{t('sidebar.actionStyle')}</span>
                           </button>
 
-                          {layer.isUserDataset && (
+                          {isEditable(layer) && (
                             <button
-                              className={`card-action-btn ${drawTargetLayerId === layer.id ? 'draw-target-active' : ''}`}
-                              onClick={() => {
-                                const activate = drawTargetLayerId !== layer.id;
-                                onSetDrawTarget(activate ? layer.id : null);
-                                onSetDrawMode(activate ? geometryTypeToDrawMode(layer.geometryType) : 'none');
-                              }}
-                              title={t('sidebar.drawTargetTitle')}
+                              className={`card-action-btn ${editingTargetLayerId === layer.id ? 'editing-target-active' : ''}`}
+                              onClick={() => onToggleEditingTarget(layer)}
+                              title={t('sidebar.drawTargetTitle', { name: layer.name })}
                             >
                               ✏️
                               <span>{t('sidebar.drawTarget')}</span>
@@ -438,36 +431,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
               </div>
 
-              {/* Interactive Feature Drawing */}
+              {/* Interactive feature editing via the geo-editor toolbar */}
               <div className="ingest-section">
-                <h4>{t('sidebar.drawTitle')}</h4>
+                <h4>{t('sidebar.drawTipTitle')}</h4>
                 <p className="section-tip">{t('sidebar.drawTip')}</p>
-
-                <div className="draw-toolset">
-                  <button
-                    className={`draw-btn ${drawMode === 'point' ? 'active' : ''}`}
-                    onClick={() => onSetDrawMode(drawMode === 'point' ? 'none' : 'point')}
-                  >
-                    <span className="draw-icon">📍</span>
-                    <span>{t('sidebar.drawPoint')}</span>
-                  </button>
-
-                  <button
-                    className={`draw-btn ${drawMode === 'line' ? 'active' : ''}`}
-                    onClick={() => onSetDrawMode(drawMode === 'line' ? 'none' : 'line')}
-                  >
-                    <span className="draw-icon">〰️</span>
-                    <span>{t('sidebar.drawLine')}</span>
-                  </button>
-
-                  <button
-                    className={`draw-btn ${drawMode === 'polygon' ? 'active' : ''}`}
-                    onClick={() => onSetDrawMode(drawMode === 'polygon' ? 'none' : 'polygon')}
-                  >
-                    <span className="draw-icon">⬡</span>
-                    <span>{t('sidebar.drawPolygon')}</span>
-                  </button>
-                </div>
               </div>
 
               {/* OGC Service Import (WFS / WMS / WMTS) */}

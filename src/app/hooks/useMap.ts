@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import maplibregl, { Map as MapLibreMap } from 'maplibre-gl';
-import MapboxDraw from '@mapbox/mapbox-gl-draw';
+import * as maplibregl from 'maplibre-gl';
+import { Map as MapLibreMap } from 'maplibre-gl';
+import { GeoEditor } from 'maplibre-gl-geo-editor';
+import { Geoman } from '@geoman-io/maplibre-geoman-free';
+import type { GeoEditorOptions } from 'maplibre-gl-geo-editor';
 import { BasemapOption } from '../../types/map';
-import { repointDrawClasses, getDrawStyles } from '../../lib/drawClasses';
 import { getGeoJsonBounds } from '../../services/gisUtils';
 
 export interface MapCoords {
@@ -23,19 +25,50 @@ export interface InspectedFeature {
   coordinates?: [number, number];
 }
 
+export interface EditorSyncHandlers {
+  /** A feature was created while a drawing target layer is active (or not). */
+  onFeatureCreated: (feature: GeoJSON.Feature) => void;
+  /** Any create/edit/delete/attribute change occurred: sync the editor data back. */
+  onDataChanged: () => void;
+}
+
 interface ClickContext {
   measurementMode: 'none' | 'distance' | 'area';
-  drawMode: 'none' | 'point' | 'line' | 'polygon';
   layerNamesBySuffixId: Record<string, string>;
   onAddMeasurePoint: (pt: [number, number]) => void;
   onInspect: (feat: InspectedFeature | null) => void;
-  placePointHandler: ((coords: [number, number]) => void) | null;
 }
+
+// The geo-editor / geoman tools that consume map clicks so we skip feature inspect.
+const BLOCK_INSPECT = new Set([
+  'marker',
+  'circle',
+  'circle_marker',
+  'ellipse',
+  'text_marker',
+  'line',
+  'rectangle',
+  'polygon',
+  'massing',
+  'freehand',
+  'drag',
+  'change',
+  'rotate',
+  'cut',
+  'delete',
+  'scale',
+  'copy',
+  'split',
+  'union',
+  'difference',
+  'simplify',
+  'lasso'
+]);
 
 export function useMap(basemap: BasemapOption) {
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const drawRef = useRef<MapboxDraw | null>(null);
+  const editorRef = useRef<GeoEditor | null>(null);
 
   const [isWebGLSupported, setIsWebGLSupported] = useState<boolean>(true);
   const [mapCoords, setMapCoords] = useState<MapCoords>({
@@ -51,15 +84,16 @@ export function useMap(basemap: BasemapOption) {
   // Latest values for the (stale) map event closures.
   const clickContextRef = useRef<ClickContext>({
     measurementMode: 'none',
-    drawMode: 'none',
     layerNamesBySuffixId: {},
     onAddMeasurePoint: () => {},
-    onInspect: () => {},
-    placePointHandler: null
+    onInspect: () => {}
   });
-  const drawReadyRef = useRef(false);
-  const drawModeRef = useRef<'none' | 'point' | 'line' | 'polygon'>('none');
-  const handleDrawnFeatureRef = useRef<(f: GeoJSON.Feature) => void>(() => {});
+  // True while a geo-editor draw/edit tool is active (those modes consume clicks).
+  const activeToolRef = useRef(false);
+  const syncHandlersRef = useRef<EditorSyncHandlers>({
+    onFeatureCreated: () => {},
+    onDataChanged: () => {}
+  });
 
   useEffect(() => {
     try {
@@ -68,7 +102,13 @@ export function useMap(basemap: BasemapOption) {
       setIsWebGLSupported(false);
     }
     function setWebGLSupport() {
-      if (!maplibregl.supported()) setIsWebGLSupported(false);
+      try {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('webgl2') || canvas.getContext('webgl');
+        if (!ctx) setIsWebGLSupported(false);
+      } catch {
+        setIsWebGLSupported(false);
+      }
     }
   }, []);
 
@@ -85,30 +125,55 @@ export function useMap(basemap: BasemapOption) {
         zoom: DEFAULT_ZOOM,
         pitch: 0,
         bearing: 0,
-        preserveDrawingBuffer: true
+        canvasContextAttributes: { preserveDrawingBuffer: true }
       });
 
       mapRef.current = mapInstance;
 
-      const draw = new MapboxDraw({
-        displayControlsDefault: false,
-        controls: {},
-        defaultMode: 'simple_select',
-        styles: getDrawStyles() as any
-      });
-      mapInstance.addControl(draw as any, 'top-left');
-      drawRef.current = draw;
-      drawReadyRef.current = true;
-      if (drawModeRef.current !== 'none') {
-        setDrawMode('none');
-      }
+      const editorOptions: GeoEditorOptions = {
+        position: 'top-left',
+        collapsed: false,
+        toolbarOrientation: 'vertical',
+        columns: 2,
+        drawModes: ['marker', 'line', 'rectangle', 'polygon', 'circle'],
+        editModes: [
+          'drag',
+          'change',
+          'delete',
+          'copy',
+          'union',
+          'difference',
+          'simplify',
+          'split'
+        ],
+        helperModes: [],
+        fileModes: [],
+        hideGeomanControl: true,
+        fitBoundsOnLoad: false,
+        showFeatureProperties: false,
+        enableAttributeEditing: true,
+        attributePanelPosition: 'right',
+        attributePanelTop: 10,
+        attributePanelWidth: 320,
+        onFeatureCreate: (feature) => syncHandlersRef.current.onFeatureCreated(feature),
+        onFeatureEdit: () => syncHandlersRef.current.onDataChanged(),
+        onFeatureDelete: () => syncHandlersRef.current.onDataChanged(),
+        onAttributeChange: () => syncHandlersRef.current.onDataChanged(),
+        onModeChange: (mode) => {
+          activeToolRef.current = !!mode && BLOCK_INSPECT.has(mode);
+        }
+      };
+      const editor = new GeoEditor(editorOptions);
+      mapInstance.addControl(editor, 'top-left');
+      editorRef.current = editor;
 
-      mapInstance.on('draw.create', (e) => {
-        const feats = ((e as { features?: GeoJSON.Feature[] }).features) || [];
-        feats.forEach((f) => handleDrawnFeatureRef.current(f));
-      });
-      mapInstance.on('draw.delete', () => {});
-      mapInstance.on('draw.update', () => {});
+      // Geoman is required by the geo-editor API. Wire it up synchronously so
+      // loadGeoJson can be called immediately, then let the editor drive the
+      // toolbar (the control toolbar itself is hidden).
+      const geoman = new Geoman(mapInstance);
+      geoman.addControls = async () => {};
+      geoman.removeControls = async () => {};
+      editor.setGeoman(geoman);
 
       if (typeof ResizeObserver !== 'undefined' && mapContainer.current) {
         resizeObserver = new ResizeObserver(() => {
@@ -151,11 +216,7 @@ export function useMap(basemap: BasemapOption) {
           ctx.onAddMeasurePoint(coords);
           return;
         }
-        if (drawModeRef.current !== 'none') {
-          return;
-        }
-        if (ctx.placePointHandler) {
-          ctx.placePointHandler(coords);
+        if (activeToolRef.current) {
           return;
         }
 
@@ -193,8 +254,8 @@ export function useMap(basemap: BasemapOption) {
     }
 
     return () => {
-      drawReadyRef.current = false;
-      drawRef.current = null;
+      activeToolRef.current = false;
+      editorRef.current = null;
       if (resizeObserver) resizeObserver.disconnect();
       if (mapInstance) {
         try {
@@ -215,12 +276,32 @@ export function useMap(basemap: BasemapOption) {
     clickContextRef.current = ctx;
   }, []);
 
-  const setDrawMode = useCallback((mode: 'none' | 'point' | 'line' | 'polygon') => {
-    drawModeRef.current = mode;
+  // Let the App choose what to do when the geo-editor creates/edits features.
+  const registerEditorSyncHandlers = useCallback((handlers: EditorSyncHandlers) => {
+    syncHandlersRef.current = handlers;
   }, []);
 
-  const setHandleDrawnFeature = useCallback((fn: (f: GeoJSON.Feature) => void) => {
-    handleDrawnFeatureRef.current = fn;
+  // Load a layer's features into the geo-editor for editing.
+  const loadFeaturesIntoEditor = useCallback((fc: GeoJSON.FeatureCollection): Promise<void> => {
+    const editor = editorRef.current;
+    if (!editor) return Promise.resolve();
+    return editor
+      .loadGeoJson(fc)
+      .then(() => {})
+      .catch((err) => {
+        console.warn('GeoEditor load notice:', err);
+      });
+  }, []);
+
+  // Remove all features from the geo-editor (used when editing stops).
+  const clearEditorFeatures = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor
+      .loadGeoJson({ type: 'FeatureCollection', features: [] })
+      .catch((err) => {
+        console.warn('GeoEditor clear notice:', err);
+      });
   }, []);
 
   // --- map actions ----------------------------------------------------------
@@ -397,7 +478,7 @@ export function useMap(basemap: BasemapOption) {
   return {
     mapContainer,
     mapRef,
-    drawRef,
+    editorRef,
     isWebGLSupported,
     mapCoords,
     setMapCoords,
@@ -405,8 +486,9 @@ export function useMap(basemap: BasemapOption) {
     setIs3d,
     isFullscreen,
     setClickContext,
-    setDrawMode,
-    setHandleDrawnFeature,
+    registerEditorSyncHandlers,
+    loadFeaturesIntoEditor,
+    clearEditorFeatures,
     flyToView,
     fitBoundsToData,
     selectBookmark,
@@ -420,6 +502,3 @@ export function useMap(basemap: BasemapOption) {
     exportScreenshot
   };
 }
-
-// Re-point mapbox-gl-draw classes on module load (module-scope value used by App).
-repointDrawClasses();

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { LayerItem, DatasetFieldSchema } from '../types/map';
 import { downloadJsonFile } from '../services/gisUtils';
 import { useLanguage } from '../i18n';
@@ -8,17 +8,14 @@ interface AttributeTableProps {
   selectedLayerId: string | null;
   onSelectLayer: (layerId: string) => void;
   onZoomToFeature: (feature: GeoJSON.Feature) => void;
-  onAddFeature: (layerId: string, feature: GeoJSON.Feature) => void;
   onUpdateFeature: (layerId: string, index: number, feature: GeoJSON.Feature) => void;
   onDeleteFeature: (layerId: string, index: number) => void;
-  onSetPlacePointHandler: (handler: ((coords: [number, number]) => void) | null) => void;
   panelWidth: number;
   onPanelResize: (width: number) => void;
   onClose: () => void;
 }
 
 interface EditorState {
-  mode: 'add' | 'edit';
   index: number;
   values: Record<string, unknown>;
 }
@@ -28,10 +25,8 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   selectedLayerId,
   onSelectLayer,
   onZoomToFeature,
-  onAddFeature,
   onUpdateFeature,
   onDeleteFeature,
-  onSetPlacePointHandler,
   panelWidth,
   onPanelResize,
   onClose
@@ -41,8 +36,6 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   const [sortAsc, setSortAsc] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [editor, setEditor] = useState<EditorState | null>(null);
-  const [geomCoords, setGeomCoords] = useState<[number, number][]>([]);
-  const [placingGeom, setPlacingGeom] = useState(false);
   const resizeRef = useRef<{
     startX: number;
     startWidth: number;
@@ -51,8 +44,6 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   const { t } = useLanguage();
 
   const currentLayer = layers.find((l) => l.id === selectedLayerId) || layers[0];
-
-  const geomType = (currentLayer?.geometryType || 'Point').replace('Multi', '');
 
   const schema: DatasetFieldSchema[] = currentLayer?.schema && currentLayer.schema.length > 0
     ? currentLayer.schema
@@ -145,53 +136,12 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
 
   const editableFields = schema.length > 0 ? schema.map((s) => s.name) : columns;
 
-  const clearGeometryPlacement = () => {
-    setGeomCoords([]);
-    setPlacingGeom(false);
-    onSetPlacePointHandler(null);
-  };
-
-  const openAdd = () => {
-    const values: Record<string, unknown> = { created_at: new Date().toISOString() };
-    editableFields.forEach((name) => {
-      if (!(name in values)) values[name] = '';
-    });
-    clearGeometryPlacement();
-    setEditor({ mode: 'add', index: -1, values });
-  };
-
   const openEdit = (feature: GeoJSON.Feature) => {
     const values: Record<string, unknown> = {};
     editableFields.forEach((name) => {
       values[name] = feature.properties ? feature.properties[name] : '';
     });
-    clearGeometryPlacement();
-    setEditor({ mode: 'edit', index: processedFeatures.indexOf(feature), values });
-  };
-
-  const handleMapClick = useCallback(
-    (coords: [number, number]) => {
-      if (geomType === 'Point') {
-        setGeomCoords([coords]);
-        setPlacingGeom(false);
-        onSetPlacePointHandler(null);
-      } else {
-        setGeomCoords((prev) => [...prev, coords]);
-      }
-    },
-    [geomType, onSetPlacePointHandler]
-  );
-
-  const beginPlaceGeometry = () => {
-    if (!currentLayer) return;
-    setGeomCoords([]);
-    setPlacingGeom(true);
-    onSetPlacePointHandler(handleMapClick);
-  };
-
-  const finishPlaceGeometry = () => {
-    setPlacingGeom(false);
-    onSetPlacePointHandler(null);
+    setEditor({ index: processedFeatures.indexOf(feature), values });
   };
 
   const saveEditor = () => {
@@ -218,40 +168,13 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
     });
     props.created_at = props.created_at || new Date().toISOString();
 
-    if (editor.mode === 'add') {
-      const geomType = (currentLayer.geometryType || 'Point').replace('Multi', '');
-      let geometry: GeoJSON.Geometry;
-      if (geomType === 'Point') {
-        if (geomCoords.length < 1) {
-          window.alert(t('attr.placePointFirst'));
-          return;
-        }
-        geometry = { type: 'Point', coordinates: [geomCoords[0][0], geomCoords[0][1]] };
-      } else if (geomType === 'LineString') {
-        if (geomCoords.length < 2) {
-          window.alert(t('attr.placeGeomFirst', { n: 2 }));
-          return;
-        }
-        geometry = { type: 'LineString', coordinates: geomCoords };
-      } else {
-        if (geomCoords.length < 3) {
-          window.alert(t('attr.placeGeomFirst', { n: 3 }));
-          return;
-        }
-        geometry = { type: 'Polygon', coordinates: [[...geomCoords, geomCoords[0]]] };
-      }
-      const feature: GeoJSON.Feature = { type: 'Feature', properties: props, geometry };
-      onAddFeature(currentLayer.id, feature);
-    } else {
-      const idx = editor.index;
-      const current = currentLayer.data?.features[idx];
-      if (current) {
-        const feature: GeoJSON.Feature = { ...current, properties: { ...current.properties, ...props } };
-        onUpdateFeature(currentLayer.id, idx, feature);
-      }
+    const idx = editor.index;
+    const current = currentLayer.data?.features[idx];
+    if (current) {
+      const feature: GeoJSON.Feature = { ...current, properties: { ...current.properties, ...props } };
+      onUpdateFeature(currentLayer.id, idx, feature);
     }
     setEditor(null);
-    clearGeometryPlacement();
   };
 
   const confirmDelete = (feature: GeoJSON.Feature) => {
@@ -266,7 +189,6 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
 
   const closeEditor = () => {
     setEditor(null);
-    clearGeometryPlacement();
   };
 
   const startPanelResize = (e: React.MouseEvent) => {
@@ -352,12 +274,6 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
           <button className="export-table-btn" onClick={exportTableCSV} title={t('attr.exportTitle')}>
             {t('attr.export')}
           </button>
-
-          {currentLayer.isUserDataset && (
-            <button className="export-table-btn add-row-btn" onClick={openAdd} title={t('attr.addTitle')}>
-              + {t('attr.addRow')}
-            </button>
-          )}
 
           <button className="drawer-close-btn" onClick={onClose} title={t('attr.closeTitle')}>
             ✕
@@ -462,45 +378,13 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
 
       {/* Feature Editor Modal */}
       {editor && (
-        <div className={`attr-editor-overlay ${placingGeom ? 'attr-editor-overlay--placing' : ''}`} onClick={closeEditor}>
+        <div className="attr-editor-overlay" onClick={closeEditor}>
           <div className="attr-editor-modal" onClick={(e) => e.stopPropagation()}>
             <div className="attr-editor-header">
-              <h4>{editor.mode === 'add' ? t('attr.addTitleModal') : t('attr.editTitleModal')}</h4>
+              <h4>{t('attr.editTitleModal')}</h4>
               <button className="drawer-close-btn" onClick={closeEditor}>✕</button>
             </div>
             <div className="attr-editor-body">
-              {editor.mode === 'add' && (
-                <div className="attr-editor-geom">
-                  <span className={`badge-${geomType.toLowerCase()}`}>
-                    {currentLayer.geometryType}
-                  </span>
-                  {placingGeom ? (
-                    <>
-                      <span className="attr-editor-coord">
-                        {geomType === 'Point'
-                          ? t('attr.placePointHint')
-                          : t('attr.geomPlacingHint', { n: geomCoords.length })}
-                      </span>
-                      {geomType !== 'Point' && (
-                        <button className="attr-editor-btn place" onClick={finishPlaceGeometry}>
-                          {t('attr.finish')}
-                        </button>
-                      )}
-                    </>
-                  ) : geomCoords.length > 0 ? (
-                    <span className="attr-editor-coord">
-                      {geomType === 'Point'
-                        ? t('attr.coordSelected', { lng: geomCoords[0][0].toFixed(6), lat: geomCoords[0][1].toFixed(6) })
-                        : t('attr.geomPlacedCount', { n: geomCoords.length })}
-                    </span>
-                  ) : (
-                    <button className="attr-editor-btn place" onClick={beginPlaceGeometry}>
-                      {geomType === 'Point' ? '📍 ' : geomType === 'LineString' ? '〰️ ' : '⬡ '}
-                      {t(geomType === 'Point' ? 'attr.placePoint' : geomType === 'LineString' ? 'attr.placeLine' : 'attr.placePolygon')}
-                    </button>
-                  )}
-                </div>
-              )}
               {editableFields.length === 0 && (
                 <div className="attr-editor-note">{t('attr.editorNoFields')}</div>
               )}
@@ -533,16 +417,13 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
                   </label>
                 );
               })}
-              {editor.mode === 'add' && (
-                <div className="attr-editor-note">{t('attr.editorGeomHint')}</div>
-              )}
             </div>
             <div className="attr-editor-footer">
               <button className="attr-editor-btn cancel" onClick={closeEditor}>
                 {t('attr.cancel')}
               </button>
               <button className="attr-editor-btn save" onClick={saveEditor}>
-                {editor.mode === 'add' ? t('attr.addRow') : t('attr.save')}
+                {t('attr.save')}
               </button>
             </div>
           </div>

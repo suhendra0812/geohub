@@ -236,6 +236,7 @@ export function useLayers(options: {
     selectedTableLayerId,
     selectedTableLayerIdRef,
     setSelectedTableLayerId,
+    replaceLayerData,
     handleToggleLayerVisibility,
     handleChangeLayerOpacity,
     handleRemoveLayer,

@@ -228,35 +228,6 @@
   color: var(--text-muted);
 }
 
-/* Status Indicator */
-.status-indicator {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 4px 10px;
-  border-radius: 20px;
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid var(--border-color);
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #94a3b8;
-}
-
-.status-indicator.online .status-dot {
-  background: var(--accent-green);
-  box-shadow: 0 0 8px var(--accent-green);
-}
-
-.status-indicator.online .status-text {
-  color: #34d399;
-}
-
 /* =========================================================
    MAIN WORKSPACE & SIDEBAR
    ========================================================= */
@@ -1057,11 +1028,14 @@
 /* Floating GIS Map Tools */
 .map-floating-toolbox {
   position: absolute;
-  top: 16px;
-  left: 16px;
+  bottom: 16px;
+  right: 16px;
+  top: auto;
+  left: auto;
   z-index: 30;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
 }
 
@@ -1714,13 +1688,13 @@
   font-weight: 600;
 }
 
-/* Draw target on user datasets */
-.draw-target-card {
+/* Editing target (geo-editor) layer highlight */
+.editing-target-card {
   outline: 2px solid #0ea5e9;
   outline-offset: 1px;
   box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.15);
 }
-.draw-target-active {
+.editing-target-active {
   background: #0284c7 !important;
   color: white;
 }
@@ -2095,6 +2069,94 @@
   line-height: 1.2;
 }
 
+.navbar-unsaved-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.8);
+  vertical-align: middle;
+}
+
+/* Save group (primary + caret dropdown) in the navbar */
+.navbar-save-group {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+}
+
+.navbar-save-btn,
+.navbar-save-caret {
+  border: 1px solid var(--accent-cyan);
+  color: white;
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: filter 0.15s, background 0.15s;
+}
+
+.navbar-save-btn {
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.navbar-save-caret {
+  width: 30px;
+  border-left: none;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.navbar-save-btn:hover,
+.navbar-save-caret:hover {
+  filter: brightness(1.12);
+}
+
+.navbar-save-caret.active {
+  background: #0369a1;
+}
+
+.navbar-save-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 200px;
+  background: #1e293b;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+  padding: 6px;
+  z-index: 60;
+  animation: fadeIn 0.12s ease-out;
+}
+
+.navbar-save-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  padding: 8px 10px;
+  font-size: 13px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.navbar-save-menu-item:hover {
+  background: var(--bg-hover);
+}
+
 /* Home asset card is clickable/openable for maps */
 .home-asset-card--openable {
   cursor: pointer;
@@ -2321,4 +2383,25 @@
   font-size: 12px;
   color: var(--text-muted);
   padding: 8px 0;
+}
+
+/* =========================================================
+   GEO-EDITOR (maplibre-gl-geo-editor) tweaks
+   ========================================================= */
+.maplibregl-ctrl.geo-editor-control {
+  margin: 10px 0 0 10px;
+}
+
+.geo-editor-toolbar {
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.maplibregl-ctrl .geo-editor-toolbar button {
+  border-radius: 6px;
+}
+
+.geo-editor-attribute-panel {
+  z-index: 40;
 }

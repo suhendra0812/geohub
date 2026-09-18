@@ -1,23 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import maplibregl from 'maplibre-gl';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
+import 'maplibre-gl-geo-editor/style.css';
+import '@geoman-io/maplibre-geoman-free/dist/maplibre-geoman.css';
+import type { AttributeSchema, AttributeFieldDefinition } from 'maplibre-gl-geo-editor';
 
 import { DEFAULT_BASEMAP } from './services/basemaps';
 import { updateAsset } from './services/api';
 import { syncLayersToMap, removeLayerFromMap } from './lib/mapSync';
-import { buildMeasurementGeoJson, buildDrawingGeoJson } from './lib/geometry';
+import { buildMeasurementGeoJson } from './lib/geometry';
 import { computeScaleBar } from './lib/scaleBar';
 import { LayerItem, BasemapOption } from './types/map';
 
 import { useMap } from './app/hooks/useMap';
 import { useLayers } from './app/hooks/useLayers';
-import { useDrawing } from './app/hooks/useDrawing';
 import { useMeasurement } from './app/hooks/useMeasurement';
 import { useMapProject } from './app/hooks/useMapProject';
-import { useBackendHealth } from './app/hooks/useBackendHealth';
 import { SaveMapModal } from './app/components/SaveMapModal';
-import FeatureEditorModal from './app/components/FeatureEditorModal';
 import { useLanguage } from './i18n';
 
 import { Navbar } from './components/Navbar';
@@ -35,6 +34,42 @@ const backendUrl = (path: string): string => {
   return `${base.replace(/\/$/, '')}${path}`;
 };
 
+const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+function mapFieldType(dataType?: string): AttributeFieldDefinition['type'] {
+  if (dataType === 'integer' || dataType === 'decimal') return 'number';
+  if (dataType === 'boolean') return 'boolean';
+  if (dataType === 'date') return 'date';
+  return 'string';
+}
+
+// Convert a layer's field schema into the geo-editor attribute panel schema.
+function layerToAttributeSchema(layer: LayerItem): AttributeSchema | undefined {
+  const schema = layer?.schema;
+  if (!schema || schema.length === 0) return undefined;
+  const common = schema.map((f) => ({
+    name: f.name,
+    label: f.alias || f.name,
+    type: mapFieldType(f.dataType),
+    required: f.nullable === false
+  }));
+  return { common };
+}
+
+// Strip the geo-editor/geoman internal `__` properties before committing to a layer.
+function sanitizeEditorFeatures(fc: GeoJSON.FeatureCollection): GeoJSON.FeatureCollection {
+  const features = (fc.features || []).map((f) => {
+    const props: Record<string, any> = {};
+    if (f.properties) {
+      for (const [k, v] of Object.entries(f.properties)) {
+        if (!k.startsWith('__')) props[k] = v;
+      }
+    }
+    return { ...f, properties: props };
+  });
+  return { type: 'FeatureCollection', features };
+}
+
 export default function MapStudioApp() {
   const { t } = useLanguage();
   const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(DEFAULT_BASEMAP);
@@ -42,15 +77,16 @@ export default function MapStudioApp() {
   const {
     mapContainer,
     mapRef,
-    drawRef,
+    editorRef,
     isWebGLSupported,
     mapCoords,
     setMapCoords,
     is3d,
     isFullscreen,
     setClickContext,
-    setDrawMode: setDrawModeOnMap,
-    setHandleDrawnFeature,
+    registerEditorSyncHandlers,
+    loadFeaturesIntoEditor,
+    clearEditorFeatures,
     flyToView,
     fitBoundsToData,
     selectBookmark,
@@ -77,7 +113,6 @@ export default function MapStudioApp() {
   } | null>(null);
   const [isAttributeTableOpen, setIsAttributeTableOpen] = useState(false);
   const [crudNotice, setCrudNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [placePointHandler, setPlacePointHandler] = useState<((coords: [number, number]) => void) | null>(null);
   const [attributePanelWidth, setAttributePanelWidth] = useState(560);
 
   const {
@@ -88,8 +123,6 @@ export default function MapStudioApp() {
     clearMeasurement,
     measurementValue
   } = useMeasurement();
-
-  const { healthy: backendHealthy, backendVersion, dbSchemaVersion } = useBackendHealth(backendUrl);
 
   // ---- layer projection persistence (backend) ----
   const persistLayerData = useCallback(async (layer: LayerItem): Promise<boolean> => {
@@ -138,8 +171,8 @@ export default function MapStudioApp() {
     editingLayer,
     setEditingLayer,
     selectedTableLayerId,
-    selectedTableLayerIdRef,
     setSelectedTableLayerId,
+    replaceLayerData,
     handleToggleLayerVisibility,
     handleChangeLayerOpacity,
     handleRemoveLayer,
@@ -150,7 +183,6 @@ export default function MapStudioApp() {
     handleImportGeoJson,
     handleAddOgcLayer,
     handleZoomToFeature,
-    handleAddFeature,
     handleUpdateFeature,
     handleDeleteFeature
   } = useLayers({
@@ -163,33 +195,6 @@ export default function MapStudioApp() {
   });
 
   const {
-    drawMode,
-    setDrawMode,
-    drawPoints,
-    setDrawPoints,
-    drawTargetLayerId,
-    setDrawTargetLayerId,
-    pendingDraw,
-    armDrawMode,
-    finishDrawing,
-    clearDrawing,
-    handleDrawnFeature,
-    commitPendingDraw,
-    discardPendingDraw
-  } = useDrawing({
-    drawRef,
-    layersRef,
-    selectedTableLayerIdRef,
-    setDrawModeOnMap,
-    onAddFeature: handleAddFeature,
-    onAddLayer: (layer) => {
-      setLayers((prev) => [layer, ...prev]);
-      setSelectedTableLayerId(layer.id);
-    }
-  });
-
-  const {
-    currentAssetId,
     projectName,
     hasUnsavedChanges,
     assetLoading,
@@ -201,7 +206,6 @@ export default function MapStudioApp() {
     saving,
     saveMsg,
     setShowSaveModal,
-    applyConfig,
     handleBeforeNavigate,
     handleSaveMap,
     handleSaveAsMap,
@@ -215,10 +219,105 @@ export default function MapStudioApp() {
     setLayers
   });
 
-  // Wire the drawn-feature callback into the map's draw.create event.
+  // ---- geo-editor drawing target ----
+  const [editingTargetLayerId, setEditingTargetLayerId] = useState<string | null>(null);
+  const editingTargetRef = useRef<string | null>(null);
+  editingTargetRef.current = editingTargetLayerId;
+
+  // Push the geo-editor feature collection back into the target layer (no toast).
+  const syncEditorToLayer = useCallback(
+    (layerId: string) => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      const fc = editor.getAllFeatureCollection();
+      if (!fc) return;
+      replaceLayerData(layerId, sanitizeEditorFeatures(fc), { silent: true });
+    },
+    [editorRef, replaceLayerData]
+  );
+
+  // A feature was finished in the geo-editor.
+  const handleEditorFeatureCreated = useCallback(
+    (feature: GeoJSON.Feature) => {
+      const targetId = editingTargetRef.current;
+      if (targetId) {
+        syncEditorToLayer(targetId);
+        return;
+      }
+      if (!feature?.geometry) return;
+      const geometryType = (feature.geometry.type || 'Point').replace('Multi', '') as LayerItem['geometryType'];
+      const name = String(feature.properties?.name || 'Fitur_' + Date.now());
+      const newLayer: LayerItem = {
+        id: 'user-draw-' + Date.now(),
+        name,
+        itemType: 'vector',
+        geometryType,
+        visible: true,
+        opacity: 0.85,
+        style: {
+          fillColor: '#8b5cf6',
+          fillOpacity: 0.45,
+          strokeColor: '#7c3aed',
+          strokeWidth: 2.5,
+          circleColor: '#8b5cf6',
+          circleRadius: 7,
+          circleStrokeColor: '#ffffff',
+          circleStrokeWidth: 1.5,
+          labelField: 'name',
+          showLabels: false
+        },
+        data: { type: 'FeatureCollection', features: [feature] },
+        isUserDataset: true
+      };
+      setLayers((prev) => [newLayer, ...prev]);
+      setEditingTargetLayerId(newLayer.id);
+      setSelectedTableLayerId(newLayer.id);
+    },
+    [syncEditorToLayer, setSelectedTableLayerId]
+  );
+
+  // Wire the geo-editor callbacks into the app once.
   useEffect(() => {
-    setHandleDrawnFeature(handleDrawnFeature);
-  }, [handleDrawnFeature, setHandleDrawnFeature]);
+    registerEditorSyncHandlers({
+      onFeatureCreated: handleEditorFeatureCreated,
+      onDataChanged: () => {
+        const targetId = editingTargetRef.current;
+        if (targetId) syncEditorToLayer(targetId);
+      }
+    });
+  }, [registerEditorSyncHandlers, handleEditorFeatureCreated, syncEditorToLayer]);
+
+  const startEditingLayer = useCallback(
+    (layer: LayerItem) => {
+      setEditingTargetLayerId(layer.id);
+      editorRef.current?.setAttributeSchema(layerToAttributeSchema(layer) || { common: [] });
+      void loadFeaturesIntoEditor(layer.data || EMPTY_FC);
+    },
+    [loadFeaturesIntoEditor]
+  );
+
+  const stopEditingLayer = useCallback(() => {
+    setEditingTargetLayerId(null);
+    clearEditorFeatures();
+  }, [clearEditorFeatures]);
+
+  const toggleEditingLayer = useCallback(
+    (layer: LayerItem) => {
+      if (editingTargetRef.current === layer.id) {
+        stopEditingLayer();
+      } else {
+        startEditingLayer(layer);
+      }
+    },
+    [startEditingLayer, stopEditingLayer]
+  );
+
+  // If the editing target layer is removed, stop editing.
+  useEffect(() => {
+    if (editingTargetLayerId && !layers.some((l) => l.id === editingTargetLayerId)) {
+      stopEditingLayer();
+    }
+  }, [layers, editingTargetLayerId, stopEditingLayer]);
 
   // Feed the map click handler with the latest interactive context.
   useEffect(() => {
@@ -228,26 +327,28 @@ export default function MapStudioApp() {
     });
     setClickContext({
       measurementMode,
-      drawMode,
       layerNamesBySuffixId,
       onAddMeasurePoint: addMeasurePoint,
-      onInspect: setInspectedFeature,
-      placePointHandler
+      onInspect: setInspectedFeature
     });
-  }, [layers, measurementMode, drawMode, addMeasurePoint, setClickContext, placePointHandler]);
+  }, [layers, measurementMode, addMeasurePoint, setClickContext]);
 
-  // Sync layer sources/styles to the map.
+  // Sync layer sources/styles to the map. The layer currently being edited is
+  // rendered by the geo-editor instead of mapSync, so skip it here.
   useEffect(() => {
-    const syncFn = () => syncLayersToMap(mapRef.current!, layers);
     const map = mapRef.current;
     if (!map) return;
+    const syncLayers = editingTargetLayerId
+      ? layers.filter((l) => l.id !== editingTargetLayerId)
+      : layers;
+    const syncFn = () => syncLayersToMap(map, syncLayers);
     if (map.isStyleLoaded()) {
       syncFn();
     } else {
       map.once('style.load', syncFn);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, mapRef.current]);
+  }, [layers, mapRef.current, editingTargetLayerId]);
 
   // Sync measurement overlay.
   useEffect(() => {
@@ -286,43 +387,6 @@ export default function MapStudioApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measurePoints, measurementMode]);
 
-  // Sync drawing overlay.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-    try {
-      const sourceId = 'drawing-source';
-      const geoJson = buildDrawingGeoJson(drawPoints, drawMode);
-      if (!map.getSource(sourceId)) {
-        map.addSource(sourceId, { type: 'geojson', data: geoJson });
-        map.addLayer({
-          id: 'drawing-line-layer',
-          type: drawMode === 'polygon' ? 'fill' : 'line',
-          source: sourceId,
-          paint:
-            drawMode === 'polygon'
-              ? { 'fill-color': '#8b5cf6', 'fill-opacity': 0.35 }
-              : { 'line-color': '#8b5cf6', 'line-width': 3 }
-        } as any);
-        map.addLayer({
-          id: 'drawing-point-layer',
-          type: 'circle',
-          source: sourceId,
-          filter: ['==', '$type', 'Point'],
-          paint: {
-            'circle-radius': 5,
-            'circle-color': '#8b5cf6',
-            'circle-stroke-width': 1.5,
-            'circle-stroke-color': '#ffffff'
-          }
-        });
-      } else {
-        (map.getSource(sourceId) as maplibregl.GeoJSONSource).setData(geoJson);
-      }
-    } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drawPoints, drawMode]);
-
   if (!isWebGLSupported) {
     return <WebGLErrorScreen />;
   }
@@ -335,10 +399,10 @@ export default function MapStudioApp() {
 
       <div className="map-studio-content">
         <Navbar
-          backendHealthy={backendHealthy}
-          backendVersion={backendVersion}
-          dbSchemaVersion={dbSchemaVersion}
           projectName={projectName}
+          hasUnsavedChanges={hasUnsavedChanges}
+          onSaveMap={handleSaveMap}
+          onSaveAsMap={handleSaveAsMap}
         />
 
         <div className="map-studio-main">
@@ -353,10 +417,8 @@ export default function MapStudioApp() {
             onAddDataset={handleAddDataset}
             onAddOgcLayer={handleAddOgcLayer}
             onImportGeoJson={handleImportGeoJson}
-            drawMode={drawMode}
-            onSetDrawMode={setDrawMode}
-            drawTargetLayerId={drawTargetLayerId}
-            onSetDrawTarget={setDrawTargetLayerId}
+            editingTargetLayerId={editingTargetLayerId}
+            onToggleEditingTarget={toggleEditingLayer}
           />
 
           <div className="map-view-wrapper">
@@ -377,8 +439,6 @@ export default function MapStudioApp() {
               currentBasemap={currentBasemap}
               onSelectBasemap={setCurrentBasemap}
               onSelectBookmark={(bm) => selectBookmark(bm.center, bm.zoom, bm.pitch, bm.bearing)}
-              onSaveMap={handleSaveMap}
-              onSaveAsMap={handleSaveAsMap}
               onExportScreenshot={exportScreenshot}
               onToggleAttributeTable={() => setIsAttributeTableOpen(!isAttributeTableOpen)}
               isAttributeTableOpen={isAttributeTableOpen}
@@ -398,30 +458,6 @@ export default function MapStudioApp() {
               <div className="map-scale-line" style={{ width: `${scale.width}px` }}></div>
               <span className="map-scale-label">{scale.label}</span>
             </div>
-
-            {drawMode !== 'none' && (
-              <div className="draw-banner-overlay">
-                <div className="drawing-active-banner">
-                  <div className="draw-banner-content">
-                    <span className="pulsing-record">●</span>
-                    <span>{t('sidebar.drawModeTitle', { mode: drawMode.toUpperCase() })}</span>
-                  </div>
-                  <div className="draw-banner-stats">
-                    {t('sidebar.drawPlaced', { n: drawPoints.length })}
-                  </div>
-                  <div className="draw-actions">
-                    {(drawMode === 'line' || drawMode === 'polygon') && (
-                      <button className="finish-draw-btn" onClick={finishDrawing}>
-                        {t('sidebar.finish')}
-                      </button>
-                    )}
-                    <button className="cancel-draw-btn" onClick={clearDrawing}>
-                      {t('sidebar.cancel')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
@@ -431,16 +467,11 @@ export default function MapStudioApp() {
             selectedLayerId={selectedTableLayerId}
             onSelectLayer={setSelectedTableLayerId}
             onZoomToFeature={handleZoomToFeature}
-            onAddFeature={handleAddFeature}
             onUpdateFeature={handleUpdateFeature}
             onDeleteFeature={handleDeleteFeature}
-            onSetPlacePointHandler={(handler) => setPlacePointHandler(() => handler)}
             panelWidth={attributePanelWidth}
             onPanelResize={setAttributePanelWidth}
-            onClose={() => {
-              setPlacePointHandler(null);
-              setIsAttributeTableOpen(false);
-            }}
+            onClose={() => setIsAttributeTableOpen(false)}
           />
         )}
 
@@ -473,17 +504,6 @@ export default function MapStudioApp() {
             msg={saveMsg}
             onClose={() => !saving && setShowSaveModal(false)}
             onSubmit={submitSaveMap}
-          />
-        )}
-
-        {pendingDraw && (
-          <FeatureEditorModal
-            title={t('attr.editDrawnTitle')}
-            schema={pendingDraw.schema}
-            geometryType={pendingDraw.geometryType}
-            showName={!pendingDraw.intoDataset}
-            onSave={(props, name) => commitPendingDraw(props, name)}
-            onCancel={discardPendingDraw}
           />
         )}
       </div>

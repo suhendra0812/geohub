@@ -1,4 +1,4 @@
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import { LayerItem } from '../types/map';
 
 const GEOMETRY_SUFFIXES = ['fill', 'stroke', 'circle', 'line', 'label', 'raster'] as const;
@@ -175,14 +175,14 @@ function syncPaintLayer(
       ...(srcLayer ? { 'source-layer': srcLayer } : {}),
       paint,
       layout: { visibility, ...layout }
-    });
+    } as maplibregl.AddLayerObject);
   } else {
     map.setLayoutProperty(layerId, 'visibility', visibility);
     Object.entries(paint).forEach(([prop, value]) => {
-      map.setPaintProperty(layerId, prop as never, value);
+      map.setPaintProperty(layerId, prop as never, value as never);
     });
     Object.entries(layout).forEach(([prop, value]) => {
-      map.setLayoutProperty(layerId, prop as never, value);
+      map.setLayoutProperty(layerId, prop as never, value as never);
     });
   }
 }

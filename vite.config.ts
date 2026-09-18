@@ -23,6 +23,22 @@ export default defineConfig(({ mode }) => {
           rewrite: (path) => path.replace(/^\/tiles/, '')
         }
       }
+    },
+    // Production preview server uses the same proxy rules so the built SPA
+    // (vite preview) can reach the backend and Martin over the secured domain.
+    preview: {
+      port: 5173,
+      host: '0.0.0.0',
+      allowedHosts: ['.suhendev.cloud', 'localhost'],
+      proxy: {
+        '/health': { target: backendUrl, changeOrigin: true },
+        '/api': { target: backendUrl, changeOrigin: true },
+        '/tiles': {
+          target: martinUrl,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/tiles/, '')
+        }
+      }
     }
   }
 })

@@ -78,6 +78,8 @@ export default function MapStudioApp() {
     mapContainer,
     mapRef,
     editorRef,
+    activeEditorTool,
+    setEditorTool,
     isWebGLSupported,
     mapCoords,
     setMapCoords,
@@ -224,6 +226,9 @@ export default function MapStudioApp() {
   const editingTargetRef = useRef<string | null>(null);
   editingTargetRef.current = editingTargetLayerId;
 
+  // The toolbox editor window (geoman tools).
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+
   // Push the geo-editor feature collection back into the target layer (no toast).
   const syncEditorToLayer = useCallback(
     (layerId: string) => {
@@ -298,8 +303,9 @@ export default function MapStudioApp() {
 
   const stopEditingLayer = useCallback(() => {
     setEditingTargetLayerId(null);
+    void setEditorTool(null);
     clearEditorFeatures();
-  }, [clearEditorFeatures]);
+  }, [setEditorTool, clearEditorFeatures]);
 
   const toggleEditingLayer = useCallback(
     (layer: LayerItem) => {
@@ -433,6 +439,15 @@ export default function MapStudioApp() {
               onResetBearing={resetBearing}
               onResetExtent={resetExtent}
               measurementValue={measurementValue}
+              editorOpen={isEditorOpen}
+              onToggleEditor={() => setIsEditorOpen((v) => !v)}
+              editorTool={activeEditorTool}
+              onSetEditorTool={(tool) => void setEditorTool(tool)}
+              editingTargetName={
+                editingTargetLayerId
+                  ? layers.find((l) => l.id === editingTargetLayerId)?.name || null
+                  : null
+              }
             />
 
             <MapCanvasToolbar

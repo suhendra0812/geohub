@@ -4,7 +4,7 @@ import { Map as MapLibreMap } from 'maplibre-gl';
 import { GeoEditor } from 'maplibre-gl-geo-editor';
 import { Geoman } from '@geoman-io/maplibre-geoman-free';
 import type { GeoEditorOptions } from 'maplibre-gl-geo-editor';
-import { BasemapOption } from '../../types/map';
+import { BasemapOption, EditorGeomanTool } from '../../types/map';
 import { getGeoJsonBounds } from '../../services/gisUtils';
 
 export interface MapCoords {
@@ -30,6 +30,26 @@ export interface EditorSyncHandlers {
   onFeatureCreated: (feature: GeoJSON.Feature) => void;
   /** Any create/edit/delete/attribute change occurred: sync the editor data back. */
   onDataChanged: () => void;
+}
+
+// Map a geoman/geo-editor mode name back to the toolbox editor tool.
+function modeToGeomanTool(mode: string | null | undefined): EditorGeomanTool | null {
+  if (!mode) return null;
+  if (mode === 'marker' || mode === 'circle_marker' || mode === 'text_marker') return 'point';
+  if (mode === 'line') return 'line';
+  if (mode === 'polygon') return 'polygon';
+  if (mode === 'delete') return 'delete';
+  if (
+    mode === 'drag' ||
+    mode === 'change' ||
+    mode === 'rotate' ||
+    mode === 'scale' ||
+    mode === 'cut' ||
+    mode === 'copy'
+  ) {
+    return 'edit';
+  }
+  return null;
 }
 
 interface ClickContext {
@@ -69,8 +89,11 @@ export function useMap(basemap: BasemapOption) {
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const editorRef = useRef<GeoEditor | null>(null);
+  const geomanRef = useRef<Geoman | null>(null);
 
   const [isWebGLSupported, setIsWebGLSupported] = useState<boolean>(true);
+  // Geoman mode currently driven by the toolbox editor panel.
+  const [activeEditorTool, setActiveEditorTool] = useState<EditorGeomanTool | null>(null);
   const [mapCoords, setMapCoords] = useState<MapCoords>({
     lng: DEFAULT_CENTER[0],
     lat: DEFAULT_CENTER[1],
@@ -161,6 +184,7 @@ export function useMap(basemap: BasemapOption) {
         onAttributeChange: () => syncHandlersRef.current.onDataChanged(),
         onModeChange: (mode) => {
           activeToolRef.current = !!mode && BLOCK_INSPECT.has(mode);
+          setActiveEditorTool(modeToGeomanTool(mode));
         }
       };
       const editor = new GeoEditor(editorOptions);
@@ -173,6 +197,7 @@ export function useMap(basemap: BasemapOption) {
       const geoman = new Geoman(mapInstance);
       geoman.addControls = async () => {};
       geoman.removeControls = async () => {};
+      geomanRef.current = geoman;
       editor.setGeoman(geoman);
 
       if (typeof ResizeObserver !== 'undefined' && mapContainer.current) {
@@ -256,6 +281,8 @@ export function useMap(basemap: BasemapOption) {
     return () => {
       activeToolRef.current = false;
       editorRef.current = null;
+      geomanRef.current = null;
+      setActiveEditorTool(null);
       if (resizeObserver) resizeObserver.disconnect();
       if (mapInstance) {
         try {
@@ -303,6 +330,50 @@ export function useMap(basemap: BasemapOption) {
         console.warn('GeoEditor clear notice:', err);
       });
   }, []);
+
+  const disableTool = useCallback(async (tool: EditorGeomanTool | null) => {
+    const gm = geomanRef.current;
+    if (!gm || !tool) return;
+    try {
+      if (tool === 'point' || tool === 'line' || tool === 'polygon') {
+        await gm.disableDraw();
+      } else if (tool === 'edit') {
+        await gm.disableGlobalEditMode();
+      } else if (tool === 'delete') {
+        await gm.disableGlobalRemovalMode();
+      }
+    } catch (err) {
+      console.warn('Geoman disable notice:', err);
+    }
+  }, []);
+
+  // Drive the shared geoman instance from the toolbox editor panel.
+  const setEditorTool = useCallback(
+    async (tool: EditorGeomanTool | null) => {
+      const gm = geomanRef.current;
+      if (!gm) return;
+      try {
+        await gm.waitForGeomanLoaded();
+      } catch {
+        /* not ready yet — geo-editor will finish init */
+      }
+      await disableTool(activeEditorTool);
+      if (!tool || tool === activeEditorTool) {
+        setActiveEditorTool(null);
+        return;
+      }
+      try {
+        if (tool === 'point') await gm.enableDraw('marker');
+        else if (tool === 'line') await gm.enableDraw('line');
+        else if (tool === 'polygon') await gm.enableDraw('polygon');
+        else if (tool === 'edit') await gm.enableGlobalEditMode();
+        else if (tool === 'delete') await gm.enableGlobalRemovalMode();
+      } catch (err) {
+        console.warn('Geoman tool notice:', err);
+      }
+    },
+    [activeEditorTool, disableTool]
+  );
 
   // --- map actions ----------------------------------------------------------
   const flyToView = useCallback((opts: {
@@ -479,6 +550,9 @@ export function useMap(basemap: BasemapOption) {
     mapContainer,
     mapRef,
     editorRef,
+    geomanRef,
+    activeEditorTool,
+    setEditorTool,
     isWebGLSupported,
     mapCoords,
     setMapCoords,

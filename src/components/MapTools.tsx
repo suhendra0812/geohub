@@ -1,5 +1,5 @@
 import React from 'react';
-import { MeasurementMode } from '../types/map';
+import { MeasurementMode, EditorGeomanTool } from '../types/map';
 import { useLanguage } from '../i18n';
 
 interface MapToolsProps {
@@ -11,6 +11,11 @@ interface MapToolsProps {
   onResetBearing: () => void;
   onResetExtent: () => void;
   measurementValue?: { distance?: number; area?: number; pointCount: number };
+  editorOpen: boolean;
+  onToggleEditor: () => void;
+  editorTool: EditorGeomanTool | null;
+  onSetEditorTool: (tool: EditorGeomanTool | null) => void;
+  editingTargetName?: string | null;
 }
 
 export const MapTools: React.FC<MapToolsProps> = ({
@@ -21,7 +26,12 @@ export const MapTools: React.FC<MapToolsProps> = ({
   onToggle3d,
   onResetBearing,
   onResetExtent,
-  measurementValue
+  measurementValue,
+  editorOpen,
+  onToggleEditor,
+  editorTool,
+  onSetEditorTool,
+  editingTargetName
 }) => {
   const { t } = useLanguage();
   return (
@@ -87,7 +97,108 @@ export const MapTools: React.FC<MapToolsProps> = ({
           </svg>
           <span className="tool-label">{t('tools.reset')}</span>
         </button>
+
+        {/* Editor (geoman) */}
+        <button
+          className={`map-tool-btn ${editorOpen ? 'active' : ''}`}
+          onClick={onToggleEditor}
+          title={t('tools.editorTitle')}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
+          </svg>
+          <span className="tool-label">{t('tools.editor')}</span>
+        </button>
       </div>
+
+      {/* Editor Window */}
+      {editorOpen && (
+        <div className="editor-panel">
+          <div className="editor-panel-header">
+            <span className="editor-panel-title">✏️ {t('editor.title')}</span>
+            <button className="editor-panel-close" onClick={onToggleEditor} title={t('editor.closeTitle')}>
+              ✕
+            </button>
+          </div>
+          {editingTargetName && (
+            <div className="editor-panel-target" title={t('editor.targetTitle')}>
+              🎯 {editingTargetName}
+            </div>
+          )}
+          <div className="editor-panel-grid">
+            <button
+              className={`editor-tool-btn ${editorTool === 'point' ? 'active' : ''}`}
+              onClick={() => onSetEditorTool(editorTool === 'point' ? null : 'point')}
+              title={t('editor.pointTitle')}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"></path>
+                <circle cx="12" cy="10" r="2.5"></circle>
+              </svg>
+              <span>{t('editor.point')}</span>
+            </button>
+            <button
+              className={`editor-tool-btn ${editorTool === 'line' ? 'active' : ''}`}
+              onClick={() => onSetEditorTool(editorTool === 'line' ? null : 'line')}
+              title={t('editor.lineTitle')}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M3 20l14-14"></path>
+                <circle cx="5" cy="19" r="1.6"></circle>
+                <circle cx="19" cy="5" r="1.6"></circle>
+              </svg>
+              <span>{t('editor.line')}</span>
+            </button>
+            <button
+              className={`editor-tool-btn ${editorTool === 'polygon' ? 'active' : ''}`}
+              onClick={() => onSetEditorTool(editorTool === 'polygon' ? null : 'polygon')}
+              title={t('editor.polygonTitle')}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 3l9 5v8l-9 5-9-5V8z"></path>
+              </svg>
+              <span>{t('editor.polygon')}</span>
+            </button>
+            <button
+              className={`editor-tool-btn ${editorTool === 'edit' ? 'active' : ''}`}
+              onClick={() => onSetEditorTool(editorTool === 'edit' ? null : 'edit')}
+              title={t('editor.editTitle')}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M8 6h10M8 12h10M8 18h10"></path>
+                <circle cx="4" cy="6" r="1.2"></circle>
+                <circle cx="4" cy="12" r="1.2"></circle>
+                <circle cx="4" cy="18" r="1.2"></circle>
+              </svg>
+              <span>{t('editor.edit')}</span>
+            </button>
+            <button
+              className={`editor-tool-btn ${editorTool === 'delete' ? 'active' : ''}`}
+              onClick={() => onSetEditorTool(editorTool === 'delete' ? null : 'delete')}
+              title={t('editor.deleteTitle')}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+              <span>{t('editor.delete')}</span>
+            </button>
+            <button
+              className="editor-tool-btn editor-tool-btn--done"
+              onClick={() => onSetEditorTool(null)}
+              title={t('editor.doneTitle')}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>{t('editor.done')}</span>
+            </button>
+          </div>
+          <div className="editor-panel-hint">
+            {editingTargetName ? t('editor.hint') : t('editor.hintNoTarget')}
+          </div>
+        </div>
+      )}
 
       {/* Measurement Active Result Box */}
       {measurementMode !== 'none' && measurementValue && (

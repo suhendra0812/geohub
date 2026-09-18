@@ -2392,6 +2392,12 @@
   margin: 10px 0 0 10px;
 }
 
+/* The floating geo-editor toolbar is replaced by the toolbox editor window. */
+.maplibregl-ctrl.geo-editor-control .geo-editor-toolbar,
+.maplibregl-ctrl.geo-editor-control .geo-editor-collapse-btn {
+  display: none !important;
+}
+
 .geo-editor-toolbar {
   max-height: calc(100vh - 140px);
   overflow-y: auto;
@@ -2404,4 +2410,126 @@
 
 .geo-editor-attribute-panel {
   z-index: 40;
+}
+
+/* Dark theme for the geo-editor attribute panel (matches Map Studio) */
+.geo-editor-attribute-panel {
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #1e293b;
+  box-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.55);
+}
+.geo-editor-attribute-panel-header {
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+  color: #f8fafc;
+}
+.geo-editor-attribute-panel-title {
+  color: #f8fafc;
+  font-weight: 600;
+}
+.geo-editor-attribute-label {
+  color: #94a3b8;
+}
+.geo-editor-attribute-input {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+.geo-editor-attribute-panel select,
+.geo-editor-attribute-panel textarea {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+.geo-editor-attribute-empty {
+  color: #64748b;
+}
+.geo-editor-attribute-panel-close {
+  color: #94a3b8;
+}
+
+/* Toolbox editor window (geoman simple tools) */
+.editor-panel {
+  width: 236px;
+  background: var(--bg-card, #1e293b);
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.5);
+  padding: 10px;
+  color: var(--text-primary, #f8fafc);
+  animation: fadeIn 0.15s ease-out;
+}
+.editor-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.editor-panel-close {
+  background: none;
+  border: none;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.editor-panel-close:hover {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+}
+.editor-panel-target {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(14, 165, 233, 0.12);
+  border: 1px solid rgba(14, 165, 233, 0.35);
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.editor-tool-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-secondary, #94a3b8);
+  background: #0f172a;
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.editor-tool-btn:hover {
+  border-color: rgba(14, 165, 233, 0.5);
+  color: var(--text-primary, #f8fafc);
+  background: #16203a;
+}
+.editor-tool-btn.active {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border-color: #0ea5e9;
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+}
+.editor-tool-btn--done {
+  border-style: dashed;
+}
+.editor-panel-hint {
+  font-size: 10.5px;
+  color: var(--text-muted, #64748b);
+  margin-top: 8px;
+  line-height: 1.45;
 }

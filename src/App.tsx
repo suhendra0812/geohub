@@ -148,6 +148,7 @@ export default function MapStudioApp() {
     handleUpdateStyle,
     handleAddDataset,
     handleImportGeoJson,
+    handleAddOgcLayer,
     handleZoomToFeature,
     handleAddFeature,
     handleUpdateFeature,
@@ -350,6 +351,7 @@ export default function MapStudioApp() {
             onZoomToLayer={handleZoomToLayer}
             onOpenStyler={setEditingLayer}
             onAddDataset={handleAddDataset}
+            onAddOgcLayer={handleAddOgcLayer}
             onImportGeoJson={handleImportGeoJson}
             drawMode={drawMode}
             onSetDrawMode={setDrawMode}

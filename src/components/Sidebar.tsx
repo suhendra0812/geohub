@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { LayerItem, GeoDataset, DrawMode } from '../types/map';
-import { DATASET_CATALOG, userDatasetFromAsset } from '../services/datasets';
+import { DATASET_CATALOG, assetToDataset } from '../services/datasets';
 import { fetchAssets } from '../services/api';
 import { useLanguage } from '../i18n';
+import { OgcImportPanel } from './OgcImportPanel';
 
 interface SidebarProps {
   layers: LayerItem[];
@@ -13,6 +14,7 @@ interface SidebarProps {
   onZoomToLayer: (layerId: string) => void;
   onOpenStyler: (layer: LayerItem) => void;
   onAddDataset: (dataset: GeoDataset) => void;
+  onAddOgcLayer: (layer: LayerItem) => void;
   onImportGeoJson: (data: GeoJSON.FeatureCollection, name: string) => void;
   drawMode: DrawMode;
   onSetDrawMode: (mode: DrawMode) => void;
@@ -36,6 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onZoomToLayer,
   onOpenStyler,
   onAddDataset,
+  onAddOgcLayer,
   onImportGeoJson,
   drawMode,
   onSetDrawMode,
@@ -46,19 +49,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [catalogFilter, setCatalogFilter] = useState('');
   const [catalogCategory, setCatalogCategory] = useState<string>('All');
   const [userDatasets, setUserDatasets] = useState<GeoDataset[]>([]);
+  const [assetsVersion, setAssetsVersion] = useState(0);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 768px), (max-height: 620px)').matches
   );
   const { t } = useLanguage();
 
-  // Load newly created vector assets (category "dataset saya") into the catalog.
+  // Load user-created assets (vector, OGC service, …) into the catalog.
   useEffect(() => {
     let active = true;
     fetchAssets()
       .then((assets) => {
         if (!active) return;
         const datasets = assets
-          .map(userDatasetFromAsset)
+          .map((a) => assetToDataset(a))
           .filter((d): d is GeoDataset => d !== null);
         setUserDatasets(datasets);
       })
@@ -66,7 +70,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return () => {
       active = false;
     };
-  }, []);
+  }, [assetsVersion]);
 
   // Merge built-in samples + user datasets into a single catalog.
   const catalog = [...DATASET_CATALOG, ...userDatasets];
@@ -465,6 +469,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* OGC Service Import (WFS / WMS / WMTS) */}
+              <OgcImportPanel
+                onAddLayer={onAddOgcLayer}
+                onAssetSaved={() => setAssetsVersion((v) => v + 1)}
+              />
             </div>
           )}
         </div>

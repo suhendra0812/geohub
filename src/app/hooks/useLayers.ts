@@ -104,11 +104,15 @@ export function useLayers(options: {
         assetId: dataset.assetId,
         schema: dataset.schema,
         config: dataset.config,
+        serviceType: dataset.serviceType,
+        ogc: dataset.ogc ? { ...dataset.ogc } : undefined,
         isUserDataset: dataset.category === 'dataset saya' || !!dataset.assetId
       };
       setLayers((prev) => [newLayer, ...prev]);
       setSelectedTableLayerId(newLayer.id);
-      fitBounds(data, 80, 12);
+      if (data && Array.isArray(data.features) && data.features.length > 0) {
+        fitBounds(data, 80, 12);
+      }
     },
     [handleZoomToLayer, fitBounds, setLayers]
   );
@@ -143,6 +147,23 @@ export function useLayers(options: {
       fitBounds(data, 80, 14);
     },
     [fitBounds, setLayers]
+  );
+
+  // Add an OGC service layer (WFS/WMS/WMTS) produced by the OGC import tool.
+  const handleAddOgcLayer = useCallback(
+    (layer: LayerItem) => {
+      if (!layer || !layer.id) return;
+      if (layersRef.current.some((l) => l.id === layer.id)) {
+        handleZoomToLayer(layer.id);
+        return;
+      }
+      setLayers((prev) => [layer, ...prev]);
+      setSelectedTableLayerId(layer.id);
+      if (layer.data && Array.isArray(layer.data.features) && layer.data.features.length > 0) {
+        fitBounds(layer.data, 90, 14);
+      }
+    },
+    [handleZoomToLayer, fitBounds, setLayers]
   );
 
   const handleZoomToFeature = useCallback(
@@ -223,6 +244,7 @@ export function useLayers(options: {
     handleUpdateStyle,
     handleAddDataset,
     handleImportGeoJson,
+    handleAddOgcLayer,
     handleZoomToFeature,
     handleAddFeature,
     handleUpdateFeature,

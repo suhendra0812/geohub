@@ -1,7 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import { LayerItem } from '../types/map';
 
-const GEOMETRY_SUFFIXES = ['fill', 'stroke', 'circle', 'line', 'label'] as const;
+const GEOMETRY_SUFFIXES = ['fill', 'stroke', 'circle', 'line', 'label', 'raster'] as const;
 
 export function sourceId(layerId: string): string {
   return 'source-' + layerId;
@@ -21,6 +21,30 @@ export function syncLayersToMap(map: maplibregl.Map, layers: LayerItem[]): void 
       const srcId = sourceId(layer.id);
       const visibility: 'visible' | 'none' = layer.visible ? 'visible' : 'none';
       const srcLayer = layer.sourceType === 'vector' ? layer.sourceLayer : undefined;
+
+      // 0. Raster (WMS / WMTS) layers
+      if (layer.itemType === 'raster' && layer.ogc?.tiles?.length) {
+        if (!map.getSource(srcId)) {
+          map.addSource(srcId, {
+            type: 'raster',
+            tiles: layer.ogc.tiles,
+            tileSize: layer.ogc.tileSize ?? 256,
+            ...(typeof layer.ogc.minZoom === 'number' ? { minzoom: layer.ogc.minZoom } : {}),
+            ...(typeof layer.ogc.maxZoom === 'number' ? { maxzoom: layer.ogc.maxZoom } : {})
+          } as any);
+        }
+        syncPaintLayer(
+          map,
+          styledLayerId(layer.id, 'raster'),
+          layer.id,
+          srcId,
+          undefined,
+          'raster',
+          visibility,
+          { 'raster-opacity': layer.opacity, 'raster-fade-duration': 0 }
+        );
+        return;
+      }
 
       // 1. Source management
       if (layer.sourceType === 'vector' && layer.tileUrl) {
@@ -111,7 +135,7 @@ export function syncLayersToMap(map: maplibregl.Map, layers: LayerItem[]): void 
     const currentLayerIds = new Set(layers.map((l) => l.id));
     const styleLayers = map.getStyle()?.layers || [];
     styleLayers.forEach((l) => {
-      const match = l.id.match(/^(.+)-(fill|stroke|circle|line|label)$/);
+      const match = l.id.match(/^(.+)-(fill|stroke|circle|line|label|raster)$/);
       if (match && !currentLayerIds.has(match[1])) {
         if (map.getLayer(l.id)) map.removeLayer(l.id);
       }
@@ -138,7 +162,7 @@ function syncPaintLayer(
   baseId: string,
   srcId: string,
   srcLayer: string | undefined,
-  type: 'fill' | 'line' | 'circle',
+  type: 'fill' | 'line' | 'circle' | 'raster',
   visibility: 'visible' | 'none',
   paint: Paint,
   layout: Layout = {}

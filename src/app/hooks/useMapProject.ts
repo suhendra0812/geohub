@@ -201,7 +201,9 @@ export function useMapProject(options: {
         sourceLayer: l.sourceLayer,
         url: l.url,
         isLive: l.isLive,
-        lastUpdated: l.lastUpdated
+        lastUpdated: l.lastUpdated,
+        serviceType: l.serviceType,
+        ogc: l.ogc
       }))
     }),
     [currentBasemap.id, mapCoords, layers]

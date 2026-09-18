@@ -82,6 +82,7 @@ export function WorkspacePage() {
           <p className="page-subtitle">{t('workspace.subtitle')}</p>
         </div>
         <div className="page-header-actions">
+          <button className="btn-secondary" onClick={() => navigate('/workspace/asset/add-ogc')}>🌐 {t('workspace.createOgc')}</button>
           <button className="btn-secondary">⬆ {t('workspace.upload')}</button>
           <button className="btn-primary" onClick={() => navigate('/workspace/asset/add-vector')}>＋ {t('workspace.create')}</button>
         </div>

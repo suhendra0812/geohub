@@ -10,6 +10,7 @@ import { PortalLayout } from './layouts/PortalLayout';
 import { HomePage } from './pages/workspace/HomePage';
 import { WorkspacePage } from './pages/workspace/WorkspacePage';
 import { AddVectorAssetPage } from './pages/workspace/AddVectorAssetPage';
+import { AddOgcAssetPage } from './pages/workspace/AddOgcAssetPage';
 import { TeamsPage } from './pages/teams/TeamsPage';
 import { OrganizationPage } from './pages/organization/OrganizationPage';
 import { InsightBoardPage } from './pages/insights/InsightBoardPage';
@@ -76,6 +77,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="/" element={<RequireAuth><PortalLayout><HomePage /></PortalLayout></RequireAuth>} />
               <Route path="/workspace" element={<RequireAuth><PortalLayout><WorkspacePage /></PortalLayout></RequireAuth>} />
               <Route path="/workspace/asset/add-vector" element={<RequireAuth><PortalLayout><AddVectorAssetPage /></PortalLayout></RequireAuth>} />
+              <Route path="/workspace/asset/add-ogc" element={<RequireAuth><PortalLayout><AddOgcAssetPage /></PortalLayout></RequireAuth>} />
               <Route path="/teams" element={<RequireAuth><PortalLayout><TeamsPage /></PortalLayout></RequireAuth>} />
               <Route path="/organization" element={<RequireAuth><PortalLayout><OrganizationPage /></PortalLayout></RequireAuth>} />
               <Route path="/apps/insight-board" element={<RequireAuth><PortalLayout><InsightBoardPage /></PortalLayout></RequireAuth>} />

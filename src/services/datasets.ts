@@ -1,5 +1,7 @@
 import { GeoDataset } from '../types/map';
 import { PortalAsset } from '../types/portal';
+import { buildLayerFromOgcConfig, buildWmsLayer, buildWmtsLayer, OgcServiceType } from './ogc';
+import type { LayerItem } from '../types/map';
 
 // Newly created vector assets belong to the "dataset saya" (my datasets) category,
 // while the built-in samples belong to "dataset sample".
@@ -753,7 +755,166 @@ export function normalizeGeometryType(g: unknown): GeoDataset['geometryType'] {
   return map[s] ?? 'Point';
 }
 
+/** Build a catalog GeoDataset from an OGC service asset (config.kind === 'ogc'). */
+export function ogcAssetFromAsset(asset: PortalAsset): GeoDataset | null {
+  const config = (asset.config ?? {}) as Record<string, unknown>;
+  if (config.kind !== 'ogc') return null;
+
+  const serviceType = (config.service_type as OgcServiceType) || 'WMS';
+  const layerCfg = (Array.isArray(config.layers) ? config.layers[0] : undefined) as
+    | Record<string, unknown>
+    | undefined;
+  const url = String(config.url || '');
+  const layerName = String(layerCfg?.name || '');
+  if (!url || !layerName) return null;
+
+  const geometryType = normalizeGeometryType(layerCfg?.geometry_type ?? (serviceType === 'WFS' ? 'Point' : 'Polygon'));
+
+  if (serviceType === 'WFS') {
+    return {
+      id: 'ogc-' + asset.id,
+      title: asset.title || layerName,
+      description: asset.description || `WFS: ${layerName}`,
+      category: CATEGORY_MY_DATASETS,
+      itemType: 'vector',
+      sourceType: 'geojson',
+      geometryType,
+      tags: [...asset.tags, 'wfs', 'ogc'],
+      featureCount:
+        typeof layerCfg?.feature_count === 'number' ? Number(layerCfg.feature_count) : 0,
+      assetId: asset.id,
+      serviceType: 'WFS',
+      config,
+      schema: deriveSchemaFromConfig(layerCfg),
+      defaultStyle: {
+        fillColor: '#a855f7',
+        fillOpacity: 0.4,
+        strokeColor: '#7e22ce',
+        strokeWidth: 2,
+        circleColor: '#a855f7',
+        circleRadius: 7,
+        circleStrokeColor: '#ffffff',
+        circleStrokeWidth: 1.5,
+        labelField: schemaLabelField(layerCfg),
+        showLabels: false,
+      },
+      fetchData: async (): Promise<GeoJSON.FeatureCollection> => {
+        try {
+          const layer = await buildLayerFromOgcConfig(config);
+          return (layer.data as GeoJSON.FeatureCollection) || EMPTY_FEATURE_COLLECTION;
+        } catch {
+          return EMPTY_FEATURE_COLLECTION;
+        }
+      },
+    };
+  }
+
+  // WMS / WMTS raster
+  const rasterLayer =
+    serviceType === 'WMTS'
+      ? buildWmtsLayer2(config)
+      : buildWmsLayer2(config);
+
+  return {
+    id: 'ogc-' + asset.id,
+    title: asset.title || layerName,
+    description: asset.description || `${serviceType}: ${layerName}`,
+    category: CATEGORY_MY_DATASETS,
+    itemType: 'raster',
+    geometryType: 'Polygon',
+    tags: [...asset.tags, serviceType.toLowerCase(), 'ogc'],
+    featureCount: 0,
+    assetId: asset.id,
+    serviceType,
+    ogc: rasterLayer.ogc,
+    config,
+    defaultStyle: {
+      fillColor: '#0ea5e9',
+      fillOpacity: 1,
+      strokeColor: '#0284c7',
+      strokeWidth: 1,
+      circleColor: '#0ea5e9',
+      circleRadius: 5,
+      circleStrokeColor: '#ffffff',
+      circleStrokeWidth: 1,
+      showLabels: false,
+    },
+    fetchData: () => EMPTY_FEATURE_COLLECTION,
+  };
+}
+
+function deriveSchemaFromConfig(layerCfg: Record<string, unknown> | undefined): GeoDataset['schema'] {
+  if (!Array.isArray(layerCfg?.schema)) return undefined;
+  return (layerCfg.schema as Array<{ name: string; alias?: string; dataType?: string }>).map((s) => ({
+    name: s.name,
+    alias: s.alias,
+    dataType: s.dataType,
+  }));
+}
+
+function schemaLabelField(layerCfg: Record<string, unknown> | undefined): string | undefined {
+  const schema = deriveSchemaFromConfig(layerCfg);
+  const nameField = schema?.find(
+    (s) => /name|title|label/i.test(s.name) || (s.alias && /name|judul|label/i.test(s.alias))
+  );
+  return nameField?.name || schema?.[0]?.name || undefined;
+}
+
+function buildWmsLayer2(config: Record<string, unknown>): LayerItem {
+  const layerCfg = (Array.isArray(config.layers) ? config.layers[0] : undefined) as
+    | Record<string, unknown>
+    | undefined;
+  const caps = {
+    serviceType: 'WMS' as const,
+    title: String(config.title || 'WMS Service'),
+    version: String(config.version || '1.1.1'),
+    serviceUrl: String(config.url),
+    formats: [String(layerCfg?.format || 'image/png')],
+    layers: [{ name: String(layerCfg?.name), title: String(layerCfg?.title || layerCfg?.name), crs: ['EPSG:3857'], styles: layerCfg?.style ? [String(layerCfg.style)] : [] }],
+    tileMatrixSets: [],
+    resourceTemplates: {},
+  };
+  return buildWmsLayer(caps, caps.layers[0], {
+    format: String(layerCfg?.format || 'image/png'),
+    style: layerCfg?.style ? String(layerCfg.style) : undefined,
+  });
+}
+
+function buildWmtsLayer2(config: Record<string, unknown>): LayerItem {
+  const layerCfg = (Array.isArray(config.layers) ? config.layers[0] : undefined) as
+    | Record<string, unknown>
+    | undefined;
+  const caps = {
+    serviceType: 'WMTS' as const,
+    title: String(config.title || 'WMTS Service'),
+    version: String(config.version || '1.0.0'),
+    serviceUrl: String(config.url),
+    formats: [String(layerCfg?.format || 'image/png')],
+    layers: [
+      {
+        name: String(layerCfg?.name),
+        title: String(layerCfg?.title || layerCfg?.name),
+        crs: ['EPSG:3857'],
+        styles: layerCfg?.style ? [String(layerCfg.style)] : [],
+        tileMatrixSets: layerCfg?.tileMatrixSet ? [String(layerCfg.tileMatrixSet)] : undefined,
+      },
+    ],
+    tileMatrixSets: [],
+    resourceTemplates: {},
+  };
+  return buildWmtsLayer(caps, caps.layers[0], {
+    style: layerCfg?.style ? String(layerCfg.style) : undefined,
+    tileMatrixSet: layerCfg?.tileMatrixSet ? String(layerCfg.tileMatrixSet) : undefined,
+    format: String(layerCfg?.format || 'image/png'),
+  });
+}
+
 export const EMPTY_FEATURE_COLLECTION: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
   features: [],
 };
+
+/** Map any portal asset into a catalog dataset (vector, OGC service, etc.). */
+export function assetToDataset(asset: PortalAsset): GeoDataset | null {
+  return userDatasetFromAsset(asset) ?? ogcAssetFromAsset(asset);
+}

@@ -1,5 +1,22 @@
 import type { GeometryType } from './geometry';
 
+export type OgcServiceType = 'WFS' | 'WMS' | 'WMTS';
+
+export interface OgcLayerSource {
+  serviceType: OgcServiceType;
+  url: string;
+  layerName: string;
+  version?: string;
+  format?: string;
+  srs?: string;
+  style?: string;
+  tileSize?: number;
+  minZoom?: number;
+  maxZoom?: number;
+  tiles?: string[];
+  tileMatrixSet?: string;
+}
+
 export interface LayerStyle {
   fillColor: string;
   fillOpacity: number;
@@ -41,4 +58,6 @@ export interface LayerItem {
   schema?: DatasetFieldSchema[];
   isUserDataset?: boolean;
   config?: Record<string, unknown>;
+  serviceType?: OgcServiceType;
+  ogc?: OgcLayerSource;
 }

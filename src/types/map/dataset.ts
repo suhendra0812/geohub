@@ -1,5 +1,5 @@
 import type { GeometryType } from './geometry';
-import type { DatasetFieldSchema, LayerStyle } from './layer';
+import type { DatasetFieldSchema, LayerStyle, OgcLayerSource, OgcServiceType } from './layer';
 
 export interface GeoDataset {
   id: string;
@@ -17,5 +17,7 @@ export interface GeoDataset {
   assetId?: string;
   schema?: DatasetFieldSchema[];
   config?: Record<string, unknown>;
+  serviceType?: OgcServiceType;
+  ogc?: OgcLayerSource;
   fetchData: () => Promise<GeoJSON.FeatureCollection> | GeoJSON.FeatureCollection;
 }

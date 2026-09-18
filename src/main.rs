@@ -96,6 +96,7 @@ async fn main() {
         .route("/api/notifications", get(notifications_handler))
         .route("/api/items", get(items_handler))
         .route("/api/maps", get(maps_handler))
+        .route("/api/ogc/proxy", get(ogc_proxy_handler))
         .route("/tiles/{tileset}/{z}/{x}/{y}", get(tile_handler))
         .with_state(state)
         .layer(middleware::from_fn(cors_middleware));

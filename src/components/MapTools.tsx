@@ -11,11 +11,10 @@ interface MapToolsProps {
   onResetBearing: () => void;
   onResetExtent: () => void;
   measurementValue?: { distance?: number; area?: number; pointCount: number };
-  editorOpen: boolean;
-  onToggleEditor: () => void;
   editorTool: EditorGeomanTool | null;
   onSetEditorTool: (tool: EditorGeomanTool | null) => void;
   editingTargetName?: string | null;
+  onCloseEditor: () => void;
 }
 
 export const MapTools: React.FC<MapToolsProps> = ({
@@ -27,11 +26,10 @@ export const MapTools: React.FC<MapToolsProps> = ({
   onResetBearing,
   onResetExtent,
   measurementValue,
-  editorOpen,
-  onToggleEditor,
   editorTool,
   onSetEditorTool,
-  editingTargetName
+  editingTargetName,
+  onCloseEditor
 }) => {
   const { t } = useLanguage();
   return (
@@ -97,34 +95,20 @@ export const MapTools: React.FC<MapToolsProps> = ({
           </svg>
           <span className="tool-label">{t('tools.reset')}</span>
         </button>
-
-        {/* Editor (geoman) */}
-        <button
-          className={`map-tool-btn ${editorOpen ? 'active' : ''}`}
-          onClick={onToggleEditor}
-          title={t('tools.editorTitle')}
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
-          </svg>
-          <span className="tool-label">{t('tools.editor')}</span>
-        </button>
       </div>
 
-      {/* Editor Window */}
-      {editorOpen && (
+      {/* Editor Window — shown only while a sidebar layer is the edit target */}
+      {editingTargetName && (
         <div className="editor-panel">
           <div className="editor-panel-header">
             <span className="editor-panel-title">✏️ {t('editor.title')}</span>
-            <button className="editor-panel-close" onClick={onToggleEditor} title={t('editor.closeTitle')}>
+            <button className="editor-panel-close" onClick={onCloseEditor} title={t('editor.closeTitle')}>
               ✕
             </button>
           </div>
-          {editingTargetName && (
-            <div className="editor-panel-target" title={t('editor.targetTitle')}>
-              🎯 {editingTargetName}
-            </div>
-          )}
+          <div className="editor-panel-target" title={t('editor.targetTitle')}>
+            🎯 {editingTargetName}
+          </div>
           <div className="editor-panel-grid">
             <button
               className={`editor-tool-btn ${editorTool === 'point' ? 'active' : ''}`}
@@ -194,9 +178,7 @@ export const MapTools: React.FC<MapToolsProps> = ({
               <span>{t('editor.done')}</span>
             </button>
           </div>
-          <div className="editor-panel-hint">
-            {editingTargetName ? t('editor.hint') : t('editor.hintNoTarget')}
-          </div>
+          <div className="editor-panel-hint">{t('editor.hint')}</div>
         </div>
       )}
 

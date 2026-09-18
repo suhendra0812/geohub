@@ -396,8 +396,6 @@ const enDict: Record<TranslationKey, string> = {
   'tools.north': 'North',
   'tools.resetTitle': 'Reset Zoom Extent to Global Overview',
   'tools.reset': 'Reset',
-  'tools.editor': 'Editor',
-  'tools.editorTitle': 'Open/Close Feature Editor',
 
   // Geoman simple editor window
   'editor.title': 'Feature Editor',

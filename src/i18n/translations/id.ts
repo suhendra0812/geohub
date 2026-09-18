@@ -395,8 +395,6 @@ const idDict = {
   'tools.north': 'Utara',
   'tools.resetTitle': 'Reset Skala Zoom ke Ikhtisar Global',
   'tools.reset': 'Reset',
-  'tools.editor': 'Editor',
-  'tools.editorTitle': 'Buka/Tutup Editor Fitur',
 
   // Geoman simple editor window
   'editor.title': 'Editor Fitur',

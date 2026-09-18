@@ -226,9 +226,6 @@ export default function MapStudioApp() {
   const editingTargetRef = useRef<string | null>(null);
   editingTargetRef.current = editingTargetLayerId;
 
-  // The toolbox editor window (geoman tools).
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
-
   // Push the geo-editor feature collection back into the target layer (no toast).
   const syncEditorToLayer = useCallback(
     (layerId: string) => {
@@ -439,8 +436,6 @@ export default function MapStudioApp() {
               onResetBearing={resetBearing}
               onResetExtent={resetExtent}
               measurementValue={measurementValue}
-              editorOpen={isEditorOpen}
-              onToggleEditor={() => setIsEditorOpen((v) => !v)}
               editorTool={activeEditorTool}
               onSetEditorTool={(tool) => void setEditorTool(tool)}
               editingTargetName={
@@ -448,6 +443,7 @@ export default function MapStudioApp() {
                   ? layers.find((l) => l.id === editingTargetLayerId)?.name || null
                   : null
               }
+              onCloseEditor={stopEditingLayer}
             />
 
             <MapCanvasToolbar

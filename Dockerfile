@@ -3,23 +3,15 @@ FROM node:24-alpine as builder
 WORKDIR /app
 
 COPY package*.json ./
-
 RUN npm ci --no-audit --no-fund
-
 COPY . .
-
 RUN npm run build
 
-FROM node:24-alpine
+FROM nginx:alpine
 
-WORKDIR /app
-
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package*.json ./
-# vite preview loads this config at runtime (allowedHosts + proxy rules)
-COPY vite.config.ts ./
+COPY --from=builder /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 5173
 
-CMD ["npm", "run", "preview", "--", "--host", "0.0.0.0", "--port", "5173"]
+CMD ["nginx", "-g", "daemon off;"]

@@ -169,6 +169,11 @@ export default function MapStudioApp() {
     [mapRef]
   );
 
+  // ---- geo-editor drawing target (declared early: table-edit wrappers below need it) ----
+  const [editingTargetLayerId, setEditingTargetLayerId] = useState<string | null>(null);
+  const editingTargetRef = useRef<string | null>(null);
+  editingTargetRef.current = editingTargetLayerId;
+
   const {
     editingLayer,
     setEditingLayer,
@@ -185,8 +190,8 @@ export default function MapStudioApp() {
     handleImportGeoJson,
     handleAddOgcLayer,
     handleZoomToFeature,
-    handleUpdateFeature,
-    handleDeleteFeature
+    handleUpdateFeature: baseUpdateFeature,
+    handleDeleteFeature: baseDeleteFeature
   } = useLayers({
     layers,
     setLayers,
@@ -195,6 +200,40 @@ export default function MapStudioApp() {
     removeLayerFromMap: removeLayerFromMapCb,
     onPersistNotice
   });
+
+  // Table edits on the active geo-editor target must also refresh the editor
+  // contents, otherwise the next editor sync would overwrite the table change.
+  const handleUpdateFeature = useCallback(
+    (layerId: string, index: number, feature: GeoJSON.Feature) => {
+      baseUpdateFeature(layerId, index, feature);
+      if (editingTargetRef.current === layerId) {
+        const layer = layersRef.current.find((l) => l.id === layerId);
+        if (!layer?.data) return;
+        const next: GeoJSON.FeatureCollection = {
+          type: 'FeatureCollection',
+          features: layer.data.features.map((f, i) => (i === index ? feature : f)),
+        };
+        void loadFeaturesIntoEditor(next);
+      }
+    },
+    [baseUpdateFeature, loadFeaturesIntoEditor]
+  );
+
+  const handleDeleteFeature = useCallback(
+    (layerId: string, index: number) => {
+      baseDeleteFeature(layerId, index);
+      if (editingTargetRef.current === layerId) {
+        const layer = layersRef.current.find((l) => l.id === layerId);
+        if (!layer?.data) return;
+        const next: GeoJSON.FeatureCollection = {
+          type: 'FeatureCollection',
+          features: layer.data.features.filter((_, i) => i !== index),
+        };
+        void loadFeaturesIntoEditor(next);
+      }
+    },
+    [baseDeleteFeature, loadFeaturesIntoEditor]
+  );
 
   const {
     projectName,
@@ -221,11 +260,6 @@ export default function MapStudioApp() {
     setLayers
   });
 
-  // ---- geo-editor drawing target ----
-  const [editingTargetLayerId, setEditingTargetLayerId] = useState<string | null>(null);
-  const editingTargetRef = useRef<string | null>(null);
-  editingTargetRef.current = editingTargetLayerId;
-
   // Push the geo-editor feature collection back into the target layer (no toast).
   const syncEditorToLayer = useCallback(
     (layerId: string) => {
@@ -248,11 +282,19 @@ export default function MapStudioApp() {
       }
       if (!feature?.geometry) return;
       const geometryType = (feature.geometry.type || 'Point').replace('Multi', '') as LayerItem['geometryType'];
-      const name = String(feature.properties?.name || 'Fitur_' + Date.now());
+      if ((feature as any).id === undefined || (feature as any).id === null) {
+        (feature as any).id = `draw-${Date.now()}`;
+      }
+      if (!feature.properties || typeof feature.properties !== 'object') {
+        (feature as any).properties = {};
+      }
+      const propKeys = Object.keys(feature.properties || {});
+      const name = String((feature.properties as any)?.name || 'Fitur_' + Date.now());
       const newLayer: LayerItem = {
-        id: 'user-draw-' + Date.now(),
+        id: 'user-draw-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         name,
         itemType: 'vector',
+        sourceType: 'geojson',
         geometryType,
         visible: true,
         opacity: 0.85,
@@ -265,10 +307,12 @@ export default function MapStudioApp() {
           circleRadius: 7,
           circleStrokeColor: '#ffffff',
           circleStrokeWidth: 1.5,
-          labelField: 'name',
+          labelField: propKeys[0] || 'name',
           showLabels: false
         },
         data: { type: 'FeatureCollection', features: [feature] },
+        schema: propKeys.map((k) => ({ name: k, alias: k, dataType: 'text' as const, nullable: true })),
+        config: {},
         isUserDataset: true
       };
       setLayers((prev) => [newLayer, ...prev]);
@@ -291,11 +335,17 @@ export default function MapStudioApp() {
 
   const startEditingLayer = useCallback(
     (layer: LayerItem) => {
+      // Raster / live layers have no editable vector data
+      if (layer.itemType !== 'vector' || layer.isLive || !layer.data) return;
       setEditingTargetLayerId(layer.id);
       editorRef.current?.setAttributeSchema(layerToAttributeSchema(layer) || { common: [] });
       void loadFeaturesIntoEditor(layer.data || EMPTY_FC);
+      // Bring the target into view so users see what they are editing
+      if (layer.data && layer.data.features.length > 0) {
+        fitBoundsToData(layer.data, 80, 14);
+      }
     },
-    [loadFeaturesIntoEditor]
+    [loadFeaturesIntoEditor, fitBoundsToData]
   );
 
   const stopEditingLayer = useCallback(() => {
@@ -400,7 +450,10 @@ export default function MapStudioApp() {
     <div className="map-studio-app">
       <MapNavSidebar onBeforeNavigate={handleBeforeNavigate} />
 
-      <div className="map-studio-content">
+      <div
+        className="map-studio-content"
+        style={{ '--attr-drawer-w': isAttributeTableOpen ? `${attributePanelWidth}px` : '0px' } as React.CSSProperties}
+      >
         <Navbar
           projectName={projectName}
           hasUnsavedChanges={hasUnsavedChanges}

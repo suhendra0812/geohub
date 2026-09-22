@@ -23,6 +23,7 @@ interface SidebarProps {
 function isEditable(layer: LayerItem): boolean {
   return (
     layer.itemType === 'vector' &&
+    !layer.isLive &&
     !!layer.data &&
     Array.isArray(layer.data.features)
   );
@@ -77,6 +78,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const files = e.target.files;
     if (!files || files.length === 0) return;
     const file = files[0];
+    // 10 MB guard so a huge import cannot freeze the map
+    if (file.size > 10 * 1024 * 1024) {
+      alert(t('sidebar.parseError', { msg: 'File > 10 MB' }));
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
@@ -87,8 +94,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             parsed.type === 'FeatureCollection'
               ? parsed
               : { type: 'FeatureCollection', features: [parsed] };
-          const layerName = file.name.replace(/\.(geojson|json)$/i, '');
+          if (!Array.isArray(fc.features) || fc.features.length === 0) {
+            alert(t('sidebar.invalidGeoJson'));
+            return;
+          }
+          const layerName = file.name.replace(/\.(geojson|json)$/i, '') || file.name;
           onImportGeoJson(fc, layerName);
+          // Jump to layers tab so the new editable layer + ✏️ target is visible
+          // (works on both desktop sidebar and mobile bottom sheet).
+          setActiveTab('layers');
+          setIsCollapsed(false);
         } else {
           alert(t('sidebar.invalidGeoJson'));
         }

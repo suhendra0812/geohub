@@ -2,8 +2,95 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   LayerItem,
   LayerStyle,
-  GeoDataset
+  GeoDataset,
+  DatasetFieldSchema
 } from '../../types/map';
+
+function inferDataType(v: unknown): DatasetFieldSchema['dataType'] {
+  if (typeof v === 'number') return Number.isInteger(v) ? 'integer' : 'decimal';
+  if (typeof v === 'boolean') return 'boolean';
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return 'date';
+  return 'text';
+}
+
+function inferSchemaFromFeatures(features: GeoJSON.Feature[]): DatasetFieldSchema[] {
+  const keys = new Set<string>();
+  features.forEach((f) => {
+    if (f.properties) Object.keys(f.properties).forEach((k) => keys.add(k));
+  });
+  // Use first non-null sample per key for type inference
+  return Array.from(keys).map((name) => {
+    let sample: unknown = undefined;
+    for (const f of features) {
+      const v = f.properties?.[name];
+      if (v !== null && v !== undefined && v !== '') { sample = v; break; }
+    }
+    return { name, alias: name, dataType: inferDataType(sample), nullable: true };
+  });
+}
+
+function dominantCleanType(features: GeoJSON.Feature[]): LayerItem['geometryType'] {
+  const counts: Record<string, number> = {};
+  features.forEach((f) => {
+    const t = (f.geometry as any)?.type;
+    if (!t || t === 'GeometryCollection') return;
+    const clean = String(t).replace('Multi', '');
+    counts[clean] = (counts[clean] || 0) + 1;
+  });
+  let best: LayerItem['geometryType'] = 'Point';
+  let bestN = -1;
+  (['Point', 'LineString', 'Polygon'] as const).forEach((c) => {
+    const n = counts[c] || 0;
+    if (n > bestN) { bestN = n; best = c; }
+  });
+  if (bestN <= 0) {
+    const first = (features[0]?.geometry as any)?.type;
+    if (first) return String(first).replace('Multi', '') as LayerItem['geometryType'];
+  }
+  return best;
+}
+
+function cloneFeatureCollection(fc: GeoJSON.FeatureCollection): GeoJSON.FeatureCollection {
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(fc);
+    } catch (err) {
+      console.warn('structuredClone failed, falling back to JSON clone:', err);
+    }
+  }
+  return JSON.parse(JSON.stringify(fc));
+}
+
+function normalizeImportedFeatures(fc: GeoJSON.FeatureCollection): GeoJSON.Feature[] {
+  return (fc.features || [])
+    .filter((f) => f && (f as any).type === 'Feature')
+    .map((f, i) => {
+      const feat = f as GeoJSON.Feature;
+      // Ensure properties object
+      if (!feat.properties || typeof feat.properties !== 'object') {
+        (feat as any).properties = {};
+      }
+      // Ensure stable id for React keys + editor sync
+      if ((feat as any).id === undefined || (feat as any).id === null) {
+        (feat as any).id = `imp-${Date.now()}-${i}`;
+      }
+      return feat;
+    })
+    .filter((f) => {
+      // Keep features even with null geometry (attribute-only rows), but drop
+      // completely malformed entries without geometry key
+      return (f as any).geometry !== undefined;
+    });
+}
+
+function mergeSchema(base: DatasetFieldSchema[] | undefined, features: GeoJSON.Feature[]): DatasetFieldSchema[] | undefined {
+  if (!base || base.length === 0) return base;
+  const known = new Set(base.map((s) => s.name));
+  const inferred = inferSchemaFromFeatures(features);
+  const extra = inferred.filter((s) => !known.has(s.name));
+  if (extra.length === 0) return base;
+  return [...base, ...extra];
+}
 
 export function useLayers(options: {
   layers: LayerItem[];
@@ -85,8 +172,10 @@ export function useLayers(options: {
         handleZoomToLayer(dataset.id);
         return;
       }
-      const data =
+      const raw =
         typeof dataset.fetchData === 'function' ? await dataset.fetchData() : dataset.fetchData;
+      // Deep-clone so edits to the layer never mutate shared catalog constants
+      const data = raw ? cloneFeatureCollection(raw) : undefined;
       const newLayer: LayerItem = {
         id: dataset.id,
         name: dataset.title,
@@ -102,8 +191,8 @@ export function useLayers(options: {
         sourceLayer: dataset.sourceLayer,
         isLive: dataset.itemType === 'live',
         assetId: dataset.assetId,
-        schema: dataset.schema,
-        config: dataset.config,
+        schema: dataset.schema ? [...dataset.schema] : undefined,
+        config: dataset.config ? { ...(dataset.config as object) } as Record<string, unknown> : undefined,
         serviceType: dataset.serviceType,
         ogc: dataset.ogc ? { ...dataset.ogc } : undefined,
         isUserDataset: dataset.category === 'dataset saya' || !!dataset.assetId
@@ -118,13 +207,19 @@ export function useLayers(options: {
   );
 
   const handleImportGeoJson = useCallback(
-    (data: GeoJSON.FeatureCollection, name: string) => {
-      const firstGeom = data.features[0]?.geometry?.type || 'Polygon';
-      const cleanType = firstGeom.replace('Multi', '') as LayerItem['geometryType'];
+    (input: GeoJSON.FeatureCollection, name: string) => {
+      const features = normalizeImportedFeatures(input);
+      if (features.length === 0) return;
+      const data: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features };
+      const cleanType = dominantCleanType(features);
+      const schema = inferSchemaFromFeatures(features);
+      const labelField = schema.find((s) => /name|title|label|nama|judul/i.test(s.name))?.name
+        || schema[0]?.name;
       const newLayer: LayerItem = {
-        id: 'imported-' + Date.now(),
-        name,
+        id: 'imported-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        name: name?.trim() || 'Impor GeoJSON',
         itemType: 'vector',
+        sourceType: 'geojson',
         geometryType: cleanType,
         visible: true,
         opacity: 0.9,
@@ -137,10 +232,15 @@ export function useLayers(options: {
           circleRadius: 7,
           circleStrokeColor: '#ffffff',
           circleStrokeWidth: 1.5,
-          labelField: Object.keys(data.features[0]?.properties || {})[0] || undefined,
+          labelField,
           showLabels: false
         },
-        data
+        data,
+        schema,
+        config: {},
+        // Imported files are user data: editable in table + geo-editor.
+        // No assetId yet, so persistence is in-memory until saved as map/asset.
+        isUserDataset: true
       };
       setLayers((prev) => [newLayer, ...prev]);
       setSelectedTableLayerId(newLayer.id);
@@ -178,7 +278,12 @@ export function useLayers(options: {
     (layerId: string, data: GeoJSON.FeatureCollection, opts?: { silent?: boolean }) => {
       const layer = layersRef.current.find((l) => l.id === layerId);
       if (!layer) return;
-      const updated: LayerItem = { ...layer, data };
+      const safeData = data && Array.isArray(data.features)
+        ? data
+        : { type: 'FeatureCollection', features: [] } as GeoJSON.FeatureCollection;
+      // Keep schema in sync when edits introduce new property keys
+      const mergedSchema = mergeSchema(layer.schema, safeData.features);
+      const updated: LayerItem = { ...layer, data: safeData, ...(mergedSchema ? { schema: mergedSchema } : {}) };
       setLayers((prev) => prev.map((l) => (l.id === layerId ? updated : l)));
       persistLayerDataRef.current(updated).then((ok) => {
         if (!opts?.silent) onPersistNotice(ok);

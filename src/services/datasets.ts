@@ -708,7 +708,8 @@ export function userDatasetFromAsset(asset: PortalAsset): GeoDataset | null {
   const storedData = (config.data && typeof config.data === 'object'
     ? (config.data as GeoJSON.FeatureCollection)
     : null);
-  const empty = storedData && Array.isArray(storedData.features) ? storedData : EMPTY_FEATURE_COLLECTION;
+  const raw = storedData && Array.isArray(storedData.features) ? storedData : EMPTY_FEATURE_COLLECTION;
+  const empty: GeoJSON.FeatureCollection = JSON.parse(JSON.stringify(raw));
 
   const geometryTypeStr = String(geometryType);
   const isPoint = /Point/.test(geometryTypeStr);
@@ -755,6 +756,18 @@ export function normalizeGeometryType(g: unknown): GeoDataset['geometryType'] {
   return map[s] ?? 'Point';
 }
 
+function storedOgcData(config: Record<string, unknown>): GeoJSON.FeatureCollection | null {
+  const d = config.data as GeoJSON.FeatureCollection | undefined;
+  if (d && typeof d === 'object' && d.type === 'FeatureCollection' && Array.isArray((d as any).features) && (d as any).features.length > 0) {
+    try {
+      return JSON.parse(JSON.stringify(d));
+    } catch {
+      return d as GeoJSON.FeatureCollection;
+    }
+  }
+  return null;
+}
+
 /** Build a catalog GeoDataset from an OGC service asset (config.kind === 'ogc'). */
 export function ogcAssetFromAsset(asset: PortalAsset): GeoDataset | null {
   const config = (asset.config ?? {}) as Record<string, unknown>;
@@ -799,6 +812,10 @@ export function ogcAssetFromAsset(asset: PortalAsset): GeoDataset | null {
         showLabels: false,
       },
       fetchData: async (): Promise<GeoJSON.FeatureCollection> => {
+        // Prefer locally edited snapshot stored in config.data (persisted via
+        // updateAsset) so WFS edits survive reload; fall back to remote fetch.
+        const stored = storedOgcData(config);
+        if (stored) return stored;
         try {
           const layer = await buildLayerFromOgcConfig(config);
           return (layer.data as GeoJSON.FeatureCollection) || EMPTY_FEATURE_COLLECTION;

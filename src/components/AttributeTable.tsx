@@ -1,7 +1,35 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { LayerItem, DatasetFieldSchema } from '../types/map';
 import { downloadJsonFile } from '../services/gisUtils';
 import { useLanguage } from '../i18n';
+
+function isLayerEditable(layer: LayerItem | undefined): boolean {
+  return !!layer
+    && layer.itemType === 'vector'
+    && !layer.isLive
+    && !!layer.data
+    && Array.isArray(layer.data.features);
+}
+
+function originalIndexOf(layer: LayerItem | undefined, feature: GeoJSON.Feature): number {
+  if (!layer?.data) return -1;
+  const idx = layer.data.features.indexOf(feature);
+  if (idx >= 0) return idx;
+  // Fallback by id when reference differs (e.g. after reload/clone)
+  const fid = (feature as any)?.id;
+  if (fid !== undefined && fid !== null) {
+    return layer.data.features.findIndex((f) => (f as any)?.id === fid);
+  }
+  return -1;
+}
+
+function featureKey(feature: GeoJSON.Feature, fallback: number): string | number {
+  const id = (feature as any)?.id;
+  if (id !== undefined && id !== null && id !== '') return String(id);
+  const props = feature.properties as any;
+  if (props?.id !== undefined && props?.id !== null && props?.id !== '') return `prop-${props.id}`;
+  return `idx-${fallback}`;
+}
 
 interface AttributeTableProps {
   layers: LayerItem[];
@@ -16,7 +44,7 @@ interface AttributeTableProps {
 }
 
 interface EditorState {
-  index: number;
+  originalIndex: number;
   values: Record<string, unknown>;
 }
 
@@ -44,6 +72,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   const { t } = useLanguage();
 
   const currentLayer = layers.find((l) => l.id === selectedLayerId) || layers[0];
+  const canEditCurrent = isLayerEditable(currentLayer);
 
   const schema: DatasetFieldSchema[] = currentLayer?.schema && currentLayer.schema.length > 0
     ? currentLayer.schema
@@ -98,6 +127,14 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   }, [currentLayer, searchTerm, sortColumn, sortAsc]);
 
   const totalPages = Math.ceil(processedFeatures.length / pageSize) || 1;
+  // Keep page in range when filter/layer shrinks the list
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
+  useEffect(() => {
+    setCurrentPage(1);
+    setEditor(null);
+  }, [selectedLayerId, currentLayer?.id]);
   const paginatedFeatures = processedFeatures.slice(
     (currentPage - 1) * pageSize,
     currentPage * pageSize
@@ -137,18 +174,21 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   const editableFields = schema.length > 0 ? schema.map((s) => s.name) : columns;
 
   const openEdit = (feature: GeoJSON.Feature) => {
+    if (!currentLayer) return;
+    const originalIndex = originalIndexOf(currentLayer, feature);
+    if (originalIndex < 0) return;
     const values: Record<string, unknown> = {};
     editableFields.forEach((name) => {
       values[name] = feature.properties ? feature.properties[name] : '';
     });
-    setEditor({ index: processedFeatures.indexOf(feature), values });
+    setEditor({ originalIndex, values });
   };
 
   const saveEditor = () => {
     if (!currentLayer || !editor) return;
     const props: Record<string, unknown> = {};
     editableFields.forEach((name) => {
-      let raw = editor.values[name] ?? '';
+      const raw = editor.values[name] ?? '';
       const field = schema.find((s) => s.name === name);
       if (typeof raw === 'string') {
         const trimmed = raw.trim();
@@ -166,9 +206,8 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
         props[name] = raw;
       }
     });
-    props.created_at = props.created_at || new Date().toISOString();
 
-    const idx = editor.index;
+    const idx = editor.originalIndex;
     const current = currentLayer.data?.features[idx];
     if (current) {
       const feature: GeoJSON.Feature = { ...current, properties: { ...current.properties, ...props } };
@@ -179,11 +218,13 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
 
   const confirmDelete = (feature: GeoJSON.Feature) => {
     if (!currentLayer) return;
+    const originalIndex = originalIndexOf(currentLayer, feature);
+    if (originalIndex < 0) return;
     const label = feature.properties?.name
       || (editableFields.length > 0 && feature.properties ? feature.properties[editableFields[0]] : undefined)
       || 'fitur ini';
     if (window.confirm(`Hapus "${String(label)}"?`)) {
-      onDeleteFeature(currentLayer.id, processedFeatures.indexOf(feature));
+      onDeleteFeature(currentLayer.id, originalIndex);
     }
   };
 
@@ -304,8 +345,10 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
               </tr>
             </thead>
             <tbody>
-              {paginatedFeatures.map((f, idx) => (
-                <tr key={idx}>
+              {paginatedFeatures.map((f) => {
+                const originalIndex = originalIndexOf(currentLayer, f);
+                return (
+                <tr key={featureKey(f, originalIndex)}>
                   <td className="td-action">
                     <button
                       className="zoom-feat-btn"
@@ -314,7 +357,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
                     >
                       🔍 {t('attr.zoom')}
                     </button>
-                    {currentLayer.isUserDataset && (
+                    {canEditCurrent && (
                       <>
                         <button
                           className="feat-edit-btn"
@@ -347,7 +390,8 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
                     );
                   })}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}

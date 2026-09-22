@@ -403,6 +403,7 @@
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   z-index: 20;
   transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
@@ -631,6 +632,7 @@
 .layer-card-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   padding-top: 6px;
@@ -1025,11 +1027,12 @@
   padding: 2px 6px !important;
 }
 
-/* Floating GIS Map Tools */
+/* Floating GIS Map Tools — shifted left while the attribute drawer is open
+   (--attr-drawer-w is set from App.tsx, 0px when closed). */
 .map-floating-toolbox {
   position: absolute;
   bottom: 16px;
-  right: 16px;
+  right: calc(16px + var(--attr-drawer-w, 0px));
   top: auto;
   left: auto;
   z-index: 30;
@@ -1037,6 +1040,7 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  max-width: calc(100% - 32px);
 }
 
 .tools-button-group {
@@ -1160,8 +1164,9 @@
 .feature-inspector-card {
   position: absolute;
   top: 70px;
-  right: 16px;
+  right: calc(16px + var(--attr-drawer-w, 0px));
   width: 320px;
+  max-width: calc(100vw - 32px);
   max-height: 480px;
   background: rgba(15, 23, 42, 0.95);
   backdrop-filter: blur(12px);
@@ -1293,6 +1298,7 @@
   top: 0;
   right: 0;
   bottom: 0;
+  max-width: min(720px, 62vw);
   background: #0f172a;
   border-left: 2px solid #0284c7;
   z-index: 45;
@@ -2066,6 +2072,7 @@
   flex-direction: column;
   justify-content: center;
   min-width: 0;
+  flex: 1;
   line-height: 1.2;
 }
 
@@ -2410,6 +2417,7 @@
 
 .geo-editor-attribute-panel {
   z-index: 40;
+  max-width: calc(100vw - 24px);
 }
 
 /* Dark theme for the geo-editor attribute panel (matches Map Studio) */
@@ -2452,6 +2460,9 @@
 /* Toolbox editor window (geoman simple tools) */
 .editor-panel {
   width: 236px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
   background: var(--bg-card, #1e293b);
   border: 1px solid var(--border-color, #334155);
   border-radius: 12px;
@@ -2532,4 +2543,20 @@
   color: var(--text-muted, #64748b);
   margin-top: 8px;
   line-height: 1.45;
+}
+
+/* =========================================================
+   NARROW DESKTOP (769–1100px): keep map usable with sidebar
+   + attribute drawer open side-by-side.
+   ========================================================= */
+@media (min-width: 769px) and (max-width: 1100px) {
+  :root {
+    --sidebar-width: 320px;
+  }
+  .attribute-table-drawer {
+    max-width: 56vw;
+  }
+  .layer-select-dropdown {
+    width: 140px;
+  }
 }

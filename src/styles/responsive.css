@@ -236,7 +236,13 @@
   .map-floating-toolbox {
     top: 8px;
     left: 8px;
+    right: auto;
+    bottom: auto;
     gap: 6px;
+    max-width: calc(100vw - 16px);
+  }
+  .editor-panel {
+    max-height: calc(100dvh - 180px);
   }
   .tools-button-group {
     border-radius: 12px;
@@ -310,18 +316,30 @@
     left: 8px;
     right: 8px;
     width: auto;
+    max-width: none;
     max-height: 52vh;
     border-radius: 12px;
   }
 
   /* ── Attribute table drawer → bottom sheet with wrapping header ── */
   .attribute-table-drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
     height: 46vh;
     height: 46dvh;
     max-height: 60vh;
+    max-height: 60dvh;
+    border-left: none;
     border-radius: 14px 14px 0 0;
     border-top: 2px solid #0284c7;
     padding-bottom: env(safe-area-inset-bottom);
+  }
+  .attr-resize-handle {
+    display: none;
   }
   .drawer-header {
     flex-wrap: wrap;
@@ -419,6 +437,10 @@
   .map-studio-navbar .navbar-brand { padding-left: 54px; }
   .brand-title { font-size: 13px; }
   .brand-project-name { max-width: 92px; }
+  /* Icon-only save button so the navbar never overflows 360px */
+  .navbar-save-btn span { display: none; }
+  .navbar-save-btn { padding: 8px 10px; }
+  .navbar-right { gap: 6px; }
 
   .map-nav-sidebar,
   .map-nav-sidebar.expanded { width: 84vw; max-width: 280px; }

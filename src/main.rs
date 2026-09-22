@@ -5,11 +5,19 @@ mod rate_limit;
 mod state;
 mod version;
 
-use axum::{extract::DefaultBodyLimit, http::Method, routing::get, Router};
+use axum::{
+    extract::DefaultBodyLimit,
+    http::{header, HeaderValue, Method},
+    routing::get,
+    Router,
+};
 use dotenvy::dotenv;
 use sqlx::postgres::PgPoolOptions;
 use std::{net::SocketAddr, time::Duration};
-use tower_http::cors::{AllowHeaders, CorsLayer};
+use tower_http::{
+    cors::{AllowHeaders, CorsLayer},
+    set_header::SetResponseHeaderLayer,
+};
 
 use handlers::*;
 use state::AppState;
@@ -155,6 +163,22 @@ async fn main() {
         .route("/tiles/{tileset}/{z}/{x}/{y}", get(tile_handler))
         .with_state(state)
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::X_FRAME_OPTIONS,
+            HeaderValue::from_static("SAMEORIGIN"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::X_XSS_PROTECTION,
+            HeaderValue::from_static("1; mode=block"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("strict-origin-when-cross-origin"),
+        ))
         .layer(build_cors_layer());
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));

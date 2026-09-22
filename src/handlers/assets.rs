@@ -46,11 +46,72 @@ pub async fn assets_handler(
     Ok(Json(out))
 }
 
+fn validate_asset_create(body: &AssetCreate) -> Result<(), String> {
+    let title = body.title.trim();
+    if title.is_empty() {
+        return Err("title is required".to_string());
+    }
+    if title.len() > 200 {
+        return Err("title must be <= 200 chars".to_string());
+    }
+    if body.description.len() > 5000 {
+        return Err("description too long (max 5000)".to_string());
+    }
+    const ALLOWED_TYPES: &[&str] = &["map", "layer", "dataset", "application", "document", "tile"];
+    if !ALLOWED_TYPES.contains(&body.asset_type.as_str()) {
+        return Err(format!("invalid asset_type: {}", body.asset_type));
+    }
+    const ALLOWED_ACCESS: &[&str] = &["private", "org", "public"];
+    if !ALLOWED_ACCESS.contains(&body.access.as_str()) {
+        return Err(format!("invalid access: {}", body.access));
+    }
+    if body.tags.len() > 20 {
+        return Err("too many tags (max 20)".to_string());
+    }
+    for t in &body.tags {
+        if t.len() > 50 {
+            return Err(format!("tag too long: {}", t));
+        }
+        if t.trim().is_empty() {
+            return Err("empty tag not allowed".to_string());
+        }
+    }
+    Ok(())
+}
+
+fn validate_asset_update(body: &AssetUpdate) -> Result<(), String> {
+    let title = body.title.trim();
+    if title.is_empty() {
+        return Err("title is required".to_string());
+    }
+    if title.len() > 200 {
+        return Err("title must be <= 200 chars".to_string());
+    }
+    if body.description.len() > 5000 {
+        return Err("description too long (max 5000)".to_string());
+    }
+    if body.tags.len() > 20 {
+        return Err("too many tags (max 20)".to_string());
+    }
+    for t in &body.tags {
+        if t.len() > 50 {
+            return Err(format!("tag too long: {}", t));
+        }
+        if t.trim().is_empty() {
+            return Err("empty tag not allowed".to_string());
+        }
+    }
+    Ok(())
+}
+
 pub async fn create_asset_handler(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
     Json(body): Json<AssetCreate>,
 ) -> Result<Json<Asset>, (StatusCode, String)> {
+    if let Err(msg) = validate_asset_create(&body) {
+        return Err((StatusCode::BAD_REQUEST, msg));
+    }
     let owner_row = sqlx::query("SELECT display_name FROM users WHERE id = $1")
         .bind(user_id)
         .fetch_optional(&state.pool)
@@ -138,6 +199,9 @@ pub async fn update_asset_handler(
     Path(asset_id): Path<Uuid>,
     Json(body): Json<AssetUpdate>,
 ) -> Result<Json<Asset>, (StatusCode, String)> {
+    if let Err(msg) = validate_asset_update(&body) {
+        return Err((StatusCode::BAD_REQUEST, msg));
+    }
     let owned: Option<Uuid> = sqlx::query("SELECT id FROM assets WHERE id = $1 AND owner_id = $2")
         .bind(asset_id)
         .bind(user_id)

@@ -88,11 +88,12 @@ pub(crate) async fn me_from_id(
     state: &AppState,
     user_id: Uuid,
 ) -> Result<Me, (StatusCode, String)> {
+    // Deterministic single organization: use the oldest org if multiple exist.
     let row = sqlx::query(
         "SELECT u.id, u.display_name, u.username, u.email, u.access_level,
-                o.name AS organization, u.created_at, COALESCE(u.last_login_at, u.updated_at)
+                COALESCE(o.name, 'GeoHub') AS organization, u.created_at, COALESCE(u.last_login_at, u.updated_at)
          FROM users u
-         LEFT JOIN organizations o ON TRUE
+         LEFT JOIN LATERAL (SELECT name FROM organizations ORDER BY created_at ASC LIMIT 1) o ON TRUE
          WHERE u.id = $1",
     )
     .bind(user_id)

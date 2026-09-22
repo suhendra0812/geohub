@@ -115,7 +115,10 @@ export default function MapStudioApp() {
   } | null>(null);
   const [isAttributeTableOpen, setIsAttributeTableOpen] = useState(false);
   const [crudNotice, setCrudNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [attributePanelWidth, setAttributePanelWidth] = useState(560);
+  // Proportional default: narrower drawer on small laptops so the map stays usable
+  const [attributePanelWidth, setAttributePanelWidth] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 1280 ? 420 : 560
+  );
 
   const {
     measurementMode,
@@ -340,12 +343,16 @@ export default function MapStudioApp() {
       setEditingTargetLayerId(layer.id);
       editorRef.current?.setAttributeSchema(layerToAttributeSchema(layer) || { common: [] });
       void loadFeaturesIntoEditor(layer.data || EMPTY_FC);
-      // Bring the target into view so users see what they are editing
+      // Bring the target into view so users see what they are editing…
       if (layer.data && layer.data.features.length > 0) {
         fitBoundsToData(layer.data, 80, 14);
       }
+      // …and arm vertex editing right away so clicking/dragging features on
+      // the map edits them immediately (no extra toolbox tap required).
+      // Skip when already editing (switching targets must not toggle it off).
+      if (activeEditorTool !== 'edit') void setEditorTool('edit');
     },
-    [loadFeaturesIntoEditor, fitBoundsToData]
+    [loadFeaturesIntoEditor, fitBoundsToData, setEditorTool, activeEditorTool]
   );
 
   const stopEditingLayer = useCallback(() => {

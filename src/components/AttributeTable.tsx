@@ -240,7 +240,9 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
     const onMove = (ev: MouseEvent) => {
       if (!resizeRef.current) return;
       const dx = resizeRef.current.startX - ev.clientX;
-      const next = Math.min(1000, Math.max(320, resizeRef.current.startWidth + dx));
+      // Keep the drawer proportional: never wider than 60% of the viewport
+      const maxW = Math.min(1000, Math.floor(window.innerWidth * 0.6));
+      const next = Math.min(maxW, Math.max(320, resizeRef.current.startWidth + dx));
       onPanelResize(next);
     };
     const onUp = () => {

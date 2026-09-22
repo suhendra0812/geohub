@@ -1295,7 +1295,7 @@
 
 .attribute-table-drawer {
   position: absolute;
-  top: 0;
+  top: var(--header-height);
   right: 0;
   bottom: 0;
   max-width: min(720px, 62vw);
@@ -1472,6 +1472,22 @@
 
 .map-studio-table tr:hover td {
   background: rgba(14, 165, 233, 0.08);
+}
+
+/* Keep the action column visible while scrolling wide tables sideways */
+.map-studio-table th:first-child,
+.map-studio-table td.td-action {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: #0f172a;
+}
+.map-studio-table th:first-child {
+  background: #1e293b;
+  z-index: 4;
+}
+.map-studio-table tr:hover td.td-action {
+  background: #14304a;
 }
 
 .zoom-feat-btn {

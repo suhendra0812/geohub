@@ -331,48 +331,45 @@ export function useMap(basemap: BasemapOption) {
       });
   }, []);
 
-  const disableTool = useCallback(async (tool: EditorGeomanTool | null) => {
-    const gm = geomanRef.current;
-    if (!gm || !tool) return;
-    try {
-      if (tool === 'point' || tool === 'line' || tool === 'polygon') {
-        await gm.disableDraw();
-      } else if (tool === 'edit') {
-        await gm.disableGlobalEditMode();
-      } else if (tool === 'delete') {
-        await gm.disableGlobalRemovalMode();
-      }
-    } catch (err) {
-      console.warn('Geoman disable notice:', err);
-    }
-  }, []);
-
-  // Drive the shared geoman instance from the toolbox editor panel.
+  // Drive the geo-editor from the toolbox editor panel. Going through the
+  // editor (instead of raw geoman) keeps its mode state machine consistent so
+  // `onModeChange` fires: the toolbox highlights the active tool and map
+  // clicks are correctly consumed by draw/edit tools instead of opening the
+  // feature inspector mid-edit.
   const setEditorTool = useCallback(
     async (tool: EditorGeomanTool | null) => {
-      const gm = geomanRef.current;
-      if (!gm) return;
+      const editor = editorRef.current;
+      if (!editor) return;
       try {
-        await gm.waitForGeomanLoaded();
-      } catch {
-        /* not ready yet — geo-editor will finish init */
-      }
-      await disableTool(activeEditorTool);
-      if (!tool || tool === activeEditorTool) {
-        setActiveEditorTool(null);
-        return;
-      }
-      try {
-        if (tool === 'point') await gm.enableDraw('marker');
-        else if (tool === 'line') await gm.enableDraw('line');
-        else if (tool === 'polygon') await gm.enableDraw('polygon');
-        else if (tool === 'edit') await gm.enableGlobalEditMode();
-        else if (tool === 'delete') await gm.enableGlobalRemovalMode();
+        if (!tool || tool === activeEditorTool) {
+          await editor.disableAllModes();
+          // disableAllModes fires no onModeChange — reset UI state manually.
+          activeToolRef.current = false;
+          setActiveEditorTool(null);
+          return;
+        }
+        if (tool === 'point') editor.enableDrawMode('marker');
+        else if (tool === 'line') editor.enableDrawMode('line');
+        else if (tool === 'polygon') editor.enableDrawMode('polygon');
+        else if (tool === 'edit') editor.enableEditMode('change');
+        else if (tool === 'delete') editor.enableEditMode('delete');
+        // Reconcile UI state from the editor (onModeChange also fires for most
+        // modes, but e.g. delete-with-selection applies instantly without one).
+        try {
+          const st = editor.getState();
+          const rawMode = (st.activeDrawMode ?? st.activeEditMode ?? null) as string | null;
+          const confirmed = modeToGeomanTool(rawMode);
+          activeToolRef.current = !!rawMode && BLOCK_INSPECT.has(rawMode as string);
+          setActiveEditorTool(confirmed);
+        } catch {
+          activeToolRef.current = true;
+          setActiveEditorTool(tool);
+        }
       } catch (err) {
-        console.warn('Geoman tool notice:', err);
+        console.warn('Editor tool notice:', err);
       }
     },
-    [activeEditorTool, disableTool]
+    [activeEditorTool]
   );
 
   // --- map actions ----------------------------------------------------------

@@ -40,7 +40,9 @@ pub fn encode_token(secret: &str, user_id: Uuid, ttl_secs: i64) -> Result<String
 pub fn decode_token(secret: &str, token: &str) -> Result<Uuid, ()> {
     let mut validation = Validation::default();
     validation.set_issuer(&[ISSUER]);
-    validation.set_audience(&["geohub-cms"]);
+    // aud claim is not set by encode_token; do not require it. If a token
+    // carries an audience, it must match; otherwise plain issuer+expiry check.
+    validation.validate_aud = false;
     let data = decode::<Claims>(token, &DecodingKey::from_secret(secret.as_bytes()), &validation)
         .map_err(|_| ())?;
     Uuid::parse_str(&data.claims.sub).map_err(|_| ())

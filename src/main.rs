@@ -4,42 +4,79 @@ mod models;
 mod state;
 mod version;
 
-use axum::{
-    http::{header, HeaderValue},
-    middleware::{self, Next},
-    response::Response,
-    routing::get,
-    Router,
-};
+use axum::{http::Method, routing::get, Router};
 use dotenvy::dotenv;
 use sqlx::postgres::PgPoolOptions;
 use std::net::SocketAddr;
+use tower_http::cors::{AllowHeaders, CorsLayer};
 
 use handlers::*;
 use state::AppState;
 
-async fn cors_middleware(req: axum::extract::Request, next: Next) -> Response {
-    let mut response = next.run(req).await;
-    let headers = response.headers_mut();
-    headers.insert(
-        header::ACCESS_CONTROL_ALLOW_ORIGIN,
-        HeaderValue::from_static("*"),
-    );
-    headers.insert(
-        header::ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS"),
-    );
-    headers.insert(
-        header::ACCESS_CONTROL_ALLOW_HEADERS,
-        HeaderValue::from_static("Content-Type, Authorization"),
-    );
-    response
+fn build_cors_layer() -> CorsLayer {
+    // CORS_ALLOWED_ORIGINS="https://app.example.com,https://admin.example.com"
+    // Empty / "*" = allow any origin (dev only). Production should set explicit list.
+    let origins_env = std::env::var("CORS_ALLOWED_ORIGINS").unwrap_or_default();
+    let origins_trimmed = origins_env.trim();
+
+    if origins_trimmed.is_empty() || origins_trimmed == "*" {
+        tracing::warn!("CORS_ALLOWED_ORIGINS not set — allowing any origin (dev mode). Set explicit origins in production.");
+        return CorsLayer::permissive()
+            .allow_methods([
+                Method::GET,
+                Method::POST,
+                Method::PUT,
+                Method::DELETE,
+                Method::OPTIONS,
+            ])
+            .allow_headers(AllowHeaders::mirror_request());
+    }
+
+    let mut layer = CorsLayer::new()
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers(AllowHeaders::mirror_request());
+
+    let mut valid_origins = 0usize;
+    for origin in origins_trimmed.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        match origin.parse::<axum::http::HeaderValue>() {
+            Ok(hv) => {
+                layer = layer.allow_origin(hv);
+                valid_origins += 1;
+            }
+            Err(e) => {
+                tracing::warn!("Invalid CORS origin '{}' skipped: {}", origin, e);
+            }
+        }
+    }
+
+    if valid_origins == 0 {
+        tracing::warn!("No valid CORS origins parsed — falling back to permissive (dev).");
+        return CorsLayer::permissive()
+            .allow_methods([
+                Method::GET,
+                Method::POST,
+                Method::PUT,
+                Method::DELETE,
+                Method::OPTIONS,
+            ])
+            .allow_headers(AllowHeaders::mirror_request());
+    }
+
+    layer
 }
 
 #[tokio::main]
 async fn main() {
     dotenv().ok();
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env().add_directive("info".parse().unwrap()))
+        .init();
 
     let database_url = std::env::var("DATABASE_URL")
         .unwrap_or_else(|_| "postgres://geoportal:geoportal_pass@localhost:5432/geoportal".to_string());
@@ -65,8 +102,23 @@ async fn main() {
         .await
         .unwrap_or_else(|| version::DB_SCHEMA_VERSION.to_string());
 
-    let jwt_secret = std::env::var("JWT_SECRET")
-        .unwrap_or_else(|_| "dev-secret-change-me".to_string());
+    let jwt_secret = match std::env::var("JWT_SECRET") {
+        Ok(s) if s.len() >= 32 => s,
+        Ok(s) if !s.is_empty() => {
+            tracing::warn!("JWT_SECRET is too short ({} chars) — must be >=32 for HS256 security", s.len());
+            s
+        }
+        _ => {
+            // In production require explicit secret; in dev allow fallback with warning.
+            let is_prod = std::env::var("APP_ENV").map(|v| v == "production").unwrap_or(false)
+                || std::env::var("RUST_ENV").map(|v| v == "production").unwrap_or(false);
+            if is_prod {
+                panic!("JWT_SECRET must be set (>=32 chars) in production (APP_ENV=production)");
+            }
+            tracing::warn!("JWT_SECRET not set — using insecure dev default. Set a 32+ char secret in production.");
+            "dev-secret-change-me-please-set-JWT_SECRET-32chars".to_string()
+        }
+    };
 
     let state = AppState {
         pool,
@@ -99,7 +151,7 @@ async fn main() {
         .route("/api/ogc/proxy", get(ogc_proxy_handler))
         .route("/tiles/{tileset}/{z}/{x}/{y}", get(tile_handler))
         .with_state(state)
-        .layer(middleware::from_fn(cors_middleware));
+        .layer(build_cors_layer());
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();

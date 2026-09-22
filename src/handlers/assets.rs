@@ -1,8 +1,9 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     Json,
 };
+use serde::Deserialize;
 use chrono::{DateTime, Utc};
 use sqlx::Row;
 use uuid::Uuid;
@@ -12,15 +13,37 @@ use crate::auth::AuthUser;
 use crate::models::{Asset, AssetCreate, AssetUpdate};
 use crate::state::AppState;
 
+#[derive(Debug, Deserialize, Default)]
+pub struct AssetsQuery {
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+    pub asset_type: Option<String>,
+    pub q: Option<String>,
+}
+
 pub async fn assets_handler(
     State(state): State<AppState>,
+    Query(params): Query<AssetsQuery>,
 ) -> Result<Json<Vec<Asset>>, (StatusCode, &'static str)> {
+    let limit = params.limit.unwrap_or(50).clamp(1, 100);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let asset_type = params.asset_type.filter(|s| !s.trim().is_empty());
+    let q = params.q.filter(|s| !s.trim().is_empty());
+
     let rows = sqlx::query(
         "SELECT id, title, COALESCE(description,''), asset_type,
                 COALESCE(owner_name,'unknown'), created_at, updated_at, access, tags,
                 view_count, favorited, shared, config::jsonb
-         FROM assets ORDER BY created_at DESC",
+         FROM assets
+         WHERE ($1::text IS NULL OR asset_type = $1)
+           AND ($2::text IS NULL OR title ILIKE '%' || $2 || '%' OR COALESCE(description,'') ILIKE '%' || $2 || '%')
+         ORDER BY created_at DESC
+         LIMIT $3 OFFSET $4",
     )
+    .bind(&asset_type)
+    .bind(&q)
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&state.pool)
     .await
     .map_err(|_| DB_ERR)?;

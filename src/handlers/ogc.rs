@@ -1,8 +1,10 @@
 use axum::{
-    extract::Query,
-    http::{HeaderValue, StatusCode},
+    extract::{Query, State},
+    http::{HeaderMap, HeaderValue, StatusCode},
     response::Response,
 };
+
+use crate::state::AppState;
 use serde::Deserialize;
 use std::net::IpAddr;
 
@@ -115,8 +117,22 @@ async fn validate_url(url_str: &str) -> Result<url::Url, (StatusCode, String)> {
 /// upstream status code and Content-Type so capabilities and feature parsers
 /// behave exactly like a direct fetch.
 pub async fn ogc_proxy_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
     Query(q): Query<OgcProxyQuery>,
 ) -> Result<Response, (StatusCode, String)> {
+    // Rate limit OGC proxy: 30 req/min per IP
+    let ip = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|s| s.trim().to_string())
+        .or_else(|| headers.get("x-real-ip").and_then(|v| v.to_str().ok()).map(|s| s.to_string()))
+        .unwrap_or_else(|| "unknown".to_string());
+    if !state.ogc_limiter.check(&ip) {
+        return Err((StatusCode::TOO_MANY_REQUESTS, "rate limit exceeded".to_string()));
+    }
+
     let parsed_url = validate_url(&q.url).await?;
 
     let client = reqwest::Client::builder()

@@ -1,13 +1,14 @@
 mod auth;
 mod handlers;
 mod models;
+mod rate_limit;
 mod state;
 mod version;
 
-use axum::{http::Method, routing::get, Router};
+use axum::{extract::DefaultBodyLimit, http::Method, routing::get, Router};
 use dotenvy::dotenv;
 use sqlx::postgres::PgPoolOptions;
-use std::net::SocketAddr;
+use std::{net::SocketAddr, time::Duration};
 use tower_http::cors::{AllowHeaders, CorsLayer};
 
 use handlers::*;
@@ -125,6 +126,8 @@ async fn main() {
         jwt_secret,
         app_version,
         db_schema_version,
+        login_limiter: rate_limit::RateLimiter::new(5, Duration::from_secs(60)),
+        ogc_limiter: rate_limit::RateLimiter::new(30, Duration::from_secs(60)),
     };
 
     let api_routes = Router::new()
@@ -151,6 +154,7 @@ async fn main() {
         .route("/api/ogc/proxy", get(ogc_proxy_handler))
         .route("/tiles/{tileset}/{z}/{x}/{y}", get(tile_handler))
         .with_state(state)
+        .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(build_cors_layer());
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));

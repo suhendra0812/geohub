@@ -1,6 +1,6 @@
 use axum::http::StatusCode;
 
-pub const DB_ERR: (StatusCode, &'static str) =
+pub const DB_ERR: (StatusCode, &str) =
     (StatusCode::INTERNAL_SERVER_ERROR, "database error");
 
 pub fn db_err() -> (StatusCode, String) {

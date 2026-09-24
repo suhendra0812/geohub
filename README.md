@@ -1,4 +1,4 @@
-# GeoHub CMS — Frontend (Geoportal Portal)
+# GeoHub CMS — Frontend (GeoHub Portal)
 
 Frontend dari GeoHub CMS, dibangun dengan **React + Vite + TypeScript** dan
 **MapLibre GL** untuk peta. Menyediakan antarmuka portal dan studio peta.
@@ -8,7 +8,7 @@ untuk cara menjalankan seluruh stack.
 
 ## Fitur
 
-- Portal Geoportal: Home, Workspace, Enterprise, Insight Board, Teams
+- Portal GeoHub: Home, Workspace, Enterprise, Insight Board, Teams
 - **Map Studio** berbasis MapLibre GL dengan:
   - Basemap, navigasi, skala, fullscreen, geolokasi
   - Styling layer, atribut tabel, inspeksi fitur

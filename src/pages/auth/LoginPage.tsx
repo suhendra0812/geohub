@@ -40,7 +40,7 @@ export function LoginPage() {
           }}>🌐</div>
           <div>
             <div style={{ color: '#f8fafc', fontWeight: 700, fontSize: '18px' }}>GeoHub</div>
-            <div style={{ color: '#64748b', fontSize: '12px' }}>Geoportal CMS</div>
+            <div style={{ color: '#64748b', fontSize: '12px' }}>GeoHub CMS</div>
           </div>
         </div>
 

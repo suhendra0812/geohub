@@ -58,7 +58,7 @@ Server berjalan di `http://localhost:8080`.
 
 | Variabel     | Default                          | Keterangan                    |
 |--------------|----------------------------------|-------------------------------|
-| `DATABASE_URL` | `postgres://geoportal:geoportal_pass@db:5432/geoportal` | DSN koneksi PostgreSQL/PostGIS |
+| `DATABASE_URL` | `postgres://geohub:geohub_pass@db:5432/geohub` | DSN koneksi PostgreSQL/PostGIS |
 | `RUST_LOG`   | `info`                           | Level log tracing             |
 
 DSN dapat di-override saat `docker compose up`:

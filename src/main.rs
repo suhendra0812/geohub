@@ -88,7 +88,7 @@ async fn main() {
         .init();
 
     let database_url = std::env::var("DATABASE_URL")
-        .unwrap_or_else(|_| "postgres://geoportal:geoportal_pass@localhost:5432/geoportal".to_string());
+        .unwrap_or_else(|_| "postgres://geohub:geohub_pass@localhost:5432/geohub".to_string());
 
     let pool = PgPoolOptions::new()
         .max_connections(10)
@@ -99,7 +99,7 @@ async fn main() {
     tracing::info!("Connected to database");
 
     let app_version = version::app_version().to_string();
-    tracing::info!("GeoPortal GIS Server v{}", app_version);
+    tracing::info!("GeoHub GIS Server v{}", app_version);
 
     // Apply schema + seed (idempotent)
     run_sql_file(&pool, "sql/schema.sql").await;
@@ -183,7 +183,7 @@ async fn main() {
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
-    tracing::info!("Geoportal GIS Server listening on {}", addr);
+    tracing::info!("GeoHub GIS Server listening on {}", addr);
     axum::serve(listener, api_routes)
         .with_graceful_shutdown(shutdown_signal())
         .await

@@ -59,8 +59,8 @@ pub async fn items_handler() -> impl axum::response::IntoResponse {
 
 pub async fn maps_handler() -> impl axum::response::IntoResponse {
     Json(vec![MapItem {
-        id: "default-geoportal-map",
-        title: "Default Strategic Geoportal Map",
+        id: "default-geohub-map",
+        title: "Default Strategic GeoHub Map",
         description: "Default multi-layer map configuration for Nusantara & global GIS assets.",
         is_public: true,
         published: true,

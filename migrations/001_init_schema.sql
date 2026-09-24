@@ -1,4 +1,4 @@
--- Migration 001: Initial Geoportal schema
+-- Migration 001: Initial GeoHub schema
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";

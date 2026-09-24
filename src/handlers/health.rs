@@ -10,7 +10,7 @@ pub async fn health_handler(
     Ok(Json(json!({
         "status": if db_ok { "ok" } else { "degraded" },
         "version": state.app_version,
-        "service": "geoportal-gis-server",
+        "service": "geohub-gis-server",
         "database": {
             "status": if db_ok { "Connected" } else { "Unavailable" },
             "engine": "PostgreSQL 15 + PostGIS 3.3",

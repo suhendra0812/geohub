@@ -16,10 +16,10 @@ FROM debian:bookworm-slim
 
 RUN apt-get update && apt-get install -y ca-certificates curl && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /usr/src/app/target/release/geoportal-gis-server /usr/local/bin/
+COPY --from=builder /usr/src/app/target/release/geohub-gis-server /usr/local/bin/
 
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=30s CMD curl -fsS http://localhost:8080/api/health | grep -q '"status"' || exit 1
 
-CMD ["geoportal-gis-server"]
+CMD ["geohub-gis-server"]

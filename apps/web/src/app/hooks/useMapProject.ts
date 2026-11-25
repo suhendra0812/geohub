@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map';
 import { BASEMAPS } from '../../services/basemaps';
-import { createAsset, updateAsset, fetchAsset } from '../../services/api';
+import { createAsset, updateAsset, fetchAsset, fetchFeatures } from '../../services/api';
 import { APP_VERSION } from '../../config/version';
 
 export const AUTOSAVE_KEY = 'mapStudio_autosave_v1';
@@ -71,6 +71,14 @@ export function useMapProject(options: {
               style: l.style || {}
             }))
         );
+        // Hydrate referenced hosted datasets (policy-filtered by the API).
+        config.layers
+          .filter((l: any) => l?.assetId && !l.data)
+          .forEach((l: any) => {
+            fetchFeatures(l.assetId)
+              .then((fc) => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: fc, featureCount: fc.features.length } : x))))
+              .catch(() => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: { type: 'FeatureCollection', features: [] }, error: 'Tidak punya akses ke dataset ini' } : x))));
+          });
       }
       setProjectName(title || config.title || '');
       if (markClean) {
@@ -196,7 +204,10 @@ export function useMapProject(options: {
         visible: l.visible,
         opacity: l.opacity,
         style: l.style,
-        data: l.data,
+        assetId: l.assetId,
+        isUserDataset: l.isUserDataset,
+        // Hosted datasets are referenced, not copied: the API re-checks access on load.
+        data: l.assetId && l.isUserDataset && (l as any).config?.kind !== 'ogc' ? undefined : l.data,
         tileUrl: l.tileUrl,
         sourceLayer: l.sourceLayer,
         url: l.url,
@@ -246,6 +257,7 @@ export function useMapProject(options: {
       } else {
         asset = await createAsset({
           title,
+          type: 'map',
           description: saveDesc.trim(),
           tags: ['map-studio', 'peta'],
           config

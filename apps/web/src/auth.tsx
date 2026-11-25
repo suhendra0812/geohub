@@ -1,82 +1,85 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import { useNavigate } from 'react-router-dom';
-import { fetchMe, getToken, isTokenExpired, login as apiLogin, logout as apiLogout, LoginPayload } from './services/api';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { cachedProfile, login as apiLogin, logout as apiLogout, restoreSession, LoginPayload } from './services/api';
+import { onRefresh } from './services/api/http';
+import { mapUser } from './services/api/auth';
 import { UserProfile } from './types/portal';
 
 interface AuthContextValue {
   user: UserProfile | null;
-  token: string | null;
   loading: boolean;
+  /** True when the user was restored from cache because the network is down. */
+  offline: boolean;
   login: (username: string, password: string) => Promise<LoginPayload>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [token, setTokenState] = useState<string | null>(getToken());
-  const [loading, setLoading] = useState<boolean>(() => Boolean(getToken()));
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
 
-  // Re-fetch current user whenever the token changes.
+  // Restore the session from the HttpOnly refresh cookie on load.
   useEffect(() => {
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
-    // Skip the network call entirely when the token is already expired, so a
-    // stale token doesn't fire a 401 request on every load.
-    if (isTokenExpired(token)) {
-      apiLogout();
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     let cancelled = false;
-    setLoading(true);
-    fetchMe()
-      .then((u) => { if (!cancelled) setUser(u); })
-      .catch(() => { if (!cancelled) { setUser(null); apiLogout(); setTokenState(null); } })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [token]);
+    restoreSession()
+      .then((u) => {
+        if (cancelled) return;
+        if (u) {
+          setUser(u);
+          setOffline(false);
+        } else if (!navigator.onLine && cachedProfile()) {
+          // Field use: open read-only from cache; queued edits sync once online.
+          setUser(cachedProfile());
+          setOffline(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled && cachedProfile()) {
+          setUser(cachedProfile());
+          setOffline(true);
+        }
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  // React to 401 events emitted by the api layer.
   useEffect(() => {
+    const off = onRefresh((payload) => {
+      if (payload?.user) setUser(mapUser(payload.user as Record<string, unknown>));
+    });
     const onUnauthorized = () => {
-      setTokenState(null);
-      setUser(null);
+      if (navigator.onLine) setUser(null);
+    };
+    const onOnline = () => {
+      if (offline) restoreSession().then((u) => u && (setUser(u), setOffline(false)));
     };
     window.addEventListener('geohub:unauthorized', onUnauthorized);
-    return () => window.removeEventListener('geohub:unauthorized', onUnauthorized);
-  }, []);
+    window.addEventListener('online', onOnline);
+    return () => {
+      off();
+      window.removeEventListener('geohub:unauthorized', onUnauthorized);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [offline]);
 
   const login = useCallback(async (username: string, password: string) => {
     const payload = await apiLogin(username, password);
-    setTokenState(payload.token);
     setUser(payload.user);
+    setOffline(false);
     return payload;
   }, []);
 
-  const logout = useCallback(() => {
-    apiLogout();
-    setTokenState(null);
+  const logout = useCallback(async () => {
+    await apiLogout();
     setUser(null);
   }, []);
 
-  const value = useMemo(
-    () => ({ user, token, loading, login, logout }),
-    [user, token, loading, login, logout],
-  );
-
+  const value = useMemo(() => ({ user, loading, offline, login, logout }), [user, loading, offline, login, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -89,22 +92,15 @@ export function useAuth(): AuthContextValue {
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
-    if (!loading && !user) navigate('/login', { replace: true });
-  }, [loading, user, navigate]);
+    if (!loading && !user) navigate(`/login?next=${encodeURIComponent(location.pathname)}`, { replace: true });
+  }, [loading, user, navigate, location.pathname]);
 
   if (loading) {
-    return (
-      <div style={{
-        height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: '#0b1120', color: '#94a3b8', fontSize: '14px',
-      }}>
-        Memuat…
-      </div>
-    );
+    return <div className="app-loading">Memuat…</div>;
   }
-
   if (!user) return null;
   return <>{children}</>;
 }

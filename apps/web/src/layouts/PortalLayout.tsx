@@ -1,24 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { fetchMe, fetchNotifications, PORTAL_APPS } from '../services/api';
-import { UserProfile } from '../types/portal';
+import { fetchNotifications, PORTAL_APPS } from "../services/api";
+import { can } from "../types/portal";
 import { useLanguage } from '../i18n';
 import { useAuth } from '../auth';
 
 export function PortalLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const { logout } = useAuth();
+  const { logout, user, offline } = useAuth();
   const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-  const [user, setUser] = useState<UserProfile | null>(null);
   const [notifCount, setNotifCount] = useState(0);
   const launcherRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetchMe().then(setUser).catch(() => setUser(null));
     fetchNotifications().then(p => setNotifCount(p.count)).catch(() => {});
   }, []);
 
@@ -86,8 +84,17 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
             className={({ isActive }) => `portal-nav-link ${isActive ? 'portal-nav-link--active' : ''}`}
             onClick={() => setIsMobileNavOpen(false)}
           >
-            {t('nav.organization')}
+            {t("nav.organization")}
           </NavLink>
+          {can(user, "users:admin") && (
+            <NavLink
+              to="/admin"
+              className={({ isActive }) => `portal-nav-link ${isActive ? "portal-nav-link--active" : ""}`}
+              onClick={() => setIsMobileNavOpen(false)}
+            >
+              Admin
+            </NavLink>
+          )}
         </nav>
 
         {/* Right: Actions */}
@@ -193,6 +200,13 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
                   </svg>
                   {t('nav.settings')}
                 </NavLink>
+                <NavLink to="/settings/security" className="user-menu-item" onClick={() => setIsUserMenuOpen(false)}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  Keamanan &amp; API key
+                </NavLink>
                 <button className="user-menu-item user-menu-item--danger" onClick={logout}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -207,6 +221,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
+      {offline && <div className="offline-banner">Mode offline — data dari cache perangkat. Perubahan akan disinkronkan saat online.</div>}
       {/* ── Page Content ── */}
       <main className="portal-content">
         {children}

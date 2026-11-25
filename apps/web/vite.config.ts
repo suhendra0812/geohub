@@ -1,44 +1,85 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import react from '@vitejs/plugin-react';
+import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '')
-  // Client-side VITE_BACKEND_URL stays empty (same-origin) so requests ride the
-  // secured domain; the proxy target is decoupled and only runs server-side.
-  const backendUrl = env.VITE_BACKEND_PROXY_TARGET || env.VITE_BACKEND_URL || 'http://localhost:8080'
-  const martinUrl = env.MARTIN_URL || 'http://localhost:3000'
+  const env = loadEnv(mode, process.cwd(), '');
+  // Same-origin in the browser; the dev server proxies /api to the Rust API.
+  const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:8080';
+  const proxy = {
+    '/api': { target: apiTarget, changeOrigin: true },
+    '/health': { target: apiTarget, changeOrigin: true },
+  };
 
   return {
-    plugins: [react()],
-    server: {
-      port: 5173,
-      host: '0.0.0.0',
-      allowedHosts: ['.suhendev.cloud', 'localhost'],
-      proxy: {
-        '/health': { target: backendUrl, changeOrigin: true },
-        '/api': { target: backendUrl, changeOrigin: true },
-        '/tiles': {
-          target: martinUrl,
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/tiles/, '')
-        }
-      }
+    plugins: [
+      react(),
+      VitePWA({
+        registerType: 'prompt',
+        injectRegister: false,
+        includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
+        manifest: {
+          name: 'GeoHub',
+          short_name: 'GeoHub',
+          description: 'Platform GIS: peta, dataset, berbagi aman, dan pengumpulan data lapangan offline.',
+          lang: 'id',
+          start_url: '/field',
+          scope: '/',
+          display: 'standalone',
+          orientation: 'any',
+          background_color: '#0b1120',
+          theme_color: '#0b1120',
+          icons: [
+            { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+          shortcuts: [
+            { name: 'Field', url: '/field', description: 'Pengumpulan data lapangan' },
+            { name: 'Map Studio', url: '/apps/map-studio' },
+            { name: 'Workspace', url: '/workspace' },
+          ],
+        },
+        workbox: {
+          // App shell is precached; API data is never cached by the SW
+          // (the field app keeps its own IndexedDB copy, scoped per user).
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/health/],
+          cleanupOutdatedCaches: true,
+          runtimeCaching: [
+            {
+              // Basemap styles, glyphs, sprites and tiles (OpenFreeMap / OSM / Esri):
+              // keep what the user has viewed so maps still render offline.
+              urlPattern: ({ url }) =>
+                /(^|\.)openfreemap\.org$|(^|\.)tile\.openstreetmap\.org$|(^|\.)arcgisonline\.com$|(^|\.)cartocdn\.com$/.test(url.hostname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'basemap',
+                expiration: { maxEntries: 4000, maxAgeSeconds: 30 * 24 * 3600 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+          ],
+        },
+      }),
+    ],
+    build: {
+      target: 'es2020',
+      sourcemap: false,
+      chunkSizeWarningLimit: 1500,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            react: ['react', 'react-dom', 'react-router-dom'],
+            maplibre: ['maplibre-gl'],
+            editor: ['maplibre-gl-geo-editor', '@geoman-io/maplibre-geoman-free'],
+          },
+        },
+      },
     },
-    // Production preview server uses the same proxy rules so the built SPA
-    // (vite preview) can reach the backend and Martin over the secured domain.
-    preview: {
-      port: 5173,
-      host: '0.0.0.0',
-      allowedHosts: ['.suhendev.cloud', 'localhost'],
-      proxy: {
-        '/health': { target: backendUrl, changeOrigin: true },
-        '/api': { target: backendUrl, changeOrigin: true },
-        '/tiles': {
-          target: martinUrl,
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/tiles/, '')
-        }
-      }
-    }
-  }
-})
+    server: { port: 5173, host: '0.0.0.0', proxy },
+    preview: { port: 5173, host: '0.0.0.0', proxy },
+  };
+});

@@ -17,7 +17,7 @@ export function TeamsPage() {
     ...team,
     onToggle: async () => {
       try {
-        const res = await toggleTeam(team.id);
+        const res = await toggleTeam(team.id, team.joined);
         setTeams(prev => prev.map(x => x.id === team.id ? { ...x, joined: res.joined } : x));
       } catch { /* ignore */ }
     },

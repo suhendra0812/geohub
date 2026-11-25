@@ -4,8 +4,10 @@ use serde_json::{json, Value};
 use crate::state::AppState;
 
 pub async fn health(State(state): State<AppState>) -> Json<Value> {
-    let db: Option<(String, String)> = sqlx::query_as("SELECT split_part(version(), ' ', 2), postgis_lib_version()").fetch_optional(&state.db).await.ok().flatten();
-    let schema: Option<(i64,)> = sqlx::query_as("SELECT max(version) FROM _sqlx_migrations WHERE success").fetch_optional(&state.db).await.ok().flatten();
+    let db: Option<(String, String)> =
+        sqlx::query_as("SELECT split_part(version(), ' ', 2), postgis_lib_version()").fetch_optional(&state.db).await.ok().flatten();
+    let schema: Option<(i64,)> =
+        sqlx::query_as("SELECT max(version) FROM _sqlx_migrations WHERE success").fetch_optional(&state.db).await.ok().flatten();
     Json(json!({
         "status": if db.is_some() { "ok" } else { "degraded" },
         "service": "geohub-api",

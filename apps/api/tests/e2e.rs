@@ -123,7 +123,9 @@ async fn end_to_end() {
     assert_eq!(s, StatusCode::NOT_FOUND);
 
     // ---- share edit to team; viewer role cannot share publicly etc.
-    let (s, v) = admin.put(&format!("/api/assets/{ds_id}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" })).await;
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ds_id}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let (s, d) = worker.get(&format!("/api/assets/{ds_id}")).await;
     assert_eq!(s, StatusCode::OK);
@@ -132,18 +134,25 @@ async fn end_to_end() {
     assert_eq!(f["features"].as_array().unwrap().len(), 2);
 
     // ---- row/field-level policy: team sees only Cikarang, only name+district+pop, can edit
-    let (s, v) = admin.post(&format!("/api/assets/{ds_id}/policies"), json!({ "name": "Cikarang crew", "rule": {
-        "principal": { "kind": "team", "id": team_id },
-        "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" },
-        "fields": ["name", "district", "pop"],
-        "editable": true
-    }})).await;
+    let (s, v) = admin
+        .post(
+            &format!("/api/assets/{ds_id}/policies"),
+            json!({ "name": "Cikarang crew", "rule": {
+                "principal": { "kind": "team", "id": team_id },
+                "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" },
+                "fields": ["name", "district", "pop"],
+                "editable": true
+            }}),
+        )
+        .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let (_, f) = worker.get(&format!("/api/assets/{ds_id}/features")).await;
     let feats = f["features"].as_array().unwrap();
     assert_eq!(feats.len(), 1, "row filter applied: {f}");
     assert_eq!(feats[0]["properties"]["name"], "A");
     assert!(feats[0]["properties"].get("secret").is_none(), "field hidden");
+    let (_, d) = worker.get(&format!("/api/assets/{ds_id}")).await;
+    assert!(d["feature_count"].is_null(), "row count must not leak under row policies");
     let (_, acc) = worker.get(&format!("/api/assets/{ds_id}/access")).await;
     assert_eq!(acc["restricted"], true);
     assert_eq!(acc["can_write"], true);
@@ -228,21 +237,43 @@ async fn end_to_end() {
     assert_eq!(s, StatusCode::OK);
     let file_id = uid(&file);
     let body = b"%PDF-1.4 geohub e2e".to_vec();
-    let (s, up) = admin.post(&format!("/api/assets/{file_id}/upload"), json!({ "filename": "report.pdf", "content_type": "application/pdf", "size": body.len() })).await;
+    let (s, up) = admin
+        .post(
+            &format!("/api/assets/{file_id}/upload"),
+            json!({ "filename": "report.pdf", "content_type": "application/pdf", "size": body.len() }),
+        )
+        .await;
     if s == StatusCode::SERVICE_UNAVAILABLE {
         eprintln!("storage not configured; skipping upload checks");
     } else {
         assert_eq!(s, StatusCode::OK, "{up}");
-        let put = Client::new().put(up["upload_url"].as_str().unwrap()).header("content-type", "application/pdf").body(body.clone()).send().await.unwrap();
+        let put = Client::new()
+            .put(up["upload_url"].as_str().unwrap())
+            .header("content-type", "application/pdf")
+            .body(body.clone())
+            .send()
+            .await
+            .unwrap();
         assert!(put.status().is_success(), "presigned PUT: {}", put.status());
-        let (s, done) = admin.post(&format!("/api/assets/{file_id}/upload/complete"), json!({ "key": up["key"], "content_type": "application/pdf", "filename": "report.pdf" })).await;
+        let (s, done) = admin
+            .post(
+                &format!("/api/assets/{file_id}/upload/complete"),
+                json!({ "key": up["key"], "content_type": "application/pdf", "filename": "report.pdf" }),
+            )
+            .await;
         assert_eq!(s, StatusCode::OK, "{done}");
         assert_eq!(done["size_bytes"], body.len());
         // forged key for another asset is rejected
-        let (s, _) = admin.post(&format!("/api/assets/{file_id}/upload/complete"), json!({ "key": "org/x/assets/y/z.pdf", "content_type": "application/pdf" })).await;
+        let (s, _) = admin
+            .post(
+                &format!("/api/assets/{file_id}/upload/complete"),
+                json!({ "key": "org/x/assets/y/z.pdf", "content_type": "application/pdf" }),
+            )
+            .await;
         assert_eq!(s, StatusCode::BAD_REQUEST);
         let nr = Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
-        let res = nr.get(format!("{}/api/assets/{file_id}/download", base)).bearer_auth(admin.token.as_ref().unwrap()).send().await.unwrap();
+        let res =
+            nr.get(format!("{}/api/assets/{file_id}/download", base)).bearer_auth(admin.token.as_ref().unwrap()).send().await.unwrap();
         assert_eq!(res.status(), StatusCode::FOUND);
         let loc = res.headers()["location"].to_str().unwrap().to_string();
         let got = Client::new().get(loc).send().await.unwrap().bytes().await.unwrap();

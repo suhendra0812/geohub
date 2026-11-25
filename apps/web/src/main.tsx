@@ -1,28 +1,29 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { setWorkerUrl } from 'maplibre-gl';
-import maplibreGlWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import './styles/base.css';
-import './styles/map-studio.css';
 import './styles/portal.css';
 import './styles/responsive.css';
-
-setWorkerUrl(maplibreGlWorkerUrl);
+import './styles/gh.css';
 
 import { PortalLayout } from './layouts/PortalLayout';
 import { HomePage } from './pages/workspace/HomePage';
 import { WorkspacePage } from './pages/workspace/WorkspacePage';
-import { AddVectorAssetPage } from './pages/workspace/AddVectorAssetPage';
-import { AddOgcAssetPage } from './pages/workspace/AddOgcAssetPage';
-import { TeamsPage } from './pages/teams/TeamsPage';
-import { OrganizationPage } from './pages/organization/OrganizationPage';
-import { InsightBoardPage } from './pages/insights/InsightBoardPage';
-import MapStudioApp from './App';
-import { MapStudioLayout } from './layouts/MapStudioLayout';
 import { LanguageProvider } from './i18n';
 import { AuthProvider, RequireAuth } from './auth';
 import { LoginPage } from './pages/auth/LoginPage';
+import { registerServiceWorker } from './pwa';
+
+// Heavy or rarely used screens are split into their own chunks.
+const AddVectorAssetPage = lazy(() => import('./pages/workspace/AddVectorAssetPage').then((m) => ({ default: m.AddVectorAssetPage })));
+const AddOgcAssetPage = lazy(() => import('./pages/workspace/AddOgcAssetPage').then((m) => ({ default: m.AddOgcAssetPage })));
+const TeamsPage = lazy(() => import('./pages/teams/TeamsPage').then((m) => ({ default: m.TeamsPage })));
+const OrganizationPage = lazy(() => import('./pages/organization/OrganizationPage').then((m) => ({ default: m.OrganizationPage })));
+const InsightBoardPage = lazy(() => import('./pages/insights/InsightBoardPage').then((m) => ({ default: m.InsightBoardPage })));
+const SecurityPage = lazy(() => import('./pages/settings/SecurityPage').then((m) => ({ default: m.SecurityPage })));
+const AdminPage = lazy(() => import('./pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
+const MapStudio = lazy(() => import('./pages/MapStudioRoute'));
+const FieldPage = lazy(() => import('./pages/field/FieldRoute'));
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -67,34 +68,47 @@ class ErrorBoundary extends React.Component<
   }
 }
 
+const Loading = () => <div className="app-loading">Memuat…</div>;
+const portal = (el: React.ReactNode) => (
+  <RequireAuth>
+    <PortalLayout>
+      <Suspense fallback={<Loading />}>{el}</Suspense>
+    </PortalLayout>
+  </RequireAuth>
+);
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>
       <BrowserRouter>
         <LanguageProvider>
           <AuthProvider>
-            <Routes>
-              {/* Login */}
-              <Route path="/login" element={<LoginPage />} />
+            <Suspense fallback={<Loading />}>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
 
-              {/* Portal pages — wrapped with PortalLayout header */}
-              <Route path="/" element={<RequireAuth><PortalLayout><HomePage /></PortalLayout></RequireAuth>} />
-              <Route path="/workspace" element={<RequireAuth><PortalLayout><WorkspacePage /></PortalLayout></RequireAuth>} />
-              <Route path="/workspace/asset/add-vector" element={<RequireAuth><PortalLayout><AddVectorAssetPage /></PortalLayout></RequireAuth>} />
-              <Route path="/workspace/asset/add-ogc" element={<RequireAuth><PortalLayout><AddOgcAssetPage /></PortalLayout></RequireAuth>} />
-              <Route path="/teams" element={<RequireAuth><PortalLayout><TeamsPage /></PortalLayout></RequireAuth>} />
-              <Route path="/organization" element={<RequireAuth><PortalLayout><OrganizationPage /></PortalLayout></RequireAuth>} />
-              <Route path="/apps/insight-board" element={<RequireAuth><PortalLayout><InsightBoardPage /></PortalLayout></RequireAuth>} />
+                <Route path="/" element={portal(<HomePage />)} />
+                <Route path="/workspace" element={portal(<WorkspacePage />)} />
+                <Route path="/workspace/asset/add-vector" element={portal(<AddVectorAssetPage />)} />
+                <Route path="/workspace/asset/add-ogc" element={portal(<AddOgcAssetPage />)} />
+                <Route path="/teams" element={portal(<TeamsPage />)} />
+                <Route path="/organization" element={portal(<OrganizationPage />)} />
+                <Route path="/apps/insight-board" element={portal(<InsightBoardPage />)} />
+                <Route path="/settings/security" element={portal(<SecurityPage />)} />
+                <Route path="/admin" element={portal(<AdminPage />)} />
 
-              {/* Map Studio — fullscreen, no portal header */}
-              <Route path="/apps/map-studio" element={<RequireAuth><MapStudioLayout><MapStudioApp /></MapStudioLayout></RequireAuth>} />
+                {/* Full-screen apps */}
+                <Route path="/apps/map-studio" element={<RequireAuth><MapStudio /></RequireAuth>} />
+                <Route path="/field" element={<RequireAuth><FieldPage /></RequireAuth>} />
 
-              {/* Fallback */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
           </AuthProvider>
         </LanguageProvider>
       </BrowserRouter>
     </ErrorBoundary>
   </React.StrictMode>
 );
+
+registerServiceWorker();

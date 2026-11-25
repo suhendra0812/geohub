@@ -1,5 +1,6 @@
 import type { ActivityItem } from '../../types/portal';
-import { getJson } from './http';
+import { getJson, send } from './http';
+import { searchAssets } from './assets';
 
 export interface Dashboard {
   id: string;
@@ -10,16 +11,34 @@ export interface Dashboard {
   widgets: number;
 }
 
-export interface NotificationsPayload {
-  count: number;
-  items: { id: string; message: string; read: boolean }[];
+export interface NotificationItem {
+  id: string;
+  message: string;
+  link: string | null;
+  read: boolean;
+  created_at: string;
 }
 
+export interface NotificationsPayload {
+  count: number;
+  items: NotificationItem[];
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  'asset.created': 'created',
+  'asset.updated': 'updated',
+  'asset.shared': 'shared',
+  'asset.file_uploaded': 'uploaded',
+  'features.replaced': 'edited',
+  'features.synced': 'synced',
+};
+
 function mapActivity(a: Record<string, unknown>): ActivityItem {
+  const action = String(a.action);
   return {
     id: String(a.id),
     user: String(a.user),
-    action: String(a.action),
+    action: ACTION_LABELS[action] ?? action,
     target: String(a.target ?? ''),
     targetType: (a.target_type as ActivityItem['targetType']) ?? 'asset',
     timestamp: String(a.timestamp),
@@ -31,28 +50,24 @@ export async function fetchActivity(): Promise<ActivityItem[]> {
   return list.map(mapActivity);
 }
 
-function mapDashboard(d: Record<string, unknown>): Dashboard {
-  return {
-    id: String(d.id),
-    title: String(d.title),
-    description: String(d.description ?? ''),
-    owner: String(d.owner ?? ''),
-    updated: String(d.updated ?? ''),
-    widgets: Number(d.widgets ?? 0),
-  };
-}
-
+/** Insight boards are `app` assets with `config.kind === 'insight-board'`. */
 export async function fetchDashboards(): Promise<Dashboard[]> {
-  const list = (await getJson('/api/dashboards')) as Record<string, unknown>[];
-  return list.map(mapDashboard);
+  const { items } = await searchAssets({ type: 'app', limit: 100 });
+  return items
+    .filter((a) => (a.config?.kind ?? 'insight-board') === 'insight-board')
+    .map((a) => ({
+      id: a.id,
+      title: a.title,
+      description: a.description,
+      owner: a.owner,
+      updated: a.modified,
+      widgets: Array.isArray(a.config?.widgets) ? (a.config!.widgets as unknown[]).length : 0,
+    }));
 }
 
 export async function fetchNotifications(): Promise<NotificationsPayload> {
-  const raw = (await getJson('/api/notifications')) as { count?: number; items?: unknown[] };
-  return {
-    count: Number(raw.count ?? 0),
-    items: Array.isArray(raw.items)
-      ? raw.items.map((i) => i as { id: string; message: string; read: boolean })
-      : [],
-  };
+  const items = (await getJson('/api/notifications')) as NotificationItem[];
+  return { count: items.filter((i) => !i.read).length, items };
 }
+
+export const markNotificationsRead = () => send('POST', '/api/notifications/read');

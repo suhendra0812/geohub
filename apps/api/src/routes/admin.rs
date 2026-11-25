@@ -96,10 +96,11 @@ const MEMBER_COLUMNS: &str = "u.id, u.username, u.display_name, u.email, u.role,
 /// Directory of org members. Everyone may list (needed for sharing pickers);
 /// emails and privilege details are only shown to user admins.
 pub async fn members(State(state): State<AppState>, Auth(p): Auth) -> Result<Json<Vec<Value>>> {
-    let rows: Vec<MemberOut> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {MEMBER_COLUMNS} FROM users u WHERE u.org_id = $1 ORDER BY u.display_name")))
-        .bind(p.org_id)
-        .fetch_all(&state.db)
-        .await?;
+    let rows: Vec<MemberOut> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {MEMBER_COLUMNS} FROM users u WHERE u.org_id = $1 ORDER BY u.display_name")))
+            .bind(p.org_id)
+            .fetch_all(&state.db)
+            .await?;
     let admin = p.has(Privilege::UsersAdmin);
     Ok(Json(
         rows.into_iter()
@@ -128,7 +129,12 @@ fn default_role() -> String {
     "member".into()
 }
 
-pub async fn create_member(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Json(b): Json<MemberCreate>) -> Result<Json<Value>> {
+pub async fn create_member(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Json(b): Json<MemberCreate>,
+) -> Result<Json<Value>> {
     auth::require(&p, Privilege::UsersAdmin)?;
     let role: Role = b.role.parse().map_err(|_| AppError::bad("invalid role"))?;
     auth::validate_new_password(&b.password)?;
@@ -136,16 +142,24 @@ pub async fn create_member(State(state): State<AppState>, Auth(p): Auth, meta: R
         return Err(AppError::bad("email and display_name are required"));
     }
     let hash = auth::hash_password(&b.password)?;
-    let (id,): (Uuid,) = sqlx::query_as("INSERT INTO users (org_id, username, email, display_name, password_hash, role) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id")
-        .bind(p.org_id)
-        .bind(b.username.trim())
-        .bind(b.email.trim().to_lowercase())
-        .bind(b.display_name.trim())
-        .bind(hash)
-        .bind(role.as_str())
-        .fetch_one(&state.db)
-        .await?;
-    audit::record(&state, Some(&p), Some(&meta), Event::new("user.created").target("user", id, Some(b.username.trim())).details(json!({ "role": role }))).await;
+    let (id,): (Uuid,) = sqlx::query_as(
+        "INSERT INTO users (org_id, username, email, display_name, password_hash, role) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+    )
+    .bind(p.org_id)
+    .bind(b.username.trim())
+    .bind(b.email.trim().to_lowercase())
+    .bind(b.display_name.trim())
+    .bind(hash)
+    .bind(role.as_str())
+    .fetch_one(&state.db)
+    .await?;
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("user.created").target("user", id, Some(b.username.trim())).details(json!({ "role": role })),
+    )
+    .await;
     Ok(Json(json!({ "id": id })))
 }
 
@@ -159,11 +173,20 @@ pub struct MemberUpdate {
     password: Option<String>,
 }
 
-pub async fn update_member(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>, Json(b): Json<MemberUpdate>) -> Result<Json<Value>> {
+pub async fn update_member(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Json(b): Json<MemberUpdate>,
+) -> Result<Json<Value>> {
     auth::require(&p, Privilege::UsersAdmin)?;
     auth::require_session(&p)?;
-    let (org_id, username, current_role): (Uuid, String, String) =
-        sqlx::query_as("SELECT org_id, username, role FROM users WHERE id = $1").bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    let (org_id, username, current_role): (Uuid, String, String) = sqlx::query_as("SELECT org_id, username, role FROM users WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(AppError::NotFound)?;
     if org_id != p.org_id {
         return Err(AppError::NotFound);
     }
@@ -180,7 +203,12 @@ pub async fn update_member(State(state): State<AppState>, Auth(p): Auth, meta: R
     }
     // Never leave the organization without an active admin.
     if current_role == "admin" && (b.role.as_deref().is_some_and(|r| r != "admin") || b.is_active == Some(false)) {
-        let (admins,): (i64,) = sqlx::query_as("SELECT count(*) FROM users WHERE org_id = $1 AND role = 'admin' AND is_active AND id <> $2").bind(org_id).bind(id).fetch_one(&state.db).await?;
+        let (admins,): (i64,) =
+            sqlx::query_as("SELECT count(*) FROM users WHERE org_id = $1 AND role = 'admin' AND is_active AND id <> $2")
+                .bind(org_id)
+                .bind(id)
+                .fetch_one(&state.db)
+                .await?;
         if admins == 0 {
             return Err(AppError::bad("the organization needs at least one active admin"));
         }
@@ -353,10 +381,12 @@ pub struct NotificationOut {
 }
 
 pub async fn notifications(State(state): State<AppState>, Auth(p): Auth) -> Result<Json<Vec<NotificationOut>>> {
-    let rows = sqlx::query_as("SELECT id, message, link, read, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50")
-        .bind(p.user_id)
-        .fetch_all(&state.db)
-        .await?;
+    let rows = sqlx::query_as(
+        "SELECT id, message, link, read, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50",
+    )
+    .bind(p.user_id)
+    .fetch_all(&state.db)
+    .await?;
     Ok(Json(rows))
 }
 

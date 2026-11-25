@@ -53,7 +53,12 @@ pub struct ReadQuery {
     limit: Option<i64>,
 }
 
-pub async fn read(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path(id): Path<Uuid>, Query(q): Query<ReadQuery>) -> Result<Response> {
+pub async fn read(
+    State(state): State<AppState>,
+    MaybeAuth(p): MaybeAuth,
+    Path(id): Path<Uuid>,
+    Query(q): Query<ReadQuery>,
+) -> Result<Response> {
     let (_, access) = acl::dataset_access(&state, p.as_ref(), id).await?;
     if !access.can_read() {
         return Ok(geojson_response(r#"{"type":"FeatureCollection","features":[]}"#.into()));
@@ -95,7 +100,13 @@ pub async fn read(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path(i
 }
 
 /// Replace every feature of an asset (Map Studio "save layer" path).
-pub async fn replace(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>, Json(fc): Json<Value>) -> Result<Json<Value>> {
+pub async fn replace(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Json(fc): Json<Value>,
+) -> Result<Json<Value>> {
     let (head, access) = acl::dataset_access(&state, Some(&p), id).await?;
     if !access.can_write() {
         return Err(AppError::Forbidden("edit permission required"));
@@ -106,7 +117,13 @@ pub async fn replace(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta
     let mut tx = state.db.begin().await?;
     let n = replace_all(&mut tx, id, &fc, p.user_id).await?;
     tx.commit().await?;
-    audit::record(&state, Some(&p), Some(&meta), Event::new("features.replaced").target("asset", id, Some(&head.title)).details(json!({ "count": n }))).await;
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("features.replaced").target("asset", id, Some(&head.title)).details(json!({ "count": n })),
+    )
+    .await;
     Ok(Json(json!({ "ok": true, "count": n })))
 }
 
@@ -115,11 +132,13 @@ pub async fn replace_all(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc:
         return Err(AppError::bad("body must be a GeoJSON FeatureCollection"));
     }
     // Tombstone the current rows (sync clients receive the deletions).
-    sqlx::query("UPDATE features SET deleted = TRUE, geom = NULL, props = '{}'::jsonb, updated_by = $2 WHERE asset_id = $1 AND NOT deleted")
-        .bind(asset_id)
-        .bind(user)
-        .execute(&mut **tx)
-        .await?;
+    sqlx::query(
+        "UPDATE features SET deleted = TRUE, geom = NULL, props = '{}'::jsonb, updated_by = $2 WHERE asset_id = $1 AND NOT deleted",
+    )
+    .bind(asset_id)
+    .bind(user)
+    .execute(&mut **tx)
+    .await?;
     let r = sqlx::query(
         "WITH input AS (SELECT f FROM jsonb_array_elements($2::jsonb -> 'features') AS f WHERE jsonb_typeof(f) = 'object'),
               prepared AS (
@@ -201,8 +220,17 @@ pub async fn pull(State(state): State<AppState>, Auth(p): Auth, Path(id): Path<U
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Op {
-    Upsert { id: Uuid, base_version: Option<i32>, geometry: Option<Value>, #[serde(default)] properties: Map<String, Value> },
-    Delete { id: Uuid, base_version: Option<i32> },
+    Upsert {
+        id: Uuid,
+        base_version: Option<i32>,
+        geometry: Option<Value>,
+        #[serde(default)]
+        properties: Map<String, Value>,
+    },
+    Delete {
+        id: Uuid,
+        base_version: Option<i32>,
+    },
 }
 
 #[derive(Deserialize)]
@@ -228,7 +256,13 @@ impl OpResult {
     }
 }
 
-pub async fn push(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>, Json(req): Json<PushReq>) -> Result<Json<Value>> {
+pub async fn push(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Json(req): Json<PushReq>,
+) -> Result<Json<Value>> {
     let (head, access) = acl::dataset_access(&state, Some(&p), id).await?;
     if req.ops.len() > MAX_SYNC_OPS {
         return Err(AppError::bad(format!("too many ops (max {MAX_SYNC_OPS})")));
@@ -250,7 +284,11 @@ pub async fn push(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, P
                 OpResult { message: Some("internal error".into()), ..OpResult::new(op_id, "error") }
             }
         };
-        if r.status == "ok" { ok += 1 } else { failed += 1 }
+        if r.status == "ok" {
+            ok += 1
+        } else {
+            failed += 1
+        }
         results.push(r);
     }
     if ok > 0 {
@@ -258,7 +296,13 @@ pub async fn push(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, P
         refresh_extent(&mut tx, id).await?;
         tx.commit().await?;
     }
-    audit::record(&state, Some(&p), Some(&meta), Event::new("features.synced").target("asset", id, Some(&head.title)).details(json!({ "applied": ok, "rejected": failed }))).await;
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("features.synced").target("asset", id, Some(&head.title)).details(json!({ "applied": ok, "rejected": failed })),
+    )
+    .await;
     Ok(Json(json!({ "results": results })))
 }
 
@@ -314,11 +358,13 @@ async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, access: &Data
             if existing.is_none_or(|e| e.2) {
                 return Ok(OpResult { version: existing.map(|e| e.1), ..OpResult::new(fid, "ok") });
             }
-            let (v,): (i32,) = sqlx::query_as("UPDATE features SET deleted = TRUE, geom = NULL, props = '{}'::jsonb, updated_by = $2 WHERE id = $1 RETURNING version")
-                .bind(fid)
-                .bind(p.user_id)
-                .fetch_one(&mut *tx)
-                .await?;
+            let (v,): (i32,) = sqlx::query_as(
+                "UPDATE features SET deleted = TRUE, geom = NULL, props = '{}'::jsonb, updated_by = $2 WHERE id = $1 RETURNING version",
+            )
+            .bind(fid)
+            .bind(p.user_id)
+            .fetch_one(&mut *tx)
+            .await?;
             v
         }
         Op::Upsert { geometry, properties, .. } => {

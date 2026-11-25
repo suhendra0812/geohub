@@ -1,0 +1,113 @@
+# GeoHub
+
+Platform GIS web yang ringan dan cepat — terinspirasi ArcGIS Online, dengan
+model keamanan granular, object storage, dan aplikasi lapangan PWA yang bisa
+bekerja offline.
+
+| Komponen | Teknologi | Lokasi |
+|---|---|---|
+| API | Rust 1.98 · axum 0.8 · sqlx 0.9 (Tokio) | [`apps/api`](apps/api) |
+| Mesin kebijakan akses | Rust murni, tanpa I/O, 23 unit test | [`crates/policy`](crates/policy) |
+| Web + PWA | React 18 · Vite 6 · MapLibre GL · Workbox | [`apps/web`](apps/web) |
+| Database | PostgreSQL 17 + PostGIS 3.5 | `docker-compose.yml` |
+| Object storage | S3-compatible (default: RustFS 1.0, Rust) | `docker-compose.yml` |
+
+Hanya **4 kontainer** (db, storage, api, web). Image API ~50 MB (distroless,
+non-root, read-only filesystem). Vector tile dibuat langsung oleh PostGIS lewat
+API, jadi tidak perlu tile server terpisah.
+
+## Nomenklatur
+
+GeoHub memakai istilahnya sendiri. Padanan kasar dengan ArcGIS Online:
+
+| GeoHub | ArcGIS Online | Keterangan |
+|---|---|---|
+| **Asset** | Item | Satu model untuk semua konten |
+| `dataset` | Hosted Feature Layer | Data vektor di tabel `features` |
+| `map` | Web Map | Konfigurasi peta (layer, basemap, view) |
+| `service` | Map/Feature Service (eksternal) | WMS/WFS/WMTS |
+| `tile`, `file`, `app`, `form` | Tile layer, file, app, Survey | |
+| **Workspace** | My Content | |
+| **Team** | Group | Peran anggota: `member` / `manager` |
+| **Organization** | Organization | |
+| Peran `viewer` · `member` · `publisher` · `admin` | Viewer · User · Publisher · Administrator | |
+| **Map Studio** | Map Viewer | |
+| **GeoHub Field** | Field Maps / Survey123 | PWA offline |
+| **Insight Board** | Dashboards | |
+
+## Fitur
+
+- **Konten**: CRUD aset, pencarian full-text (`websearch_to_tsquery`), filter tipe/tag/bbox, favorit, jumlah view.
+- **Data terhosting**: semua fitur vektor di satu tabel PostGIS (indeks GIST), berversi, dengan kursor perubahan global untuk sinkron.
+- **Keamanan granular** (lihat [SECURITY.md](SECURITY.md)):
+  - peran + hak akses per pengguna (grant/revoke individual);
+  - berbagi per aset ke pengguna/tim dengan izin `view`/`edit`/`manage` dan **tanggal kedaluwarsa**;
+  - **kebijakan baris & kolom** pada dataset (deny-by-default), ditegakkan di REST, vector tile, ekspor dan sinkron;
+  - Argon2id, access token 15 menit + refresh token berotasi per perangkat (cookie HttpOnly), pencabutan sesi seketika;
+  - API key pribadi (bisa hanya-baca, berkedaluwarsa, hanya hash yang disimpan);
+  - penguncian akun setelah gagal login berulang, rate limit, audit log append-only.
+- **Object storage**: unggah/unduh langsung dari browser ke S3 via presigned URL; API hanya mengotorisasi dan memverifikasi. Kuota penyimpanan per organisasi. Lampiran foto/audio per fitur.
+- **Vector tiles**: `GET /api/tiles/{asset}/{z}/{x}/{y}.pbf` (ST_AsMVT) dengan kebijakan yang sama.
+- **GeoHub Field (PWA)**: instalabel, unduh dataset untuk offline (IndexedDB), tangkap titik/garis/poligon dengan GPS, formulir otomatis dari skema dataset, foto, antrean edit, sinkron otomatis, deteksi konflik per fitur.
+- **Map Studio**: editor peta (warisan geohub-cms) — kini menyimpan data ke API fitur, bukan blob JSON.
+- **OGC**: impor WMS/WFS/WMTS lewat proxy yang dikeraskan terhadap SSRF.
+
+## Mulai cepat
+
+```sh
+cp .env.example .env      # ganti semua secret; isi GEOHUB_ADMIN_PASSWORD (≥12 karakter)
+docker compose up -d --build
+```
+
+- Web: <http://localhost:5173> (login dengan `GEOHUB_ADMIN_USERNAME` / `GEOHUB_ADMIN_PASSWORD`)
+- Field app: <http://localhost:5173/field> → "Install app" di browser ponsel
+- API health: <http://localhost:5173/health>
+
+Admin pertama dan organisasi dibuat otomatis **hanya** saat database belum berisi
+pengguna. Tidak ada kredensial bawaan di dalam image. Hapus
+`GEOHUB_ADMIN_PASSWORD` dari `.env` setelah start pertama.
+
+### Pengembangan lokal
+
+```sh
+docker compose up -d db storage                       # PostGIS + RustFS
+cd apps/api && cargo run                              # API di :8080 (baca .env / env vars)
+cd apps/web && npm ci && npm run dev                  # Vite di :5173, proxy /api → :8080
+```
+
+Variabel API untuk run lokal: `DATABASE_URL`, `JWT_SECRET`, `S3_ENDPOINT`,
+`S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `GEOHUB_ADMIN_*` (lihat
+[`apps/api/src/config.rs`](apps/api/src/config.rs)).
+
+### Pengujian
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace                                 # unit test (policy, auth, SSRF, rate limit)
+
+# end-to-end terhadap stack yang berjalan
+GEOHUB_E2E_URL=http://127.0.0.1:8080 GEOHUB_E2E_PASSWORD=... cargo test -p geohub-api --test e2e
+
+cd apps/web && npm run typecheck && npm run build
+```
+
+Tes E2E memverifikasi: login/refresh/logout, berbagi ke tim, kebijakan baris+kolom
+(REST **dan** isi vector tile), sinkron offline (create/update/konflik/penolakan),
+akses anonim, API key hanya-baca, unggah/unduh presigned ke object storage, guard
+SSRF, dan audit log.
+
+## Struktur repositori
+
+```
+apps/api        Rust API (axum) + migrasi SQL + tes E2E
+apps/web        React + Vite + PWA (Map Studio, Workspace, Field, Admin)
+crates/policy   Model otorisasi murni (peran, berbagi, kebijakan baris/kolom → SQL berparameter)
+docs/           Arsitektur & catatan desain
+```
+
+Riwayat git dari `geohub-cms-backend` dan `geohub-cms-frontend` dipertahankan
+(diimpor dengan `git subtree` ke `apps/api` dan `apps/web`).
+
+Dokumentasi lebih lanjut: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
+[SECURITY.md](SECURITY.md) · [docs/MIGRATION.md](docs/MIGRATION.md).

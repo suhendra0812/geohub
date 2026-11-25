@@ -48,6 +48,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+      secrets: [extra_ca]
       args:
         APP_VERSION: ${APP_VERSION:-}
     image: geohub/api:${APP_VERSION:-latest}
@@ -86,6 +87,7 @@ services:
   web:
     build:
       context: apps/web
+      secrets: [extra_ca]
     image: geohub/web:${APP_VERSION:-latest}
     <<: *restart
     depends_on:
@@ -96,3 +98,8 @@ services:
 volumes:
   pgdata:
   objects:
+
+# Optional CA bundle for builds behind TLS-inspecting proxies (EXTRA_CA_FILE in .env).
+secrets:
+  extra_ca:
+    file: ${EXTRA_CA_FILE:-./infra/no-extra-ca.pem}

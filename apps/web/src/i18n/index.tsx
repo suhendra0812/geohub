@@ -4,7 +4,8 @@ import { Language, TranslationKey, translations } from './translations';
 interface LanguageContextValue {
   lang: Language;
   setLang: (lang: Language) => void;
-  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
+  /** Accepts dynamic keys (e.g. `typeLabel.${type}`); unknown keys fall back to the key itself. */
+  t: (key: TranslationKey | (string & {}), params?: Record<string, string | number>) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
@@ -28,8 +29,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<LanguageContextValue>(() => {
     const setLang = (next: Language) => setLangState(next);
-    const t = (key: TranslationKey, params?: Record<string, string | number>) => {
-      let str = translations[lang][key] ?? key;
+    const t = (key: TranslationKey | (string & {}), params?: Record<string, string | number>) => {
+      const raw = (translations[lang] as Record<string, string | readonly string[]>)[key] ?? key;
+      // List entries (e.g. permission bullet points) are returned as-is for callers that cast them.
+      if (typeof raw !== "string") return raw as unknown as string;
+      let str: string = raw;
       if (params) {
         for (const [k, v] of Object.entries(params)) {
           str = str.replace(new RegExp(`{${k}}`, 'g'), String(v));

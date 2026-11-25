@@ -146,7 +146,7 @@ export function AddOgcAssetPage() {
         title: title.trim(),
         description: description.trim(),
         tags: Array.from(new Set(['ogc', caps.serviceType.toLowerCase(), ...tags])),
-        type: 'layer',
+        type: 'service',
         access,
         config,
       });

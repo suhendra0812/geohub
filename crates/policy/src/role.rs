@@ -140,10 +140,7 @@ impl Privilege {
 impl FromStr for Privilege {
     type Err = UnknownValue;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Privilege::ALL
-            .into_iter()
-            .find(|p| p.as_str() == s)
-            .ok_or_else(|| UnknownValue(s.to_string()))
+        Privilege::ALL.into_iter().find(|p| p.as_str() == s).ok_or_else(|| UnknownValue(s.to_string()))
     }
 }
 

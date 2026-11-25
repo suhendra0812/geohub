@@ -2,8 +2,8 @@
 
 use chrono::{DateTime, Utc};
 use geohub_policy::{
-    asset_permission, data_access, AssetFacts, Bind, DataAccess, Permission, PolicyRule, Principal, RowScope, Share, SharePrincipal, SqlCtx,
-    Visibility,
+    asset_permission, data_access, AssetFacts, Bind, DataAccess, Permission, PolicyRule, Principal, RowScope, Share, SharePrincipal,
+    SqlCtx, Visibility,
 };
 use sqlx::{postgres::PgArguments, Postgres};
 use uuid::Uuid;
@@ -69,7 +69,12 @@ pub async fn asset_with_permission(state: &AppState, p: Option<&Principal>, asse
     Ok((head, perm))
 }
 
-pub async fn require_permission(state: &AppState, p: Option<&Principal>, asset_id: Uuid, min: Permission) -> Result<(AssetHead, Permission)> {
+pub async fn require_permission(
+    state: &AppState,
+    p: Option<&Principal>,
+    asset_id: Uuid,
+    min: Permission,
+) -> Result<(AssetHead, Permission)> {
     let (head, perm) = asset_with_permission(state, p, asset_id).await?;
     if perm < min {
         return Err(AppError::Forbidden(match min {

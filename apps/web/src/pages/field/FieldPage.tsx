@@ -1,0 +1,481 @@
+// GeoHub Field — offline-first data collection (installable PWA).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { maplibregl, transformRequest } from '../../lib/maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+import { DEFAULT_BASEMAP } from '../../services/basemaps';
+import { searchAssets } from '../../services/api';
+import { useAuth } from '../../auth';
+import type { PortalAsset } from '../../types/portal';
+import { db, type CachedFeature, type ConflictRecord, type DatasetMeta, type FieldField } from '../../field/db';
+import { attach, deleteFeature, download, removeDownload, saveFeature, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync';
+
+type Tab = 'datasets' | 'map' | 'issues';
+type Draft = { id: string | null; geometry: GeoJSON.Geometry | null; props: Record<string, unknown> };
+
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+function fmtTime(iso: string | null) {
+  return iso ? new Date(iso).toLocaleString() : '—';
+}
+
+export function FieldPage() {
+  const { user, offline } = useAuth();
+  const [tab, setTab] = useState<Tab>('datasets');
+  const [sync, setSync] = useState<SyncState | null>(null);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [downloaded, setDownloaded] = useState<DatasetMeta[]>([]);
+  const [available, setAvailable] = useState<PortalAsset[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [active, setActive] = useState<DatasetMeta | null>(null);
+  const [issues, setIssues] = useState<ConflictRecord[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setDownloaded(await db.all<DatasetMeta>('datasets'));
+    setIssues(await db.all<ConflictRecord>('conflicts'));
+  }, []);
+
+  useEffect(() => {
+    startAutoSync();
+    const unsub = subscribe((s) => {
+      setSync(s);
+      if (!s.running) void reload();
+    });
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    void reload();
+    return () => {
+      unsub();
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, [reload]);
+
+  useEffect(() => {
+    if (!online) return;
+    searchAssets({ type: 'dataset', limit: 100, sort: 'modified' })
+      .then((r) => setAvailable(r.items))
+      .catch(() => {});
+  }, [online]);
+
+  const doDownload = async (id: string) => {
+    setBusy(id);
+    setMsg(null);
+    try {
+      const meta = await download(id);
+      setMsg(meta.canWrite ? `“${meta.title}” siap dipakai offline.` : `“${meta.title}” diunduh (hanya-baca).`);
+      await reload();
+    } catch (e) {
+      setMsg(`Gagal mengunduh: ${(e as Error).message}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const doRemove = async (id: string) => {
+    const pending = (await db.all<{ assetId: string }>('queue')).some((q) => q.assetId === id);
+    if (pending && !confirm('Masih ada perubahan yang belum tersinkron. Hapus dari perangkat?')) return;
+    await removeDownload(id);
+    await reload();
+  };
+
+  const downloadedIds = useMemo(() => new Set(downloaded.map((d) => d.id)), [downloaded]);
+
+  return (
+    <div className="field-root">
+      <header className="field-header">
+        <Link to="/" className="field-brand">
+          🌐 <strong>GeoHub</strong> Field
+        </Link>
+        <div className="field-status">
+          <span className={`field-dot ${online ? 'on' : 'off'}`} title={online ? 'Online' : 'Offline'} />
+          <span>{online ? 'Online' : 'Offline'}</span>
+          {!!sync?.pending && <span className="field-badge">{sync.pending} antre</span>}
+          <button className="field-btn small" disabled={!online || sync?.running} onClick={() => void syncAll()}>
+            {sync?.running ? 'Sinkron…' : 'Sinkron'}
+          </button>
+        </div>
+      </header>
+
+      {offline && <div className="field-note">Masuk dari cache. Login ulang saat online untuk sinkron.</div>}
+      {sync?.error && <div className="field-note err">Sinkron gagal: {sync.error}</div>}
+      {msg && (
+        <div className="field-note" onClick={() => setMsg(null)}>
+          {msg}
+        </div>
+      )}
+
+      <main className="field-main">
+        {tab === 'datasets' && (
+          <section className="field-list">
+            <h3>Di perangkat</h3>
+            {downloaded.length === 0 && <p className="muted">Belum ada dataset offline. Unduh dari daftar di bawah.</p>}
+            {downloaded.map((d) => (
+              <div key={d.id} className="field-card">
+                <div className="grow" onClick={() => (setActive(d), setTab('map'))}>
+                  <div className="title">{d.title}</div>
+                  <div className="muted small">
+                    {d.canWrite ? '✏️ bisa diedit' : '👁 hanya-baca'} · diperbarui {fmtTime(d.downloadedAt)}
+                  </div>
+                </div>
+                <button className="field-btn" onClick={() => (setActive(d), setTab('map'))}>
+                  Buka
+                </button>
+                <button className="field-btn ghost" title="Hapus dari perangkat" onClick={() => void doRemove(d.id)}>
+                  ✕
+                </button>
+              </div>
+            ))}
+
+            <h3>Tersedia {online ? '' : '(butuh koneksi)'}</h3>
+            {available
+              .filter((a) => !downloadedIds.has(a.id))
+              .map((a) => (
+                <div key={a.id} className="field-card">
+                  <div className="grow">
+                    <div className="title">{a.title}</div>
+                    <div className="muted small">
+                      {a.owner} · {a.access}
+                    </div>
+                  </div>
+                  <button className="field-btn" disabled={!online || busy === a.id} onClick={() => void doDownload(a.id)}>
+                    {busy === a.id ? 'Mengunduh…' : 'Unduh'}
+                  </button>
+                </div>
+              ))}
+            <p className="muted small">
+              Masuk sebagai {user?.name} · terakhir sinkron {fmtTime(sync?.lastSync ?? null)}
+            </p>
+          </section>
+        )}
+
+        {tab === 'map' && (active ? <CollectView dataset={active} onChanged={reload} /> : <p className="field-empty">Pilih dataset terlebih dahulu.</p>)}
+
+        {tab === 'issues' && (
+          <section className="field-list">
+            <h3>Konflik &amp; penolakan</h3>
+            {issues.length === 0 && <p className="muted">Tidak ada masalah sinkronisasi.</p>}
+            {issues.map((c) => (
+              <div key={c.key} className="field-card column">
+                <div className="title">
+                  {c.status === 'conflict' ? '⚠️ Konflik' : c.status === 'denied' ? '⛔ Ditolak' : '❗ Galat'} · {c.id.slice(0, 8)}
+                </div>
+                <div className="muted small">
+                  {c.status === 'conflict'
+                    ? 'Fitur ini diubah orang lain. Versi server dipertahankan; edit ulang bila perlu.'
+                    : c.message ?? 'Di luar baris yang boleh Anda ubah.'}
+                </div>
+                {c.local && <pre className="field-pre">Lokal: {JSON.stringify(c.local)}</pre>}
+                <button className="field-btn ghost small" onClick={() => void db.del('conflicts', c.key).then(reload)}>
+                  Tutup
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
+      </main>
+
+      <nav className="field-tabs">
+        <button className={tab === 'datasets' ? 'active' : ''} onClick={() => setTab('datasets')}>
+          📚<span>Dataset</span>
+        </button>
+        <button className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
+          🗺️<span>Peta</span>
+        </button>
+        <button className={tab === 'issues' ? 'active' : ''} onClick={() => setTab('issues')}>
+          ⚠️<span>Masalah{issues.length ? ` (${issues.length})` : ''}</span>
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- collect view
+
+function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: () => void }) {
+  const container = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const [features, setFeatures] = useState<CachedFeature[]>([]);
+  const [gps, setGps] = useState<GeolocationPosition | null>(null);
+  const [follow, setFollow] = useState(false);
+  const [vertices, setVertices] = useState<[number, number][] | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const geomKind = /Polygon/i.test(dataset.geometryType) ? 'polygon' : /Line/i.test(dataset.geometryType) ? 'line' : 'point';
+
+  const load = useCallback(async () => setFeatures(await db.byIndex<CachedFeature>('features', 'assetId', dataset.id)), [dataset.id]);
+  useEffect(() => void load(), [load]);
+
+  // Map init
+  useEffect(() => {
+    if (!container.current) return;
+    const map = new maplibregl.Map({ container: container.current, style: DEFAULT_BASEMAP.styleSpec, transformRequest, center: [106.8, -6.2], zoom: 10, attributionControl: { compact: true } });
+    mapRef.current = map;
+    map.on('load', () => {
+      map.addSource('data', { type: 'geojson', data: EMPTY });
+      map.addSource('draft', { type: 'geojson', data: EMPTY });
+      map.addSource('gps', { type: 'geojson', data: EMPTY });
+      map.addLayer({ id: 'data-fill', type: 'fill', source: 'data', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#0ea5e9', 'fill-opacity': 0.3 } });
+      map.addLayer({ id: 'data-line', type: 'line', source: 'data', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#0284c7', 'line-width': 2.5 } });
+      map.addLayer({
+        id: 'data-pt',
+        type: 'circle',
+        source: 'data',
+        filter: ['==', ['geometry-type'], 'Point'],
+        paint: { 'circle-radius': 7, 'circle-color': ['case', ['get', '__dirty'], '#f59e0b', '#0ea5e9'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
+      });
+      map.addLayer({ id: 'draft-line', type: 'line', source: 'draft', paint: { 'line-color': '#f59e0b', 'line-width': 3, 'line-dasharray': [2, 1] } });
+      map.addLayer({ id: 'draft-pt', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#f59e0b' } });
+      map.addLayer({ id: 'gps-acc', type: 'circle', source: 'gps', paint: { 'circle-radius': ['get', 'px'], 'circle-color': '#3b82f6', 'circle-opacity': 0.12 } });
+      map.addLayer({ id: 'gps-dot', type: 'circle', source: 'gps', paint: { 'circle-radius': 7, 'circle-color': '#2563eb', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+      if (dataset.extent) map.fitBounds(dataset.extent as maplibregl.LngLatBoundsLike, { padding: 40, maxZoom: 16, duration: 0 });
+      setFeatures((f) => [...f]); // trigger data render
+    });
+    for (const layer of ['data-pt', 'data-line', 'data-fill']) {
+      map.on('click', layer, (e) => {
+        const f = e.features?.[0];
+        if (!f) return;
+        const id = String(f.properties?.__id);
+        db.get<CachedFeature>('features', `${dataset.id}:${id}`).then((c) => {
+          if (c) setDraft({ id: c.id, geometry: c.feature.geometry, props: { ...(c.feature.properties ?? {}) } });
+        });
+      });
+    }
+    return () => map.remove();
+  }, [dataset.id, dataset.extent]);
+
+  // Render data
+  useEffect(() => {
+    const src = mapRef.current?.getSource('data') as maplibregl.GeoJSONSource | undefined;
+    src?.setData({
+      type: 'FeatureCollection',
+      features: features.filter((f) => f.feature.geometry).map((f) => ({ ...f.feature, properties: { ...(f.feature.properties ?? {}), __id: f.id, __dirty: f.dirty } })),
+    });
+  }, [features]);
+
+  // GPS
+  useEffect(() => {
+    if (!('geolocation' in navigator)) return;
+    const watch = navigator.geolocation.watchPosition(setGps, () => setGps(null), { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    return () => navigator.geolocation.clearWatch(watch);
+  }, []);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !gps) return;
+    const { longitude, latitude, accuracy } = gps.coords;
+    const mPerPx = (40075016.686 * Math.abs(Math.cos((latitude * Math.PI) / 180))) / Math.pow(2, map.getZoom() + 9);
+    (map.getSource('gps') as maplibregl.GeoJSONSource | undefined)?.setData({
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { px: Math.min(accuracy / mPerPx, 300) }, geometry: { type: 'Point', coordinates: [longitude, latitude] } }],
+    });
+    if (follow) map.easeTo({ center: [longitude, latitude], duration: 300 });
+  }, [gps, follow]);
+
+  // Draft rendering for line/polygon vertices
+  useEffect(() => {
+    const src = mapRef.current?.getSource('draft') as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    const v = vertices ?? [];
+    const feats: GeoJSON.Feature[] = v.map((c) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } }));
+    if (v.length > 1) feats.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: geomKind === 'polygon' ? [...v, v[0]] : v } });
+    src.setData({ type: 'FeatureCollection', features: feats });
+  }, [vertices, geomKind]);
+
+  const gpsCoord = (): [number, number] | null => (gps ? [gps.coords.longitude, gps.coords.latitude] : null);
+  const centerCoord = (): [number, number] => {
+    const c = mapRef.current!.getCenter();
+    return [c.lng, c.lat];
+  };
+
+  const startPoint = (where: 'gps' | 'center') => {
+    const c = where === 'gps' ? gpsCoord() : centerCoord();
+    if (!c) return alert('Lokasi GPS belum tersedia.');
+    const props: Record<string, unknown> = {};
+    if (where === 'gps' && gps) props._gps_accuracy_m = Math.round(gps.coords.accuracy * 10) / 10;
+    setDraft({ id: null, geometry: { type: 'Point', coordinates: c }, props });
+  };
+
+  const addVertex = (where: 'gps' | 'center') => {
+    const c = where === 'gps' ? gpsCoord() : centerCoord();
+    if (!c) return alert('Lokasi GPS belum tersedia.');
+    setVertices((v) => [...(v ?? []), c]);
+  };
+
+  const finishShape = () => {
+    const v = vertices ?? [];
+    if (geomKind === 'line' && v.length < 2) return alert('Garis butuh minimal 2 titik.');
+    if (geomKind === 'polygon' && v.length < 3) return alert('Poligon butuh minimal 3 titik.');
+    const geometry: GeoJSON.Geometry = geomKind === 'polygon' ? { type: 'Polygon', coordinates: [[...v, v[0]]] } : { type: 'LineString', coordinates: v };
+    setVertices(null);
+    setDraft({ id: null, geometry, props: {} });
+  };
+
+  return (
+    <div className="field-collect">
+      <div className="field-map" ref={container} />
+      <div className="field-crosshair">+</div>
+      <div className="field-gps-info">
+        {gps ? `GPS ±${Math.round(gps.coords.accuracy)} m` : 'Mencari GPS…'}
+        <button className={`field-btn small ${follow ? '' : 'ghost'}`} onClick={() => setFollow((f) => !f)}>
+          {follow ? 'Ikuti: ON' : 'Ikuti'}
+        </button>
+      </div>
+      <div className="field-title-chip">
+        {dataset.title} · {features.length} fitur {dataset.canWrite ? '' : '· hanya-baca'}
+      </div>
+
+      {dataset.canWrite && !draft && (
+        <div className="field-actions">
+          {geomKind === 'point' ? (
+            <>
+              <button className="field-btn" onClick={() => startPoint('gps')}>📍 Titik GPS</button>
+              <button className="field-btn ghost" onClick={() => startPoint('center')}>➕ Titik di tengah</button>
+            </>
+          ) : vertices ? (
+            <>
+              <button className="field-btn ghost" onClick={() => addVertex('center')}>➕ Vertex</button>
+              <button className="field-btn ghost" onClick={() => addVertex('gps')}>📍 Vertex GPS</button>
+              <button className="field-btn" onClick={finishShape}>Selesai ({vertices.length})</button>
+              <button className="field-btn ghost" onClick={() => setVertices(null)}>Batal</button>
+            </>
+          ) : (
+            <button className="field-btn" onClick={() => setVertices([])}>
+              ✏️ Gambar {geomKind === 'polygon' ? 'poligon' : 'garis'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {draft && (
+        <FeatureForm
+          dataset={dataset}
+          features={features}
+          draft={draft}
+          onClose={() => setDraft(null)}
+          onSaved={async () => {
+            setDraft(null);
+            await load();
+            onChanged();
+            void syncAll();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- form
+
+function inputType(f: FieldField) {
+  switch (f.dataType) {
+    case 'integer':
+    case 'decimal':
+      return 'number';
+    case 'date':
+      return 'date';
+    case 'boolean':
+      return 'checkbox';
+    default:
+      return 'text';
+  }
+}
+
+function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: DatasetMeta; features: CachedFeature[]; draft: Draft; onClose: () => void; onSaved: () => void }) {
+  const [values, setValues] = useState<Record<string, unknown>>(draft.props);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  // Schema from the dataset definition; otherwise infer from cached rows.
+  const fields: FieldField[] = useMemo(() => {
+    let list: FieldField[] = dataset.schema?.length
+      ? dataset.schema
+      : Array.from(new Set(features.flatMap((f) => Object.keys(f.feature.properties ?? {})))).map((name) => ({ name }));
+    list = list.filter((f) => !f.name.startsWith('_'));
+    // Hidden fields (field-level policy) are not editable.
+    if (dataset.fields) list = list.filter((f) => dataset.fields!.includes(f.name));
+    return list;
+  }, [dataset, features]);
+
+  const set = (k: string, v: unknown) => setValues((p) => ({ ...p, [k]: v }));
+
+  const save = async () => {
+    const missing = fields.filter((f) => f.nullable === false && (values[f.name] === undefined || values[f.name] === ''));
+    if (missing.length) return setError(`Wajib diisi: ${missing.map((m) => m.alias || m.name).join(', ')}`);
+    const props: Record<string, unknown> = {};
+    for (const f of fields) {
+      const v = values[f.name];
+      if (v === undefined) continue;
+      props[f.name] = (f.dataType === 'integer' || f.dataType === 'decimal') && v !== '' ? Number(v) : v;
+    }
+    for (const [k, v] of Object.entries(values)) if (k.startsWith('_gps')) props[k] = v;
+    if (!draft.id) props._collected_at = new Date().toISOString();
+    const id = await saveFeature(dataset.id, draft.id, draft.geometry, props);
+    for (const p of photos) await attach(dataset.id, id, p, p.name || `foto-${Date.now()}.jpg`);
+    onSaved();
+  };
+
+  const remove = async () => {
+    if (!draft.id || !confirm('Hapus fitur ini?')) return;
+    await deleteFeature(dataset.id, draft.id);
+    onSaved();
+  };
+
+  return (
+    <div className="field-sheet">
+      <div className="field-sheet-head">
+        <strong>{draft.id ? 'Ubah fitur' : 'Fitur baru'}</strong>
+        <button className="field-btn ghost small" onClick={onClose}>
+          Tutup
+        </button>
+      </div>
+      <div className="field-form">
+        {fields.length === 0 && <p className="muted small">Dataset tanpa skema atribut.</p>}
+        {fields.map((f) => {
+          const t = inputType(f);
+          return (
+            <label key={f.name} className={t === 'checkbox' ? 'check' : ''}>
+              <span>
+                {f.alias || f.name}
+                {f.nullable === false && ' *'}
+              </span>
+              {t === 'checkbox' ? (
+                <input type="checkbox" disabled={!dataset.canWrite} checked={Boolean(values[f.name])} onChange={(e) => set(f.name, e.target.checked)} />
+              ) : (
+                <input
+                  type={t}
+                  step={f.dataType === 'decimal' ? 'any' : undefined}
+                  disabled={!dataset.canWrite}
+                  value={values[f.name] === undefined || values[f.name] === null ? '' : String(values[f.name])}
+                  onChange={(e) => set(f.name, e.target.value)}
+                />
+              )}
+            </label>
+          );
+        })}
+        {dataset.canWrite && (
+          <label>
+            <span>Foto / lampiran</span>
+            <input type="file" accept="image/*,audio/*,application/pdf" capture="environment" multiple onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} />
+            {photos.length > 0 && <span className="muted small">{photos.length} file akan diunggah saat sinkron</span>}
+          </label>
+        )}
+        {error && <div className="field-note err">{error}</div>}
+      </div>
+      {dataset.canWrite && (
+        <div className="field-sheet-foot">
+          {draft.id && (
+            <button className="field-btn danger" onClick={() => void remove()}>
+              Hapus
+            </button>
+          )}
+          <button className="field-btn" onClick={() => void save()}>
+            Simpan
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

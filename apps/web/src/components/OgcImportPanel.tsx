@@ -161,7 +161,7 @@ export const OgcImportPanel: React.FC<OgcImportPanelProps> = ({ onAddLayer, onAs
         title,
         description: `OGC ${caps.serviceType} service: ${meta.name}`,
         tags: ['ogc', caps.serviceType.toLowerCase()],
-        type: 'layer',
+        type: 'service',
         access: 'private',
         config,
       });

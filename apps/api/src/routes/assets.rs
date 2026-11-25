@@ -41,6 +41,8 @@ pub struct AssetOut {
     pub has_file: bool,
     pub extent: Option<Value>,
     pub config: Value,
+    /// Total rows; omitted when row policies restrict the caller (would leak hidden row counts).
+    pub feature_count: Option<i64>,
 }
 
 /// Columns for `AssetOut`. Binds: `$1` = viewer user id (nullable).
@@ -51,7 +53,10 @@ const ASSET_COLUMNS: &str = "a.id, a.asset_type, a.title, a.description, a.tags,
     EXISTS (SELECT 1 FROM asset_shares s WHERE s.asset_id = a.id) AS shared,
     a.size_bytes, (a.storage_key IS NOT NULL) AS has_file,
     CASE WHEN a.extent IS NULL THEN NULL ELSE jsonb_build_array(ST_XMin(a.extent), ST_YMin(a.extent), ST_XMax(a.extent), ST_YMax(a.extent)) END AS extent,
-    a.config";
+    a.config,
+    CASE WHEN a.asset_type IN ('dataset', 'form')
+          AND (a.owner_id = $1 OR NOT EXISTS (SELECT 1 FROM asset_policies ap WHERE ap.asset_id = a.id))
+         THEN (SELECT count(*) FROM features f WHERE f.asset_id = a.id AND NOT f.deleted) END AS feature_count";
 
 #[derive(Deserialize, Default)]
 pub struct ListQuery {
@@ -72,7 +77,11 @@ pub struct ListQuery {
 }
 
 fn parse_bbox(s: &str) -> Result<[f64; 4]> {
-    let v: Vec<f64> = s.split(',').map(|x| x.trim().parse::<f64>()).collect::<Result<_, _>>().map_err(|_| AppError::bad("bbox must be minx,miny,maxx,maxy"))?;
+    let v: Vec<f64> = s
+        .split(',')
+        .map(|x| x.trim().parse::<f64>())
+        .collect::<Result<_, _>>()
+        .map_err(|_| AppError::bad("bbox must be minx,miny,maxx,maxy"))?;
     match v.as_slice() {
         [a, b, c, d] if a.is_finite() && b.is_finite() && c.is_finite() && d.is_finite() && a <= c && b <= d => Ok([*a, *b, *c, *d]),
         _ => Err(AppError::bad("bbox must be minx,miny,maxx,maxy")),
@@ -154,20 +163,18 @@ pub struct AssetDetail {
     #[serde(flatten)]
     asset: AssetOut,
     permission: Permission,
-    feature_count: Option<i64>,
 }
 
 pub async fn get(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path(id): Path<Uuid>) -> Result<Json<AssetDetail>> {
     let (head, perm) = acl::asset_with_permission(&state, p.as_ref(), id).await?;
     sqlx::query("UPDATE assets SET view_count = view_count + 1 WHERE id = $1").bind(id).execute(&state.db).await.ok();
-    let feature_count = if head.asset_type == "dataset" || head.asset_type == "form" {
-        let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM features WHERE asset_id = $1 AND NOT deleted").bind(id).fetch_one(&state.db).await?;
-        Some(n)
-    } else {
-        None
-    };
-    let asset = fetch_out(&state, p.as_ref().map(|p| p.user_id), id).await?;
-    Ok(Json(AssetDetail { asset, permission: perm, feature_count }))
+    let mut asset = fetch_out(&state, p.as_ref().map(|p| p.user_id), id).await?;
+    if perm == Permission::Manage && asset.feature_count.is_none() && (head.asset_type == "dataset" || head.asset_type == "form") {
+        let (n,): (i64,) =
+            sqlx::query_as("SELECT count(*) FROM features WHERE asset_id = $1 AND NOT deleted").bind(id).fetch_one(&state.db).await?;
+        asset.feature_count = Some(n);
+    }
+    Ok(Json(AssetDetail { asset, permission: perm }))
 }
 
 #[derive(Deserialize)]
@@ -244,7 +251,7 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     }
     let asset_type = b.asset_type.clone().unwrap_or_else(|| "dataset".into());
     let mut config = b.config.take().unwrap_or_else(|| json!({}));
-    let inline = split_inline_data(&mut config);
+    let inline = if asset_type == "dataset" { split_inline_data(&mut config) } else { None };
     check_config_size(&config)?;
 
     let mut tx = state.db.begin().await?;
@@ -263,19 +270,30 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     .fetch_one(&mut *tx)
     .await?;
     if let Some(fc) = inline {
-        if asset_type == "dataset" {
-            features::replace_all(&mut tx, id, &fc, p.user_id).await?;
-        }
+        features::replace_all(&mut tx, id, &fc, p.user_id).await?;
     }
     tx.commit().await?;
 
     let asset = fetch_out(&state, Some(p.user_id), id).await?;
-    audit::record(&state, Some(&p), Some(&meta), Event::new("asset.created").target("asset", id, Some(&asset.title)).details(json!({ "type": asset_type, "access": access.as_str() }))).await;
-    let feature_count = (asset_type == "dataset").then_some(0);
-    Ok(Json(AssetDetail { asset, permission: Permission::Manage, feature_count }))
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("asset.created")
+            .target("asset", id, Some(&asset.title))
+            .details(json!({ "type": asset_type, "access": access.as_str() })),
+    )
+    .await;
+    Ok(Json(AssetDetail { asset, permission: Permission::Manage }))
 }
 
-pub async fn update(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>, Json(mut b): Json<AssetIn>) -> Result<Json<AssetDetail>> {
+pub async fn update(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Json(mut b): Json<AssetIn>,
+) -> Result<Json<AssetDetail>> {
     validate(&b, false)?;
     let (head, perm) = acl::require_permission(&state, Some(&p), id, Permission::Edit).await?;
     if b.asset_type.as_ref().is_some_and(|t| *t != head.asset_type) {
@@ -289,7 +307,9 @@ pub async fn update(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     }
     let mut inline = None;
     if let Some(c) = b.config.as_mut() {
-        inline = split_inline_data(c);
+        if head.asset_type == "dataset" {
+            inline = split_inline_data(c);
+        }
         check_config_size(c)?;
     }
 
@@ -320,8 +340,14 @@ pub async fn update(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     tx.commit().await?;
 
     let asset = fetch_out(&state, Some(p.user_id), id).await?;
-    audit::record(&state, Some(&p), Some(&meta), Event::new("asset.updated").target("asset", id, Some(&asset.title)).details(json!({ "access": b.access }))).await;
-    Ok(Json(AssetDetail { asset, permission: perm, feature_count: None }))
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("asset.updated").target("asset", id, Some(&asset.title)).details(json!({ "access": b.access })),
+    )
+    .await;
+    Ok(Json(AssetDetail { asset, permission: perm }))
 }
 
 pub async fn delete(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>) -> Result<Json<Value>> {
@@ -336,7 +362,11 @@ pub async fn delete(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     let freed: i64 = keys.iter().map(|k| k.1).sum();
     let mut tx = state.db.begin().await?;
     sqlx::query("DELETE FROM assets WHERE id = $1").bind(id).execute(&mut *tx).await?;
-    sqlx::query("UPDATE organizations SET storage_used_bytes = GREATEST(storage_used_bytes - $2, 0) WHERE id = $1").bind(head.org_id).bind(freed).execute(&mut *tx).await?;
+    sqlx::query("UPDATE organizations SET storage_used_bytes = GREATEST(storage_used_bytes - $2, 0) WHERE id = $1")
+        .bind(head.org_id)
+        .bind(freed)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     if let Some(storage) = &state.storage {
         for (key, _) in &keys {
@@ -353,7 +383,11 @@ pub async fn delete(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
 
 pub async fn favorite(State(state): State<AppState>, Auth(p): Auth, Path(id): Path<Uuid>) -> Result<Json<Value>> {
     acl::asset_with_permission(&state, Some(&p), id).await?;
-    sqlx::query("INSERT INTO favorites (user_id, asset_id) VALUES ($1,$2) ON CONFLICT DO NOTHING").bind(p.user_id).bind(id).execute(&state.db).await?;
+    sqlx::query("INSERT INTO favorites (user_id, asset_id) VALUES ($1,$2) ON CONFLICT DO NOTHING")
+        .bind(p.user_id)
+        .bind(id)
+        .execute(&state.db)
+        .await?;
     Ok(Json(json!({ "favorited": true })))
 }
 
@@ -397,7 +431,13 @@ pub struct ShareIn {
     expires_at: Option<DateTime<Utc>>,
 }
 
-pub async fn put_share(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>, Json(b): Json<ShareIn>) -> Result<Json<Value>> {
+pub async fn put_share(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Json(b): Json<ShareIn>,
+) -> Result<Json<Value>> {
     let (head, _) = acl::require_permission(&state, Some(&p), id, Permission::Manage).await?;
     let perm: Permission = b.permission.parse().map_err(|_| AppError::bad("permission must be view, edit or manage"))?;
     let target = match b.principal_type.as_str() {
@@ -449,16 +489,36 @@ pub async fn put_share(State(state): State<AppState>, Auth(p): Auth, meta: ReqMe
         &state,
         Some(&p),
         Some(&meta),
-        Event::new("asset.shared").target("asset", id, Some(&head.title)).details(json!({ "principal_type": b.principal_type, "principal_id": b.principal_id, "permission": perm, "expires_at": b.expires_at })),
+        Event::new("asset.shared").target("asset", id, Some(&head.title)).details(
+            json!({ "principal_type": b.principal_type, "principal_id": b.principal_id, "permission": perm, "expires_at": b.expires_at }),
+        ),
     )
     .await;
     Ok(Json(json!({ "ok": true })))
 }
 
-pub async fn delete_share(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path((id, ptype, pid)): Path<(Uuid, String, Uuid)>) -> Result<Json<Value>> {
+pub async fn delete_share(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path((id, ptype, pid)): Path<(Uuid, String, Uuid)>,
+) -> Result<Json<Value>> {
     let (head, _) = acl::require_permission(&state, Some(&p), id, Permission::Manage).await?;
-    sqlx::query("DELETE FROM asset_shares WHERE asset_id = $1 AND principal_type = $2 AND principal_id = $3").bind(id).bind(&ptype).bind(pid).execute(&state.db).await?;
-    audit::record(&state, Some(&p), Some(&meta), Event::new("asset.unshared").target("asset", id, Some(&head.title)).details(json!({ "principal_type": ptype, "principal_id": pid }))).await;
+    sqlx::query("DELETE FROM asset_shares WHERE asset_id = $1 AND principal_type = $2 AND principal_id = $3")
+        .bind(id)
+        .bind(&ptype)
+        .bind(pid)
+        .execute(&state.db)
+        .await?;
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("asset.unshared")
+            .target("asset", id, Some(&head.title))
+            .details(json!({ "principal_type": ptype, "principal_id": pid })),
+    )
+    .await;
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -474,7 +534,10 @@ pub struct PolicyOut {
 
 pub async fn list_policies(State(state): State<AppState>, Auth(p): Auth, Path(id): Path<Uuid>) -> Result<Json<Vec<PolicyOut>>> {
     acl::require_permission(&state, Some(&p), id, Permission::Manage).await?;
-    let rows = sqlx::query_as("SELECT id, name, rule, created_at FROM asset_policies WHERE asset_id = $1 ORDER BY created_at").bind(id).fetch_all(&state.db).await?;
+    let rows = sqlx::query_as("SELECT id, name, rule, created_at FROM asset_policies WHERE asset_id = $1 ORDER BY created_at")
+        .bind(id)
+        .fetch_all(&state.db)
+        .await?;
     Ok(Json(rows))
 }
 
@@ -484,7 +547,13 @@ pub struct PolicyIn {
     rule: PolicyRule,
 }
 
-pub async fn create_policy(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>, Json(b): Json<PolicyIn>) -> Result<Json<PolicyOut>> {
+pub async fn create_policy(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Json(b): Json<PolicyIn>,
+) -> Result<Json<PolicyOut>> {
     let (head, _) = acl::require_permission(&state, Some(&p), id, Permission::Manage).await?;
     if head.asset_type != "dataset" && head.asset_type != "form" {
         return Err(AppError::bad("policies apply to datasets and forms only"));
@@ -504,24 +573,43 @@ pub async fn create_policy(State(state): State<AppState>, Auth(p): Auth, meta: R
         return Err(AppError::bad("too many policies on this asset (max 50)"));
     }
     let rule = serde_json::to_value(&b.rule).map_err(AppError::internal)?;
-    let row: PolicyOut = sqlx::query_as("INSERT INTO asset_policies (asset_id, name, rule, created_by) VALUES ($1,$2,$3,$4) RETURNING id, name, rule, created_at")
-        .bind(id)
-        .bind(name)
-        .bind(&rule)
-        .bind(p.user_id)
-        .fetch_one(&state.db)
-        .await?;
-    audit::record(&state, Some(&p), Some(&meta), Event::new("asset.policy_created").target("asset", id, Some(&head.title)).details(json!({ "policy": name, "rule": rule }))).await;
+    let row: PolicyOut = sqlx::query_as(
+        "INSERT INTO asset_policies (asset_id, name, rule, created_by) VALUES ($1,$2,$3,$4) RETURNING id, name, rule, created_at",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(&rule)
+    .bind(p.user_id)
+    .fetch_one(&state.db)
+    .await?;
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("asset.policy_created").target("asset", id, Some(&head.title)).details(json!({ "policy": name, "rule": rule })),
+    )
+    .await;
     Ok(Json(row))
 }
 
-pub async fn delete_policy(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path((id, pid)): Path<(Uuid, Uuid)>) -> Result<Json<Value>> {
+pub async fn delete_policy(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path((id, pid)): Path<(Uuid, Uuid)>,
+) -> Result<Json<Value>> {
     let (head, _) = acl::require_permission(&state, Some(&p), id, Permission::Manage).await?;
     let r = sqlx::query("DELETE FROM asset_policies WHERE id = $1 AND asset_id = $2").bind(pid).bind(id).execute(&state.db).await?;
     if r.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
-    audit::record(&state, Some(&p), Some(&meta), Event::new("asset.policy_deleted").target("asset", id, Some(&head.title)).details(json!({ "policy_id": pid }))).await;
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("asset.policy_deleted").target("asset", id, Some(&head.title)).details(json!({ "policy_id": pid })),
+    )
+    .await;
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -531,7 +619,13 @@ pub struct AccessQuery {
     as_user: Option<Uuid>,
 }
 
-pub async fn effective_access(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path(id): Path<Uuid>, Query(q): Query<AccessQuery>, headers: HeaderMap) -> Result<Json<Value>> {
+pub async fn effective_access(
+    State(state): State<AppState>,
+    MaybeAuth(p): MaybeAuth,
+    Path(id): Path<Uuid>,
+    Query(q): Query<AccessQuery>,
+    headers: HeaderMap,
+) -> Result<Json<Value>> {
     let _ = headers;
     let subject: Option<Principal> = match (q.as_user, &p) {
         (Some(uid), Some(caller)) => {
@@ -543,7 +637,9 @@ pub async fn effective_access(State(state): State<AppState>, MaybeAuth(p): Maybe
     };
     let (head, perm) = match acl::asset_with_permission(&state, subject.as_ref(), id).await {
         Ok(v) => v,
-        Err(AppError::NotFound) if q.as_user.is_some() => return Ok(Json(json!({ "permission": "none", "can_read": false, "can_write": false }))),
+        Err(AppError::NotFound) if q.as_user.is_some() => {
+            return Ok(Json(json!({ "permission": "none", "can_read": false, "can_write": false })))
+        }
         Err(e) => return Err(e),
     };
     let mut out = json!({ "permission": perm });

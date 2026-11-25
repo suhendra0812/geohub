@@ -21,10 +21,16 @@ pub enum PrincipalMatch {
     Any,
     /// Any signed-in user.
     Authenticated,
-    User { id: Uuid },
-    Team { id: Uuid },
+    User {
+        id: Uuid,
+    },
+    Team {
+        id: Uuid,
+    },
     /// Users whose org role is at least `role`.
-    Role { role: Role },
+    Role {
+        role: Role,
+    },
 }
 
 impl PrincipalMatch {
@@ -136,7 +142,11 @@ pub fn data_access(principal: Option<&Principal>, permission: Permission, rules:
             permission,
             read_rows: RowScope::All,
             fields: FieldScope::All,
-            write_rows: if write_allowed || permission == Permission::Manage && principal.is_some_and(|p| !p.is_read_only()) { RowScope::All } else { RowScope::None },
+            write_rows: if write_allowed || permission == Permission::Manage && principal.is_some_and(|p| !p.is_read_only()) {
+                RowScope::All
+            } else {
+                RowScope::None
+            },
             restricted: false,
         };
     }
@@ -194,14 +204,20 @@ mod tests {
 
     #[test]
     fn rules_deny_by_default() {
-        let rules = vec![PolicyRule { principal: PrincipalMatch::Team { id: Uuid::from_u128(99) }, row_filter: None, fields: None, editable: false }];
+        let rules = vec![PolicyRule {
+            principal: PrincipalMatch::Team { id: Uuid::from_u128(99) },
+            row_filter: None,
+            fields: None,
+            editable: false,
+        }];
         let a = data_access(Some(&p(Role::Member)), Permission::View, &rules);
         assert!(!a.can_read());
     }
 
     #[test]
     fn manage_bypasses_rules() {
-        let rules = vec![PolicyRule { principal: PrincipalMatch::Any, row_filter: Some(eq("a", "b")), fields: Some(vec![]), editable: false }];
+        let rules =
+            vec![PolicyRule { principal: PrincipalMatch::Any, row_filter: Some(eq("a", "b")), fields: Some(vec![]), editable: false }];
         let a = data_access(Some(&p(Role::Member)), Permission::Manage, &rules);
         assert_eq!(a.read_rows, RowScope::All);
         assert!(a.can_write());
@@ -210,8 +226,18 @@ mod tests {
     #[test]
     fn rules_union() {
         let rules = vec![
-            PolicyRule { principal: PrincipalMatch::Authenticated, row_filter: Some(eq("d", "x")), fields: Some(vec!["name".into()]), editable: false },
-            PolicyRule { principal: PrincipalMatch::Team { id: Uuid::from_u128(7) }, row_filter: Some(eq("d", "y")), fields: Some(vec!["pop".into()]), editable: true },
+            PolicyRule {
+                principal: PrincipalMatch::Authenticated,
+                row_filter: Some(eq("d", "x")),
+                fields: Some(vec!["name".into()]),
+                editable: false,
+            },
+            PolicyRule {
+                principal: PrincipalMatch::Team { id: Uuid::from_u128(7) },
+                row_filter: Some(eq("d", "y")),
+                fields: Some(vec!["pop".into()]),
+                editable: true,
+            },
             PolicyRule { principal: PrincipalMatch::Role { role: Role::Admin }, row_filter: None, fields: None, editable: true },
         ];
         let a = data_access(Some(&p(Role::Member)), Permission::Edit, &rules);
@@ -227,7 +253,12 @@ mod tests {
     fn anonymous_only_matches_any() {
         let rules = vec![
             PolicyRule { principal: PrincipalMatch::Authenticated, row_filter: None, fields: None, editable: false },
-            PolicyRule { principal: PrincipalMatch::Any, row_filter: Some(eq("public", "yes")), fields: Some(vec!["name".into()]), editable: true },
+            PolicyRule {
+                principal: PrincipalMatch::Any,
+                row_filter: Some(eq("public", "yes")),
+                fields: Some(vec!["name".into()]),
+                editable: true,
+            },
         ];
         let a = data_access(None, Permission::View, &rules);
         assert_eq!(a.read_rows, RowScope::Filter(eq("public", "yes")));

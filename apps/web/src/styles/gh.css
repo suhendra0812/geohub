@@ -1,0 +1,49 @@
+/* Shared lightweight UI primitives (dialogs, tables, forms) for portal pages. */
+.gh-muted { color: #64748b; }
+.small, .gh-muted.small { font-size: 12px; }
+.gh-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: #0284c7; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+.gh-btn.ghost { background: transparent; color: inherit; border: 1px solid #cbd5e1; }
+.gh-btn.small { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.gh-btn:disabled { opacity: 0.5; cursor: default; }
+.gh-alert { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #e0f2fe; color: #075985; font-size: 13px; }
+.gh-alert.err { background: #fee2e2; color: #991b1b; }
+.gh-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; margin: 16px 0; overflow-x: auto; }
+.gh-card h3 { margin: 0 0 8px; font-size: 16px; }
+.gh-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gh-table th { text-align: left; font-weight: 600; color: #475569; border-bottom: 1px solid #e2e8f0; padding: 8px 6px; }
+.gh-table td { border-bottom: 1px solid #f1f5f9; padding: 8px 6px; vertical-align: middle; }
+.gh-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.gh-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.gh-row input, .gh-row select, .gh-grid input, .gh-grid select { min-height: 34px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: #fff; color: #0f172a; }
+.gh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 8px 0; }
+.gh-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #475569; }
+.gh-check { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 6px 0; }
+.gh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.gh-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #e2e8f0; border-radius: 999px; font-size: 12px; }
+.gh-chip.extra { border-style: dashed; }
+.gh-pill { font-size: 10px; background: #ede9fe; color: #5b21b6; padding: 1px 6px; border-radius: 6px; }
+.gh-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; word-break: break-all; }
+.gh-tabs { display: flex; gap: 4px; border-bottom: 1px solid #e2e8f0; margin: 8px 0; overflow-x: auto; }
+.gh-tabs button { background: none; border: 0; padding: 10px 14px; font-size: 13px; font-weight: 600; color: #64748b; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+.gh-tabs button.active { color: #0284c7; border-bottom-color: #0284c7; }
+.gh-seg { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; }
+.gh-seg button { border: 0; background: #fff; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+.gh-seg button + button { border-left: 1px solid #cbd5e1; }
+.gh-seg button.active { background: #0284c7; color: #fff; }
+.gh-seg button:disabled { color: #cbd5e1; cursor: not-allowed; }
+.gh-policy { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 6px; }
+.gh-upload { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px dashed #94a3b8; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.gh-upload input { display: none; }
+.gh-modal-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 23, 42, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.gh-modal { width: min(760px, 100%); max-height: 92vh; display: flex; flex-direction: column; background: #fff; color: #0f172a; border-radius: 14px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3); }
+.gh-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px 4px; }
+.gh-modal-title { font-weight: 700; font-size: 17px; }
+.gh-modal .gh-tabs { padding: 0 12px; }
+.gh-modal .gh-alert { margin: 8px 20px 0; }
+.gh-modal-body { overflow: auto; padding: 8px 20px 20px; }
+.gh-modal-body h4 { margin: 16px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: #475569; }
+.page-settings { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+@media (max-width: 640px) {
+  .gh-modal-backdrop { padding: 0; align-items: stretch; }
+  .gh-modal { max-height: 100vh; border-radius: 0; }
+}

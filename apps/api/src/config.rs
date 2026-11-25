@@ -47,9 +47,7 @@ fn var(name: &str) -> Option<String> {
 }
 
 fn list(name: &str) -> Vec<String> {
-    var(name)
-        .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
-        .unwrap_or_default()
+    var(name).map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default()
 }
 
 fn secs(name: &str, default: u64) -> Duration {

@@ -1,52 +1,111 @@
+// HTTP client for the GeoHub API.
+//
+// Security model: the short-lived access token lives only in memory (never in
+// localStorage, so XSS cannot exfiltrate a long-lived credential). The refresh
+// token is an HttpOnly cookie scoped to /api/auth; on a 401 we refresh once
+// (single-flight) and retry.
+
 const BASE = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
-const TOKEN_KEY = 'geohub_auth_token';
+
+let accessToken: string | null = null;
+let refreshing: Promise<boolean> | null = null;
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+  }
+}
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return accessToken;
 }
 
 export function setToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  accessToken = token;
 }
 
 export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
+  accessToken = null;
 }
 
+/** Kept for API compatibility; tokens are refreshed transparently. */
 export function isTokenExpired(token?: string | null): boolean {
-  const value = token ?? getToken();
+  const value = token ?? accessToken;
   if (!value) return true;
   try {
-    const [, payloadB64] = value.split('.');
-    if (!payloadB64) return true;
-    const base64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
-    const payload = JSON.parse(atob(base64));
-    if (typeof payload.exp !== 'number') return false;
-    return payload.exp * 1000 <= Date.now();
+    const payload = JSON.parse(atob(value.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
   } catch {
-    return false;
+    return true;
   }
+}
+
+type RefreshListener = (payload: Record<string, unknown> | null) => void;
+const refreshListeners = new Set<RefreshListener>();
+export function onRefresh(fn: RefreshListener): () => void {
+  refreshListeners.add(fn);
+  return () => refreshListeners.delete(fn);
+}
+
+/** Exchange the refresh cookie for a new access token. */
+export function refreshSession(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = (async () => {
+      try {
+        const res = await fetch(`${BASE}/api/auth/refresh`, { method: 'POST', credentials: 'include' });
+        if (!res.ok) {
+          accessToken = null;
+          refreshListeners.forEach((l) => l(null));
+          return false;
+        }
+        const body = (await res.json()) as Record<string, unknown>;
+        accessToken = String(body.access_token);
+        refreshListeners.forEach((l) => l(body));
+        return true;
+      } catch {
+        // Network failure (offline): keep state, caller decides.
+        return false;
+      } finally {
+        setTimeout(() => (refreshing = null), 0);
+      }
+    })();
+  }
+  return refreshing;
+}
+
+async function parseError(res: Response, path: string): Promise<ApiError> {
+  let code = 'error';
+  let message = `API ${res.status} on ${path}`;
+  try {
+    const body = await res.json();
+    if (body?.error) {
+      code = body.error.code ?? code;
+      message = body.error.message ?? message;
+    }
+  } catch {
+    /* non-JSON error */
+  }
+  return new ApiError(res.status, code, message);
+}
+
+export async function raw(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  const res = await fetch(`${BASE}${path}`, { ...init, headers, credentials: 'include' });
+  if (res.status === 401 && retry && !path.startsWith('/api/auth/')) {
+    if (await refreshSession()) return raw(path, init, false);
+    window.dispatchEvent(new Event('geohub:unauthorized'));
+  }
+  return res;
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers: Record<string, string> = {
-    ...(init?.headers as Record<string, string> | undefined),
-  };
-  if (init?.body && !headers['Content-Type']) {
-    headers['Content-Type'] = 'application/json';
-  }
-  const token = getToken();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(`${BASE}${path}`, { ...init, headers });
-  if (res.status === 401 && !path.startsWith('/api/auth/')) {
-    clearToken();
-    window.dispatchEvent(new Event('geohub:unauthorized'));
-  }
-  if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    throw new Error(detail || `API ${res.status} on ${path}`);
-  }
+  const res = await raw(path, init);
+  if (!res.ok) throw await parseError(res, path);
+  if (res.status === 204) return undefined as T;
   return res.json();
 }
 
@@ -56,6 +115,15 @@ export async function get<T>(path: string): Promise<T> {
 
 export async function getJson(path: string): Promise<unknown> {
   return get(path);
+}
+
+export const send = <T>(method: string, path: string, body?: unknown) =>
+  request<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+/** Append the access token for URLs consumed by MapLibre / <img> (GET only). */
+export function withToken(url: string): string {
+  if (!accessToken) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(accessToken)}`;
 }
 
 export { BASE };

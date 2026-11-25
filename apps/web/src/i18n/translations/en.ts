@@ -1,6 +1,6 @@
 import type { TranslationKey } from './id';
 
-const enDict: Record<TranslationKey, string> = {
+const enDict: Record<TranslationKey, string | readonly string[]> = {
   // Navigation
   'nav.home': 'Home',
   'nav.workspace': 'Workspace',
@@ -39,6 +39,10 @@ const enDict: Record<TranslationKey, string> = {
   'typeLabel.application': 'Application',
   'typeLabel.document': 'Document',
   'typeLabel.tile': 'Tile Service',
+  'typeLabel.service': 'Service (OGC)',
+  'typeLabel.file': 'File',
+  'typeLabel.app': 'App',
+  'typeLabel.form': 'Form',
   'access.private': 'Private',
   'access.org': 'Organization',
   'access.public': 'Public',
@@ -56,6 +60,7 @@ const enDict: Record<TranslationKey, string> = {
   // App launcher / featured apps
   'apps.desc.map-studio': 'Create and analyze interactive maps with GIS layers',
   'apps.desc.insight-board': 'Visualize geospatial data in the form of dashboards',
+  'apps.desc.field': 'Collect field data offline with GPS, photos and automatic sync',
 
   // Recent activity actions
   'activity.uploadedLayer': 'uploaded a new layer',

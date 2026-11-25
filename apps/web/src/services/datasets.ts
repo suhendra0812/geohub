@@ -1,6 +1,7 @@
 import { GeoDataset } from '../types/map';
 import { PortalAsset } from '../types/portal';
 import { buildLayerFromOgcConfig, buildWmsLayer, buildWmtsLayer, OgcServiceType } from './ogc';
+import { fetchFeatures } from './api/assets';
 import type { LayerItem } from '../types/map';
 
 // Newly created vector assets belong to the "dataset saya" (my datasets) category,
@@ -529,12 +530,10 @@ export const DATASET_CATALOG: GeoDataset[] = [
     description: 'Provinces, Capital regions, and new Nusantara Capital (IKN) boundary polygon geometries.',
     category: CATEGORY_SAMPLE,
     itemType: 'vector',
-    sourceType: 'vector',
+    sourceType: 'geojson',
     geometryType: 'Polygon',
     tags: ['Indonesia', 'IKN', 'Provinces', 'Boundaries'],
     featureCount: INDONESIA_GEOJSON.features.length,
-    tileUrl: '/tiles/dataset_indonesia_regions/{z}/{x}/{y}',
-    sourceLayer: 'dataset_indonesia_regions',
     defaultStyle: {
       fillColor: '#0ea5e9',
       fillOpacity: 0.35,
@@ -555,12 +554,10 @@ export const DATASET_CATALOG: GeoDataset[] = [
     description: 'World population hubs, capitals, elevation, and metropolitan statistical areas.',
     category: CATEGORY_SAMPLE,
     itemType: 'vector',
-    sourceType: 'vector',
+    sourceType: 'geojson',
     geometryType: 'Point',
     tags: ['Cities', 'Urban', 'Population', 'Global'],
     featureCount: WORLD_CITIES_GEOJSON.features.length,
-    tileUrl: '/tiles/dataset_world_megacities/{z}/{x}/{y}',
-    sourceLayer: 'dataset_world_megacities',
     defaultStyle: {
       fillColor: '#ec4899',
       fillOpacity: 0.8,
@@ -615,12 +612,10 @@ export const DATASET_CATALOG: GeoDataset[] = [
     description: 'Major solar PV, onshore & offshore wind farms, and geothermal installations.',
     category: CATEGORY_SAMPLE,
     itemType: 'vector',
-    sourceType: 'vector',
+    sourceType: 'geojson',
     geometryType: 'Point',
     tags: ['Renewable', 'Solar', 'Wind', 'Geothermal', 'Clean Energy'],
     featureCount: RENEWABLE_ENERGY_GEOJSON.features.length,
-    tileUrl: '/tiles/dataset_renewable_energy/{z}/{x}/{y}',
-    sourceLayer: 'dataset_renewable_energy',
     defaultStyle: {
       fillColor: '#10b981',
       fillOpacity: 0.85,
@@ -641,12 +636,10 @@ export const DATASET_CATALOG: GeoDataset[] = [
     description: 'Global biosphere reserves, protected conservation polygons, and biodiversity zones.',
     category: CATEGORY_SAMPLE,
     itemType: 'vector',
-    sourceType: 'vector',
+    sourceType: 'geojson',
     geometryType: 'Polygon',
     tags: ['Conservation', 'Biodiversity', 'National Parks', 'Environment'],
     featureCount: PROTECTED_RESERVES_GEOJSON.features.length,
-    tileUrl: '/tiles/dataset_protected_reserves/{z}/{x}/{y}',
-    sourceLayer: 'dataset_protected_reserves',
     defaultStyle: {
       fillColor: '#22c55e',
       fillOpacity: 0.4,
@@ -667,12 +660,10 @@ export const DATASET_CATALOG: GeoDataset[] = [
     description: 'High-density international shipping lanes and strategic geographic chokepoints.',
     category: CATEGORY_SAMPLE,
     itemType: 'vector',
-    sourceType: 'vector',
+    sourceType: 'geojson',
     geometryType: 'LineString',
     tags: ['Maritime', 'Shipping', 'Trade', 'Logistics'],
     featureCount: MARITIME_ROUTES_GEOJSON.features.length,
-    tileUrl: '/tiles/dataset_maritime_routes/{z}/{x}/{y}',
-    sourceLayer: 'dataset_maritime_routes',
     defaultStyle: {
       fillColor: '#6366f1',
       fillOpacity: 0.8,
@@ -693,7 +684,8 @@ export const DATASET_CATALOG: GeoDataset[] = [
 // Newly created vector assets are stored in the assets table with config.kind === 'vector'.
 export function userDatasetFromAsset(asset: PortalAsset): GeoDataset | null {
   const config = (asset.config ?? {}) as Record<string, unknown>;
-  if (config.kind !== 'vector') return null;
+  if (asset.type !== 'dataset' && asset.type !== 'form') return null;
+  if (config.kind && config.kind !== 'vector') return null;
 
   const geometryType = (config.geometry_type as GeoDataset['geometryType']) ?? 'Point';
   const crs = (config.crs as string) ?? 'EPSG:4326';
@@ -723,7 +715,7 @@ export function userDatasetFromAsset(asset: PortalAsset): GeoDataset | null {
     sourceType: 'geojson',
     geometryType: normalizeGeometryType(geometryType),
     tags: [...asset.tags, 'dataset-saya'],
-    featureCount: Array.isArray(empty.features) ? empty.features.length : 0,
+    featureCount: asset.featureCount ?? (Array.isArray(empty.features) ? empty.features.length : 0),
     assetId: asset.id,
     schema,
     config: config as Record<string, unknown>,
@@ -739,7 +731,14 @@ export function userDatasetFromAsset(asset: PortalAsset): GeoDataset | null {
       labelField,
       showLabels: false,
     },
-    fetchData: () => empty,
+    // Hosted features live in the API (policy-filtered); legacy inline data is a fallback.
+    fetchData: async () => {
+      try {
+        return await fetchFeatures(asset.id);
+      } catch {
+        return empty;
+      }
+    },
   };
 }
 

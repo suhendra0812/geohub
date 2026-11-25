@@ -37,10 +37,7 @@ pub const REFRESH_COOKIE: &str = "geohub_refresh";
 
 pub fn hash_password(password: &str) -> Result<String> {
     let salt = SaltString::generate(&mut OsRng);
-    Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
-        .map(|h| h.to_string())
-        .map_err(AppError::internal)
+    Argon2::default().hash_password(password.as_bytes(), &salt).map(|h| h.to_string()).map_err(AppError::internal)
 }
 
 /// Returns `(valid, needs_rehash)`.
@@ -140,14 +137,7 @@ impl FromRequestParts<AppState> for ReqMeta {
         let connect = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0);
         Ok(ReqMeta {
             ip: client_ip(&parts.headers, connect, state.config.trust_proxy),
-            user_agent: parts
-                .headers
-                .get(header::USER_AGENT)
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or("")
-                .chars()
-                .take(200)
-                .collect(),
+            user_agent: parts.headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").chars().take(200).collect(),
         })
     }
 }
@@ -236,11 +226,12 @@ async fn resolve(parts: &Parts, state: &AppState) -> Result<Option<Principal>> {
         let claims = decode_access_token(&state.config.jwt_secret, &token).ok_or(AppError::Unauthorized)?;
         // Session must still be live: logout / "sign out everywhere" take effect
         // immediately instead of waiting for the JWT to expire.
-        let live: Option<(i32,)> = sqlx::query_as("SELECT 1 FROM sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()")
-            .bind(claims.sid)
-            .bind(claims.sub)
-            .fetch_optional(&state.db)
-            .await?;
+        let live: Option<(i32,)> =
+            sqlx::query_as("SELECT 1 FROM sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()")
+                .bind(claims.sid)
+                .bind(claims.sub)
+                .fetch_optional(&state.db)
+                .await?;
         if live.is_none() {
             return Err(AppError::Unauthorized);
         }

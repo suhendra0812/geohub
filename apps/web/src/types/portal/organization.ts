@@ -4,7 +4,10 @@ export interface OrgMember {
   username: string;
   email: string;
   accessLevel: 'admin' | 'publisher' | 'member' | 'viewer';
-  status: 'active' | 'disabled' | 'invited';
+  status: 'active' | 'disabled' | 'locked' | 'invited';
   lastLogin: string;
   joinedAt: string;
+  privilegesGranted?: string[];
+  privilegesRevoked?: string[];
+  assetCount?: number;
 }

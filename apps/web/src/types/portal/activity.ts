@@ -3,6 +3,6 @@ export interface ActivityItem {
   user: string;
   action: string;
   target: string;
-  targetType: 'map' | 'layer' | 'team' | 'asset';
+  targetType: string;
   timestamp: string;
 }

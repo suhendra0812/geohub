@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchAssets, fetchMe, deleteAsset } from '../../services/api';
+import { fetchAssets, fetchMe, deleteAsset } from "../../services/api";
+import { AssetSettingsDialog } from "../../components/AssetSettingsDialog";
 import { PortalAsset, UserProfile } from '../../types/portal';
 import { useLanguage } from '../../i18n';
 
-const TYPE_OPTIONS = ['Semua', 'map', 'layer', 'dataset', 'application', 'document'];
+const TYPE_OPTIONS = ['Semua', 'map', 'dataset', 'service', 'tile', 'file', 'app', 'form'];
 const ACCESS_OPTIONS = ['Semua', 'private', 'org', 'public'];
-const typeIcon: Record<string, string> = { map: '🗺️', layer: '📍', dataset: '📊', application: '⚡', document: '📄', tile: '🔲' };
+const typeIcon: Record<string, string> = { map: "🗺️", dataset: "📊", service: "🌐", tile: "🔲", file: "📄", app: "⚡", form: "📝" };
 
 type TabId = 'my-assets' | 'shared' | 'favorites';
 
@@ -20,6 +21,7 @@ export function WorkspacePage() {
   const [sortBy, setSortBy] = useState<'modified' | 'created' | 'title' | 'views'>('modified');
   const [assets, setAssets] = useState<PortalAsset[]>([]);
   const [me, setMe] = useState<UserProfile | null>(null);
+  const [manageAsset, setManageAsset] = useState<PortalAsset | null>(null);
 
   useEffect(() => {
     loadAssets();
@@ -47,7 +49,6 @@ export function WorkspacePage() {
     } catch {}
   };
 
-  const myName = me?.name ?? '';
   const filteredAssets = assets.filter(a => {
     const matchSearch = a.title.toLowerCase().includes(search.toLowerCase()) ||
       a.description.toLowerCase().includes(search.toLowerCase()) ||
@@ -55,9 +56,9 @@ export function WorkspacePage() {
     const matchType = filterType === 'Semua' || a.type === filterType;
     const matchAccess = filterAccess === 'Semua' || a.access === filterAccess;
     const matchTab = activeTab === 'my-assets'
-      ? a.owner === myName
-      : activeTab === 'shared'
-      ? a.shared
+      ? a.ownerId === me?.id
+      : activeTab === "shared"
+      ? a.ownerId !== me?.id
       : a.favorited;
     return matchSearch && matchType && matchAccess && matchTab;
   }).sort((a, b) => {
@@ -75,6 +76,13 @@ export function WorkspacePage() {
 
   return (
     <div className="page-workspace">
+      {manageAsset && (
+        <AssetSettingsDialog
+          asset={manageAsset}
+          onClose={() => setManageAsset(null)}
+          onChanged={loadAssets}
+        />
+      )}
       {/* Header */}
       <div className="page-header">
         <div>
@@ -146,13 +154,13 @@ export function WorkspacePage() {
       {viewMode === 'grid' ? (
         <div className="ws-asset-grid">
           {filteredAssets.map(asset => (
-            <AssetCard key={asset.id} asset={asset} onOpen={handleOpenAsset} onDelete={handleDeleteAsset} />
+            <AssetCard key={asset.id} asset={asset} onOpen={handleOpenAsset} onDelete={handleDeleteAsset} onManage={setManageAsset} />
           ))}
         </div>
       ) : (
         <div className="ws-asset-list">
           {filteredAssets.map(asset => (
-            <AssetListRow key={asset.id} asset={asset} onOpen={handleOpenAsset} onDelete={handleDeleteAsset} />
+            <AssetListRow key={asset.id} asset={asset} onOpen={handleOpenAsset} onDelete={handleDeleteAsset} onManage={setManageAsset} />
           ))}
         </div>
       )}
@@ -170,7 +178,7 @@ export function WorkspacePage() {
   );
 }
 
-function AssetCard({ asset, onOpen, onDelete }: { asset: PortalAsset; onOpen: (a: PortalAsset) => void; onDelete: (a: PortalAsset) => void }) {
+function AssetCard({ asset, onOpen, onDelete, onManage }: { asset: PortalAsset; onOpen: (a: PortalAsset) => void; onDelete: (a: PortalAsset) => void; onManage: (a: PortalAsset) => void }) {
   const { t } = useLanguage();
   return (
     <div className="asset-card">
@@ -198,6 +206,7 @@ function AssetCard({ asset, onOpen, onDelete }: { asset: PortalAsset; onOpen: (a
           {asset.type === 'map' && (
             <button className="asset-action-btn" title={t('workspace.open')} onClick={() => onOpen(asset)}>▶</button>
           )}
+          <button className="asset-action-btn" title="Berbagi, akses &amp; file" onClick={() => onManage(asset)}>🔐</button>
           <button className="asset-action-btn" title={t('workspace.delete')} onClick={() => onDelete(asset)}>🗑</button>
         </div>
       </div>
@@ -205,7 +214,7 @@ function AssetCard({ asset, onOpen, onDelete }: { asset: PortalAsset; onOpen: (a
   );
 }
 
-function AssetListRow({ asset, onOpen, onDelete }: { asset: PortalAsset; onOpen: (a: PortalAsset) => void; onDelete: (a: PortalAsset) => void }) {
+function AssetListRow({ asset, onOpen, onDelete, onManage }: { asset: PortalAsset; onOpen: (a: PortalAsset) => void; onDelete: (a: PortalAsset) => void; onManage: (a: PortalAsset) => void }) {
   const { t } = useLanguage();
   return (
     <div className="asset-list-row">
@@ -226,6 +235,7 @@ function AssetListRow({ asset, onOpen, onDelete }: { asset: PortalAsset; onOpen:
         {asset.type === 'map' && (
           <button className="asset-action-btn" title={t('workspace.open')} onClick={() => onOpen(asset)}>▶</button>
         )}
+        <button className="asset-action-btn" title="Berbagi, akses &amp; file" onClick={() => onManage(asset)}>🔐</button>
         <button className="asset-action-btn" title={t('workspace.delete')} onClick={() => onDelete(asset)}>🗑</button>
       </div>
     </div>

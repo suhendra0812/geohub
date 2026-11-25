@@ -168,8 +168,18 @@ impl Filter {
             Filter::IsNull { field } => check_field(field),
             Filter::Bbox { bbox } => {
                 let [x0, y0, x1, y1] = *bbox;
-                let ok = bbox.iter().all(|v| v.is_finite()) && x0 <= x1 && y0 <= y1 && (-180.0..=180.0).contains(&x0) && (-180.0..=180.0).contains(&x1) && (-90.0..=90.0).contains(&y0) && (-90.0..=90.0).contains(&y1);
-                if ok { Ok(()) } else { Err(FilterError::BadValue("bbox", format!("{bbox:?}"))) }
+                let ok = bbox.iter().all(|v| v.is_finite())
+                    && x0 <= x1
+                    && y0 <= y1
+                    && (-180.0..=180.0).contains(&x0)
+                    && (-180.0..=180.0).contains(&x1)
+                    && (-90.0..=90.0).contains(&y0)
+                    && (-90.0..=90.0).contains(&y1);
+                if ok {
+                    Ok(())
+                } else {
+                    Err(FilterError::BadValue("bbox", format!("{bbox:?}")))
+                }
             }
             Filter::And { args } | Filter::Or { args } => args.iter().try_for_each(|a| a.validate_inner(depth + 1, nodes)),
             Filter::Not { arg } => arg.validate_inner(depth + 1, nodes),
@@ -216,7 +226,14 @@ impl Filter {
             }
             Filter::Bbox { bbox } => {
                 let b: Vec<String> = bbox.iter().map(|v| ctx.bind(Bind::Float(*v))).collect();
-                format!("ST_Intersects({g}, ST_MakeEnvelope({}::float8, {}::float8, {}::float8, {}::float8, 4326))", b[0], b[1], b[2], b[3], g = ctx.geom)
+                format!(
+                    "ST_Intersects({g}, ST_MakeEnvelope({}::float8, {}::float8, {}::float8, {}::float8, 4326))",
+                    b[0],
+                    b[1],
+                    b[2],
+                    b[3],
+                    g = ctx.geom
+                )
             }
             Filter::And { args } => join(ctx, args, " AND ", "TRUE"),
             Filter::Or { args } => join(ctx, args, " OR ", "FALSE"),
@@ -270,10 +287,7 @@ fn cmp_num_inner(ctx: &mut SqlCtx<'_>, field: &str, n: f64, op: &str) -> String 
     let f = ctx.bind(Bind::Text(Some(field.to_string())));
     let v = ctx.bind(Bind::Float(n));
     // Guard the cast so non-numeric values evaluate to NULL instead of erroring.
-    format!(
-        "((CASE WHEN jsonb_typeof({p} -> {f}) = 'number' THEN ({p} ->> {f})::float8 END) {op} {v}::float8)",
-        p = ctx.props
-    )
+    format!("((CASE WHEN jsonb_typeof({p} -> {f}) = 'number' THEN ({p} ->> {f})::float8 END) {op} {v}::float8)", p = ctx.props)
 }
 
 #[cfg(test)]
@@ -316,7 +330,8 @@ mod tests {
     fn viewer_teams_expand() {
         let t = Uuid::from_u128(9);
         let viewer = ViewerCtx { teams: vec![t], ..Default::default() };
-        let f = Filter::In { field: "team".into(), values: vec![Operand::Viewer { viewer: ViewerRef::Teams }, Operand::Scalar(json!("x"))] };
+        let f =
+            Filter::In { field: "team".into(), values: vec![Operand::Viewer { viewer: ViewerRef::Teams }, Operand::Scalar(json!("x"))] };
         let (_, binds) = compile(&f, &viewer);
         assert_eq!(binds[1], Bind::TextArray(vec![t.to_string(), "x".into()]));
     }

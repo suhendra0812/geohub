@@ -18,7 +18,11 @@ use crate::state::AppState;
 
 pub const TILE_LAYER: &str = "features";
 
-pub async fn tile(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path((id, z, x, y)): Path<(Uuid, u32, u32, String)>) -> Result<Response> {
+pub async fn tile(
+    State(state): State<AppState>,
+    MaybeAuth(p): MaybeAuth,
+    Path((id, z, x, y)): Path<(Uuid, u32, u32, String)>,
+) -> Result<Response> {
     let y: u32 = y.trim_end_matches(".pbf").trim_end_matches(".mvt").parse().map_err(|_| AppError::bad("invalid tile y"))?;
     if z > 22 || x >= (1u32 << z) || y >= (1u32 << z) {
         return Err(AppError::bad("tile out of range"));
@@ -53,14 +57,15 @@ pub async fn tile(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path((
     let (bytes,) = bind_all_as(q, &pred.binds).fetch_one(&state.db).await?;
 
     // Shared caches only for truly public, unrestricted data.
-    let public = head.access == "public" && access.permission >= Permission::View && access.read_rows == RowScope::All && !access.restricted && p.is_none();
+    let public = head.access == "public"
+        && access.permission >= Permission::View
+        && access.read_rows == RowScope::All
+        && !access.restricted
+        && p.is_none();
     let mut res = Response::new(Body::from(bytes.unwrap_or_default()));
     let h = res.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/vnd.mapbox-vector-tile"));
-    h.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static(if public { "public, max-age=300" } else { "private, max-age=30" }),
-    );
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static(if public { "public, max-age=300" } else { "private, max-age=30" }));
     h.insert(header::VARY, HeaderValue::from_static("Authorization"));
     Ok(res)
 }

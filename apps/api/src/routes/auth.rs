@@ -70,14 +70,15 @@ pub async fn load_me(state: &AppState, user_id: Uuid) -> Result<Me> {
 async fn start_session(state: &AppState, user_id: Uuid, meta: &ReqMeta) -> Result<(String, String)> {
     let refresh = auth::random_token();
     let expires = Utc::now() + Duration::seconds(state.config.refresh_ttl.as_secs() as i64);
-    let (sid,): (Uuid,) = sqlx::query_as("INSERT INTO sessions (user_id, token_hash, user_agent, ip, expires_at) VALUES ($1,$2,$3,$4,$5) RETURNING id")
-        .bind(user_id)
-        .bind(auth::sha256(&refresh))
-        .bind(&meta.user_agent)
-        .bind(&meta.ip)
-        .bind(expires)
-        .fetch_one(&state.db)
-        .await?;
+    let (sid,): (Uuid,) =
+        sqlx::query_as("INSERT INTO sessions (user_id, token_hash, user_agent, ip, expires_at) VALUES ($1,$2,$3,$4,$5) RETURNING id")
+            .bind(user_id)
+            .bind(auth::sha256(&refresh))
+            .bind(&meta.user_agent)
+            .bind(&meta.ip)
+            .bind(expires)
+            .fetch_one(&state.db)
+            .await?;
     let access = auth::issue_access_token(&state.config.jwt_secret, user_id, sid, state.config.access_ttl.as_secs() as i64)?;
     Ok((access, refresh))
 }
@@ -130,7 +131,13 @@ pub async fn login(State(state): State<AppState>, meta: ReqMeta, Json(req): Json
             .execute(&state.db)
             .await?;
         let actor_name = username.clone();
-        audit::record(&state, None, Some(&meta), Event::new("auth.login_failed").target("user", user_id, Some(&actor_name)).details(json!({ "locked": lock.is_some() }))).await;
+        audit::record(
+            &state,
+            None,
+            Some(&meta),
+            Event::new("auth.login_failed").target("user", user_id, Some(&actor_name)).details(json!({ "locked": lock.is_some() })),
+        )
+        .await;
         return Err(AppError::InvalidCredentials);
     }
 
@@ -138,7 +145,10 @@ pub async fn login(State(state): State<AppState>, meta: ReqMeta, Json(req): Json
         let new_hash = auth::hash_password(&req.password)?;
         sqlx::query("UPDATE users SET password_hash = $2 WHERE id = $1").bind(user_id).bind(new_hash).execute(&state.db).await?;
     }
-    sqlx::query("UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1").bind(user_id).execute(&state.db).await?;
+    sqlx::query("UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1")
+        .bind(user_id)
+        .execute(&state.db)
+        .await?;
 
     let (access, refresh) = start_session(&state, user_id, &meta).await?;
     let user = load_me(&state, user_id).await?;
@@ -217,7 +227,12 @@ pub struct PasswordChange {
     new_password: String,
 }
 
-pub async fn change_password(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Json(b): Json<PasswordChange>) -> Result<Json<serde_json::Value>> {
+pub async fn change_password(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Json(b): Json<PasswordChange>,
+) -> Result<Json<serde_json::Value>> {
     auth::require_session(&p)?;
     auth::validate_new_password(&b.new_password)?;
     let (hash,): (String,) = sqlx::query_as("SELECT password_hash FROM users WHERE id = $1").bind(p.user_id).fetch_one(&state.db).await?;
@@ -226,9 +241,16 @@ pub async fn change_password(State(state): State<AppState>, Auth(p): Auth, meta:
     }
     let new_hash = auth::hash_password(&b.new_password)?;
     let mut tx = state.db.begin().await?;
-    sqlx::query("UPDATE users SET password_hash = $2, password_changed_at = now() WHERE id = $1").bind(p.user_id).bind(new_hash).execute(&mut *tx).await?;
+    sqlx::query("UPDATE users SET password_hash = $2, password_changed_at = now() WHERE id = $1")
+        .bind(p.user_id)
+        .bind(new_hash)
+        .execute(&mut *tx)
+        .await?;
     // Sign out every device; the client logs in again.
-    sqlx::query("UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL").bind(p.user_id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL")
+        .bind(p.user_id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     audit::record(&state, Some(&p), Some(&meta), Event::new("auth.password_changed").target("user", p.user_id, Some(&p.username))).await;
     Ok(Json(json!({ "ok": true })))
@@ -258,7 +280,12 @@ pub async fn list_sessions(State(state): State<AppState>, Auth(p): Auth) -> Resu
     Ok(Json(rows))
 }
 
-pub async fn revoke_session(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>) -> Result<Json<serde_json::Value>> {
+pub async fn revoke_session(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>> {
     auth::require_session(&p)?;
     let r = sqlx::query("UPDATE sessions SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL")
         .bind(id)
@@ -308,7 +335,12 @@ fn yes() -> bool {
     true
 }
 
-pub async fn create_api_key(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Json(b): Json<ApiKeyCreate>) -> Result<Json<serde_json::Value>> {
+pub async fn create_api_key(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Json(b): Json<ApiKeyCreate>,
+) -> Result<Json<serde_json::Value>> {
     auth::require_session(&p)?;
     auth::require(&p, Privilege::ApiKeysManage)?;
     let name = b.name.trim();
@@ -319,7 +351,10 @@ pub async fn create_api_key(State(state): State<AppState>, Auth(p): Auth, meta: 
     if !(1..=365).contains(&days) {
         return Err(AppError::bad("expires_in_days must be 1-365"));
     }
-    let (count,): (i64,) = sqlx::query_as("SELECT count(*) FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL").bind(p.user_id).fetch_one(&state.db).await?;
+    let (count,): (i64,) = sqlx::query_as("SELECT count(*) FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL")
+        .bind(p.user_id)
+        .fetch_one(&state.db)
+        .await?;
     if count >= 20 {
         return Err(AppError::bad("too many active API keys (max 20)"));
     }
@@ -334,13 +369,30 @@ pub async fn create_api_key(State(state): State<AppState>, Auth(p): Auth, meta: 
         .bind(days as i32)
         .fetch_one(&state.db)
         .await?;
-    audit::record(&state, Some(&p), Some(&meta), Event::new("apikey.created").target("api_key", id, Some(name)).details(json!({ "read_only": b.read_only, "days": days }))).await;
-    Ok(Json(json!({ "id": id, "name": name, "prefix": prefix, "read_only": b.read_only, "key": key, "notice": "Store this key now; it will not be shown again." })))
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("apikey.created").target("api_key", id, Some(name)).details(json!({ "read_only": b.read_only, "days": days })),
+    )
+    .await;
+    Ok(Json(
+        json!({ "id": id, "name": name, "prefix": prefix, "read_only": b.read_only, "key": key, "notice": "Store this key now; it will not be shown again." }),
+    ))
 }
 
-pub async fn revoke_api_key(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>) -> Result<Json<serde_json::Value>> {
+pub async fn revoke_api_key(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>> {
     auth::require_session(&p)?;
-    let r = sqlx::query("UPDATE api_keys SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL").bind(id).bind(p.user_id).execute(&state.db).await?;
+    let r = sqlx::query("UPDATE api_keys SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL")
+        .bind(id)
+        .bind(p.user_id)
+        .execute(&state.db)
+        .await?;
     if r.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }

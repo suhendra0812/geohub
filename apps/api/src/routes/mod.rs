@@ -83,7 +83,9 @@ pub fn router(state: AppState) -> Router {
         // integrations
         .route("/api/ogc/proxy", get(ogc::proxy))
         .merge(data_routes)
-        .fallback(|| async { (StatusCode::NOT_FOUND, axum::Json(serde_json::json!({ "error": { "code": "not_found", "message": "no such endpoint" } }))) })
+        .fallback(|| async {
+            (StatusCode::NOT_FOUND, axum::Json(serde_json::json!({ "error": { "code": "not_found", "message": "no such endpoint" } })))
+        })
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .with_state(state.clone());
 

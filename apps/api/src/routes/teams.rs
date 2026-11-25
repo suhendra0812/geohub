@@ -44,7 +44,12 @@ pub async fn list(State(state): State<AppState>, Auth(p): Auth) -> Result<Json<V
           WHERE t.org_id = $2 AND (t.access <> 'private' OR $3 OR EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = t.id AND m.user_id = $1))
           ORDER BY t.name"
     );
-    let rows = sqlx::query_as(sqlx::AssertSqlSafe(sql)).bind(p.user_id).bind(p.org_id).bind(p.has(Privilege::OrgAdmin)).fetch_all(&state.db).await?;
+    let rows = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(p.user_id)
+        .bind(p.org_id)
+        .bind(p.has(Privilege::OrgAdmin))
+        .fetch_all(&state.db)
+        .await?;
     Ok(Json(rows))
 }
 
@@ -117,24 +122,36 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     auth::require(&p, Privilege::TeamCreate)?;
     validate(&b, true)?;
     let mut tx = state.db.begin().await?;
-    let (id,): (Uuid,) = sqlx::query_as("INSERT INTO teams (org_id, name, description, access, open, owner_id, tags) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id")
-        .bind(p.org_id)
-        .bind(b.name.as_deref().unwrap_or_default().trim())
-        .bind(b.description.as_deref().unwrap_or_default())
-        .bind(b.access.as_deref().unwrap_or("org"))
-        .bind(b.open.unwrap_or(false))
+    let (id,): (Uuid,) = sqlx::query_as(
+        "INSERT INTO teams (org_id, name, description, access, open, owner_id, tags) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
+    )
+    .bind(p.org_id)
+    .bind(b.name.as_deref().unwrap_or_default().trim())
+    .bind(b.description.as_deref().unwrap_or_default())
+    .bind(b.access.as_deref().unwrap_or("org"))
+    .bind(b.open.unwrap_or(false))
+    .bind(p.user_id)
+    .bind(b.tags.clone().unwrap_or_default())
+    .fetch_one(&mut *tx)
+    .await?;
+    sqlx::query("INSERT INTO team_members (team_id, user_id, role) VALUES ($1,$2,'manager')")
+        .bind(id)
         .bind(p.user_id)
-        .bind(b.tags.clone().unwrap_or_default())
-        .fetch_one(&mut *tx)
+        .execute(&mut *tx)
         .await?;
-    sqlx::query("INSERT INTO team_members (team_id, user_id, role) VALUES ($1,$2,'manager')").bind(id).bind(p.user_id).execute(&mut *tx).await?;
     tx.commit().await?;
     let team = load(&state, &p, id).await?;
     audit::record(&state, Some(&p), Some(&meta), Event::new("team.created").target("team", id, Some(&team.name))).await;
     Ok(Json(team))
 }
 
-pub async fn update(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>, Json(b): Json<TeamIn>) -> Result<Json<TeamOut>> {
+pub async fn update(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Json(b): Json<TeamIn>,
+) -> Result<Json<TeamOut>> {
     validate(&b, false)?;
     let team = load(&state, &p, id).await?;
     if !can_manage(&p, &team) {
@@ -172,7 +189,11 @@ pub async fn join(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, P
     if !team.open && !p.has(Privilege::OrgAdmin) {
         return Err(AppError::Forbidden("this team is closed; ask a manager to add you"));
     }
-    sqlx::query("INSERT INTO team_members (team_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING").bind(id).bind(p.user_id).execute(&state.db).await?;
+    sqlx::query("INSERT INTO team_members (team_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING")
+        .bind(id)
+        .bind(p.user_id)
+        .execute(&state.db)
+        .await?;
     audit::record(&state, Some(&p), Some(&meta), Event::new("team.joined").target("team", id, Some(&team.name))).await;
     Ok(Json(load(&state, &p, id).await?))
 }
@@ -192,7 +213,13 @@ pub struct MemberIn {
     role: Option<String>,
 }
 
-pub async fn put_member(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>, Json(b): Json<MemberIn>) -> Result<Json<Value>> {
+pub async fn put_member(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Json(b): Json<MemberIn>,
+) -> Result<Json<Value>> {
     let team = load(&state, &p, id).await?;
     if !can_manage(&p, &team) {
         return Err(AppError::Forbidden("team manager required"));
@@ -201,7 +228,8 @@ pub async fn put_member(State(state): State<AppState>, Auth(p): Auth, meta: ReqM
     if role != "member" && role != "manager" {
         return Err(AppError::bad("role must be member or manager"));
     }
-    let same_org: Option<(bool,)> = sqlx::query_as("SELECT org_id = $2 FROM users WHERE id = $1").bind(b.user_id).bind(p.org_id).fetch_optional(&state.db).await?;
+    let same_org: Option<(bool,)> =
+        sqlx::query_as("SELECT org_id = $2 FROM users WHERE id = $1").bind(b.user_id).bind(p.org_id).fetch_optional(&state.db).await?;
     if !same_org.is_some_and(|r| r.0) {
         return Err(AppError::bad("user not found in this organization"));
     }
@@ -217,16 +245,33 @@ pub async fn put_member(State(state): State<AppState>, Auth(p): Auth, meta: ReqM
         .execute(&state.db)
         .await
         .ok();
-    audit::record(&state, Some(&p), Some(&meta), Event::new("team.member_set").target("team", id, Some(&team.name)).details(json!({ "user_id": b.user_id, "role": role }))).await;
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("team.member_set").target("team", id, Some(&team.name)).details(json!({ "user_id": b.user_id, "role": role })),
+    )
+    .await;
     Ok(Json(json!({ "ok": true })))
 }
 
-pub async fn remove_member(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path((id, uid)): Path<(Uuid, Uuid)>) -> Result<Json<Value>> {
+pub async fn remove_member(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path((id, uid)): Path<(Uuid, Uuid)>,
+) -> Result<Json<Value>> {
     let team = load(&state, &p, id).await?;
     if !can_manage(&p, &team) {
         return Err(AppError::Forbidden("team manager required"));
     }
     sqlx::query("DELETE FROM team_members WHERE team_id = $1 AND user_id = $2").bind(id).bind(uid).execute(&state.db).await?;
-    audit::record(&state, Some(&p), Some(&meta), Event::new("team.member_removed").target("team", id, Some(&team.name)).details(json!({ "user_id": uid }))).await;
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("team.member_removed").target("team", id, Some(&team.name)).details(json!({ "user_id": uid })),
+    )
+    .await;
     Ok(Json(json!({ "ok": true })))
 }

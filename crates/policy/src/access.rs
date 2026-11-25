@@ -181,7 +181,9 @@ pub fn may_set_visibility(principal: &Principal, v: Visibility) -> bool {
 /// Can `principal` grant a share to the given target?
 pub fn may_share_to(principal: &Principal, target: SharePrincipal) -> bool {
     match target {
-        SharePrincipal::Team(t) => principal.has(Privilege::ShareTeam) && (principal.teams.contains(&t) || principal.has(Privilege::OrgAdmin)),
+        SharePrincipal::Team(t) => {
+            principal.has(Privilege::ShareTeam) && (principal.teams.contains(&t) || principal.has(Privilege::OrgAdmin))
+        }
         SharePrincipal::User(_) => principal.has(Privilege::ShareTeam),
     }
 }

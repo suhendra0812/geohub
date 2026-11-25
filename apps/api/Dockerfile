@@ -9,12 +9,16 @@ ENV APP_VERSION=${APP_VERSION}
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY apps/api ./apps/api
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
+# Optional extra CA (e.g. a TLS-inspecting corporate proxy), never disabling TLS:
+#   docker build --secret id=extra_ca,src=path/to/ca.pem ...
+RUN --mount=type=secret,id=extra_ca,required=false \
+    --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
+    if [ -s /run/secrets/extra_ca ]; then cat /run/secrets/extra_ca >> /etc/ssl/certs/ca-certificates.crt; fi && \
     cargo build --release --locked -p geohub-api && \
     cp target/release/geohub-api /geohub-api
 
-# ~25 MB runtime: no shell, no package manager, non-root.
+# Small runtime: no shell, no package manager, non-root.
 FROM gcr.io/distroless/cc-debian12:nonroot
 COPY --from=build /geohub-api /usr/local/bin/geohub-api
 ENV BIND_ADDR=0.0.0.0:8080 LOG_FORMAT=json

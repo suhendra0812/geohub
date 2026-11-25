@@ -39,6 +39,10 @@ const idDict = {
   'typeLabel.application': 'Aplikasi',
   'typeLabel.document': 'Dokumen',
   'typeLabel.tile': 'Tile Service',
+  'typeLabel.service': 'Layanan (OGC)',
+  'typeLabel.file': 'File',
+  'typeLabel.app': 'Aplikasi',
+  'typeLabel.form': 'Formulir',
   'access.private': 'Privat',
   'access.org': 'Organisasi',
   'access.public': 'Publik',
@@ -56,6 +60,7 @@ const idDict = {
   // App launcher / featured apps
   'apps.desc.map-studio': 'Buat dan analisis peta interaktif dengan layer GIS',
   'apps.desc.insight-board': 'Visualisasi data geospasial dalam bentuk dashboard',
+  'apps.desc.field': 'Kumpulkan data lapangan offline dengan GPS, foto, dan sinkron otomatis',
 
   // Recent activity actions
   'activity.uploadedLayer': 'mengunggah layer baru',

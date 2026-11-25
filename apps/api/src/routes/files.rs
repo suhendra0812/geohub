@@ -31,7 +31,8 @@ pub struct UploadReq {
 }
 
 fn check_upload(state: &AppState, b: &UploadReq) -> Result<&'static str> {
-    let ext = allowed_content_type(&b.content_type).ok_or_else(|| AppError::bad(format!("content type not allowed: {}", b.content_type)))?;
+    let ext =
+        allowed_content_type(&b.content_type).ok_or_else(|| AppError::bad(format!("content type not allowed: {}", b.content_type)))?;
     if b.filename.trim().is_empty() || b.filename.len() > 255 {
         return Err(AppError::bad("filename must be 1-255 characters"));
     }
@@ -42,7 +43,10 @@ fn check_upload(state: &AppState, b: &UploadReq) -> Result<&'static str> {
 }
 
 async fn check_quota(state: &AppState, org_id: Uuid, extra: i64) -> Result<()> {
-    let (used, quota): (i64, i64) = sqlx::query_as("SELECT storage_used_bytes, storage_quota_bytes FROM organizations WHERE id = $1").bind(org_id).fetch_one(&state.db).await?;
+    let (used, quota): (i64, i64) = sqlx::query_as("SELECT storage_used_bytes, storage_quota_bytes FROM organizations WHERE id = $1")
+        .bind(org_id)
+        .fetch_one(&state.db)
+        .await?;
     if used + extra > quota {
         return Err(AppError::PayloadTooLarge("organization storage quota exceeded".into()));
     }
@@ -75,7 +79,13 @@ pub struct CompleteReq {
 }
 
 /// Step 2: confirm the upload; the API verifies the object and records it.
-pub async fn upload_complete(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>, Json(b): Json<CompleteReq>) -> Result<Json<Value>> {
+pub async fn upload_complete(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Json(b): Json<CompleteReq>,
+) -> Result<Json<Value>> {
     let s = storage(&state)?;
     let (head, _) = acl::require_permission(&state, Some(&p), id, Permission::Edit).await?;
     // The key must be one we issued for *this* asset.
@@ -89,7 +99,8 @@ pub async fn upload_complete(State(state): State<AppState>, Auth(p): Auth, meta:
         return Err(AppError::PayloadTooLarge("uploaded file too large".into()));
     }
     let mut tx = state.db.begin().await?;
-    let old: (Option<String>, i64) = sqlx::query_as("SELECT storage_key, size_bytes FROM assets WHERE id = $1 FOR UPDATE").bind(id).fetch_one(&mut *tx).await?;
+    let old: (Option<String>, i64) =
+        sqlx::query_as("SELECT storage_key, size_bytes FROM assets WHERE id = $1 FOR UPDATE").bind(id).fetch_one(&mut *tx).await?;
     sqlx::query(
         "UPDATE assets SET storage_key = $2, size_bytes = $3, content_type = $4,
                 config = config || jsonb_build_object('filename', $5::text) WHERE id = $1",
@@ -111,7 +122,15 @@ pub async fn upload_complete(State(state): State<AppState>, Auth(p): Auth, meta:
     if let Some(old_key) = old.0.filter(|k| *k != b.key) {
         s.delete(&state.http, &old_key).await.ok();
     }
-    audit::record(&state, Some(&p), Some(&meta), Event::new("asset.file_uploaded").target("asset", id, Some(&head.title)).details(json!({ "size": size, "content_type": b.content_type }))).await;
+    audit::record(
+        &state,
+        Some(&p),
+        Some(&meta),
+        Event::new("asset.file_uploaded")
+            .target("asset", id, Some(&head.title))
+            .details(json!({ "size": size, "content_type": b.content_type })),
+    )
+    .await;
     Ok(Json(json!({ "ok": true, "size_bytes": size })))
 }
 
@@ -120,7 +139,8 @@ pub async fn download(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, me
     let s = storage(&state)?;
     let (head, _) = acl::asset_with_permission(&state, p.as_ref(), id).await?;
     let key = head.storage_key.clone().ok_or(AppError::NotFound)?;
-    let (filename,): (Option<String>,) = sqlx::query_as("SELECT config ->> 'filename' FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+    let (filename,): (Option<String>,) =
+        sqlx::query_as("SELECT config ->> 'filename' FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
     let url = s.presign_get(&key, Some(filename.as_deref().unwrap_or(&head.title)));
     audit::record(&state, p.as_ref(), Some(&meta), Event::new("asset.downloaded").target("asset", id, Some(&head.title))).await;
     let mut res = StatusCode::FOUND.into_response();
@@ -155,7 +175,11 @@ async fn feature_in_scope(state: &AppState, p: Option<&geohub_policy::Principal>
     }
 }
 
-pub async fn list_attachments(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path((id, fid)): Path<(Uuid, Uuid)>) -> Result<Json<Vec<AttachmentOut>>> {
+pub async fn list_attachments(
+    State(state): State<AppState>,
+    MaybeAuth(p): MaybeAuth,
+    Path((id, fid)): Path<(Uuid, Uuid)>,
+) -> Result<Json<Vec<AttachmentOut>>> {
     feature_in_scope(&state, p.as_ref(), id, fid, false).await?;
     let rows = sqlx::query_as(
         "SELECT id, feature_id, filename, content_type, size_bytes, status, created_at FROM attachments
@@ -168,7 +192,12 @@ pub async fn list_attachments(State(state): State<AppState>, MaybeAuth(p): Maybe
     Ok(Json(rows))
 }
 
-pub async fn create_attachment(State(state): State<AppState>, Auth(p): Auth, Path((id, fid)): Path<(Uuid, Uuid)>, Json(b): Json<UploadReq>) -> Result<Response> {
+pub async fn create_attachment(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    Path((id, fid)): Path<(Uuid, Uuid)>,
+    Json(b): Json<UploadReq>,
+) -> Result<Response> {
     let s = storage(&state)?;
     let ext = check_upload(&state, &b)?;
     feature_in_scope(&state, Some(&p), id, fid, true).await?;
@@ -188,7 +217,9 @@ pub async fn create_attachment(State(state): State<AppState>, Auth(p): Auth, Pat
         .execute(&state.db)
         .await?;
     let url = s.presign_put(&key, &b.content_type);
-    Ok(no_store(Json(json!({ "id": aid, "upload_url": url, "method": "PUT", "headers": { "content-type": b.content_type } })).into_response()))
+    Ok(no_store(
+        Json(json!({ "id": aid, "upload_url": url, "method": "PUT", "headers": { "content-type": b.content_type } })).into_response(),
+    ))
 }
 
 pub async fn complete_attachment(State(state): State<AppState>, Auth(p): Auth, Path(aid): Path<Uuid>) -> Result<Json<AttachmentOut>> {
@@ -213,7 +244,11 @@ pub async fn complete_attachment(State(state): State<AppState>, Auth(p): Auth, P
     .bind(size)
     .fetch_one(&mut *tx)
     .await?;
-    sqlx::query("UPDATE organizations SET storage_used_bytes = storage_used_bytes + $2 WHERE id = $1").bind(head.org_id).bind(size).execute(&mut *tx).await?;
+    sqlx::query("UPDATE organizations SET storage_used_bytes = storage_used_bytes + $2 WHERE id = $1")
+        .bind(head.org_id)
+        .bind(size)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     let _ = fid;
     Ok(Json(row))
@@ -240,12 +275,13 @@ pub async fn get_attachment(State(state): State<AppState>, MaybeAuth(p): MaybeAu
 }
 
 pub async fn delete_attachment(State(state): State<AppState>, Auth(p): Auth, Path(aid): Path<Uuid>) -> Result<Json<Value>> {
-    let (asset_id, fid, key, size): (Uuid, Option<Uuid>, String, i64) =
-        sqlx::query_as("SELECT asset_id, feature_id, storage_key, CASE WHEN status = 'ready' THEN size_bytes ELSE 0 END FROM attachments WHERE id = $1")
-            .bind(aid)
-            .fetch_optional(&state.db)
-            .await?
-            .ok_or(AppError::NotFound)?;
+    let (asset_id, fid, key, size): (Uuid, Option<Uuid>, String, i64) = sqlx::query_as(
+        "SELECT asset_id, feature_id, storage_key, CASE WHEN status = 'ready' THEN size_bytes ELSE 0 END FROM attachments WHERE id = $1",
+    )
+    .bind(aid)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)?;
     match fid {
         Some(fid) => feature_in_scope(&state, Some(&p), asset_id, fid, true).await?,
         None => {
@@ -254,7 +290,11 @@ pub async fn delete_attachment(State(state): State<AppState>, Auth(p): Auth, Pat
     }
     let (head, _) = acl::asset_with_permission(&state, Some(&p), asset_id).await?;
     sqlx::query("DELETE FROM attachments WHERE id = $1").bind(aid).execute(&state.db).await?;
-    sqlx::query("UPDATE organizations SET storage_used_bytes = GREATEST(storage_used_bytes - $2, 0) WHERE id = $1").bind(head.org_id).bind(size).execute(&state.db).await?;
+    sqlx::query("UPDATE organizations SET storage_used_bytes = GREATEST(storage_used_bytes - $2, 0) WHERE id = $1")
+        .bind(head.org_id)
+        .bind(size)
+        .execute(&state.db)
+        .await?;
     if let Some(s) = &state.storage {
         s.delete(&state.http, &key).await.ok();
     }

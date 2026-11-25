@@ -6,7 +6,7 @@ import '@geoman-io/maplibre-geoman-free/dist/maplibre-geoman.css';
 import type { AttributeSchema, AttributeFieldDefinition } from 'maplibre-gl-geo-editor';
 
 import { DEFAULT_BASEMAP } from './services/basemaps';
-import { updateAsset } from './services/api';
+import { updateAsset, replaceFeatures } from './services/api';
 import { syncLayersToMap, removeLayerFromMap } from './lib/mapSync';
 import { buildMeasurementGeoJson } from './lib/geometry';
 import { computeScaleBar } from './lib/scaleBar';
@@ -133,14 +133,14 @@ export default function MapStudioApp() {
   const persistLayerData = useCallback(async (layer: LayerItem): Promise<boolean> => {
     if (!layer.assetId || !layer.isUserDataset) return true;
     try {
-      const config = { ...(layer.config || {}) };
-      config.data = layer.data || { type: 'FeatureCollection', features: [] };
-      await updateAsset(layer.assetId, {
-        title: layer.name,
-        description: layer.description || '',
-        tags: Array.isArray(layer.config?.tags) ? (layer.config?.tags as string[]) : [],
-        config
-      });
+      const data = (layer.data as GeoJSON.FeatureCollection) || { type: 'FeatureCollection', features: [] };
+      if (layer.config?.kind === 'ogc') {
+        // OGC (WFS) edits are kept as a snapshot on the service asset.
+        await updateAsset(layer.assetId, { config: { ...(layer.config || {}), data } });
+      } else {
+        // Hosted datasets: features table (versioned, policy-checked, sync-aware).
+        await replaceFeatures(layer.assetId, data);
+      }
       return true;
     } catch (err) {
       console.error('Failed to persist layer data:', err);

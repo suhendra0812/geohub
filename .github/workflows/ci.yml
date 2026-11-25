@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [rust]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Start stack (db, storage, api)
+        run: |
+          cat > .env <<'ENV'
+          APP_ENV=development
+          POSTGRES_PASSWORD=ci-db-password
+          JWT_SECRET=ci-jwt-secret-0123456789-0123456789-abc
+          GEOHUB_ADMIN_USERNAME=admin
+          GEOHUB_ADMIN_EMAIL=admin@example.com
+          GEOHUB_ADMIN_PASSWORD=ci-admin-password-1
+          S3_ACCESS_KEY=geohubci
+          S3_SECRET_KEY=geohubci-secret-123
+          S3_PUBLIC_ENDPOINT=http://localhost:9000
+          ENV
+          docker compose up -d --build --wait db storage api
+      - name: End-to-end tests
+        env:
+          GEOHUB_E2E_URL: http://127.0.0.1:8080
+          GEOHUB_E2E_PASSWORD: ci-admin-password-1
+        run: cargo test -p geohub-api --test e2e -- --nocapture
+      - if: failure()
+        run: docker compose logs api

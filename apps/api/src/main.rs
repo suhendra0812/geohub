@@ -15,8 +15,25 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
+/// `geohub-api healthcheck` — dependency-free probe for distroless images.
+fn healthcheck() -> i32 {
+    use std::io::{Read, Write};
+    let port = std::env::var("BIND_ADDR").ok().and_then(|b| b.rsplit(':').next().map(str::to_string)).unwrap_or_else(|| "8080".into());
+    let Ok(mut s) = std::net::TcpStream::connect_timeout(&format!("127.0.0.1:{port}").parse().expect("addr"), Duration::from_secs(3)) else { return 1 };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(3)));
+    if s.write_all(b"GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n").is_err() {
+        return 1;
+    }
+    let mut buf = String::new();
+    let _ = s.read_to_string(&mut buf);
+    if buf.starts_with("HTTP/1.1 200") || buf.starts_with("HTTP/1.0 200") { 0 } else { 1 }
+}
+
 #[tokio::main]
 async fn main() {
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        std::process::exit(healthcheck());
+    }
     dotenvy::dotenv().ok();
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,tower_http=info,sqlx=warn"));
     if std::env::var("LOG_FORMAT").as_deref() == Ok("json") {

@@ -1,25 +1,24 @@
-FROM rust:1.98 as builder
+# syntax=docker/dockerfile:1.7
+# Build context: repository root (uses the Cargo workspace).
+#   docker build -f apps/api/Dockerfile -t geohub-api .
 
-ARG APP_VERSION
+FROM rust:1.98-bookworm AS build
+WORKDIR /src
+ARG APP_VERSION=""
 ENV APP_VERSION=${APP_VERSION}
-
-WORKDIR /usr/src/app
-
-# Leverage layer caching: copy manifests first, build deps stub, then real source.
 COPY Cargo.toml Cargo.lock ./
-RUN mkdir -p src && echo "fn main() {}" > src/main.rs && cargo build --release || true
-COPY src ./src
-# Prune stub build, then full release build with correct source.
-RUN touch src/main.rs && cargo build --release
+COPY crates ./crates
+COPY apps/api ./apps/api
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked -p geohub-api && \
+    cp target/release/geohub-api /geohub-api
 
-FROM debian:bookworm-slim
-
-RUN apt-get update && apt-get install -y ca-certificates curl && rm -rf /var/lib/apt/lists/*
-
-COPY --from=builder /usr/src/app/target/release/geohub-gis-server /usr/local/bin/
-
+# ~25 MB runtime: no shell, no package manager, non-root.
+FROM gcr.io/distroless/cc-debian12:nonroot
+COPY --from=build /geohub-api /usr/local/bin/geohub-api
+ENV BIND_ADDR=0.0.0.0:8080 LOG_FORMAT=json
 EXPOSE 8080
-
-HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=30s CMD curl -fsS http://localhost:8080/api/health | grep -q '"status"' || exit 1
-
-CMD ["geohub-gis-server"]
+USER nonroot
+HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=20s CMD ["/usr/local/bin/geohub-api", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/geohub-api"]

@@ -1,7 +1,0 @@
-target
-.git
-.gitignore
-.env
-.env.local
-*.log
-Dockerfile.dev

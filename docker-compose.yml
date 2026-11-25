@@ -1,0 +1,98 @@
+# GeoHub — single-host stack (production-like).
+#   cp .env.example .env   # set secrets
+#   docker compose up -d --build
+#
+# Services: db (PostGIS) · storage (RustFS, S3-compatible) · api (Rust) · web (nginx + PWA)
+# Only `web` is published; it proxies /api to the API. Storage is published
+# separately because browsers upload/download with presigned URLs.
+
+name: geohub
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    <<: *restart
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-geohub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-geohub}
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=50", "-c", "jit=off"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+
+  storage:
+    image: rustfs/rustfs:1.0.6
+    <<: *restart
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_OBS_LOGGER_LEVEL: warn
+    volumes:
+      - objects:/data
+    ports:
+      - "${STORAGE_PORT:-9000}:9000"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-}
+    image: geohub/api:${APP_VERSION:-latest}
+    <<: *restart
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_started
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgres://${POSTGRES_USER:-geohub}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-geohub}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ chars) in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      TRUST_PROXY: "true"
+      OGC_PROXY_ALLOWLIST: ${OGC_PROXY_ALLOWLIST:-}
+      S3_ENDPOINT: http://storage:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+      S3_BUCKET: ${S3_BUCKET:-geohub}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-536870912}
+      GEOHUB_ORG_SLUG: ${GEOHUB_ORG_SLUG:-geohub}
+      GEOHUB_ORG_NAME: ${GEOHUB_ORG_NAME:-GeoHub}
+      GEOHUB_ADMIN_USERNAME: ${GEOHUB_ADMIN_USERNAME:-}
+      GEOHUB_ADMIN_EMAIL: ${GEOHUB_ADMIN_EMAIL:-}
+      GEOHUB_ADMIN_PASSWORD: ${GEOHUB_ADMIN_PASSWORD:-}
+      RUST_LOG: ${RUST_LOG:-info,tower_http=warn}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+
+  web:
+    build:
+      context: apps/web
+    image: geohub/web:${APP_VERSION:-latest}
+    <<: *restart
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-5173}:8080"
+
+volumes:
+  pgdata:
+  objects:

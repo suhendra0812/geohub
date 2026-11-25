@@ -1,0 +1,280 @@
+//! End-to-end test against a running stack.
+//!
+//!   GEOHUB_E2E_URL=http://127.0.0.1:8080 GEOHUB_E2E_ADMIN=admin GEOHUB_E2E_PASSWORD=... cargo test -p geohub-api --test e2e -- --nocapture
+//!
+//! Skipped (passes trivially) when GEOHUB_E2E_URL is not set.
+
+use reqwest::{Client, StatusCode};
+use serde_json::{json, Value};
+
+struct Api {
+    base: String,
+    http: Client,
+    token: Option<String>,
+}
+
+impl Api {
+    fn new(base: &str) -> Self {
+        Self { base: base.trim_end_matches('/').into(), http: Client::builder().cookie_store(true).build().unwrap(), token: None }
+    }
+    fn req(&self, m: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+        let r = self.http.request(m, format!("{}{}", self.base, path));
+        match &self.token {
+            Some(t) => r.bearer_auth(t),
+            None => r,
+        }
+    }
+    async fn call(&self, m: reqwest::Method, path: &str, body: Option<Value>) -> (StatusCode, Value) {
+        let mut r = self.req(m, path);
+        if let Some(b) = body {
+            r = r.json(&b);
+        }
+        let res = r.send().await.unwrap();
+        let status = res.status();
+        let text = res.text().await.unwrap_or_default();
+        (status, serde_json::from_str(&text).unwrap_or(Value::String(text)))
+    }
+    async fn get(&self, p: &str) -> (StatusCode, Value) {
+        self.call(reqwest::Method::GET, p, None).await
+    }
+    async fn post(&self, p: &str, b: Value) -> (StatusCode, Value) {
+        self.call(reqwest::Method::POST, p, Some(b)).await
+    }
+    async fn put(&self, p: &str, b: Value) -> (StatusCode, Value) {
+        self.call(reqwest::Method::PUT, p, Some(b)).await
+    }
+    async fn patch(&self, p: &str, b: Value) -> (StatusCode, Value) {
+        self.call(reqwest::Method::PATCH, p, Some(b)).await
+    }
+    async fn login(&mut self, u: &str, pw: &str) -> Value {
+        let (s, v) = self.post("/api/auth/login", json!({ "username": u, "password": pw })).await;
+        assert_eq!(s, StatusCode::OK, "login {u}: {v}");
+        self.token = v["access_token"].as_str().map(String::from);
+        v
+    }
+}
+
+fn uid(v: &Value) -> String {
+    v["id"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn end_to_end() {
+    let Ok(base) = std::env::var("GEOHUB_E2E_URL") else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let admin_user = std::env::var("GEOHUB_E2E_ADMIN").unwrap_or_else(|_| "admin".into());
+    let admin_pw = std::env::var("GEOHUB_E2E_PASSWORD").expect("GEOHUB_E2E_PASSWORD");
+    let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
+
+    // ---- auth
+    let mut admin = Api::new(&base);
+    let (s, _) = admin.get("/api/me").await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _) = admin.post("/api/auth/login", json!({ "username": admin_user, "password": "wrong-password" })).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let me = admin.login(&admin_user, &admin_pw).await;
+    assert_eq!(me["user"]["role"], "admin");
+    // refresh rotates via HttpOnly cookie
+    let (s, v) = admin.post("/api/auth/refresh", json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    admin.token = v["access_token"].as_str().map(String::from);
+
+    // ---- users: a field worker (member) and a read-only viewer
+    let worker_name = format!("worker{run}");
+    let viewer_name = format!("viewer{run}");
+    let (s, w) = admin.post("/api/organization/members", json!({ "username": worker_name, "email": format!("{worker_name}@test.local"), "display_name": "Field Worker", "password": "worker-password-1", "role": "member" })).await;
+    assert_eq!(s, StatusCode::OK, "{w}");
+    let worker_id = uid(&w);
+    let (s, v) = admin.post("/api/organization/members", json!({ "username": viewer_name, "email": format!("{viewer_name}@test.local"), "display_name": "Viewer", "password": "viewer-password-1", "role": "viewer" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // ---- team
+    let (s, team) = admin.post("/api/teams", json!({ "name": format!("Survey Team {run}"), "access": "org", "open": false })).await;
+    assert_eq!(s, StatusCode::OK, "{team}");
+    let team_id = uid(&team);
+    let (s, _) = admin.put(&format!("/api/teams/{team_id}/members"), json!({ "user_id": worker_id })).await;
+    assert_eq!(s, StatusCode::OK);
+
+    // ---- dataset with inline GeoJSON (legacy pattern) → moved into features table
+    let fc = json!({ "type": "FeatureCollection", "features": [
+        { "type": "Feature", "geometry": { "type": "Point", "coordinates": [107.15, -6.30] }, "properties": { "name": "A", "district": "Cikarang", "pop": 10, "secret": "x" } },
+        { "type": "Feature", "geometry": { "type": "Point", "coordinates": [106.80, -6.20] }, "properties": { "name": "B", "district": "Jakarta", "pop": 50, "secret": "y" } }
+    ]});
+    let (s, ds) = admin.post("/api/assets", json!({ "title": format!("Sites {run}"), "type": "dataset", "access": "private", "tags": ["e2e"], "config": { "kind": "vector", "data": fc } })).await;
+    assert_eq!(s, StatusCode::OK, "{ds}");
+    let ds_id = uid(&ds);
+    assert!(ds["config"].get("data").is_none(), "inline data must be moved out of config");
+    let (_, detail) = admin.get(&format!("/api/assets/{ds_id}")).await;
+    assert_eq!(detail["feature_count"], 2);
+    assert_eq!(detail["permission"], "manage");
+    assert!(detail["extent"].is_array());
+
+    let (_, list) = admin.get(&format!("/api/assets?q=Sites%20{run}")).await;
+    assert_eq!(list.as_array().unwrap().len(), 1, "full-text search");
+
+    // ---- private: the worker cannot see it (404, existence not leaked)
+    let mut worker = Api::new(&base);
+    worker.login(&worker_name, "worker-password-1").await;
+    let (s, _) = worker.get(&format!("/api/assets/{ds_id}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = worker.get(&format!("/api/tiles/{ds_id}/0/0/0.pbf")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    // ---- share edit to team; viewer role cannot share publicly etc.
+    let (s, v) = admin.put(&format!("/api/assets/{ds_id}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, d) = worker.get(&format!("/api/assets/{ds_id}")).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(d["permission"], "edit");
+    let (_, f) = worker.get(&format!("/api/assets/{ds_id}/features")).await;
+    assert_eq!(f["features"].as_array().unwrap().len(), 2);
+
+    // ---- row/field-level policy: team sees only Cikarang, only name+district+pop, can edit
+    let (s, v) = admin.post(&format!("/api/assets/{ds_id}/policies"), json!({ "name": "Cikarang crew", "rule": {
+        "principal": { "kind": "team", "id": team_id },
+        "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" },
+        "fields": ["name", "district", "pop"],
+        "editable": true
+    }})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, f) = worker.get(&format!("/api/assets/{ds_id}/features")).await;
+    let feats = f["features"].as_array().unwrap();
+    assert_eq!(feats.len(), 1, "row filter applied: {f}");
+    assert_eq!(feats[0]["properties"]["name"], "A");
+    assert!(feats[0]["properties"].get("secret").is_none(), "field hidden");
+    let (_, acc) = worker.get(&format!("/api/assets/{ds_id}/access")).await;
+    assert_eq!(acc["restricted"], true);
+    assert_eq!(acc["can_write"], true);
+
+    // tiles honour the same policy (z0 covers everything)
+    let res = worker.req(reqwest::Method::GET, &format!("/api/tiles/{ds_id}/0/0/0.pbf")).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let worker_tile = res.bytes().await.unwrap();
+    let res = admin.req(reqwest::Method::GET, &format!("/api/tiles/{ds_id}/0/0/0.pbf")).send().await.unwrap();
+    let admin_tile = res.bytes().await.unwrap();
+    assert!(!worker_tile.is_empty() && admin_tile.len() > worker_tile.len(), "worker tile must contain fewer rows/fields");
+    assert!(!worker_tile.windows(6).any(|w| w == b"secret"), "hidden field must not be in tile");
+
+    // full replacement is refused under policies
+    let (s, _) = worker.put(&format!("/api/assets/{ds_id}/features"), json!({ "type": "FeatureCollection", "features": [] })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
+    // ---- offline sync: pull, push create/update, conflict, out-of-scope denial
+    let (s, pull) = worker.get(&format!("/api/assets/{ds_id}/sync?since=0")).await;
+    assert_eq!(s, StatusCode::OK, "{pull}");
+    assert_eq!(pull["can_write"], true);
+    let cursor = pull["cursor"].as_i64().unwrap();
+    let a = pull["changes"].as_array().unwrap().iter().find(|c| !c["deleted"].as_bool().unwrap()).unwrap().clone();
+    let a_id = a["id"].as_str().unwrap().to_string();
+    let a_ver = a["version"].as_i64().unwrap();
+    let new_id = uuid::Uuid::new_v4().to_string();
+    let (s, r) = worker.post(&format!("/api/assets/{ds_id}/sync"), json!({ "ops": [
+        { "op": "upsert", "id": new_id, "geometry": { "type": "Point", "coordinates": [107.2, -6.31] }, "properties": { "name": "C", "district": "Cikarang", "pop": 1, "secret": "should-be-dropped" } },
+        { "op": "upsert", "id": a_id, "base_version": a_ver, "properties": { "pop": 11 } },
+        { "op": "upsert", "id": a_id, "base_version": a_ver, "properties": { "pop": 12 } },
+        { "op": "upsert", "id": uuid::Uuid::new_v4().to_string(), "geometry": { "type": "Point", "coordinates": [106.8, -6.2] }, "properties": { "name": "D", "district": "Jakarta" } }
+    ]})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let st: Vec<&str> = r["results"].as_array().unwrap().iter().map(|x| x["status"].as_str().unwrap()).collect();
+    assert_eq!(st, vec!["ok", "ok", "conflict", "denied"], "{r}");
+    assert_eq!(r["results"][2]["server"]["properties"]["pop"], 11);
+
+    let (_, pull2) = worker.get(&format!("/api/assets/{ds_id}/sync?since={cursor}")).await;
+    assert_eq!(pull2["changes"].as_array().unwrap().len(), 2, "{pull2}");
+    // admin sees the hidden field preserved on A and dropped on C
+    let (_, all) = admin.get(&format!("/api/assets/{ds_id}/features")).await;
+    let by_name = |n: &str| all["features"].as_array().unwrap().iter().find(|f| f["properties"]["name"] == n).cloned().unwrap();
+    assert_eq!(by_name("A")["properties"]["secret"], "x");
+    assert_eq!(by_name("A")["properties"]["pop"], 11);
+    assert!(by_name("C")["properties"].get("secret").is_none());
+
+    // ---- viewer: org-level read-only
+    let (s, _) = admin.patch(&format!("/api/assets/{ds_id}"), json!({ "access": "org" })).await;
+    assert_eq!(s, StatusCode::OK);
+    let mut viewer = Api::new(&base);
+    viewer.login(&viewer_name, "viewer-password-1").await;
+    let (_, f) = viewer.get(&format!("/api/assets/{ds_id}/features")).await;
+    assert_eq!(f["features"].as_array().unwrap().len(), 0, "policies exist and none match the viewer → deny by default");
+    let (s, _) = viewer.post("/api/assets", json!({ "title": "nope", "type": "map" })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "viewer cannot create content");
+    let (s, _) = worker.patch(&format!("/api/assets/{ds_id}"), json!({ "access": "public" })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "editor cannot change visibility");
+
+    // ---- anonymous access to a public map
+    let (s, map) = admin.post("/api/assets", json!({ "title": format!("Public map {run}"), "type": "map", "access": "public", "config": { "center": [107, -6], "zoom": 8 } })).await;
+    assert_eq!(s, StatusCode::OK);
+    let anon = Api::new(&base);
+    let (s, _) = anon.get(&format!("/api/assets/{}", uid(&map))).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = anon.get(&format!("/api/assets/{ds_id}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    // ---- API keys: read-only key can read, cannot write
+    let (s, key) = admin.post("/api/me/api-keys", json!({ "name": "e2e", "read_only": true, "expires_in_days": 1 })).await;
+    assert_eq!(s, StatusCode::OK, "{key}");
+    let mut k = Api::new(&base);
+    k.token = key["key"].as_str().map(String::from);
+    let (s, _) = k.get(&format!("/api/assets/{ds_id}")).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = k.post("/api/assets", json!({ "title": "x", "type": "map" })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _) = k.get("/api/me/api-keys").await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "keys cannot manage keys");
+
+    // ---- object storage: presigned upload, verify, presigned download
+    let (s, file) = admin.post("/api/assets", json!({ "title": format!("Report {run}"), "type": "file" })).await;
+    assert_eq!(s, StatusCode::OK);
+    let file_id = uid(&file);
+    let body = b"%PDF-1.4 geohub e2e".to_vec();
+    let (s, up) = admin.post(&format!("/api/assets/{file_id}/upload"), json!({ "filename": "report.pdf", "content_type": "application/pdf", "size": body.len() })).await;
+    if s == StatusCode::SERVICE_UNAVAILABLE {
+        eprintln!("storage not configured; skipping upload checks");
+    } else {
+        assert_eq!(s, StatusCode::OK, "{up}");
+        let put = Client::new().put(up["upload_url"].as_str().unwrap()).header("content-type", "application/pdf").body(body.clone()).send().await.unwrap();
+        assert!(put.status().is_success(), "presigned PUT: {}", put.status());
+        let (s, done) = admin.post(&format!("/api/assets/{file_id}/upload/complete"), json!({ "key": up["key"], "content_type": "application/pdf", "filename": "report.pdf" })).await;
+        assert_eq!(s, StatusCode::OK, "{done}");
+        assert_eq!(done["size_bytes"], body.len());
+        // forged key for another asset is rejected
+        let (s, _) = admin.post(&format!("/api/assets/{file_id}/upload/complete"), json!({ "key": "org/x/assets/y/z.pdf", "content_type": "application/pdf" })).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let nr = Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+        let res = nr.get(format!("{}/api/assets/{file_id}/download", base)).bearer_auth(admin.token.as_ref().unwrap()).send().await.unwrap();
+        assert_eq!(res.status(), StatusCode::FOUND);
+        let loc = res.headers()["location"].to_str().unwrap().to_string();
+        let got = Client::new().get(loc).send().await.unwrap().bytes().await.unwrap();
+        assert_eq!(got.as_ref(), body.as_slice());
+        let (_, org) = admin.get("/api/organization").await;
+        assert!(org["storage_used_bytes"].as_i64().unwrap() >= body.len() as i64);
+    }
+
+    // ---- OGC proxy SSRF guard
+    let (s, _) = admin.get("/api/ogc/proxy?url=http://127.0.0.1:5432/").await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _) = anon.get("/api/ogc/proxy?url=https://example.com/").await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    // ---- audit trail
+    let (s, log) = admin.get(&format!("/api/organization/audit?target={ds_id}")).await;
+    assert_eq!(s, StatusCode::OK);
+    let actions: Vec<&str> = log.as_array().unwrap().iter().map(|e| e["action"].as_str().unwrap()).collect();
+    for a in ["asset.created", "asset.shared", "asset.policy_created", "features.synced"] {
+        assert!(actions.contains(&a), "missing audit {a}: {actions:?}");
+    }
+    let (s, _) = worker.get("/api/organization/audit").await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
+    // ---- logout revokes the session immediately
+    let (s, _) = worker.post("/api/auth/logout", json!({})).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = worker.post("/api/auth/refresh", json!({})).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    // ---- cleanup
+    let (s, _) = admin.call(reqwest::Method::DELETE, &format!("/api/assets/{ds_id}"), None).await;
+    assert_eq!(s, StatusCode::OK);
+    eprintln!("e2e OK");
+}

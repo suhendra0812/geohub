@@ -1,13 +1,38 @@
-use sqlx::postgres::PgPool;
+use std::{sync::Arc, time::Duration};
 
-use crate::rate_limit::RateLimiter;
+use sqlx::PgPool;
 
-#[derive(Clone)]
-pub struct AppState {
-    pub pool: PgPool,
-    pub jwt_secret: String,
-    pub app_version: String,
-    pub db_schema_version: String,
+use crate::{config::Config, ratelimit::RateLimiter, storage::Storage};
+
+pub type AppState = Arc<Inner>;
+
+pub struct Inner {
+    pub db: PgPool,
+    pub config: Config,
+    pub storage: Option<Storage>,
+    pub http: reqwest::Client,
     pub login_limiter: RateLimiter,
     pub ogc_limiter: RateLimiter,
+    pub started_at: std::time::Instant,
+}
+
+impl Inner {
+    pub fn new(db: PgPool, config: Config) -> Result<Self, String> {
+        let storage = config.storage.clone().map(Storage::new).transpose()?;
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(15))
+            .user_agent(concat!("geohub/", env!("CARGO_PKG_VERSION")))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(Self {
+            db,
+            config,
+            storage,
+            http,
+            login_limiter: RateLimiter::new(10, Duration::from_secs(60)),
+            ogc_limiter: RateLimiter::new(120, Duration::from_secs(60)),
+            started_at: std::time::Instant::now(),
+        })
+    }
 }

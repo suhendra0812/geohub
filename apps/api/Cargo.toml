@@ -1,27 +1,46 @@
 [package]
-name = "geohub-gis-server"
-version = "0.2.0"
-edition = "2021"
+name = "geohub-api"
+description = "GeoHub API server: content, sharing, vector tiles, object storage and offline sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "geohub-api"
+path = "src/main.rs"
 
 [dependencies]
-axum = "0.8"
-tokio = { version = "1", features = ["full"] }
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+geohub-policy = { path = "../../crates/policy" }
+
+axum = { version = "0.8", features = ["macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "fs"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["cors", "set-header", "compression-gzip", "compression-br", "trace", "limit", "timeout", "request-id", "util"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "chrono", "uuid", "json", "macros", "migrate"] }
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["serde", "clock", "std"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tower-http = { version = "0.6", features = ["cors", "set-header"] }
-sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls-ring", "postgres", "chrono", "uuid", "json"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 dotenvy = "0.15"
-chrono = { version = "0.4", features = ["serde"] }
-uuid = { version = "1", features = ["serde", "v4"] }
-jsonwebtoken = { version = "11", features = ["rust_crypto"] }
-bcrypt = "0.19"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+
+# security
+argon2 = { version = "0.5", features = ["std", "rand"] }
+bcrypt = "0.19" # verify legacy hashes only; rehashed to argon2id on login
+jsonwebtoken = { version = "11", default-features = false, features = ["rust_crypto"] }
+sha2 = "0.10"
+getrandom = "0.3"
+base64 = "0.22"
+hex = "0.4"
+subtle = "2"
+
+# object storage (S3-compatible, sans-IO presigning) + outbound HTTP
+rusty-s3 = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 url = "2.5"
+bytes = "1"
 
-[profile.dev]
-opt-level = 0
-
-[profile.release]
-opt-level = 3
+[dev-dependencies]

@@ -1,0 +1,134 @@
+use std::{env, net::SocketAddr, time::Duration};
+
+/// Runtime configuration, read once from the environment at startup.
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub bind: SocketAddr,
+    pub database_url: String,
+    pub db_max_connections: u32,
+    pub production: bool,
+    pub jwt_secret: String,
+    pub access_ttl: Duration,
+    pub refresh_ttl: Duration,
+    pub cors_origins: Vec<String>,
+    /// Trust `X-Forwarded-For` (only behind a reverse proxy you control).
+    pub trust_proxy: bool,
+    pub ogc_allowlist: Vec<String>,
+    pub storage: Option<StorageConfig>,
+    pub max_upload_bytes: u64,
+    pub bootstrap_admin: Option<BootstrapAdmin>,
+    pub app_version: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct StorageConfig {
+    /// Endpoint the API uses (e.g. http://storage:9000 inside compose).
+    pub endpoint: url::Url,
+    /// Endpoint browsers use for presigned URLs (e.g. https://s3.example.com).
+    pub public_endpoint: url::Url,
+    pub bucket: String,
+    pub region: String,
+    pub access_key: String,
+    pub secret_key: String,
+    pub path_style: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct BootstrapAdmin {
+    pub org_slug: String,
+    pub org_name: String,
+    pub username: String,
+    pub email: String,
+    pub password: String,
+}
+
+fn var(name: &str) -> Option<String> {
+    env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+fn list(name: &str) -> Vec<String> {
+    var(name)
+        .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
+        .unwrap_or_default()
+}
+
+fn secs(name: &str, default: u64) -> Duration {
+    Duration::from_secs(var(name).and_then(|v| v.parse().ok()).unwrap_or(default))
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self, String> {
+        let production = matches!(var("APP_ENV").as_deref(), Some("production"));
+
+        let jwt_secret = match var("JWT_SECRET") {
+            Some(s) if s.len() >= 32 => s,
+            Some(_) if production => return Err("JWT_SECRET must be at least 32 characters".into()),
+            None if production => return Err("JWT_SECRET is required in production".into()),
+            other => {
+                tracing::warn!("JWT_SECRET missing/short — using an insecure development secret");
+                other.filter(|s| s.len() >= 32).unwrap_or_else(|| "dev-only-insecure-secret-change-me-0123456789".into())
+            }
+        };
+
+        let cors_origins = list("CORS_ALLOWED_ORIGINS");
+        if production && cors_origins.iter().any(|o| o == "*") {
+            return Err("CORS_ALLOWED_ORIGINS='*' is not allowed in production".into());
+        }
+
+        let storage = match (var("S3_ENDPOINT"), var("S3_BUCKET"), var("S3_ACCESS_KEY"), var("S3_SECRET_KEY")) {
+            (Some(endpoint), Some(bucket), Some(access_key), Some(secret_key)) => {
+                let endpoint = url::Url::parse(&endpoint).map_err(|e| format!("S3_ENDPOINT: {e}"))?;
+                let public_endpoint = match var("S3_PUBLIC_ENDPOINT") {
+                    Some(p) => url::Url::parse(&p).map_err(|e| format!("S3_PUBLIC_ENDPOINT: {e}"))?,
+                    None => endpoint.clone(),
+                };
+                Some(StorageConfig {
+                    endpoint,
+                    public_endpoint,
+                    bucket,
+                    region: var("S3_REGION").unwrap_or_else(|| "us-east-1".into()),
+                    access_key,
+                    secret_key,
+                    path_style: var("S3_PATH_STYLE").map(|v| v != "false").unwrap_or(true),
+                })
+            }
+            _ => {
+                tracing::warn!("S3_* not configured — uploads and attachments are disabled");
+                None
+            }
+        };
+
+        let bootstrap_admin = match (var("GEOHUB_ADMIN_USERNAME"), var("GEOHUB_ADMIN_PASSWORD")) {
+            (Some(username), Some(password)) => {
+                if password.len() < 12 {
+                    return Err("GEOHUB_ADMIN_PASSWORD must be at least 12 characters".into());
+                }
+                Some(BootstrapAdmin {
+                    org_slug: var("GEOHUB_ORG_SLUG").unwrap_or_else(|| "geohub".into()),
+                    org_name: var("GEOHUB_ORG_NAME").unwrap_or_else(|| "GeoHub".into()),
+                    email: var("GEOHUB_ADMIN_EMAIL").unwrap_or_else(|| format!("{username}@localhost")),
+                    username,
+                    password,
+                })
+            }
+            _ => None,
+        };
+
+        Ok(Self {
+            bind: var("BIND_ADDR").unwrap_or_else(|| "0.0.0.0:8080".into()).parse().map_err(|e| format!("BIND_ADDR: {e}"))?,
+            database_url: var("DATABASE_URL").unwrap_or_else(|| "postgres://geohub:geohub@localhost:5432/geohub".into()),
+            db_max_connections: var("DB_MAX_CONNECTIONS").and_then(|v| v.parse().ok()).unwrap_or(16),
+            production,
+            jwt_secret,
+            access_ttl: secs("ACCESS_TOKEN_TTL_SECS", 15 * 60),
+            refresh_ttl: secs("REFRESH_TOKEN_TTL_SECS", 30 * 24 * 3600),
+            cors_origins,
+            trust_proxy: var("TRUST_PROXY").map(|v| v == "true" || v == "1").unwrap_or(false),
+            ogc_allowlist: list("OGC_PROXY_ALLOWLIST").into_iter().map(|s| s.to_ascii_lowercase()).collect(),
+            storage,
+            max_upload_bytes: var("MAX_UPLOAD_BYTES").and_then(|v| v.parse().ok()).unwrap_or(512 * 1024 * 1024),
+            bootstrap_admin,
+            app_version: var("APP_VERSION").unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
+        })
+    }
+}

@@ -1,7 +1,10 @@
 import React, { Suspense, lazy } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import '@fontsource-variable/inter';
+import './styles/tokens.css';
 import './styles/base.css';
+import './styles/shell.css';
 import './styles/portal.css';
 import './styles/responsive.css';
 import './styles/gh.css';
@@ -13,6 +16,7 @@ import { LanguageProvider } from './i18n';
 import { AuthProvider, RequireAuth } from './auth';
 import { LoginPage } from './pages/auth/LoginPage';
 import { registerServiceWorker } from './pwa';
+import { ThemeProvider } from './theme';
 
 // Heavy or rarely used screens are split into their own chunks.
 const AddVectorAssetPage = lazy(() => import('./pages/workspace/AddVectorAssetPage').then((m) => ({ default: m.AddVectorAssetPage })));
@@ -42,23 +46,12 @@ class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{
-          height: '100vh', width: '100vw', background: '#0b1120', color: '#f8fafc',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-        }}>
-          <div style={{
-            maxWidth: '560px', background: '#1e293b', border: '1px solid #ef4444',
-            borderRadius: '12px', padding: '28px'
-          }}>
-            <h2 style={{ color: '#f87171', marginBottom: '12px' }}>⚠️ Terjadi Kesalahan</h2>
-            <p style={{ color: '#94a3b8', fontSize: '13px', marginBottom: '16px' }}>
-              {this.state.error?.message || 'Unknown error'}
-            </p>
-            <button
-              onClick={() => { this.setState({ hasError: false, error: null }); window.location.reload(); }}
-              style={{ background: '#0284c7', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer' }}
-            >
-              Muat Ulang
+        <div className="app-loading" role="alert">
+          <div className="panel" style={{ maxWidth: 520 }}>
+            <div className="panel-head">Terjadi kesalahan</div>
+            <p className="gh-muted" style={{ marginBottom: 16 }}>{this.state.error?.message || "Unknown error"}</p>
+            <button className="gh-btn" onClick={() => { this.setState({ hasError: false, error: null }); window.location.reload(); }}>
+              Muat ulang
             </button>
           </div>
         </div>
@@ -79,6 +72,7 @@ const portal = (el: React.ReactNode) => (
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
+    <ThemeProvider>
     <ErrorBoundary>
       <BrowserRouter>
         <LanguageProvider>
@@ -108,6 +102,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         </LanguageProvider>
       </BrowserRouter>
     </ErrorBoundary>
+    </ThemeProvider>
   </React.StrictMode>
 );
 

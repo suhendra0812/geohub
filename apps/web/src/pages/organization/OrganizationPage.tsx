@@ -1,292 +1,252 @@
-import React, { useEffect, useState } from 'react';
-import { fetchMembers, fetchMe, fetchOrganization, fetchAssets, fetchTeams } from '../../services/api';
-import { OrgMember, UserProfile } from '../../types/portal';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Building2, Check, HardDrive, Languages, Layers, Settings, Shield, UserRound, Users } from 'lucide-react';
+import { fetchMembers, fetchOrganization, fetchPrivilegeCatalog, ApiError, type Org } from '../../services/api';
+import { send } from '../../services/api/http';
+import type { OrgMember } from '../../types/portal';
+import { can } from '../../types/portal';
 import { useLanguage } from '../../i18n';
+import { useAuth } from '../../auth';
+import { ThemeToggle } from '../../theme';
+import { Avatar, PageHeader, SearchInput, StatCard, Tabs, formatBytes, timeAgo } from '../../components/ui';
 
-type OrganizationTab = 'overview' | 'members' | 'access' | 'settings';
+type Tab = 'overview' | 'members' | 'roles' | 'settings';
+const ROLE_ORDER = ['viewer', 'member', 'publisher', 'admin'];
 
 export function OrganizationPage() {
   const { t, lang, setLang } = useLanguage();
-  const [activeTab, setActiveTab] = useState<OrganizationTab>('overview');
-  const [memberSearch, setMemberSearch] = useState('');
+  const { user } = useAuth();
+  const [tab, setTab] = useState<Tab>('overview');
+  const [org, setOrg] = useState<Org | null>(null);
   const [members, setMembers] = useState<OrgMember[]>([]);
-  const [me, setMe] = useState<UserProfile | null>(null);
-  const [org, setOrg] = useState<{ name: string; description: string; location: string; website: string; founded: string; storage_used: number; storage_limit: number } | null>(null);
-  const [assetTotal, setAssetTotal] = useState(0);
-  const [teamTotal, setTeamTotal] = useState(0);
+  const [catalog, setCatalog] = useState<{ privileges: string[]; roles: { role: string; privileges: string[] }[] } | null>(null);
+  const [q, setQ] = useState('');
+  const [form, setForm] = useState({ name: '', description: '', website: '', location: '' });
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
+    fetchOrganization()
+      .then((o) => {
+        setOrg(o);
+        setForm({ name: o.name, description: o.description, website: o.website, location: o.location });
+      })
+      .catch(() => {});
     fetchMembers().then(setMembers).catch(() => {});
-    fetchMe().then(setMe).catch(() => setMe(null));
-    fetchOrganization().then(setOrg).catch(() => setOrg(null));
-    fetchAssets().then(a => setAssetTotal(a.length)).catch(() => {});
-    fetchTeams().then(t => setTeamTotal(t.length)).catch(() => {});
+    fetchPrivilegeCatalog().then(setCatalog).catch(() => {});
   }, []);
 
-  const orgName = org?.name ?? 'GeoHub Indonesia';
-  const orgDesc = org?.description ?? '';
-  const storageUsedMB = (org?.storage_used ?? 0) / 1024 / 1024;
-  const storageLimitMB = (org?.storage_limit ?? 0) / 1024 / 1024;
-  const storageUsedGB = storageUsedMB > 0 ? `${(storageUsedMB / 1024).toFixed(1)} GB` : '0 GB';
-  const storagePct = storageLimitMB > 0 ? Math.round((storageUsedMB / storageLimitMB) * 100) : 0;
+  const pct = org && org.storage_limit ? Math.min(100, (org.storage_used / org.storage_limit) * 100) : 0;
+  const filtered = members.filter((m) => [m.name, m.username, m.email].some((v) => v.toLowerCase().includes(q.toLowerCase())));
+  const isAdmin = can(user, 'org:admin');
 
-  const filteredMembers = members.filter(m =>
-    m.name.toLowerCase().includes(memberSearch.toLowerCase()) ||
-    m.email.toLowerCase().includes(memberSearch.toLowerCase()) ||
-    m.username.toLowerCase().includes(memberSearch.toLowerCase())
-  );
-
-  const tabs: { id: OrganizationTab; label: string; icon: string }[] = [
-    { id: 'overview', label: t('org.tab.overview'), icon: '📊' },
-    { id: 'members', label: t('org.tab.members'), icon: '👥' },
-    { id: 'access', label: t('org.tab.access'), icon: '🔑' },
-    { id: 'settings', label: t('settings.tab'), icon: '⚙️' },
-  ];
+  const save = async () => {
+    setMsg(null);
+    try {
+      await send('PATCH', '/api/organization', {
+        name: form.name,
+        description: form.description,
+        settings: { ...(org?.settings ?? {}), website: form.website, location: form.location },
+      });
+      setMsg({ ok: true, text: 'Profil organisasi disimpan.' });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof ApiError ? e.message : 'Gagal menyimpan' });
+    }
+  };
 
   return (
-    <div className="page-organization">
-      {/* Header */}
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">{t('title.organization')}</h1>
-          <p className="page-subtitle">{t('org.subtitle')}</p>
-        </div>
-      </div>
+    <div className="page">
+      <PageHeader title={t('title.organization')} subtitle={t('org.subtitle')} />
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: 'overview', label: t('org.tab.overview'), icon: Building2 },
+          { id: 'members', label: t('org.tab.members'), icon: Users, count: members.length },
+          { id: 'roles', label: 'Peran & hak akses', icon: Shield },
+          { id: 'settings', label: t('settings.tab'), icon: Settings },
+        ]}
+      />
 
-      {/* Tabs */}
-      <div className="ws-tabs">
-        {tabs.map(t => (
-          <button
-            key={t.id}
-            className={`ws-tab ${activeTab === t.id ? 'ws-tab--active' : ''}`}
-            onClick={() => setActiveTab(t.id)}
-          >
-            <span>{t.icon}</span> {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Overview Tab */}
-      {activeTab === 'overview' && (
-        <div className="ent-overview">
-          <div className="ent-org-card">
-            <div className="ent-org-logo">🌐</div>
-            <div className="ent-org-info">
-              <h2 className="ent-org-name">{orgName}</h2>
-              <p className="ent-org-desc">{orgDesc}</p>
-              <div className="ent-org-meta">
-                {org?.location && <span>📍 {org.location}</span>}
-                {org?.founded && <span>🗓 Berdiri: {org.founded}</span>}
-                {org?.website && <span>🌐 {org.website}</span>}
+      {tab === 'overview' && (
+        <>
+          <section className="org-hero">
+            <span className="ui-icon-box lg">
+              <Building2 size={22} strokeWidth={1.75} />
+            </span>
+            <div>
+              <h2>{org?.name}</h2>
+              <p>{org?.description || 'Belum ada deskripsi.'}</p>
+              <div className="org-meta">
+                {org?.location && <span>{org.location}</span>}
+                {org?.website && <span>{org.website}</span>}
+                {org?.slug && <span className="mono">{org.slug}</span>}
               </div>
             </div>
-          </div>
-
-          <div className="ent-stats-grid">
-            {[
-              { label: t('org.stat.totalMembers'), value: members.length, icon: '👤', color: '#0284c7' },
-              { label: t('org.stat.totalAssets'), value: assetTotal, icon: '📦', color: '#059669' },
-              { label: t('org.stat.totalTeams'), value: teamTotal, icon: '👥', color: '#7c3aed' },
-              { label: t('org.stat.storage'), value: storageUsedGB, icon: '💾', color: '#d97706' },
-            ].map(s => (
-              <div key={s.label} className="ent-stat-card">
-                <div className="ent-stat-icon" style={{ color: s.color }}>{s.icon}</div>
-                <div className="ent-stat-value" style={{ color: s.color }}>{s.value}</div>
-                <div className="ent-stat-label">{s.label}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className="ent-storage-section">
-            <h3>{t('org.storage.title')}</h3>
-            <div className="ent-storage-bar">
-              <div className="ent-storage-used" style={{ width: `${Math.min(storagePct, 100)}%` }} />
+          </section>
+          <section className="stat-grid">
+            <StatCard icon={UserRound} label={t('org.stat.totalMembers')} value={org?.member_count ?? '—'} />
+            <StatCard icon={Layers} label={t('org.stat.totalAssets')} value={org?.asset_count ?? '—'} />
+            <StatCard icon={Users} label={t('org.stat.totalTeams')} value={org?.team_count ?? '—'} />
+            <StatCard icon={HardDrive} label={t('org.stat.storage')} value={formatBytes(org?.storage_used ?? 0)} hint={`dari ${formatBytes(org?.storage_limit ?? 0)}`} />
+          </section>
+          <section className="panel">
+            <div className="panel-head">{t('org.storage.title')}</div>
+            <div className="progress">
+              <div style={{ width: `${pct}%` }} />
             </div>
-            <div className="ent-storage-legend">
-              <span>{t('org.storage.used', { used: storageUsedGB, total: storageLimitMB > 0 ? `${(storageLimitMB / 1024).toFixed(1)} GB` : '10 GB' })}</span>
-              <span>{t('org.storage.available', { n: Math.max(0, 100 - storagePct) })}</span>
+            <div className="progress-legend">
+              <span>{formatBytes(org?.storage_used ?? 0)} terpakai</span>
+              <span>{(100 - pct).toFixed(1)}% tersedia</span>
             </div>
-          </div>
-        </div>
+          </section>
+        </>
       )}
 
-      {/* Members Tab */}
-      {activeTab === 'members' && (
-        <div className="ent-members">
-          <div className="ws-toolbar">
-            <div className="ws-search-wrap">
-              <svg className="ws-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input
-                className="ws-search"
-                placeholder={t('org.members.searchPlaceholder')}
-                value={memberSearch}
-                onChange={e => setMemberSearch(e.target.value)}
-              />
-            </div>
-            <div className="page-header-actions">
-              <button className="btn-secondary">📤 {t('org.members.export')}</button>
-              <button className="btn-primary">＋ {t('org.members.invite')}</button>
-            </div>
+      {tab === 'members' && (
+        <>
+          <div className="toolbar">
+            <SearchInput value={q} onChange={setQ} placeholder={t('org.members.searchPlaceholder')} />
+            {can(user, 'users:admin') && (
+              <Link to="/admin" className="gh-btn ghost">
+                <Shield size={15} strokeWidth={1.75} /> Kelola di Admin
+              </Link>
+            )}
           </div>
-
-          <div className="ent-members-table">
-            <table className="members-table">
+          <div className="table-card">
+            <table className="gh-table">
               <thead>
                 <tr>
                   <th>{t('org.members.colMember')}</th>
                   <th>{t('org.members.colAccess')}</th>
                   <th>{t('org.members.colStatus')}</th>
                   <th>{t('org.members.colLastLogin')}</th>
-                  <th>{t('org.members.colJoined')}</th>
-                  <th>{t('org.members.colAction')}</th>
+                  <th className="num">Aset</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredMembers.map(member => (
-                  <tr key={member.id} className={member.id === me?.id ? 'members-table-row--current' : ''}>
+                {filtered.map((m) => (
+                  <tr key={m.id}>
                     <td>
-                      <div className="member-cell">
-                        <div className="member-avatar">{member.name.charAt(0).toUpperCase()}</div>
-                        <div className="member-info">
-                          <span className="member-name">{member.name}</span>
-                          <span className="member-email">{member.email}</span>
-                        </div>
+                      <div className="cell-title">
+                        <Avatar name={m.name} size={30} />
+                        <span>
+                          <span className="cell-strong">{m.name}</span>
+                          {m.id === user?.id && <span className="ui-badge accent">{t('org.members.you')}</span>}
+                          <span className="cell-sub">{m.email || '@' + m.username}</span>
+                        </span>
                       </div>
                     </td>
                     <td>
-                      <span className={`access-badge access-badge--${member.accessLevel}`}>
-                        {t('accessLevel.' + member.accessLevel)}
-                      </span>
+                      <span className="ui-badge">{t('accessLevel.' + m.accessLevel)}</span>
                     </td>
                     <td>
-                      <span className={`status-badge status-badge--${member.status}`}>
-                        {t('statusLabel.' + member.status)}
+                      <span className={`ui-badge ${m.status === 'active' ? 'success' : m.status === 'locked' ? 'warning' : ''}`}>
+                        {m.status === 'active' ? 'Aktif' : m.status === 'locked' ? 'Terkunci' : 'Nonaktif'}
                       </span>
                     </td>
-                    <td className="member-meta">
-                      {member.lastLogin === '—' ? '—' : new Date(member.lastLogin).toLocaleDateString('id-ID')}
-                    </td>
-                    <td className="member-meta">
-                      {new Date(member.joinedAt).toLocaleDateString('id-ID')}
-                    </td>
-                    <td>
-                      {member.id !== me?.id && (
-                        <div className="member-actions">
-                          <button className="asset-action-btn" title={t('org.members.edit')}>✏️</button>
-                          <button className="asset-action-btn" title={t('org.members.disable')}>🔒</button>
-                        </div>
-                      )}
-                      {member.id === me?.id && <span className="member-you-badge">{t('org.members.you')}</span>}
-                    </td>
+                    <td className="meta-dim">{m.lastLogin ? timeAgo(m.lastLogin, lang) : '—'}</td>
+                    <td className="num">{m.assetCount ?? 0}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </>
       )}
 
-      {/* Access Levels Tab */}
-      {activeTab === 'access' && (
-        <div className="ent-access">
-          <p className="page-subtitle" style={{ marginBottom: '24px' }}>
-            {t('org.access.subtitle')}
-          </p>
-          <div className="access-levels-grid">
-            {[
-              { level: 'admin', label: t('accessLevel.admin'), icon: '👑', color: '#dc2626', perms: t('org.access.perms.admin') as unknown as string[] },
-              { level: 'publisher', label: t('accessLevel.publisher'), icon: '✍️', color: '#0284c7', perms: t('org.access.perms.publisher') as unknown as string[] },
-              { level: 'member', label: t('accessLevel.member'), icon: '👤', color: '#059669', perms: t('org.access.perms.member') as unknown as string[] },
-              { level: 'viewer', label: t('accessLevel.viewer'), icon: '👁', color: '#6b7280', perms: t('org.access.perms.viewer') as unknown as string[] },
-            ].map(al => (
-              <div key={al.level} className="access-level-card">
-                <div className="access-level-header" style={{ borderColor: al.color }}>
-                  <span className="access-level-icon">{al.icon}</span>
-                  <span className="access-level-name" style={{ color: al.color }}>{al.label}</span>
-                </div>
-                <ul className="access-level-perms">
-                  {al.perms.map((p, i) => <li key={i}><span className="access-perm-check">✓</span> {p}</li>)}
-                </ul>
-              </div>
-            ))}
+      {tab === 'roles' && (
+        <>
+          <p className="page-lead">{t('org.access.subtitle')} Admin dapat menambah atau mencabut hak akses per pengguna di halaman Admin.</p>
+          <div className="table-card">
+            <table className="gh-table matrix">
+              <thead>
+                <tr>
+                  <th>Hak akses</th>
+                  {ROLE_ORDER.map((r) => (
+                    <th key={r} className="center">
+                      {t('accessLevel.' + r)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {catalog?.privileges.map((p) => (
+                  <tr key={p}>
+                    <td>
+                      <code className="gh-code">{p}</code>
+                    </td>
+                    {ROLE_ORDER.map((r) => (
+                      <td key={r} className="center">
+                        {catalog.roles.find((x) => x.role === r)?.privileges.includes(p) ? <Check size={16} strokeWidth={2} className="tick" /> : <span className="meta-dim">—</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
+        </>
       )}
 
-      {/* Settings Tab */}
-      {activeTab === 'settings' && (
-        <div className="ent-settings">
-          <div className="settings-section">
-            <h3 className="settings-section-title">{t('settings.title')}</h3>
-            <p className="page-subtitle" style={{ marginBottom: '16px' }}>{t('settings.subtitle')}</p>
-            <div className="settings-form">
-              <div className="settings-field">
-                <label>{t('settings.language')}</label>
-                <div className="settings-language-picker">
-                  <button
-                    className={`language-option ${lang === 'id' ? 'language-option--active' : ''}`}
-                    onClick={() => setLang('id')}
-                  >
-                    <span className="language-flag">🇮🇩</span>
-                    <span>
-                      <span className="language-option-title">{t('settings.languageId')}</span>
-                      <span className="language-option-sub">Bahasa</span>
-                    </span>
-                    {lang === 'id' && <span className="language-check">✓</span>}
-                  </button>
-                  <button
-                    className={`language-option ${lang === 'en' ? 'language-option--active' : ''}`}
-                    onClick={() => setLang('en')}
-                  >
-                    <span className="language-flag">🇬🇧</span>
-                    <span>
-                      <span className="language-option-title">{t('settings.languageEn')}</span>
-                      <span className="language-option-sub">Language</span>
-                    </span>
-                    {lang === 'en' && <span className="language-check">✓</span>}
-                  </button>
+      {tab === 'settings' && (
+        <div className="settings-grid">
+          <section className="panel">
+            <div className="panel-head">Tampilan</div>
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">Tema</div>
+                <div className="setting-desc">Terang, gelap, atau mengikuti sistem.</div>
+              </div>
+              <ThemeToggle />
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">
+                  <Languages size={14} strokeWidth={1.75} /> {t('settings.language')}
                 </div>
-                <p className="settings-hint">{t('settings.languageDesc')}</p>
+                <div className="setting-desc">{t('settings.languageDesc')}</div>
+              </div>
+              <div className="seg">
+                <button className={lang === 'id' ? 'active' : ''} onClick={() => setLang('id')}>
+                  Indonesia
+                </button>
+                <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>
+                  English
+                </button>
               </div>
             </div>
-          </div>
+          </section>
 
-          <div className="settings-section">
-            <h3 className="settings-section-title">{t('settings.orgProfile')}</h3>
-            <div className="settings-form">
-              <div className="settings-field">
-                <label>{t('settings.orgName')}</label>
-                <input className="settings-input" defaultValue={orgName} />
-              </div>
-              <div className="settings-field">
-                <label>{t('settings.orgDesc')}</label>
-                <textarea className="settings-textarea" defaultValue={orgDesc} />
-              </div>
-              <div className="settings-field">
-                <label>{t('settings.orgWebsite')}</label>
-                <input className="settings-input" defaultValue={org?.website ?? 'https://geohub.id'} />
-              </div>
-            </div>
-          </div>
-          <div className="settings-section">
-            <h3 className="settings-section-title">{t('settings.security')}</h3>
-            <div className="settings-toggles">
-              {[
-                { label: t('settings.security.2fa'), defaultOn: true },
-                { label: t('settings.security.selfRegister'), defaultOn: false },
-                { label: t('settings.security.publicDir'), defaultOn: true },
-                { label: t('settings.security.auditLog'), defaultOn: true },
-              ].map(toggle => (
-                <div key={toggle.label} className="settings-toggle-row">
-                  <span>{toggle.label}</span>
-                  <div className={`toggle-switch ${toggle.defaultOn ? 'toggle-switch--on' : ''}`} />
+          <section className="panel">
+            <div className="panel-head">{t('settings.orgProfile')}</div>
+            {!isAdmin && <p className="gh-muted small">Hanya admin organisasi yang dapat mengubah profil.</p>}
+            <div className="form-stack">
+              <label>
+                {t('settings.orgName')}
+                <input className="input" disabled={!isAdmin} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </label>
+              <label>
+                {t('settings.orgDesc')}
+                <textarea className="input" rows={3} disabled={!isAdmin} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              </label>
+              <label>
+                {t('settings.orgWebsite')}
+                <input className="input" disabled={!isAdmin} value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
+              </label>
+              <label>
+                Lokasi
+                <input className="input" disabled={!isAdmin} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+              </label>
+              {msg && <div className={`gh-alert ${msg.ok ? '' : 'err'}`}>{msg.text}</div>}
+              {isAdmin && (
+                <div className="dialog-actions">
+                  <button className="gh-btn" onClick={() => void save()}>
+                    {t('settings.save')}
+                  </button>
                 </div>
-              ))}
+              )}
             </div>
-          </div>
-          <button className="btn-primary">{t('settings.save')}</button>
+          </section>
         </div>
       )}
     </div>

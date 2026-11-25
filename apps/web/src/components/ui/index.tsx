@@ -1,0 +1,157 @@
+// Small, dependency-free UI primitives shared across pages.
+// Icons are lucide (single colour, inherit `currentColor`).
+import type { ComponentType, ReactNode } from 'react';
+import {
+  BarChart3,
+  ClipboardList,
+  Database,
+  FileText,
+  Globe2,
+  Grid3x3,
+  LayoutDashboard,
+  Lock,
+  Building2,
+  Map as MapIcon,
+  Search,
+  Server,
+  Smartphone,
+  type LucideProps,
+} from 'lucide-react';
+
+export type IconType = ComponentType<LucideProps>;
+
+export const ICON = { size: 16, strokeWidth: 1.75 } as const;
+
+export const ASSET_ICONS: Record<string, IconType> = {
+  map: MapIcon,
+  dataset: Database,
+  service: Server,
+  tile: Grid3x3,
+  file: FileText,
+  app: LayoutDashboard,
+  form: ClipboardList,
+};
+
+export function AssetTypeIcon({ type, size = 18 }: { type: string; size?: number }) {
+  const I = ASSET_ICONS[type] ?? FileText;
+  return <I size={size} strokeWidth={1.75} />;
+}
+
+export const APP_ICONS: Record<string, IconType> = {
+  'map-studio': MapIcon,
+  field: Smartphone,
+  'insight-board': BarChart3,
+};
+
+export const ACCESS_ICONS: Record<string, IconType> = { private: Lock, org: Building2, public: Globe2 };
+
+export function AccessBadge({ access, label }: { access: string; label: string }) {
+  const I = ACCESS_ICONS[access] ?? Lock;
+  return (
+    <span className={`ui-badge ${access === 'public' ? 'accent' : ''}`}>
+      <I size={12} strokeWidth={2} />
+      {label}
+    </span>
+  );
+}
+
+export function Logo({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="ui-logo">
+      <span className="ui-logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <circle cx="12" cy="12" r="9" />
+          <ellipse cx="12" cy="12" rx="4" ry="9" />
+          <path d="M3.5 9h17M3.5 15h17" />
+        </svg>
+      </span>
+      {!compact && <span className="ui-logo-text">GeoHub</span>}
+    </span>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="ui-page-header">
+      <div>
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      {actions && <div className="ui-page-actions">{actions}</div>}
+    </header>
+  );
+}
+
+export function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <label className="ui-search">
+      <Search size={15} strokeWidth={1.75} />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+    </label>
+  );
+}
+
+export function EmptyState({ icon: I = Search, title, children }: { icon?: IconType; title: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="ui-empty">
+      <span className="ui-icon-box lg">
+        <I size={20} strokeWidth={1.75} />
+      </span>
+      <div className="ui-empty-title">{title}</div>
+      {children}
+    </div>
+  );
+}
+
+export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
+  return (
+    <span className="ui-avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>
+      {(name || '?').trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+export function StatCard({ icon: I, label, value, hint }: { icon: IconType; label: string; value: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="ui-stat">
+      <div className="ui-stat-top">
+        <span className="ui-stat-label">{label}</span>
+        <I size={16} strokeWidth={1.75} />
+      </div>
+      <div className="ui-stat-value">{value}</div>
+      {hint && <div className="ui-stat-hint">{hint}</div>}
+    </div>
+  );
+}
+
+export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; icon?: IconType; count?: number }[] }) {
+  return (
+    <div className="ui-tabs" role="tablist">
+      {items.map(({ id, label, icon: I, count }) => (
+        <button key={id} role="tab" aria-selected={value === id} className={value === id ? 'active' : ''} onClick={() => onChange(id)}>
+          {I && <I size={15} strokeWidth={1.75} />}
+          {label}
+          {count !== undefined && <span className="ui-tab-count">{count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function timeAgo(iso: string, lang: 'id' | 'en' = 'id'): string {
+  if (!iso) return '—';
+  const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+  if (s < 60) return rtf.format(-s, 'second');
+  if (s < 3600) return rtf.format(-Math.round(s / 60), 'minute');
+  if (s < 86400) return rtf.format(-Math.round(s / 3600), 'hour');
+  if (s < 30 * 86400) return rtf.format(-Math.round(s / 86400), 'day');
+  return new Date(iso).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export function formatBytes(n: number): string {
+  if (!n) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+  return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
+}

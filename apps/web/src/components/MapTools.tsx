@@ -1,4 +1,5 @@
 import React from 'react';
+import { X, Pencil, Crosshair, Ruler, Square } from 'lucide-react';
 import { MeasurementMode, EditorGeomanTool } from '../types/map';
 import { useLanguage } from '../i18n';
 
@@ -101,13 +102,13 @@ export const MapTools: React.FC<MapToolsProps> = ({
       {editingTargetName && (
         <div className="editor-panel">
           <div className="editor-panel-header">
-            <span className="editor-panel-title">✏️ {t('editor.title')}</span>
+            <span className="editor-panel-title"><Pencil size={14} strokeWidth={1.75} /> {t('editor.title')}</span>
             <button className="editor-panel-close" onClick={onCloseEditor} title={t('editor.closeTitle')}>
-              ✕
+              <X size={16} strokeWidth={1.75} />
             </button>
           </div>
           <div className="editor-panel-target" title={t('editor.targetTitle')}>
-            🎯 {editingTargetName}
+            <Crosshair size={14} strokeWidth={1.75} /> {editingTargetName}
           </div>
           <div className="editor-panel-grid">
             <button
@@ -187,7 +188,7 @@ export const MapTools: React.FC<MapToolsProps> = ({
         <div className="measurement-readout-card">
           <div className="readout-header">
             <span className="readout-title">
-              {measurementMode === 'distance' ? `📏 ${t('tools.distanceMeas')}` : `📐 ${t('tools.areaMeas')}`}
+              {measurementMode === 'distance' ? <><Ruler size={14} strokeWidth={1.75} /> {t('tools.distanceMeas')}</> : <><Square size={14} strokeWidth={1.75} /> {t('tools.areaMeas')}</>}
             </span>
             <button className="readout-clear-btn" onClick={onClearMeasurement}>{t('tools.clear')}</button>
           </div>

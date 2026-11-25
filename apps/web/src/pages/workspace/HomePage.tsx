@@ -1,228 +1,176 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchAssets, fetchActivity, fetchMe, fetchTeams, fetchMembers, PORTAL_APPS } from '../../services/api';
-import { UserProfile, PortalAsset, ActivityItem, PortalTeam, OrgMember } from '../../types/portal';
+import { ArrowRight, Building2, Eye, FolderOpen, Globe2, Layers, Map as MapIcon, Plus, Star, Users, UserRound } from 'lucide-react';
+import { fetchActivity, fetchMembers, fetchTeams, PORTAL_APPS, searchAssets } from '../../services/api';
+import type { ActivityItem, OrgMember, PortalAsset, PortalTeam } from '../../types/portal';
+import { can } from '../../types/portal';
 import { useLanguage } from '../../i18n';
-
-function timeAgo(timestamp: string, t: (key: any, params?: Record<string, string | number>) => string): string {
-  if (timestamp === '—') return '—';
-  const diff = Date.now() - new Date(timestamp).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60) return t('home.time.minutes', { n: mins });
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return t('home.time.hours', { n: hrs });
-  const days = Math.floor(hrs / 24);
-  return t('home.time.days', { n: days });
-}
-
-const typeIcon: Record<string, string> = {
-  map: '🗺️', layer: '📍', dataset: '📊', application: '⚡', document: '📄', tile: '🔲'
-};
+import { useAuth } from '../../auth';
+import { APP_ICONS, AccessBadge, AssetTypeIcon, Avatar, EmptyState, StatCard, timeAgo } from '../../components/ui';
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { t } = useLanguage();
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const { t, lang } = useLanguage();
+  const { user } = useAuth();
   const [assets, setAssets] = useState<PortalAsset[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [publicCount, setPublicCount] = useState<number | null>(null);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [teams, setTeams] = useState<PortalTeam[]>([]);
   const [members, setMembers] = useState<OrgMember[]>([]);
 
   useEffect(() => {
-    fetchMe().then(setUser).catch(() => setUser(null));
-    fetchAssets().then(setAssets).catch(() => {});
+    searchAssets({ limit: 6 })
+      .then((r) => {
+        setAssets(r.items);
+        setTotal(r.total);
+      })
+      .catch(() => {});
     fetchActivity().then(setActivity).catch(() => {});
     fetchTeams().then(setTeams).catch(() => {});
     fetchMembers().then(setMembers).catch(() => {});
+    // Public count via the same search endpoint (server-side filtered).
+    searchAssets({ limit: 200 })
+      .then((r) => setPublicCount(r.items.filter((a) => a.access === 'public').length))
+      .catch(() => {});
   }, []);
 
-  const totalAssets = assets.length;
-  const publicAssets = assets.filter(a => a.access === 'public').length;
-  const activeTeams = teams.length;
-  const totalMembers = members.length;
+  const open = (a: PortalAsset) => {
+    if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id);
+    else navigate('/workspace?asset=' + a.id);
+  };
 
-  const stats = [
-    { label: t('stat.totalAssets'), value: String(totalAssets), icon: '📦', color: '#38bdf8', glow: 'rgba(56,189,248,0.35)' },
-    { label: t('stat.publicAssets'), value: String(publicAssets), icon: '🌐', color: '#34d399', glow: 'rgba(52,211,153,0.35)' },
-    { label: t('stat.activeTeams'), value: String(activeTeams), icon: '👥', color: '#a78bfa', glow: 'rgba(167,139,250,0.35)' },
-    { label: t('stat.members'), value: String(totalMembers), icon: '👤', color: '#fbbf24', glow: 'rgba(251,191,36,0.35)' },
-  ];
+  const hour = new Date().getHours();
+  const greet = hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 19 ? 'Selamat sore' : 'Selamat malam';
 
-  const greetingName = user?.name ?? '';
-  const recentAssets = assets.slice(0, 6);
-  const activityFeed = activity;
   return (
-    <div className="page-home">
-      {/* ── Hero Section ── */}
+    <div className="page">
       <section className="home-hero">
-        <div className="home-hero-bg-decoration" aria-hidden="true" />
-        <div className="home-hero-content">
-          <div className="home-hero-eyebrow">
-            <span className="home-hero-dot" /> {t('hero.eyebrow')}
-          </div>
-          <h1 className="home-hero-title">
-            {t('hero.welcome', { name: greetingName })}
+        <div>
+          <div className="home-eyebrow">{user?.organization}</div>
+          <h1 className="home-title">
+            {lang === 'id' ? greet : 'Welcome back'}, {user?.name?.split(' ')[0]}
           </h1>
-          <p className="home-hero-subtitle">
-            {t('hero.subtitle')}
-          </p>
-          <div className="home-hero-actions">
-            <button className="btn-primary btn-hero" onClick={() => navigate('/apps/map-studio')}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M1 6v16l7-3 8 3 7-3V3l-7 3-8-3-7 3z" />
-                <path d="M8 3v16M16 6v16" />
-              </svg>
-              {t('hero.openMapStudio')}
-            </button>
-            <button className="btn-secondary btn-hero" onClick={() => navigate('/workspace')}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                <line x1="12" y1="22.08" x2="12" y2="12" />
-              </svg>
-              {t('hero.manageWorkspace')}
-            </button>
-          </div>
+          <p className="home-sub">{t('hero.subtitle')}</p>
         </div>
-        <div className="home-hero-visual">
-          <div className="home-hero-globe">🌏</div>
+        <div className="home-hero-actions">
+          <button className="gh-btn ghost" onClick={() => navigate('/workspace')}>
+            <FolderOpen size={16} strokeWidth={1.75} /> {t('hero.manageWorkspace')}
+          </button>
+          <button className="gh-btn" onClick={() => navigate('/apps/map-studio')}>
+            <MapIcon size={16} strokeWidth={1.75} /> {t('hero.openMapStudio')}
+          </button>
         </div>
       </section>
 
-      {/* ── Stats Bar ── */}
-      <section className="home-stats">
-        {stats.map(s => (
-          <div key={s.label} className="home-stat-card">
-            <div className="home-stat-icon" style={{ color: s.color, background: s.glow }}>{s.icon}</div>
-            <div className="home-stat-value" style={{ color: s.color }}>{s.value}</div>
-            <div className="home-stat-label">{s.label}</div>
-          </div>
-        ))}
+      <section className="stat-grid">
+        <StatCard icon={Layers} label={t('stat.totalAssets')} value={total ?? '—'} hint="dapat Anda akses" />
+        <StatCard icon={Globe2} label={t('stat.publicAssets')} value={publicCount ?? '—'} hint="terbuka untuk publik" />
+        <StatCard icon={Users} label={t('stat.activeTeams')} value={teams.length} hint={`${teams.filter((x) => x.joined).length} Anda ikuti`} />
+        <StatCard icon={UserRound} label={t('stat.members')} value={members.length} hint="anggota organisasi" />
       </section>
 
-      <div className="home-body">
-        {/* ── Left Column ── */}
-        <div className="home-col-main">
-          {/* Recent Assets */}
-          <section className="home-section">
-            <div className="home-section-header">
-              <h2 className="home-section-title">{t('home.recentAssets')}</h2>
-              <button className="home-section-link" onClick={() => navigate('/workspace')}>
-                {t('home.seeAll')}
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
-                </svg>
+      <div className="home-grid">
+        <div className="home-main">
+          <section className="section">
+            <div className="section-head">
+              <h2>{t('home.recentAssets')}</h2>
+              <button className="link-btn" onClick={() => navigate('/workspace')}>
+                {t('home.seeAll')} <ArrowRight size={14} strokeWidth={1.75} />
               </button>
             </div>
-            <div className="home-asset-grid">
-              {recentAssets.map(asset => (
-                <div
-                  key={asset.id}
-                  className={`home-asset-card ${asset.type === 'map' ? 'home-asset-card--openable' : ''}`}
-                  onClick={() => {
-                    if (asset.type === 'map') {
-                      navigate('/apps/map-studio?asset=' + asset.id);
-                    }
-                  }}
-                  title={asset.type === 'map' ? t('workspace.open') : undefined}
-                >
-                  <div className="home-asset-thumb">
-                    <span className="home-asset-thumb-glow" aria-hidden="true" />
-                    <span className="home-asset-type-icon">{typeIcon[asset.type]}</span>
-                    <span className={`home-asset-access access--${asset.access}`}>
-                      {t('access.' + asset.access)}
-                    </span>
-                    {asset.favorited && <span className="home-asset-fav" title={t('hero.favorited')}>★</span>}
-                  </div>
-                  <div className="home-asset-info">
-                    <h3 className="home-asset-title">{asset.title}</h3>
-                    <p className="home-asset-desc">{asset.description}</p>
-                    <div className="home-asset-meta">
-                      <span className="home-asset-type-badge">{t('typeLabel.' + asset.type)}</span>
-                      <span className="home-asset-views">👁 {asset.viewCount.toLocaleString()}</span>
+            {assets.length === 0 ? (
+              <EmptyState icon={Layers} title="Belum ada aset">
+                {can(user, 'content:create') && (
+                  <button className="gh-btn" onClick={() => navigate('/workspace/asset/add-vector')}>
+                    <Plus size={16} strokeWidth={1.75} /> Buat dataset
+                  </button>
+                )}
+              </EmptyState>
+            ) : (
+              <div className="asset-grid">
+                {assets.map((a) => (
+                  <button key={a.id} className="asset-tile" onClick={() => open(a)}>
+                    <div className="asset-tile-top">
+                      <span className="ui-icon-box">
+                        <AssetTypeIcon type={a.type} />
+                      </span>
+                      {a.favorited && <Star size={14} strokeWidth={1.75} className="asset-tile-star" />}
                     </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                    <div className="asset-tile-title">{a.title}</div>
+                    <div className="asset-tile-desc">{a.description || t('typeLabel.' + a.type)}</div>
+                    <div className="asset-tile-meta">
+                      <AccessBadge access={a.access} label={t('access.' + a.access)} />
+                      <span className="meta-dim">
+                        <Eye size={13} strokeWidth={1.75} /> {a.viewCount}
+                      </span>
+                      <span className="meta-dim">{timeAgo(a.modified, lang)}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
 
-          {/* Featured Apps */}
-          <section className="home-section">
-            <div className="home-section-header">
-              <h2 className="home-section-title">{t('home.featuredApps')}</h2>
+          <section className="section">
+            <div className="section-head">
+              <h2>{t('home.featuredApps')}</h2>
             </div>
-            <div className="home-apps-grid">
-              {PORTAL_APPS.map(app => (
-                <button
-                  key={app.id}
-                  className="home-app-card"
-                  style={{ '--app-color': app.color } as React.CSSProperties}
-                  onClick={() => navigate(app.route)}
-                >
-                  <div className="home-app-iconwrap" style={{ background: app.color + '22' }}>
-                    <span className="home-app-icon" style={{ color: app.color }}>{app.icon}</span>
-                  </div>
-                  <div className="home-app-info">
-                    <h3 className="home-app-name">{app.name}</h3>
-                    <p className="home-app-desc">{t('apps.desc.' + app.id)}</p>
-                  </div>
-                  <span className="home-app-arrow">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
-                    </svg>
-                  </span>
-                </button>
-              ))}
+            <div className="app-grid">
+              {PORTAL_APPS.map((app) => {
+                const I = APP_ICONS[app.id] ?? Layers;
+                return (
+                  <button key={app.id} className="app-card" onClick={() => navigate(app.route)}>
+                    <span className="ui-icon-box lg">
+                      <I size={20} strokeWidth={1.75} />
+                    </span>
+                    <span className="app-card-text">
+                      <span className="app-card-name">{app.name}</span>
+                      <span className="app-card-desc">{t('apps.desc.' + app.id)}</span>
+                    </span>
+                    <ArrowRight size={16} strokeWidth={1.75} className="app-card-arrow" />
+                  </button>
+                );
+              })}
             </div>
           </section>
         </div>
 
-        {/* ── Right Column: Activity Feed ── */}
-        <aside className="home-col-aside">
-          <section className="home-section">
-            <div className="home-section-header">
-              <h2 className="home-section-title">{t('home.recentActivity')}</h2>
-            </div>
-            <div className="home-activity-feed">
-              {activityFeed.map(item => (
-                <div key={item.id} className="home-activity-item">
-                  <div className="home-activity-avatar">
-                    {item.user.charAt(0).toUpperCase()}
+        <aside className="home-aside">
+          <section className="panel">
+            <div className="panel-head">{t('home.recentActivity')}</div>
+            {activity.length === 0 && <div className="panel-empty">Belum ada aktivitas.</div>}
+            <ul className="activity">
+              {activity.slice(0, 10).map((item) => (
+                <li key={item.id}>
+                  <Avatar name={item.user} size={28} />
+                  <div>
+                    <div className="activity-text">
+                      <b>{item.user}</b> {t('activity.' + item.action)} <span className="activity-target">{item.target}</span>
+                    </div>
+                    <div className="activity-time">{timeAgo(item.timestamp, lang)}</div>
                   </div>
-                  <div className="home-activity-content">
-                    <p className="home-activity-text">
-                      <strong>{item.user}</strong> {t('activity.' + item.action)}{' '}
-                      <span className="home-activity-target">{item.target}</span>
-                    </p>
-                    <span className="home-activity-time">{timeAgo(item.timestamp, t)}</span>
-                  </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
 
-          {/* Quick Nav */}
-          <section className="home-section">
-            <div className="home-section-header">
-              <h2 className="home-section-title">{t('home.quickAccess')}</h2>
-            </div>
-            <div className="home-quick-nav">
-              {[
-                { icon: '📦', label: t('quick.workspace.label'), desc: t('quick.workspace.desc'), path: '/workspace', color: '#38bdf8' },
-                { icon: '👥', label: t('quick.teams.label'), desc: t('quick.teams.desc'), path: '/teams', color: '#a78bfa' },
-                { icon: '🏢', label: t('quick.organization.label'), desc: t('quick.organization.desc'), path: '/organization', color: '#34d399' },
-              ].map(item => (
-                <button key={item.path} className="home-quick-btn" onClick={() => navigate(item.path)}>
-                  <span className="home-quick-icon" style={{ background: item.color + '22', color: item.color }}>{item.icon}</span>
-                  <div>
-                    <div className="home-quick-label">{item.label}</div>
-                    <div className="home-quick-desc">{item.desc}</div>
-                  </div>
-                  <span className="home-quick-arrow">›</span>
-                </button>
-              ))}
-            </div>
+          <section className="panel">
+            <div className="panel-head">{t('home.quickAccess')}</div>
+            {[
+              { icon: FolderOpen, label: t('quick.workspace.label'), desc: t('quick.workspace.desc'), path: '/workspace' },
+              { icon: Users, label: t('quick.teams.label'), desc: t('quick.teams.desc'), path: '/teams' },
+              { icon: Building2, label: t('quick.organization.label'), desc: t('quick.organization.desc'), path: '/organization' },
+            ].map(({ icon: I, label, desc, path }) => (
+              <button key={path} className="quick-link" onClick={() => navigate(path)}>
+                <I size={16} strokeWidth={1.75} />
+                <span>
+                  <span className="quick-link-label">{label}</span>
+                  <span className="quick-link-desc">{desc}</span>
+                </span>
+                <ArrowRight size={14} strokeWidth={1.75} />
+              </button>
+            ))}
           </section>
         </aside>
       </div>

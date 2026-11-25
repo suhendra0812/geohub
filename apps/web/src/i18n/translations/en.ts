@@ -20,7 +20,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
 
   // Hero / misc
   'hero.eyebrow': 'Geospatial Platform',
-  'hero.welcome': 'Welcome back, {name} 👋',
+  'hero.welcome': 'Welcome back, {name}',
   'hero.subtitle': 'An integrated geospatial platform for spatial data analysis, collaboration, and visualization.',
   'hero.openMapStudio': 'Open Map Studio',
   'hero.manageWorkspace': 'Manage Workspace',
@@ -68,6 +68,12 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'activity.joinedTeam': 'joined a team',
   'activity.favoritedAsset': 'favorited an asset',
   'activity.updatedDataset': 'updated a dataset',
+  'activity.created': 'created',
+  'activity.updated': 'updated',
+  'activity.shared': 'shared',
+  'activity.uploaded': 'uploaded a file to',
+  'activity.edited': 'edited data in',
+  'activity.synced': 'synced field data to',
 
   // Quick nav
   'quick.workspace.label': 'Workspace',
@@ -344,14 +350,14 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'sidebar.cat.energy': 'Energy & Renewable',
   'sidebar.cat.env': 'Environment',
   'sidebar.featureInfo': '{n} Features',
-  'sidebar.addedToMap': '✓ Added to Map',
+  'sidebar.addedToMap': 'Added to Map',
   'sidebar.addLayer': '+ Add Layer',
   'sidebar.importTitle': 'Import Data & Digital Mapping',
   'sidebar.uploadGeoJson': '1. Upload GeoJSON File',
   'sidebar.uploadTip': 'Supports .geojson and .json files with Point, LineString, or Polygon features.',
   'sidebar.uploadPrompt': 'Click to select or drag a GeoJSON file here',
   'sidebar.drawTipTitle': '2. Feature Editing',
-  'sidebar.drawTip': 'Select a layer (✏️ Edit) to make it the edit target, then use the toolbar on the map to draw new features or edit existing ones. Attributes are collected by the built-in property editor.',
+  'sidebar.drawTip': 'Select a layer (Edit) to make it the edit target, then use the toolbar on the map to draw new features or edit existing ones. Attributes are collected by the built-in property editor.',
   'sidebar.drawPoint': 'Edit Point',
   'sidebar.drawLine': 'Edit Line',
   'sidebar.drawPolygon': 'Edit Polygon',
@@ -419,10 +425,10 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'editor.doneTitle': 'Stop the active editor tool',
   'editor.done': 'Done',
   'editor.hint': 'Draw on the map to add features to the target layer. Attributes are collected in the panel on the right.',
-  'editor.hintNoTarget': 'Select a layer with the ✏️ Edit button in the sidebar to edit its features, or draw directly to create a new layer.',
+  'editor.hintNoTarget': 'Select a layer with the Edit button in the sidebar to edit its features, or draw directly to create a new layer.',
 
-  'tools.distanceMeas': '📏 Distance Measurement',
-  'tools.areaMeas': '📐 Area Measurement',
+  'tools.distanceMeas': 'Distance Measurement',
+  'tools.areaMeas': 'Area Measurement',
   'tools.clear': 'Clear',
   'tools.pointsPlaced': '{n} points placed',
   'tools.click3Plus': 'Click 3+ points',
@@ -475,7 +481,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'inspector.geometry': 'Geometry: {type}',
   'inspector.location': 'Location:',
   'inspector.noProps': 'No attributes for this feature.',
-  'inspector.copyJson': '📋 Copy JSON',
+  'inspector.copyJson': 'Copy JSON',
   'inspector.copyAlert': 'Feature attributes copied to clipboard as JSON!',
 
   // Layer styler

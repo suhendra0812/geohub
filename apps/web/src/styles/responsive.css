@@ -63,7 +63,7 @@
     height: 100vh;
     height: 100dvh;
     z-index: 300;
-    background: #0b1120;
+    background: var(--bg-subtle);
     transform: translateX(-100%);
     transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
@@ -85,7 +85,7 @@
     left: 0;
     width: 52px;
     height: var(--header-height);
-    background: #0b1120;
+    background: var(--bg-subtle);
     border: none;
     border-right: 1px solid var(--border-color);
     border-bottom: 1px solid var(--border-color);
@@ -104,7 +104,7 @@
     color: var(--text-primary);
   }
   .map-nav-floating-toggle:active {
-    background: rgba(14, 165, 233, 0.25);
+    background: var(--accent-soft);
     color: var(--accent-cyan);
   }
 
@@ -122,7 +122,7 @@
     border-radius: 18px 18px 0 0;
     border-right: none;
     border-top: 1px solid var(--border-color);
-    background: #0f172a;
+    background: var(--surface);
     box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.65);
     transform: translateY(102%);
     transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
@@ -155,7 +155,7 @@
     width: 40px;
     height: 4px;
     border-radius: 2px;
-    background: #334155;
+    background: var(--surface-active);
   }
   .map-studio-sidebar .tab-btn {
     min-height: 38px;
@@ -166,7 +166,7 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: rgba(15, 23, 42, 0.9);
+    background: var(--surface-overlay);
   }
   .map-studio-sidebar .collapse-toggle-btn svg {
     transform: rotate(90deg);
@@ -187,7 +187,7 @@
     width: 58px;
     height: 58px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    background: var(--accent);
     border: none;
     color: #fff;
     cursor: pointer;
@@ -195,13 +195,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 0 4px rgba(14, 165, 233, 0.18);
+    box-shadow: var(--shadow-sm);
     -webkit-tap-highlight-color: transparent;
     transition: transform 0.15s, box-shadow 0.15s;
   }
   .map-sidebar-floating-toggle:hover {
     transform: translateY(-2px);
-    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55), 0 0 0 6px rgba(14, 165, 233, 0.22);
+    box-shadow: var(--shadow-sm);
   }
   .map-sidebar-floating-toggle:active {
     transform: scale(0.94);
@@ -218,13 +218,13 @@
     height: 22px;
     padding: 0 6px;
     border-radius: 12px;
-    background: #f43f5e;
+    background: var(--danger);
     color: #fff;
     font-size: 11px;
     font-weight: 800;
     line-height: 22px;
     text-align: center;
-    border: 2px solid #0b1120;
+    border: 2px solid var(--border);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   }
   /* Hide the FAB while the attribute-table drawer is up */
@@ -335,7 +335,7 @@
     max-height: 60dvh;
     border-left: none;
     border-radius: 14px 14px 0 0;
-    border-top: 2px solid #0284c7;
+    border-top: 2px solid var(--accent);
     padding-bottom: env(safe-area-inset-bottom);
   }
   .attr-resize-handle {

@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { X, AlertTriangle } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import 'maplibre-gl-geo-editor/style.css';
 import '@geoman-io/maplibre-geoman-free/dist/maplibre-geoman.css';
 import type { AttributeSchema, AttributeFieldDefinition } from 'maplibre-gl-geo-editor';
 
-import { DEFAULT_BASEMAP } from './services/basemaps';
+import { BASEMAPS, DEFAULT_BASEMAP } from './services/basemaps';
+import { useTheme } from './theme';
 import { updateAsset, replaceFeatures } from './services/api';
 import { syncLayersToMap, removeLayerFromMap } from './lib/mapSync';
 import { buildMeasurementGeoJson } from './lib/geometry';
@@ -72,7 +74,11 @@ function sanitizeEditorFeatures(fc: GeoJSON.FeatureCollection): GeoJSON.FeatureC
 
 export default function MapStudioApp() {
   const { t } = useLanguage();
-  const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(DEFAULT_BASEMAP);
+  const { theme } = useTheme();
+  // Default basemap follows the UI theme; a saved map's basemap (applied later) wins.
+  const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(
+    () => BASEMAPS.find((b) => b.id === (theme === 'dark' ? 'ofm-dark' : 'ofm-liberty')) ?? DEFAULT_BASEMAP
+  );
 
   const {
     mapContainer,
@@ -558,7 +564,7 @@ export default function MapStudioApp() {
           <div className={`crud-notice crud-${crudNotice.kind}`}>
             {crudNotice.text}
             <button className="crud-notice-close" onClick={() => setCrudNotice(null)}>
-              ✕
+              <X size={16} strokeWidth={1.75} />
             </button>
           </div>
         )}
@@ -608,7 +614,7 @@ function WebGLErrorScreen() {
         }}
       >
         <h2 style={{ color: '#fcd34d', marginBottom: '12px', fontSize: '18px' }}>
-          ⚠️ WebGL Hardware Acceleration Required
+          <AlertTriangle size={18} strokeWidth={1.75} /> WebGL Hardware Acceleration Required
         </h2>
         <p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: 1.5, marginBottom: '16px' }}>
           MapLibre GL requires WebGL support in your browser. Please ensure hardware acceleration

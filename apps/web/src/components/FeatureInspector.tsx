@@ -1,4 +1,5 @@
 import React from 'react';
+import { X, Copy } from 'lucide-react';
 import { useLanguage } from '../i18n';
 
 interface FeatureInspectorProps {
@@ -40,7 +41,7 @@ export const FeatureInspector: React.FC<FeatureInspectorProps> = ({
             <div className="inspector-type">{t('inspector.geometry', { type: geometryType })}</div>
           </div>
         </div>
-        <button className="inspector-close-btn" onClick={onClose}>✕</button>
+        <button className="inspector-close-btn" onClick={onClose} aria-label="Tutup"><X size={16} strokeWidth={1.75} /></button>
       </div>
 
       <div className="inspector-content">
@@ -69,7 +70,7 @@ export const FeatureInspector: React.FC<FeatureInspectorProps> = ({
 
       <div className="inspector-footer">
         <button className="copy-json-btn" onClick={copyAsJson}>
-          📋 {t('inspector.copyJson')}
+          <Copy size={14} strokeWidth={1.75} /> {t('inspector.copyJson')}
         </button>
       </div>
     </div>

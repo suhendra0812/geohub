@@ -1,219 +1,168 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { fetchNotifications, PORTAL_APPS } from "../services/api";
-import { can } from "../types/portal";
+import { Bell, Building2, FolderOpen, Home, KeyRound, LayoutGrid, LogOut, Menu, Shield, UserCog, Users, WifiOff, X } from 'lucide-react';
+import { fetchNotifications, markNotificationsRead, PORTAL_APPS, type NotificationItem } from '../services/api';
+import { can } from '../types/portal';
 import { useLanguage } from '../i18n';
 import { useAuth } from '../auth';
+import { ThemeToggle } from '../theme';
+import { APP_ICONS, Avatar, Logo, timeAgo } from '../components/ui';
+
+type Panel = 'apps' | 'notif' | 'user' | null;
+
+function useOutside(ref: React.RefObject<HTMLElement>, onOut: () => void) {
+  useEffect(() => {
+    const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onOut();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onOut();
+    document.addEventListener('mousedown', h);
+    document.addEventListener('keydown', k);
+    return () => {
+      document.removeEventListener('mousedown', h);
+      document.removeEventListener('keydown', k);
+    };
+  }, [ref, onOut]);
+}
 
 export function PortalLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { logout, user, offline } = useAuth();
-  const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false);
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-  const [notifCount, setNotifCount] = useState(0);
-  const launcherRef = useRef<HTMLDivElement>(null);
-  const userMenuRef = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [mobileNav, setMobileNav] = useState(false);
+  const [notifs, setNotifs] = useState<NotificationItem[]>([]);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useOutside(actionsRef, () => setPanel(null));
 
   useEffect(() => {
-    fetchNotifications().then(p => setNotifCount(p.count)).catch(() => {});
+    fetchNotifications()
+      .then((p) => setNotifs(p.items))
+      .catch(() => {});
   }, []);
+  const unread = notifs.filter((n) => !n.read).length;
 
-  const currentUser = user ?? { name: '', username: '', accessLevel: 'member' as const, organization: '' };
+  const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
+  const go = (path: string) => {
+    setPanel(null);
+    setMobileNav(false);
+    navigate(path);
+  };
 
-  // Close dropdowns when clicking outside
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (launcherRef.current && !launcherRef.current.contains(e.target as Node)) {
-        setIsAppLauncherOpen(false);
-      }
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
-        setIsUserMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+  const nav = [
+    { to: '/', label: t('nav.home'), icon: Home, end: true },
+    { to: '/workspace', label: t('nav.workspace'), icon: FolderOpen },
+    { to: '/teams', label: t('nav.teams'), icon: Users },
+    { to: '/organization', label: t('nav.organization'), icon: Building2 },
+    ...(can(user, 'users:admin') ? [{ to: '/admin', label: 'Admin', icon: Shield }] : []),
+  ];
 
   return (
-    <div className="portal-root">
-      {/* ── Top Header ── */}
-      <header className="portal-header">
-        {/* Left: Logo + Brand */}
-        <div className="portal-header-left">
-          <button
-            className="portal-mobile-nav-toggle"
-            onClick={() => setIsMobileNavOpen(!isMobileNavOpen)}
-            aria-label={t('nav.toggleNav')}
-          >
-            ☰
+    <div className="shell">
+      <header className="shell-header">
+        <div className="shell-left">
+          <button className="ui-icon-btn shell-burger" onClick={() => setMobileNav((v) => !v)} aria-label={t('nav.toggleNav')}>
+            {mobileNav ? <X size={18} strokeWidth={1.75} /> : <Menu size={18} strokeWidth={1.75} />}
           </button>
-          <NavLink to="/" className="portal-logo">
-            <span className="portal-logo-icon">🌐</span>
-            <span className="portal-logo-text">GeoHub</span>
+          <NavLink to="/" className="shell-brand" aria-label="GeoHub">
+            <Logo />
           </NavLink>
+          <nav className={`shell-nav ${mobileNav ? 'open' : ''}`}>
+            {nav.map(({ to, label, icon: I, end }) => (
+              <NavLink key={to} to={to} end={end} className={({ isActive }) => `shell-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileNav(false)}>
+                <I size={16} strokeWidth={1.75} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </nav>
         </div>
 
-        {/* Center: Primary Navigation */}
-        <nav className={`portal-nav ${isMobileNavOpen ? 'portal-nav--open' : ''}`}>
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) => `portal-nav-link ${isActive ? 'portal-nav-link--active' : ''}`}
-            onClick={() => setIsMobileNavOpen(false)}
-          >
-            {t('nav.home')}
-          </NavLink>
-          <NavLink
-            to="/workspace"
-            className={({ isActive }) => `portal-nav-link ${isActive ? 'portal-nav-link--active' : ''}`}
-            onClick={() => setIsMobileNavOpen(false)}
-          >
-            {t('nav.workspace')}
-          </NavLink>
-          <NavLink
-            to="/teams"
-            className={({ isActive }) => `portal-nav-link ${isActive ? 'portal-nav-link--active' : ''}`}
-            onClick={() => setIsMobileNavOpen(false)}
-          >
-            {t('nav.teams')}
-          </NavLink>
-          <NavLink
-            to="/organization"
-            className={({ isActive }) => `portal-nav-link ${isActive ? 'portal-nav-link--active' : ''}`}
-            onClick={() => setIsMobileNavOpen(false)}
-          >
-            {t("nav.organization")}
-          </NavLink>
-          {can(user, "users:admin") && (
-            <NavLink
-              to="/admin"
-              className={({ isActive }) => `portal-nav-link ${isActive ? "portal-nav-link--active" : ""}`}
-              onClick={() => setIsMobileNavOpen(false)}
-            >
-              Admin
-            </NavLink>
-          )}
-        </nav>
+        <div className="shell-actions" ref={actionsRef}>
+          <ThemeToggle className="shell-theme" />
 
-        {/* Right: Actions */}
-        <div className="portal-header-right">
-          {/* App Launcher / Waffle Menu */}
-          <div className="portal-app-launcher" ref={launcherRef}>
-            <button
-              className={`portal-icon-btn ${isAppLauncherOpen ? 'portal-icon-btn--active' : ''}`}
-              onClick={() => { setIsAppLauncherOpen(!isAppLauncherOpen); setIsUserMenuOpen(false); }}
-              title={t('nav.launcher')}
-              aria-label={t('nav.launcher')}
-            >
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                <rect x="1" y="1" width="5" height="5" rx="1" />
-                <rect x="7.5" y="1" width="5" height="5" rx="1" />
-                <rect x="14" y="1" width="5" height="5" rx="1" />
-                <rect x="1" y="7.5" width="5" height="5" rx="1" />
-                <rect x="7.5" y="7.5" width="5" height="5" rx="1" />
-                <rect x="14" y="7.5" width="5" height="5" rx="1" />
-                <rect x="1" y="14" width="5" height="5" rx="1" />
-                <rect x="7.5" y="14" width="5" height="5" rx="1" />
-                <rect x="14" y="14" width="5" height="5" rx="1" />
-              </svg>
+          <div className="shell-pop-anchor">
+            <button className={`ui-icon-btn ${panel === 'apps' ? 'active' : ''}`} onClick={() => toggle('apps')} title={t('nav.launcher')} aria-label={t('nav.launcher')}>
+              <LayoutGrid size={18} strokeWidth={1.75} />
             </button>
-
-            {isAppLauncherOpen && (
-              <div className="app-launcher-panel">
-                <div className="app-launcher-header">
-                  <span>{t('nav.launcher')}</span>
-                </div>
-                <div className="app-launcher-grid">
-                  {PORTAL_APPS.map(app => (
-                    <button
-                      key={app.id}
-                      className="app-launcher-card"
-                      onClick={() => {
-                        navigate(app.route);
-                        setIsAppLauncherOpen(false);
-                      }}
-                    >
-                      <div className="app-launcher-icon" style={{ background: app.color + '22', color: app.color }}>
-                        <span>{app.icon}</span>
-                      </div>
-                      <div className="app-launcher-info">
-                        <span className="app-launcher-name">{app.name}</span>
-                        <span className="app-launcher-desc">{t('apps.desc.' + app.id)}</span>
-                      </div>
+            {panel === 'apps' && (
+              <div className="shell-pop shell-pop--apps">
+                <div className="shell-pop-title">{t('nav.launcher')}</div>
+                {PORTAL_APPS.map((app) => {
+                  const I = APP_ICONS[app.id] ?? LayoutGrid;
+                  return (
+                    <button key={app.id} className="shell-app" onClick={() => go(app.route)}>
+                      <span className="ui-icon-box">
+                        <I size={18} strokeWidth={1.75} />
+                      </span>
+                      <span>
+                        <span className="shell-app-name">{app.name}</span>
+                        <span className="shell-app-desc">{t('apps.desc.' + app.id)}</span>
+                      </span>
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Notification Bell */}
-          <button className="portal-icon-btn" title={t('nav.notifications')} aria-label={t('nav.notifications')}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-            </svg>
-            {notifCount > 0 && <span className="portal-notif-badge">{notifCount}</span>}
-          </button>
-
-          {/* User Avatar Menu */}
-          <div className="portal-user-menu" ref={userMenuRef}>
+          <div className="shell-pop-anchor">
             <button
-              className="portal-avatar-btn"
-              onClick={() => { setIsUserMenuOpen(!isUserMenuOpen); setIsAppLauncherOpen(false); }}
-              title={currentUser.name}
-              aria-label={t('nav.profileMenu')}
+              className={`ui-icon-btn ${panel === 'notif' ? 'active' : ''}`}
+              onClick={() => {
+                toggle('notif');
+                if (unread) markNotificationsRead().then(() => setNotifs((n) => n.map((x) => ({ ...x, read: true })))).catch(() => {});
+              }}
+              title={t('nav.notifications')}
+              aria-label={t('nav.notifications')}
             >
-              <div className="portal-avatar">
-                {currentUser.name.charAt(0).toUpperCase()}
-              </div>
+              <Bell size={18} strokeWidth={1.75} />
+              {unread > 0 && <span className="shell-dot" />}
             </button>
+            {panel === 'notif' && (
+              <div className="shell-pop shell-pop--notif">
+                <div className="shell-pop-title">{t('nav.notifications')}</div>
+                {notifs.length === 0 && <div className="shell-pop-empty">Belum ada notifikasi.</div>}
+                {notifs.slice(0, 12).map((n) => (
+                  <button key={n.id} className={`shell-notif ${n.read ? '' : 'unread'}`} onClick={() => n.link && go(n.link)}>
+                    <span className="shell-notif-msg">{n.message}</span>
+                    <span className="shell-notif-time">{timeAgo(n.created_at, lang)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
-            {isUserMenuOpen && (
-              <div className="user-menu-panel">
-                <div className="user-menu-profile">
-                  <div className="user-menu-avatar-lg">
-                    {currentUser.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="user-menu-info">
-                    <span className="user-menu-name">{currentUser.name}</span>
-                    <span className="user-menu-username">@{currentUser.username}</span>
-                    <span className={`user-menu-role user-role--${currentUser.accessLevel}`}>
-                      {t('accessLevel.' + currentUser.accessLevel)}
-                    </span>
+          <div className="shell-pop-anchor">
+            <button className="shell-avatar-btn" onClick={() => toggle('user')} aria-label={t('nav.profileMenu')} title={user?.name}>
+              <Avatar name={user?.name ?? ''} size={30} />
+            </button>
+            {panel === 'user' && (
+              <div className="shell-pop shell-pop--user">
+                <div className="shell-user">
+                  <Avatar name={user?.name ?? ''} size={40} />
+                  <div>
+                    <div className="shell-user-name">{user?.name}</div>
+                    <div className="shell-user-sub">@{user?.username}</div>
                   </div>
                 </div>
-                <div className="user-menu-org">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                    <polyline points="9 22 9 12 15 12 15 22" />
-                  </svg>
-                  <span>{currentUser.organization}</span>
+                <div className="shell-user-meta">
+                  <span className="ui-badge">{t('accessLevel.' + (user?.accessLevel ?? 'member'))}</span>
+                  <span className="shell-user-org">
+                    <Building2 size={13} strokeWidth={1.75} /> {user?.organization}
+                  </span>
                 </div>
-                <div className="user-menu-divider" />
-                <NavLink to="/organization" className="user-menu-item" onClick={() => setIsUserMenuOpen(false)}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M20 21a8 8 0 1 0-16 0" />
-                  </svg>
-                  {t('nav.settings')}
-                </NavLink>
-                <NavLink to="/settings/security" className="user-menu-item" onClick={() => setIsUserMenuOpen(false)}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="3" y="11" width="18" height="11" rx="2" />
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                  </svg>
-                  Keamanan &amp; API key
-                </NavLink>
-                <button className="user-menu-item user-menu-item--danger" onClick={logout}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <polyline points="16 17 21 12 16 7" />
-                    <line x1="21" y1="12" x2="9" y2="12" />
-                  </svg>
-                  {t('nav.logout')}
+                <div className="shell-pop-sep" />
+                <button className="shell-menu-item" onClick={() => go('/organization')}>
+                  <UserCog size={16} strokeWidth={1.75} /> {t('nav.settings')}
+                </button>
+                <button className="shell-menu-item" onClick={() => go('/settings/security')}>
+                  <KeyRound size={16} strokeWidth={1.75} /> Keamanan &amp; API key
+                </button>
+                <div className="shell-menu-theme">
+                  <span>Tema</span>
+                  <ThemeToggle />
+                </div>
+                <div className="shell-pop-sep" />
+                <button className="shell-menu-item danger" onClick={() => void logout()}>
+                  <LogOut size={16} strokeWidth={1.75} /> {t('nav.logout')}
                 </button>
               </div>
             )}
@@ -221,11 +170,13 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {offline && <div className="offline-banner">Mode offline — data dari cache perangkat. Perubahan akan disinkronkan saat online.</div>}
-      {/* ── Page Content ── */}
-      <main className="portal-content">
-        {children}
-      </main>
+      {offline && (
+        <div className="offline-banner">
+          <WifiOff size={14} strokeWidth={1.75} /> Mode offline — data dari cache perangkat. Perubahan disinkronkan saat online.
+        </div>
+      )}
+
+      <main className="shell-main">{children}</main>
     </div>
   );
 }

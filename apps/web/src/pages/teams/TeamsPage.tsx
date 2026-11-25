@@ -1,157 +1,283 @@
-import React, { useEffect, useState } from 'react';
-import { fetchTeams, toggleTeam } from '../../services/api';
-import { PortalTeam } from '../../types/portal';
+import { useCallback, useEffect, useState } from 'react';
+import { Check, LogIn, LogOut, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { createTeam, deleteTeam, fetchMembers, fetchTeam, fetchTeams, removeTeamMember, setTeamMember, toggleTeam, ApiError, type TeamMember } from '../../services/api';
+import type { OrgMember, PortalTeam } from '../../types/portal';
+import { can } from '../../types/portal';
 import { useLanguage } from '../../i18n';
+import { useAuth } from '../../auth';
+import { AccessBadge, Avatar, EmptyState, PageHeader, SearchInput, Tabs } from '../../components/ui';
+
+type Filter = 'all' | 'joined' | 'public';
+const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error)?.message);
 
 export function TeamsPage() {
   const { t } = useLanguage();
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'joined' | 'public'>('all');
+  const { user } = useAuth();
   const [teams, setTeams] = useState<PortalTeam[]>([]);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [q, setQ] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchTeams().then(setTeams).catch(() => {});
-  }, []);
+  const load = useCallback(() => fetchTeams().then(setTeams).catch(() => {}), []);
+  useEffect(() => void load(), [load]);
 
-  const linkedTeams = teams.map(team => ({
-    ...team,
-    onToggle: async () => {
-      try {
-        const res = await toggleTeam(team.id, team.joined);
-        setTeams(prev => prev.map(x => x.id === team.id ? { ...x, joined: res.joined } : x));
-      } catch { /* ignore */ }
-    },
-  }));
-
-  const filteredTeams = linkedTeams.filter(t => {
-    const matchSearch = t.name.toLowerCase().includes(search.toLowerCase()) ||
-      t.description.toLowerCase().includes(search.toLowerCase()) ||
-      t.tags.some(tag => tag.toLowerCase().includes(search.toLowerCase()));
-    const matchFilter = filter === 'all' || (filter === 'joined' && t.joined) || (filter === 'public' && t.access === 'public');
-    return matchSearch && matchFilter;
+  const list = teams.filter((tm) => {
+    const s = q.toLowerCase();
+    const match = !s || tm.name.toLowerCase().includes(s) || tm.description.toLowerCase().includes(s) || tm.tags.some((x) => x.toLowerCase().includes(s));
+    return match && (filter === 'all' || (filter === 'joined' && tm.joined) || (filter === 'public' && tm.access === 'public'));
   });
 
-  return (
-    <div className="page-teams">
-      {/* Header */}
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">{t('title.teams')}</h1>
-          <p className="page-subtitle">{t('teams.subtitle')}</p>
-        </div>
-        <button className="btn-primary">＋ {t('teams.create')}</button>
-      </div>
-
-      {/* Filter Tabs */}
-      <div className="ws-tabs">
-        {[
-          { id: 'all', label: t('teams.tab.all'), icon: '👥' },
-          { id: 'joined', label: t('teams.tab.joined'), icon: '✅' },
-          { id: 'public', label: t('teams.tab.public'), icon: '🌐' },
-        ].map(tab => (
-          <button
-            key={tab.id}
-            className={`ws-tab ${filter === tab.id ? 'ws-tab--active' : ''}`}
-            onClick={() => setFilter(tab.id as 'all' | 'joined' | 'public')}
-          >
-            <span>{tab.icon}</span> {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Search */}
-      <div className="ws-toolbar">
-        <div className="ws-search-wrap">
-          <svg className="ws-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            className="ws-search"
-            placeholder={t('teams.searchPlaceholder')}
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-        </div>
-        <p className="ws-count" style={{ margin: 0 }}>{t('teams.count', { n: filteredTeams.length })}</p>
-      </div>
-
-      {/* Teams Grid */}
-      <div className="teams-grid">
-        {filteredTeams.map(team => (
-          <TeamCard key={team.id} team={team} />
-        ))}
-      </div>
-
-      {filteredTeams.length === 0 && (
-        <div className="ws-empty">
-          <div className="ws-empty-icon">🔍</div>
-          <p>{t('teams.empty')}</p>
-          <button className="btn-secondary" onClick={() => { setSearch(''); setFilter('all'); }}>{t('teams.reset')}</button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TeamCard({ team }: { team: PortalTeam & { onToggle: () => Promise<void> } }) {
-  const { t } = useLanguage();
-  const [pending, setPending] = useState(false);
-  const joined = team.joined;
-
-  const accessConfig: Record<string, { icon: string; cls: string }> = {
-    private: { icon: '🔒', cls: 'access--private' },
-    org: { icon: '🏢', cls: 'access--org' },
-    public: { icon: '🌐', cls: 'access--public' },
-  };
-  const acc = accessConfig[team.access];
-
-  const handleToggle = async () => {
-    setPending(true);
+  const toggle = async (tm: PortalTeam) => {
     try {
-      await team.onToggle();
-    } finally {
-      setPending(false);
+      const r = await toggleTeam(tm.id, tm.joined);
+      setTeams((p) => p.map((x) => (x.id === tm.id ? { ...x, joined: r.joined, memberCount: x.memberCount + (r.joined ? 1 : -1) } : x)));
+    } catch (e) {
+      alert(errMsg(e));
     }
   };
 
   return (
-    <div className={`team-card ${joined ? 'team-card--joined' : ''}`}>
-      <div className="team-card-header">
-        <div className="team-card-avatar">
-          {team.name.charAt(0).toUpperCase()}
-        </div>
-        <div className="team-card-access">
-          <span className={`asset-badge ${acc.cls}`}>{acc.icon} {t('access.' + team.access)}</span>
-          {joined && <span className="team-joined-badge">✅ {t('teams.joinedBadge')}</span>}
-        </div>
+    <div className="page">
+      <PageHeader
+        title={t('title.teams')}
+        subtitle={t('teams.subtitle')}
+        actions={
+          can(user, 'team:create') && (
+            <button className="gh-btn" onClick={() => setCreating(true)}>
+              <Plus size={16} strokeWidth={1.75} /> {t('teams.create')}
+            </button>
+          )
+        }
+      />
+      <Tabs
+        value={filter}
+        onChange={setFilter}
+        items={[
+          { id: 'all', label: t('teams.tab.all'), count: teams.length },
+          { id: 'joined', label: t('teams.tab.joined'), count: teams.filter((x) => x.joined).length },
+          { id: 'public', label: t('teams.tab.public') },
+        ]}
+      />
+      <div className="toolbar">
+        <SearchInput value={q} onChange={setQ} placeholder={t('teams.searchPlaceholder')} />
+        <span className="toolbar-count">{t('teams.count', { n: list.length })}</span>
       </div>
-      <div className="team-card-body">
-        <h3 className="team-card-name">{team.name}</h3>
-        <p className="team-card-desc">{team.description}</p>
-        <div className="team-card-tags">
-          {team.tags.map(tag => <span key={tag} className="asset-tag">#{tag}</span>)}
+
+      {list.length === 0 ? (
+        <EmptyState icon={Users} title={t('teams.empty')} />
+      ) : (
+        <div className="card-grid">
+          {list.map((tm) => (
+            <article key={tm.id} className="team-card">
+              <div className="team-card-head">
+                <Avatar name={tm.name} size={40} />
+                <div className="team-card-badges">
+                  <AccessBadge access={tm.access} label={t('access.' + tm.access)} />
+                  {tm.joined && (
+                    <span className="ui-badge success">
+                      <Check size={12} strokeWidth={2} /> {tm.myRole === 'manager' ? 'Pengelola' : t('teams.joinedBadge')}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <h3 className="team-card-name">{tm.name}</h3>
+              <p className="team-card-desc">{tm.description || '—'}</p>
+              <div className="team-card-stats">
+                <span>
+                  <b>{tm.memberCount}</b> {t('teams.member')}
+                </span>
+                <span>
+                  <b>{tm.assetCount}</b> {t('teams.asset')}
+                </span>
+                <span className="meta-dim">{tm.open ? 'Terbuka' : 'Tertutup'}</span>
+              </div>
+              <div className="team-card-actions">
+                <button className="gh-btn ghost small" onClick={() => setDetail(tm.id)}>
+                  {t('teams.detail')}
+                </button>
+                {tm.joined ? (
+                  <button className="gh-btn ghost small" onClick={() => void toggle(tm)}>
+                    <LogOut size={14} strokeWidth={1.75} /> {t('teams.leave')}
+                  </button>
+                ) : tm.open ? (
+                  <button className="gh-btn small" onClick={() => void toggle(tm)}>
+                    <LogIn size={14} strokeWidth={1.75} /> {t('teams.join')}
+                  </button>
+                ) : (
+                  <span className="meta-dim small">Minta pengelola menambahkan Anda</span>
+                )}
+              </div>
+            </article>
+          ))}
         </div>
-      </div>
-      <div className="team-card-stats">
-        <div className="team-stat">
-          <span className="team-stat-value">{team.memberCount}</span>
-          <span className="team-stat-label">{t('teams.member')}</span>
-        </div>
-        <div className="team-stat-divider" />
-        <div className="team-stat">
-          <span className="team-stat-value">{team.assetCount}</span>
-          <span className="team-stat-label">{t('teams.asset')}</span>
-        </div>
-      </div>
-      <div className="team-card-actions">
-        <button className="btn-secondary btn--sm">{t('teams.detail')}</button>
-        {joined ? (
-          <button className="btn-danger btn--sm" disabled={pending} onClick={handleToggle}>{t('teams.leave')}</button>
-        ) : (
-          <button className="btn-primary btn--sm" disabled={pending} onClick={handleToggle}>
-            {team.access === 'private' ? `📩 ${t('teams.requestJoin')}` : `＋ ${t('teams.join')}`}
+      )}
+
+      {creating && <CreateTeamDialog onClose={() => setCreating(false)} onCreated={() => (setCreating(false), void load())} />}
+      {detail && <TeamDialog id={detail} onClose={() => setDetail(null)} onChanged={() => void load()} />}
+    </div>
+  );
+}
+
+function CreateTeamDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [access, setAccess] = useState('org');
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async () => {
+    try {
+      await createTeam({ name: name.trim(), description, access, open });
+      onCreated();
+    } catch (e) {
+      setErr(errMsg(e) ?? 'Gagal');
+    }
+  };
+  return (
+    <div className="gh-modal-backdrop" onClick={onClose}>
+      <div className="gh-modal narrow" onClick={(e) => e.stopPropagation()}>
+        <div className="gh-modal-head">
+          <div className="gh-modal-title">Tim baru</div>
+          <button className="ui-icon-btn" onClick={onClose} aria-label="Tutup">
+            <X size={18} strokeWidth={1.75} />
           </button>
-        )}
+        </div>
+        <div className="gh-modal-body form-stack">
+          <label>
+            Nama tim
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+          </label>
+          <label>
+            Deskripsi
+            <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <label>
+            Visibilitas
+            <select className="input" value={access} onChange={(e) => setAccess(e.target.value)}>
+              <option value="private">Privat — hanya anggota</option>
+              <option value="org">Organisasi</option>
+              <option value="public">Publik</option>
+            </select>
+          </label>
+          <label className="gh-check">
+            <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> Anggota organisasi boleh bergabung sendiri
+          </label>
+          {err && <div className="gh-alert err">{err}</div>}
+          <div className="dialog-actions">
+            <button className="gh-btn ghost" onClick={onClose}>
+              Batal
+            </button>
+            <button className="gh-btn" disabled={!name.trim()} onClick={() => void submit()}>
+              Buat tim
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TeamDialog({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+  const { user } = useAuth();
+  const [data, setData] = useState<{ team: PortalTeam; members: TeamMember[]; can_manage: boolean } | null>(null);
+  const [org, setOrg] = useState<OrgMember[]>([]);
+  const [pick, setPick] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => fetchTeam(id).then(setData).catch((e) => setErr(errMsg(e) ?? 'Gagal')), [id]);
+  useEffect(() => {
+    void load();
+    fetchMembers().then(setOrg).catch(() => {});
+  }, [load]);
+
+  const act = async (fn: () => Promise<unknown>) => {
+    setErr(null);
+    try {
+      await fn();
+      await load();
+      onChanged();
+    } catch (e) {
+      setErr(errMsg(e) ?? 'Gagal');
+    }
+  };
+
+  const inTeam = new Set(data?.members.map((m) => m.user_id));
+  return (
+    <div className="gh-modal-backdrop" onClick={onClose}>
+      <div className="gh-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="gh-modal-head">
+          <div>
+            <div className="gh-modal-title">{data?.team.name ?? 'Tim'}</div>
+            <div className="gh-muted small">{data?.team.description}</div>
+          </div>
+          <button className="ui-icon-btn" onClick={onClose} aria-label="Tutup">
+            <X size={18} strokeWidth={1.75} />
+          </button>
+        </div>
+        <div className="gh-modal-body">
+          {err && <div className="gh-alert err">{err}</div>}
+          {data?.can_manage && (
+            <div className="gh-row">
+              <select className="input" value={pick} onChange={(e) => setPick(e.target.value)}>
+                <option value="">Tambah anggota…</option>
+                {org
+                  .filter((m) => !inTeam.has(m.id) && m.status === 'active')
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} (@{m.username})
+                    </option>
+                  ))}
+              </select>
+              <button className="gh-btn" disabled={!pick} onClick={() => void act(async () => (await setTeamMember(id, pick), setPick('')))}>
+                <UserPlus size={15} strokeWidth={1.75} /> Tambah
+              </button>
+            </div>
+          )}
+          <table className="gh-table">
+            <tbody>
+              {data?.members.map((m) => (
+                <tr key={m.user_id}>
+                  <td>
+                    <div className="cell-title">
+                      <Avatar name={m.display_name} size={28} />
+                      <span>
+                        {m.display_name} <span className="meta-dim">@{m.username}</span>
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    {data.can_manage && m.user_id !== user?.id ? (
+                      <select className="input sm" value={m.role} onChange={(e) => void act(() => setTeamMember(id, m.user_id, e.target.value as 'member' | 'manager'))}>
+                        <option value="member">Anggota</option>
+                        <option value="manager">Pengelola</option>
+                      </select>
+                    ) : (
+                      <span className="ui-badge">{m.role === 'manager' ? 'Pengelola' : 'Anggota'}</span>
+                    )}
+                  </td>
+                  <td className="row-actions">
+                    {data.can_manage && m.user_id !== user?.id && (
+                      <button className="ui-icon-btn sm" title="Keluarkan" onClick={() => void act(() => removeTeamMember(id, m.user_id))}>
+                        <X size={15} strokeWidth={1.75} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {data?.can_manage && (
+            <div className="dialog-actions">
+              <button
+                className="gh-btn ghost danger-text"
+                onClick={() => {
+                  if (confirm('Hapus tim ini? Akses yang dibagikan ke tim akan hilang.')) void deleteTeam(id).then(() => (onChanged(), onClose()));
+                }}
+              >
+                <Trash2 size={15} strokeWidth={1.75} /> Hapus tim
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

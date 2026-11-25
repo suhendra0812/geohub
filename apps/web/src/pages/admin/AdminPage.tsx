@@ -134,7 +134,7 @@ export function AdminPage() {
                         ))}
                       </select>
                     </td>
-                    <td>{m.status === 'active' ? '🟢 aktif' : m.status === 'locked' ? '🟠 terkunci' : '⚪ nonaktif'}</td>
+                    <td><span className={`ui-badge ${m.status === 'active' ? 'success' : m.status === 'locked' ? 'warning' : ''}`}>{m.status === 'active' ? 'Aktif' : m.status === 'locked' ? 'Terkunci' : 'Nonaktif'}</span></td>
                     <td className="gh-muted">{m.lastLogin ? new Date(m.lastLogin).toLocaleString() : '—'}</td>
                     <td>{m.assetCount ?? 0}</td>
                     <td className="gh-actions">

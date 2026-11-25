@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MapPin, Check } from 'lucide-react';
 import { BasemapOption, SpatialBookmark } from '../types/map';
 import { BASEMAPS } from '../services/basemaps';
 import { useLanguage } from '../i18n';
@@ -123,7 +124,7 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
                       setOpenMenu(null);
                     }}
                   >
-                    <span className="bm-flag">{bm.flag}</span>
+                    <span className="bm-flag"><MapPin size={14} strokeWidth={1.75} /></span>
                     <span className="bm-name">{bm.name}</span>
                   </button>
                 ))}
@@ -162,7 +163,7 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
                       <div className="basemap-item-name">{bm.name}</div>
                       <div className="basemap-item-desc">{bm.description}</div>
                     </div>
-                    {bm.id === currentBasemap.id && <span className="checkmark">✓</span>}
+                    {bm.id === currentBasemap.id && <span className="checkmark"><Check size={14} strokeWidth={1.75} /></span>}
                   </button>
                 ))}
               </div>

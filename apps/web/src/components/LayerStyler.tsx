@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { X } from 'lucide-react';
 import { LayerItem, LayerStyle } from '../types/map';
 import { useLanguage } from '../i18n';
 
@@ -36,7 +37,7 @@ export const LayerStyler: React.FC<LayerStylerProps> = ({
             </svg>
             <h3>{t('styler.title', { name: layer.name })}</h3>
           </div>
-          <button className="modal-close-btn" onClick={onClose}>✕</button>
+          <button className="modal-close-btn" onClick={onClose} aria-label="Tutup"><X size={16} strokeWidth={1.75} /></button>
         </div>
 
         <div className="modal-body">

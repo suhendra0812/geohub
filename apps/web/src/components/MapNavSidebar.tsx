@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../i18n';
 import { useAuth } from '../auth';
+import { useTheme } from '../theme';
+import { Moon, Sun } from 'lucide-react';
 
 const ICON_PROPS = { width: 20, height: 20, viewBox: '0 0 24 24' as const, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
@@ -110,6 +112,7 @@ export const MapNavSidebar: React.FC<{ onBeforeNavigate?: () => boolean }> = ({ 
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { logout } = useAuth();
+  const { theme, setMode } = useTheme();
   const NAV_ITEMS = getNavItems(t);
 
   return (
@@ -163,6 +166,10 @@ export const MapNavSidebar: React.FC<{ onBeforeNavigate?: () => boolean }> = ({ 
 
       {/* Sign Out */}
       <div className="map-nav-footer">
+        <button className="map-nav-link" onClick={() => setMode(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}>
+          <span className="map-nav-icon">{theme === 'dark' ? <Sun size={18} strokeWidth={1.75} /> : <Moon size={18} strokeWidth={1.75} />}</span>
+          {!collapsed && <span className="map-nav-label">{theme === 'dark' ? 'Tema terang' : 'Tema gelap'}</span>}
+        </button>
         <button
           className="map-nav-link map-nav-exit"
           onClick={logout}

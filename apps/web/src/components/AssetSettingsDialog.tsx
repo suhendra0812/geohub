@@ -1,5 +1,6 @@
 // Asset settings: visibility, shares (user/team, permission, expiry),
 // row/field-level policies for datasets, "view as" preview and file storage.
+import { Building2, Globe2, Lock, Paperclip, User, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ApiError,
@@ -109,8 +110,8 @@ export function AssetSettingsDialog({ asset: initial, onClose, onChanged }: { as
               {asset.type} · pemilik {asset.owner} · izin Anda: <b>{asset.permission ?? '—'}</b>
             </div>
           </div>
-          <button className="gh-btn ghost" onClick={onClose} aria-label="Tutup">
-            ✕
+          <button className="ui-icon-btn" onClick={onClose} aria-label="Tutup">
+            <X size={18} strokeWidth={1.75} />
           </button>
         </div>
 
@@ -199,7 +200,7 @@ function AccessTab(props: {
             title={v === 'public' && !props.canPublic ? 'Butuh hak share:public (peran publisher)' : undefined}
             onClick={() => props.onVisibility(v)}
           >
-            {v === 'private' ? '🔒 Privat' : v === 'org' ? '🏢 Organisasi' : '🌍 Publik'}
+            {v === 'private' ? <><Lock size={14} strokeWidth={1.75} /> Privat</> : v === 'org' ? <><Building2 size={14} strokeWidth={1.75} /> Organisasi</> : <><Globe2 size={14} strokeWidth={1.75} /> Publik</>}
           </button>
         ))}
       </div>
@@ -210,7 +211,7 @@ function AccessTab(props: {
         <tbody>
           {props.shares.map((s) => (
             <tr key={s.principal_type + s.principal_id}>
-              <td>{s.principal_type === 'team' ? '👥' : '👤'} {props.nameOf(s)}</td>
+              <td><span className="cell-title">{s.principal_type === 'team' ? <Users size={15} strokeWidth={1.75} /> : <User size={15} strokeWidth={1.75} />} {props.nameOf(s)}</span></td>
               <td>{s.permission}</td>
               <td className="gh-muted">{s.expires_at ? `s.d. ${new Date(s.expires_at).toLocaleDateString()}` : 'tanpa batas'}</td>
               <td>
@@ -473,7 +474,7 @@ function FileTab({ asset, onUploaded }: { asset: PortalAsset; onUploaded: () => 
       </p>
       {asset.hasFile ? (
         <p>
-          📎 {String(asset.config?.filename ?? 'file')} · {((asset.sizeBytes ?? 0) / 1024 / 1024).toFixed(2)} MB ·{' '}
+          <Paperclip size={14} strokeWidth={1.75} /> {String(asset.config?.filename ?? 'file')} · {((asset.sizeBytes ?? 0) / 1024 / 1024).toFixed(2)} MB ·{' '}
           <a href={withToken(downloadUrl(asset.id))} target="_blank" rel="noreferrer">
             Unduh
           </a>

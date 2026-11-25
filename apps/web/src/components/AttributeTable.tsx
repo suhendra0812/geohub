@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { X, ChevronUp, ChevronDown, ChevronsUpDown, ZoomIn, Pencil, Trash2 } from 'lucide-react';
 import { LayerItem, DatasetFieldSchema } from '../types/map';
 import { downloadJsonFile } from '../services/gisUtils';
 import { useLanguage } from '../i18n';
@@ -262,7 +263,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
         <div className="attr-resize-handle" onMouseDown={startPanelResize} title="Drag to resize" />
         <div className="drawer-header">
           <h4>{t('attr.title')}</h4>
-          <button className="drawer-close-btn" onClick={onClose}>✕</button>
+          <button className="drawer-close-btn" onClick={onClose} aria-label="Tutup"><X size={16} strokeWidth={1.75} /></button>
         </div>
         <div className="drawer-empty">{t('attr.emptyNoLayer')}</div>
       </div>
@@ -319,7 +320,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
           </button>
 
           <button className="drawer-close-btn" onClick={onClose} title={t('attr.closeTitle')}>
-            ✕
+            <X size={16} strokeWidth={1.75} />
           </button>
         </div>
       </div>
@@ -339,7 +340,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
                     <div className="th-inner">
                       <span>{col}</span>
                       <span className="sort-arrow">
-                        {sortColumn === col ? (sortAsc ? '▲' : '▼') : '↕'}
+                        {sortColumn === col ? (sortAsc ? <ChevronUp size={13} strokeWidth={1.75} /> : <ChevronDown size={13} strokeWidth={1.75} />) : <ChevronsUpDown size={13} strokeWidth={1.75} />}
                       </span>
                     </div>
                   </th>
@@ -357,7 +358,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
                       onClick={() => onZoomToFeature(f)}
                       title={t('attr.zoomTitle')}
                     >
-                      🔍 {t('attr.zoom')}
+                      <ZoomIn size={14} strokeWidth={1.75} /> {t('attr.zoom')}
                     </button>
                     {canEditCurrent && (
                       <>
@@ -366,14 +367,14 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
                           onClick={() => openEdit(f)}
                           title={t('attr.editTitle')}
                         >
-                          ✏️
+                          <Pencil size={14} strokeWidth={1.75} />
                         </button>
                         <button
                           className="feat-delete-btn"
                           onClick={() => confirmDelete(f)}
                           title={t('attr.deleteTitle')}
                         >
-                          🗑
+                          <Trash2 size={14} strokeWidth={1.75} />
                         </button>
                       </>
                     )}
@@ -428,7 +429,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
           <div className="attr-editor-modal" onClick={(e) => e.stopPropagation()}>
             <div className="attr-editor-header">
               <h4>{t('attr.editTitleModal')}</h4>
-              <button className="drawer-close-btn" onClick={closeEditor}>✕</button>
+              <button className="drawer-close-btn" onClick={closeEditor} aria-label="Tutup"><X size={16} strokeWidth={1.75} /></button>
             </div>
             <div className="attr-editor-body">
               {editableFields.length === 0 && (

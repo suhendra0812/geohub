@@ -45,7 +45,7 @@ export async function fetchOrganization(): Promise<Org> {
     location: s.location ?? '',
     website: s.website ?? '',
     founded: o.created_at ? new Date(o.created_at).toLocaleDateString() : '',
-    logo_emoji: s.logo_emoji ?? '🌐',
+    logo_emoji: '',
     storage_limit: Number(o.storage_quota_bytes ?? 0),
     storage_used: Number(o.storage_used_bytes ?? 0),
     member_count: Number(o.member_count ?? 0),

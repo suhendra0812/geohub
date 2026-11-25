@@ -1,10 +1,13 @@
 // GeoHub Field — offline-first data collection (installable PWA).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Pencil, Eye, X, GitMerge, Ban, AlertCircle, Library, AlertTriangle, LocateFixed, Plus, PenLine, Crosshair, Satellite, Navigation, RefreshCw, Map as MapIcon } from 'lucide-react';
 import { maplibregl, transformRequest } from '../../lib/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { DEFAULT_BASEMAP } from '../../services/basemaps';
+import { BASEMAPS, DEFAULT_BASEMAP } from '../../services/basemaps';
+import { ThemeCycleButton, useTheme } from '../../theme';
+import { Logo } from '../../components/ui';
 import { searchAssets } from '../../services/api';
 import { useAuth } from '../../auth';
 import type { PortalAsset } from '../../types/portal';
@@ -17,7 +20,7 @@ type Draft = { id: string | null; geometry: GeoJSON.Geometry | null; props: Reco
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 function fmtTime(iso: string | null) {
-  return iso ? new Date(iso).toLocaleString() : '—';
+  return iso ? new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
 }
 
 export function FieldPage() {
@@ -89,15 +92,17 @@ export function FieldPage() {
     <div className="field-root">
       <header className="field-header">
         <Link to="/" className="field-brand">
-          🌐 <strong>GeoHub</strong> Field
+          <Logo compact />
+          GeoHub <span>Field</span>
         </Link>
         <div className="field-status">
           <span className={`field-dot ${online ? 'on' : 'off'}`} title={online ? 'Online' : 'Offline'} />
           <span>{online ? 'Online' : 'Offline'}</span>
-          {!!sync?.pending && <span className="field-badge">{sync.pending} antre</span>}
+          {!!sync?.pending && <span className="ui-badge warning">{sync.pending} antre</span>}
           <button className="field-btn small" disabled={!online || sync?.running} onClick={() => void syncAll()}>
-            {sync?.running ? 'Sinkron…' : 'Sinkron'}
+            <RefreshCw size={14} strokeWidth={1.75} className={sync?.running ? 'spin' : ''} /> {sync?.running ? 'Sinkron…' : 'Sinkron'}
           </button>
+          <ThemeCycleButton className="field-btn small ghost icon" />
         </div>
       </header>
 
@@ -118,15 +123,15 @@ export function FieldPage() {
               <div key={d.id} className="field-card">
                 <div className="grow" onClick={() => (setActive(d), setTab('map'))}>
                   <div className="title">{d.title}</div>
-                  <div className="muted small">
-                    {d.canWrite ? '✏️ bisa diedit' : '👁 hanya-baca'} · diperbarui {fmtTime(d.downloadedAt)}
+                  <div className="meta">
+                    {d.canWrite ? <><Pencil size={12} strokeWidth={1.75} /> bisa diedit</> : <><Eye size={12} strokeWidth={1.75} /> hanya-baca</>} · {fmtTime(d.downloadedAt)}
                   </div>
                 </div>
                 <button className="field-btn" onClick={() => (setActive(d), setTab('map'))}>
                   Buka
                 </button>
                 <button className="field-btn ghost" title="Hapus dari perangkat" onClick={() => void doRemove(d.id)}>
-                  ✕
+                  <X size={16} strokeWidth={1.75} />
                 </button>
               </div>
             ))}
@@ -153,7 +158,7 @@ export function FieldPage() {
           </section>
         )}
 
-        {tab === 'map' && (active ? <CollectView dataset={active} onChanged={reload} /> : <p className="field-empty">Pilih dataset terlebih dahulu.</p>)}
+        {tab === 'map' && (active ? <CollectView dataset={active} onChanged={reload} /> : <div className="field-empty"><Library size={28} strokeWidth={1.75} /><span>Pilih dataset dari tab Dataset terlebih dahulu.</span></div>)}
 
         {tab === 'issues' && (
           <section className="field-list">
@@ -162,7 +167,7 @@ export function FieldPage() {
             {issues.map((c) => (
               <div key={c.key} className="field-card column">
                 <div className="title">
-                  {c.status === 'conflict' ? '⚠️ Konflik' : c.status === 'denied' ? '⛔ Ditolak' : '❗ Galat'} · {c.id.slice(0, 8)}
+                  {c.status === 'conflict' ? <><GitMerge size={14} strokeWidth={1.75} /> Konflik</> : c.status === 'denied' ? <><Ban size={14} strokeWidth={1.75} /> Ditolak</> : <><AlertCircle size={14} strokeWidth={1.75} /> Galat</>} · {c.id.slice(0, 8)}
                 </div>
                 <div className="muted small">
                   {c.status === 'conflict'
@@ -181,13 +186,13 @@ export function FieldPage() {
 
       <nav className="field-tabs">
         <button className={tab === 'datasets' ? 'active' : ''} onClick={() => setTab('datasets')}>
-          📚<span>Dataset</span>
+          <Library size={20} strokeWidth={1.75} /><span>Dataset</span>
         </button>
         <button className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
-          🗺️<span>Peta</span>
+          <MapIcon size={20} strokeWidth={1.75} /><span>Peta</span>
         </button>
         <button className={tab === 'issues' ? 'active' : ''} onClick={() => setTab('issues')}>
-          ⚠️<span>Masalah{issues.length ? ` (${issues.length})` : ''}</span>
+          <AlertTriangle size={20} strokeWidth={1.75} /><span>Masalah{issues.length ? ` (${issues.length})` : ''}</span>
         </button>
       </nav>
     </div>
@@ -204,6 +209,8 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
   const [follow, setFollow] = useState(false);
   const [vertices, setVertices] = useState<[number, number][] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const { theme } = useTheme();
+  const basemap = (BASEMAPS.find((b) => b.id === (theme === 'dark' ? 'ofm-dark' : 'ofm-positron')) ?? DEFAULT_BASEMAP).styleSpec;
   const geomKind = /Polygon/i.test(dataset.geometryType) ? 'polygon' : /Line/i.test(dataset.geometryType) ? 'line' : 'point';
 
   const load = useCallback(async () => setFeatures(await db.byIndex<CachedFeature>('features', 'assetId', dataset.id)), [dataset.id]);
@@ -212,7 +219,7 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
   // Map init
   useEffect(() => {
     if (!container.current) return;
-    const map = new maplibregl.Map({ container: container.current, style: DEFAULT_BASEMAP.styleSpec, transformRequest, center: [106.8, -6.2], zoom: 10, attributionControl: { compact: true } });
+    const map = new maplibregl.Map({ container: container.current, style: basemap, transformRequest, center: [106.8, -6.2], zoom: 10, attributionControl: { compact: true } });
     mapRef.current = map;
     map.on('load', () => {
       map.addSource('data', { type: 'geojson', data: EMPTY });
@@ -245,7 +252,7 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
       });
     }
     return () => map.remove();
-  }, [dataset.id, dataset.extent]);
+  }, [dataset.id, dataset.extent, basemap]);
 
   // Render data
   useEffect(() => {
@@ -316,14 +323,15 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
   return (
     <div className="field-collect">
       <div className="field-map" ref={container} />
-      <div className="field-crosshair">+</div>
-      <div className="field-gps-info">
-        {gps ? `GPS ±${Math.round(gps.coords.accuracy)} m` : 'Mencari GPS…'}
-        <button className={`field-btn small ${follow ? '' : 'ghost'}`} onClick={() => setFollow((f) => !f)}>
-          {follow ? 'Ikuti: ON' : 'Ikuti'}
+      <div className="field-crosshair"><Crosshair size={26} strokeWidth={1.5} /></div>
+      <div className="field-chip right">
+        <Satellite size={14} strokeWidth={1.75} />
+        {gps ? `±${Math.round(gps.coords.accuracy)} m` : 'Mencari GPS…'}
+        <button className={`field-btn small icon ${follow ? '' : 'ghost'}`} onClick={() => setFollow((f) => !f)} title="Ikuti posisi">
+          <Navigation size={14} strokeWidth={1.75} />
         </button>
       </div>
-      <div className="field-title-chip">
+      <div className="field-chip left">
         {dataset.title} · {features.length} fitur {dataset.canWrite ? '' : '· hanya-baca'}
       </div>
 
@@ -331,19 +339,19 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
         <div className="field-actions">
           {geomKind === 'point' ? (
             <>
-              <button className="field-btn" onClick={() => startPoint('gps')}>📍 Titik GPS</button>
-              <button className="field-btn ghost" onClick={() => startPoint('center')}>➕ Titik di tengah</button>
+              <button className="field-btn" onClick={() => startPoint('gps')}><LocateFixed size={16} strokeWidth={1.75} /> Titik GPS</button>
+              <button className="field-btn ghost" onClick={() => startPoint('center')}><Plus size={16} strokeWidth={1.75} /> Titik di tengah</button>
             </>
           ) : vertices ? (
             <>
-              <button className="field-btn ghost" onClick={() => addVertex('center')}>➕ Vertex</button>
-              <button className="field-btn ghost" onClick={() => addVertex('gps')}>📍 Vertex GPS</button>
+              <button className="field-btn ghost" onClick={() => addVertex('center')}><Plus size={16} strokeWidth={1.75} /> Vertex</button>
+              <button className="field-btn ghost" onClick={() => addVertex('gps')}><LocateFixed size={16} strokeWidth={1.75} /> Vertex GPS</button>
               <button className="field-btn" onClick={finishShape}>Selesai ({vertices.length})</button>
               <button className="field-btn ghost" onClick={() => setVertices(null)}>Batal</button>
             </>
           ) : (
             <button className="field-btn" onClick={() => setVertices([])}>
-              ✏️ Gambar {geomKind === 'polygon' ? 'poligon' : 'garis'}
+              <PenLine size={16} strokeWidth={1.75} /> Gambar {geomKind === 'polygon' ? 'poligon' : 'garis'}
             </button>
           )}
         </div>

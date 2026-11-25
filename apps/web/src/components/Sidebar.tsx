@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Pencil, ChevronUp, ChevronDown, X } from 'lucide-react';
 import { LayerItem, GeoDataset } from '../types/map';
 import { DATASET_CATALOG, assetToDataset } from '../services/datasets';
 import { fetchAssets } from '../services/api';
@@ -100,7 +101,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }
           const layerName = file.name.replace(/\.(geojson|json)$/i, '') || file.name;
           onImportGeoJson(fc, layerName);
-          // Jump to layers tab so the new editable layer + ✏️ target is visible
+          // Jump to layers tab so the new editable layer + edit target is visible
           // (works on both desktop sidebar and mobile bottom sheet).
           setActiveTab('layers');
           setIsCollapsed(false);
@@ -316,7 +317,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               onClick={() => onToggleEditingTarget(layer)}
                               title={t('sidebar.drawTargetTitle', { name: layer.name })}
                             >
-                              ✏️
+                              <Pencil size={14} strokeWidth={1.75} />
                               <span>{t('sidebar.drawTarget')}</span>
                             </button>
                           )}
@@ -327,7 +328,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onClick={() => onMoveLayer(layer.id, 'up')}
                             title={t('sidebar.actionUpTitle')}
                           >
-                            ▲
+                            <ChevronUp size={14} strokeWidth={1.75} />
                           </button>
 
                           <button
@@ -336,7 +337,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onClick={() => onMoveLayer(layer.id, 'down')}
                             title={t('sidebar.actionDownTitle')}
                           >
-                            ▼
+                            <ChevronDown size={14} strokeWidth={1.75} />
                           </button>
 
                           <button
@@ -344,7 +345,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onClick={() => onRemoveLayer(layer.id)}
                             title={t('sidebar.actionDeleteTitle')}
                           >
-                            ✕
+                            <X size={14} strokeWidth={1.75} />
                           </button>
                         </div>
                       </div>

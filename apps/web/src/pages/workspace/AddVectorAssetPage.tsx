@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Lock, Building2, Globe2, CheckCircle2, ArrowLeft, Plus, ClipboardList, Trash2, Circle, Minus, Hexagon, Waypoints, Shapes, Spline } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../i18n';
 import { TranslationKey } from '../../i18n/translations';
@@ -24,21 +25,21 @@ const GEOMETRY_OPTIONS: GeometryType[] = [
   'MultiPolygon',
 ];
 
-const GEOMETRY_ICON: Record<GeometryType, string> = {
-  Point: '🔵',
-  LineString: '➖',
-  Polygon: '🔷',
-  MultiPoint: '🔸',
-  MultiLineString: '〰️',
-  MultiPolygon: '🟦',
+const GEOMETRY_ICON: Record<GeometryType, React.ReactNode> = {
+  Point: <Circle size={18} strokeWidth={1.75} />,
+  LineString: <Minus size={18} strokeWidth={1.75} />,
+  Polygon: <Hexagon size={18} strokeWidth={1.75} />,
+  MultiPoint: <Waypoints size={18} strokeWidth={1.75} />,
+  MultiLineString: <Spline size={18} strokeWidth={1.75} />,
+  MultiPolygon: <Shapes size={18} strokeWidth={1.75} />,
 };
 
 const DATA_TYPES = ['text', 'integer', 'decimal', 'boolean', 'date'];
 
-const ACCESS_OPTIONS: { value: AssetAccess; icon: string }[] = [
-  { value: 'private', icon: '🔒' },
-  { value: 'org', icon: '🏢' },
-  { value: 'public', icon: '🌐' },
+const ACCESS_OPTIONS: { value: AssetAccess; icon: React.ReactNode }[] = [
+  { value: 'private', icon: <Lock size={18} strokeWidth={1.75} /> },
+  { value: 'org', icon: <Building2 size={18} strokeWidth={1.75} /> },
+  { value: 'public', icon: <Globe2 size={18} strokeWidth={1.75} /> },
 ];
 
 const STEPS = ['info', 'geometry', 'schema', 'review'] as const;
@@ -145,7 +146,7 @@ export function AddVectorAssetPage() {
     return (
       <div className="page-add-asset">
         <div className="add-asset-success">
-          <div className="add-asset-success-icon">✅</div>
+          <div className="add-asset-success-icon"><CheckCircle2 size={40} strokeWidth={1.75} /></div>
           <h2 className="add-asset-success-title">{t('addAsset.successTitle')}</h2>
           <p className="add-asset-success-desc">{t('addAsset.successDesc')}</p>
           <button className="btn-primary" onClick={() => navigate('/workspace')}>
@@ -160,7 +161,7 @@ export function AddVectorAssetPage() {
     <div className="page-add-asset">
       <div className="page-header">
         <div>
-          <button className="add-asset-back" onClick={goBack}>← {t('addAsset.back')}</button>
+          <button className="add-asset-back" onClick={goBack}><ArrowLeft size={14} strokeWidth={1.75} /> {t('addAsset.back')}</button>
           <h1 className="page-title">{t('addAsset.title')}</h1>
           <p className="page-subtitle">{t('addAsset.subtitle')}</p>
         </div>
@@ -289,12 +290,12 @@ export function AddVectorAssetPage() {
                 <h3 className="add-asset-step-title">{t('addAsset.schemaTitle')}</h3>
                 <p className="add-asset-step-desc">{t('addAsset.schemaDesc')}</p>
               </div>
-              <button type="button" className="btn-secondary btn--sm" onClick={addField}>＋ {t('addAsset.schemaAddField')}</button>
+              <button type="button" className="btn-secondary btn--sm" onClick={addField}><Plus size={14} strokeWidth={1.75} /> {t('addAsset.schemaAddField')}</button>
             </div>
 
             {fields.length === 0 ? (
               <div className="add-asset-schema-empty">
-                <div className="add-asset-schema-empty-icon">📋</div>
+                <div className="add-asset-schema-empty-icon"><ClipboardList size={28} strokeWidth={1.75} /></div>
                 <p>{t('addAsset.schemaEmpty')}</p>
                 <button type="button" className="btn-secondary" onClick={addField}>{t('addAsset.schemaAddFirst')}</button>
               </div>
@@ -332,7 +333,7 @@ export function AddVectorAssetPage() {
                       <option value="y">{t('addAsset.schemaNullYes')}</option>
                       <option value="n">{t('addAsset.schemaNullNo')}</option>
                     </select>
-                    <button type="button" className="add-asset-schema-remove" onClick={() => removeField(field.id)} title={t('addAsset.schemaRemove')}>🗑</button>
+                    <button type="button" className="add-asset-schema-remove" onClick={() => removeField(field.id)} title={t('addAsset.schemaRemove')}><Trash2 size={14} strokeWidth={1.75} /></button>
                   </div>
                 ))}
               </div>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Lock, Building2, Globe2, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../i18n';
 import { TranslationKey } from '../../i18n/translations';
@@ -19,10 +20,10 @@ type AssetAccess = 'private' | 'org' | 'public';
 const STEPS = ['connect', 'info', 'review'] as const;
 type StepId = (typeof STEPS)[number];
 
-const ACCESS_OPTIONS: { value: AssetAccess; icon: string }[] = [
-  { value: 'private', icon: '🔒' },
-  { value: 'org', icon: '🏢' },
-  { value: 'public', icon: '🌐' },
+const ACCESS_OPTIONS: { value: AssetAccess; icon: React.ReactNode }[] = [
+  { value: 'private', icon: <Lock size={18} strokeWidth={1.75} /> },
+  { value: 'org', icon: <Building2 size={18} strokeWidth={1.75} /> },
+  { value: 'public', icon: <Globe2 size={18} strokeWidth={1.75} /> },
 ];
 
 const SERVICE_OPTIONS: { value: OgcServiceType; desc: TranslationKey }[] = [
@@ -162,7 +163,7 @@ export function AddOgcAssetPage() {
     return (
       <div className="page-add-asset">
         <div className="add-asset-success">
-          <div className="add-asset-success-icon">✅</div>
+          <div className="add-asset-success-icon"><CheckCircle2 size={40} strokeWidth={1.75} /></div>
           <h2 className="add-asset-success-title">{t('addAsset.successTitle')}</h2>
           <p className="add-asset-success-desc">{t('addAsset.successDesc')}</p>
           <button className="btn-primary" onClick={() => navigate('/workspace')}>
@@ -177,7 +178,7 @@ export function AddOgcAssetPage() {
     <div className="page-add-asset">
       <div className="page-header">
         <div>
-          <button className="add-asset-back" onClick={goBack}>← {t('addAsset.back')}</button>
+          <button className="add-asset-back" onClick={goBack}><ArrowLeft size={14} strokeWidth={1.75} /> {t('addAsset.back')}</button>
           <h1 className="page-title">{t('addOgc.title')}</h1>
           <p className="page-subtitle">{t('addOgc.subtitle')}</p>
         </div>

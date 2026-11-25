@@ -1,12 +1,16 @@
-import React, { useState, FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
 import { useAuth } from '../../auth';
+import { ThemeToggle } from '../../theme';
+import { Logo } from '../../components/ui';
 
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -26,82 +30,44 @@ export function LoginPage() {
   };
 
   return (
-    <div style={{
-      minHeight: '100vh', width: '100vw', background: 'linear-gradient(135deg,#0b1120 0%,#0f2a43 60%,#123c52 100%)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px',
-    }}>
-      <div style={{
-        width: '100%', maxWidth: '400px', background: '#0f1b2d', border: '1px solid #1e3a5f',
-        borderRadius: '16px', padding: '36px', boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
-          <div style={{
-            width: '44px', height: '44px', borderRadius: '12px', background: '#0ea5e9',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px',
-          }}>🌐</div>
-          <div>
-            <div style={{ color: '#f8fafc', fontWeight: 700, fontSize: '18px' }}>GeoHub</div>
-            <div style={{ color: '#64748b', fontSize: '12px' }}>GeoHub CMS</div>
-          </div>
-        </div>
-
-        <h1 style={{ color: '#f1f5f9', fontSize: '20px', margin: 0, marginBottom: '6px' }}>Masuk</h1>
-        <p style={{ color: '#64748b', fontSize: '13px', marginTop: 0, marginBottom: '24px' }}>
-          Gunakan akun GeoHub Anda untuk melanjutkan.
-        </p>
-
-        <form onSubmit={onSubmit}>
-          <label style={{ display: 'block', color: '#94a3b8', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-            Nama Pengguna
+    <div className="auth">
+      <div className="auth-top">
+        <Logo />
+        <ThemeToggle />
+      </div>
+      <div className="auth-card">
+        <h1>Masuk ke GeoHub</h1>
+        <p className="auth-sub">Gunakan akun organisasi Anda untuk melanjutkan.</p>
+        <form onSubmit={onSubmit} className="auth-form">
+          <label>
+            <span>Nama pengguna atau email</span>
+            <div className="input-icon">
+              <User size={16} strokeWidth={1.75} />
+              <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus required />
+            </div>
           </label>
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="Nama pengguna Anda"
-            autoComplete="username"
-            style={{ ...inputStyle }}
-          />
-
-          <label style={{ display: 'block', color: '#94a3b8', fontSize: '12px', fontWeight: 600, margin: '16px 0 6px' }}>
-            Kata Sandi
+          <label>
+            <span>Kata sandi</span>
+            <div className="input-icon">
+              <Lock size={16} strokeWidth={1.75} />
+              <input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+              <button type="button" className="input-icon-btn" onClick={() => setShow((s) => !s)} aria-label={show ? 'Sembunyikan' : 'Tampilkan'}>
+                {show ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
+              </button>
+            </div>
           </label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            autoComplete="current-password"
-            style={{ ...inputStyle }}
-          />
-
           {error && (
-            <div style={{
-              marginTop: '14px', padding: '10px 12px', background: '#3f1d1d', border: '1px solid #7f1d1d',
-              color: '#fca5a5', borderRadius: '8px', fontSize: '13px',
-            }}>
-              {error}
+            <div className="gh-alert err">
+              <AlertCircle size={16} strokeWidth={1.75} /> {error}
             </div>
           )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            style={{
-              marginTop: '22px', width: '100%', padding: '12px', borderRadius: '10px',
-              background: '#0284c7', color: 'white', fontWeight: 600, fontSize: '14px',
-              border: 'none', cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.7 : 1,
-            }}
-          >
+          <button type="submit" className="gh-btn auth-submit" disabled={submitting}>
+            {submitting ? <Loader2 size={16} className="spin" /> : null}
             {submitting ? 'Memproses…' : 'Masuk'}
           </button>
         </form>
       </div>
+      <p className="auth-foot">Akses dilindungi: sesi per perangkat, penguncian setelah percobaan gagal, dan audit log.</p>
     </div>
   );
 }
-
-const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '11px 12px', borderRadius: '10px', color: '#f1f5f9',
-  background: '#0d1829', border: '1px solid #263c57', fontSize: '14px',
-  boxSizing: 'border-box', outline: 'none',
-};

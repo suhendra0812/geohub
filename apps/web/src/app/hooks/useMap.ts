@@ -1,0 +1,575 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import * as maplibregl from 'maplibre-gl';
+import { Map as MapLibreMap } from 'maplibre-gl';
+import { GeoEditor } from 'maplibre-gl-geo-editor';
+import { Geoman } from '@geoman-io/maplibre-geoman-free';
+import type { GeoEditorOptions } from 'maplibre-gl-geo-editor';
+import { BasemapOption, EditorGeomanTool } from '../../types/map';
+import { getGeoJsonBounds } from '../../services/gisUtils';
+
+export interface MapCoords {
+  lng: number;
+  lat: number;
+  zoom: number;
+  pitch: number;
+  bearing: number;
+}
+
+export const DEFAULT_CENTER: [number, number] = [116.75, -1.05];
+export const DEFAULT_ZOOM = 5.2;
+
+export interface InspectedFeature {
+  layerName: string;
+  geometryType: string;
+  properties: Record<string, any>;
+  coordinates?: [number, number];
+}
+
+export interface EditorSyncHandlers {
+  /** A feature was created while a drawing target layer is active (or not). */
+  onFeatureCreated: (feature: GeoJSON.Feature) => void;
+  /** Any create/edit/delete/attribute change occurred: sync the editor data back. */
+  onDataChanged: () => void;
+}
+
+// Map a geoman/geo-editor mode name back to the toolbox editor tool.
+function modeToGeomanTool(mode: string | null | undefined): EditorGeomanTool | null {
+  if (!mode) return null;
+  if (mode === 'marker' || mode === 'circle_marker' || mode === 'text_marker') return 'point';
+  if (mode === 'line') return 'line';
+  if (mode === 'polygon') return 'polygon';
+  if (mode === 'delete') return 'delete';
+  if (
+    mode === 'drag' ||
+    mode === 'change' ||
+    mode === 'rotate' ||
+    mode === 'scale' ||
+    mode === 'cut' ||
+    mode === 'copy'
+  ) {
+    return 'edit';
+  }
+  return null;
+}
+
+interface ClickContext {
+  measurementMode: 'none' | 'distance' | 'area';
+  layerNamesBySuffixId: Record<string, string>;
+  onAddMeasurePoint: (pt: [number, number]) => void;
+  onInspect: (feat: InspectedFeature | null) => void;
+}
+
+// The geo-editor / geoman tools that consume map clicks so we skip feature inspect.
+const BLOCK_INSPECT = new Set([
+  'marker',
+  'circle',
+  'circle_marker',
+  'ellipse',
+  'text_marker',
+  'line',
+  'rectangle',
+  'polygon',
+  'massing',
+  'freehand',
+  'drag',
+  'change',
+  'rotate',
+  'cut',
+  'delete',
+  'scale',
+  'copy',
+  'split',
+  'union',
+  'difference',
+  'simplify',
+  'lasso'
+]);
+
+export function useMap(basemap: BasemapOption) {
+  const mapContainer = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const editorRef = useRef<GeoEditor | null>(null);
+  const geomanRef = useRef<Geoman | null>(null);
+
+  const [isWebGLSupported, setIsWebGLSupported] = useState<boolean>(true);
+  // Geoman mode currently driven by the toolbox editor panel.
+  const [activeEditorTool, setActiveEditorTool] = useState<EditorGeomanTool | null>(null);
+  const [mapCoords, setMapCoords] = useState<MapCoords>({
+    lng: DEFAULT_CENTER[0],
+    lat: DEFAULT_CENTER[1],
+    zoom: DEFAULT_ZOOM,
+    pitch: 0,
+    bearing: 0
+  });
+  const [is3d, setIs3d] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Latest values for the (stale) map event closures.
+  const clickContextRef = useRef<ClickContext>({
+    measurementMode: 'none',
+    layerNamesBySuffixId: {},
+    onAddMeasurePoint: () => {},
+    onInspect: () => {}
+  });
+  // True while a geo-editor draw/edit tool is active (those modes consume clicks).
+  const activeToolRef = useRef(false);
+  const syncHandlersRef = useRef<EditorSyncHandlers>({
+    onFeatureCreated: () => {},
+    onDataChanged: () => {}
+  });
+
+  useEffect(() => {
+    try {
+      setWebGLSupport();
+    } catch {
+      setIsWebGLSupported(false);
+    }
+    function setWebGLSupport() {
+      try {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('webgl2') || canvas.getContext('webgl');
+        if (!ctx) setIsWebGLSupported(false);
+      } catch {
+        setIsWebGLSupported(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!mapContainer.current) return;
+    let mapInstance: MapLibreMap | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+
+    try {
+      mapInstance = new maplibregl.Map({
+        container: mapContainer.current,
+        style: basemap.styleSpec,
+        center: DEFAULT_CENTER,
+        zoom: DEFAULT_ZOOM,
+        pitch: 0,
+        bearing: 0,
+        canvasContextAttributes: { preserveDrawingBuffer: true }
+      });
+
+      mapRef.current = mapInstance;
+
+      const editorOptions: GeoEditorOptions = {
+        position: 'top-left',
+        collapsed: false,
+        toolbarOrientation: 'vertical',
+        columns: 2,
+        drawModes: ['marker', 'line', 'rectangle', 'polygon', 'circle'],
+        editModes: [
+          'drag',
+          'change',
+          'delete',
+          'copy',
+          'union',
+          'difference',
+          'simplify',
+          'split'
+        ],
+        helperModes: [],
+        fileModes: [],
+        hideGeomanControl: true,
+        fitBoundsOnLoad: false,
+        showFeatureProperties: false,
+        enableAttributeEditing: true,
+        attributePanelPosition: 'right',
+        attributePanelTop: 10,
+        attributePanelWidth: 320,
+        onFeatureCreate: (feature) => syncHandlersRef.current.onFeatureCreated(feature),
+        onFeatureEdit: () => syncHandlersRef.current.onDataChanged(),
+        onFeatureDelete: () => syncHandlersRef.current.onDataChanged(),
+        onAttributeChange: () => syncHandlersRef.current.onDataChanged(),
+        onModeChange: (mode) => {
+          activeToolRef.current = !!mode && BLOCK_INSPECT.has(mode);
+          setActiveEditorTool(modeToGeomanTool(mode));
+        }
+      };
+      const editor = new GeoEditor(editorOptions);
+      mapInstance.addControl(editor, 'top-left');
+      editorRef.current = editor;
+
+      // Geoman is required by the geo-editor API. Wire it up synchronously so
+      // loadGeoJson can be called immediately, then let the editor drive the
+      // toolbar (the control toolbar itself is hidden).
+      const geoman = new Geoman(mapInstance);
+      geoman.addControls = async () => {};
+      geoman.removeControls = async () => {};
+      geomanRef.current = geoman;
+      editor.setGeoman(geoman);
+
+      if (typeof ResizeObserver !== 'undefined' && mapContainer.current) {
+        resizeObserver = new ResizeObserver(() => {
+          if (mapInstance) mapInstance.resize();
+        });
+        resizeObserver.observe(mapContainer.current);
+      }
+
+      mapInstance.on('error', (e) => {
+        const raw = (e as any)?.error;
+        const detail =
+          raw?.message ||
+          (raw && Object.prototype.toString.call(raw) === '[object Error]' ? String(raw) : (typeof e === 'object' ? JSON.stringify(e) : String(e)));
+        console.warn('MapLibre notice:', detail);
+      });
+
+      const updateCoords = () => {
+        if (!mapInstance) return;
+        const center = mapInstance.getCenter();
+        setMapCoords({
+          lng: center.lng,
+          lat: center.lat,
+          zoom: parseFloat(mapInstance.getZoom().toFixed(2)),
+          pitch: Math.round(mapInstance.getPitch()),
+          bearing: Math.round(mapInstance.getBearing())
+        });
+      };
+
+      mapInstance.on('move', updateCoords);
+      mapInstance.on('zoom', updateCoords);
+      mapInstance.on('pitch', updateCoords);
+      mapInstance.on('rotate', updateCoords);
+
+      mapInstance.on('click', (e) => {
+        if (!mapInstance) return;
+        const coords: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+        const ctx = clickContextRef.current;
+
+        if (ctx.measurementMode !== 'none') {
+          ctx.onAddMeasurePoint(coords);
+          return;
+        }
+        if (activeToolRef.current) {
+          return;
+        }
+
+        try {
+          const bbox: [maplibregl.PointLike, maplibregl.PointLike] = [
+            [e.point.x - 5, e.point.y - 5],
+            [e.point.x + 5, e.point.y + 5]
+          ];
+          const style = mapInstance.getStyle();
+          const layerIds = (style?.layers || [])
+            .map((l) => l.id)
+            .filter((id) => id.includes('-fill') || id.includes('-circle') || id.includes('-line'));
+
+          if (layerIds.length > 0) {
+            const features = mapInstance.queryRenderedFeatures(bbox, { layers: layerIds });
+            if (features.length > 0) {
+              const topFeat = features[0];
+              const layerId = topFeat.layer.id.replace(/-(fill|stroke|circle|line|label)$/, '');
+              ctx.onInspect({
+                layerName: ctx.layerNamesBySuffixId[layerId] || layerId,
+                geometryType: topFeat.geometry.type,
+                properties: topFeat.properties || {},
+                coordinates: coords
+              });
+              return;
+            }
+          }
+          ctx.onInspect(null);
+        } catch (err) {
+          console.warn('Feature query notice:', err);
+        }
+      });
+    } catch (err) {
+      console.error('Failed initializing MapLibre GL:', err);
+    }
+
+    return () => {
+      activeToolRef.current = false;
+      editorRef.current = null;
+      geomanRef.current = null;
+      setActiveEditorTool(null);
+      if (resizeObserver) resizeObserver.disconnect();
+      if (mapInstance) {
+        try {
+          mapInstance.remove();
+        } catch {}
+      }
+    };
+  }, [basemap]);
+
+  useEffect(() => {
+    const handler = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
+  }, []);
+
+  // Expose latest context to the map click closure.
+  const setClickContext = useCallback((ctx: ClickContext) => {
+    clickContextRef.current = ctx;
+  }, []);
+
+  // Let the App choose what to do when the geo-editor creates/edits features.
+  const registerEditorSyncHandlers = useCallback((handlers: EditorSyncHandlers) => {
+    syncHandlersRef.current = handlers;
+  }, []);
+
+  // Load a layer's features into the geo-editor for editing.
+  const loadFeaturesIntoEditor = useCallback((fc: GeoJSON.FeatureCollection): Promise<void> => {
+    const editor = editorRef.current;
+    if (!editor) return Promise.resolve();
+    return editor
+      .loadGeoJson(fc)
+      .then(() => {})
+      .catch((err) => {
+        console.warn('GeoEditor load notice:', err);
+      });
+  }, []);
+
+  // Remove all features from the geo-editor (used when editing stops).
+  const clearEditorFeatures = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor
+      .loadGeoJson({ type: 'FeatureCollection', features: [] })
+      .catch((err) => {
+        console.warn('GeoEditor clear notice:', err);
+      });
+  }, []);
+
+  // Drive the geo-editor from the toolbox editor panel. Going through the
+  // editor (instead of raw geoman) keeps its mode state machine consistent so
+  // `onModeChange` fires: the toolbox highlights the active tool and map
+  // clicks are correctly consumed by draw/edit tools instead of opening the
+  // feature inspector mid-edit.
+  const setEditorTool = useCallback(
+    async (tool: EditorGeomanTool | null) => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      try {
+        if (!tool || tool === activeEditorTool) {
+          await editor.disableAllModes();
+          // disableAllModes fires no onModeChange — reset UI state manually.
+          activeToolRef.current = false;
+          setActiveEditorTool(null);
+          return;
+        }
+        if (tool === 'point') editor.enableDrawMode('marker');
+        else if (tool === 'line') editor.enableDrawMode('line');
+        else if (tool === 'polygon') editor.enableDrawMode('polygon');
+        else if (tool === 'edit') editor.enableEditMode('change');
+        else if (tool === 'delete') editor.enableEditMode('delete');
+        // Reconcile UI state from the editor (onModeChange also fires for most
+        // modes, but e.g. delete-with-selection applies instantly without one).
+        try {
+          const st = editor.getState();
+          const rawMode = (st.activeDrawMode ?? st.activeEditMode ?? null) as string | null;
+          const confirmed = modeToGeomanTool(rawMode);
+          activeToolRef.current = !!rawMode && BLOCK_INSPECT.has(rawMode as string);
+          setActiveEditorTool(confirmed);
+        } catch {
+          activeToolRef.current = true;
+          setActiveEditorTool(tool);
+        }
+      } catch (err) {
+        console.warn('Editor tool notice:', err);
+      }
+    },
+    [activeEditorTool]
+  );
+
+  // --- map actions ----------------------------------------------------------
+  const flyToView = useCallback((opts: {
+    center: [number, number];
+    zoom: number;
+    pitch?: number;
+    bearing?: number;
+    duration?: number;
+    essential?: boolean;
+  }) => {
+    mapRef.current?.flyTo({
+      center: opts.center,
+      zoom: opts.zoom,
+      pitch: opts.pitch ?? 0,
+      bearing: opts.bearing ?? 0,
+      duration: opts.duration ?? 1500,
+      essential: opts.essential ?? true
+    });
+  }, []);
+
+  const fitBoundsToData = useCallback((data?: GeoJSON.FeatureCollection, padding = 80, maxZoom = 14) => {
+    const map = mapRef.current;
+    if (!map || !data) return;
+    const bounds = getGeoJsonBounds(data);
+    if (bounds) {
+      map.fitBounds(bounds, { padding, maxZoom, duration: 1500 });
+    }
+  }, []);
+
+  const selectBookmark = useCallback((center: [number, number], zoom: number, pitch: number, bearing: number) => {
+    mapRef.current?.flyTo({ center, zoom, pitch, bearing, duration: 2000, essential: true });
+  }, []);
+
+  const toggle3d = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    setIs3d((prev) => {
+      const next = !prev;
+      map.easeTo({ pitch: next ? 55 : 0, duration: 1000 });
+      return next;
+    });
+  }, []);
+
+  const resetBearing = useCallback(() => {
+    mapRef.current?.resetNorth({ duration: 800 });
+  }, []);
+
+  const resetExtent = useCallback(() => {
+    mapRef.current?.flyTo({
+      center: DEFAULT_CENTER,
+      zoom: DEFAULT_ZOOM,
+      pitch: 0,
+      bearing: 0,
+      duration: 1500
+    });
+    setIs3d(false);
+  }, []);
+
+  const zoomIn = useCallback(() => mapRef.current?.zoomIn({ duration: 400 }), []);
+  const zoomOut = useCallback(() => mapRef.current?.zoomOut({ duration: 400 }), []);
+
+  const toggleFullscreen = useCallback(() => {
+    const el = document.querySelector('.map-view-wrapper') as HTMLElement | null;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      el.requestFullscreen();
+    }
+    setIsFullscreen(!!document.fullscreenElement);
+  }, []);
+
+  const locate = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!navigator.geolocation) {
+      map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 1000 });
+      return;
+    }
+
+    const showUserLocation = (coords: [number, number]) => {
+      const target = mapRef.current;
+      if (!target) return;
+      const apply = () => {
+        try {
+          const sourceId = 'user-location-source';
+          const geojson: GeoJSON.FeatureCollection = {
+            type: 'FeatureCollection',
+            features: [
+              { type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: {} }
+            ]
+          };
+          if (!target.getSource(sourceId)) {
+            target.addSource(sourceId, { type: 'geojson', data: geojson });
+            target.addLayer({
+              id: 'user-location-halo',
+              type: 'circle',
+              source: sourceId,
+              paint: {
+                'circle-radius': 16,
+                'circle-color': '#3b82f6',
+                'circle-opacity': 0.25,
+                'circle-stroke-width': 0
+              }
+            } as any);
+            target.addLayer({
+              id: 'user-location-dot',
+              type: 'circle',
+              source: sourceId,
+              paint: {
+                'circle-radius': 6,
+                'circle-color': '#3b82f6',
+                'circle-stroke-width': 2.5,
+                'circle-stroke-color': '#ffffff'
+              }
+            } as any);
+          } else {
+            (target.getSource(sourceId) as maplibregl.GeoJSONSource).setData(geojson);
+          }
+        } catch (err) {
+          console.warn('Failed to render user location:', err);
+        }
+      };
+      if (target.isStyleLoaded()) apply();
+      else target.once('style.load', apply);
+    };
+
+    const hideUserLocation = () => {
+      const target = mapRef.current;
+      if (!target) return;
+      try {
+        if (target.getLayer('user-location-dot')) target.removeLayer('user-location-dot');
+        if (target.getLayer('user-location-halo')) target.removeLayer('user-location-halo');
+        if (target.getSource('user-location-source')) target.removeSource('user-location-source');
+      } catch {}
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords: [number, number] = [pos.coords.longitude, pos.coords.latitude];
+        showUserLocation(coords);
+        mapRef.current?.flyTo({ center: coords, zoom: 14, duration: 1500, essential: true });
+      },
+      () => {
+        hideUserLocation();
+        mapRef.current?.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 1000 });
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }, []);
+
+  const exportScreenshot = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    try {
+      const canvas = map.getCanvas();
+      const dataUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = 'geohub_snapshot_' + Date.now() + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (err) {
+      alert('Unable to capture screenshot. Browser security might restrict cross-origin tiles.');
+    }
+  }, []);
+
+  const flip3dToPitch = useCallback(() => {
+    mapRef.current?.easeTo({ pitch: is3d ? 0 : 55, duration: 1000 });
+  }, [is3d]);
+
+  return {
+    mapContainer,
+    mapRef,
+    editorRef,
+    geomanRef,
+    activeEditorTool,
+    setEditorTool,
+    isWebGLSupported,
+    mapCoords,
+    setMapCoords,
+    is3d,
+    setIs3d,
+    isFullscreen,
+    setClickContext,
+    registerEditorSyncHandlers,
+    loadFeaturesIntoEditor,
+    clearEditorFeatures,
+    flyToView,
+    fitBoundsToData,
+    selectBookmark,
+    toggle3d,
+    resetBearing,
+    resetExtent,
+    zoomIn,
+    zoomOut,
+    toggleFullscreen,
+    locate,
+    exportScreenshot
+  };
+}

@@ -1,0 +1,23 @@
+import type { GeometryType } from './geometry';
+import type { DatasetFieldSchema, LayerStyle, OgcLayerSource, OgcServiceType } from './layer';
+
+export interface GeoDataset {
+  id: string;
+  title: string;
+  description: string;
+  category: 'Administrative' | 'Infrastructure' | 'Environment' | 'Hazards' | 'Energy' | 'User' | 'dataset saya' | 'dataset sample';
+  itemType: 'vector' | 'raster' | 'live';
+  sourceType?: 'geojson' | 'vector';
+  geometryType: GeometryType;
+  tags: string[];
+  featureCount: number;
+  defaultStyle: LayerStyle;
+  tileUrl?: string;
+  sourceLayer?: string;
+  assetId?: string;
+  schema?: DatasetFieldSchema[];
+  config?: Record<string, unknown>;
+  serviceType?: OgcServiceType;
+  ogc?: OgcLayerSource;
+  fetchData: () => Promise<GeoJSON.FeatureCollection> | GeoJSON.FeatureCollection;
+}

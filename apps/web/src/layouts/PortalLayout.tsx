@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Bell, Building2, FolderOpen, Home, KeyRound, LayoutGrid, LogOut, Menu, Shield, UserCog, Users, WifiOff, X } from 'lucide-react';
+import { Bell, Building2, FolderOpen, Home, KeyRound, LayoutGrid, LayoutTemplate, LogOut, Menu, Shield, UserCog, Users, WifiOff, X } from 'lucide-react';
 import { fetchNotifications, markNotificationsRead, PORTAL_APPS, type NotificationItem } from '../services/api';
 import { can } from '../types/portal';
 import { useLanguage } from '../i18n';
@@ -52,6 +52,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
     { to: '/workspace', label: t('nav.workspace'), icon: FolderOpen },
     { to: '/teams', label: t('nav.teams'), icon: Users },
     { to: '/organization', label: t('nav.organization'), icon: Building2 },
+    { to: '/apps/app-builder', label: t('nav.appBuilder'), icon: LayoutTemplate },
     ...(can(user, 'users:admin') ? [{ to: '/admin', label: 'Admin', icon: Shield }] : []),
   ];
 

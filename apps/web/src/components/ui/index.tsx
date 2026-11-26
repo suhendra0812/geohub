@@ -2,7 +2,7 @@
 // Icons are lucide (single colour, inherit `currentColor`).
 import type { ComponentType, ReactNode } from 'react';
 import {
-  BarChart3,
+  LayoutTemplate,
   ClipboardList,
   Database,
   FileText,
@@ -40,7 +40,7 @@ export function AssetTypeIcon({ type, size = 18 }: { type: string; size?: number
 export const APP_ICONS: Record<string, IconType> = {
   'map-studio': MapIcon,
   field: Smartphone,
-  'insight-board': BarChart3,
+  'app-builder': LayoutTemplate,
 };
 
 export const ACCESS_ICONS: Record<string, IconType> = { private: Lock, org: Building2, public: Globe2 };

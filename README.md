@@ -33,7 +33,7 @@ GeoHub memakai istilahnya sendiri. Padanan kasar dengan ArcGIS Online:
 | Peran `viewer` · `member` · `publisher` · `admin` | Viewer · User · Publisher · Administrator | |
 | **Map Studio** | Map Viewer | |
 | **GeoHub Field** | Field Maps / Survey123 | PWA offline |
-| **Insight Board** | Dashboards | |
+| **App Builder** | Experience Builder / Dashboards | Aplikasi web dari widget, aset tipe `app` |
 
 ## Fitur
 
@@ -50,6 +50,7 @@ GeoHub memakai istilahnya sendiri. Padanan kasar dengan ArcGIS Online:
 - **Vector tiles**: `GET /api/tiles/{asset}/{z}/{x}/{y}.pbf` (ST_AsMVT) dengan kebijakan yang sama.
 - **GeoHub Field (PWA)**: instalabel, unduh dataset untuk offline (IndexedDB), tangkap titik/garis/poligon dengan GPS, formulir otomatis dari skema dataset, foto, antrean edit, sinkron otomatis, deteksi konflik per fitur.
 - **Map Studio**: editor peta (warisan geohub-cms) — kini menyimpan data ke API fitur, bukan blob JSON.
+- **App Builder**: rakit aplikasi web dan dashboard tanpa kode di atas grid drag & drop (react-grid-layout) dengan tata letak desktop dan ponsel terpisah. Template: Blank Canvas, Map Viewer, Showcase Map, KPI Dashboard, Operations Dashboard, Data Editor, Data Explorer, Analytic Report. 21 widget: peta, legenda, daftar layer, galeri basemap, pencarian, penanda, koordinat, tabel, detail, daftar, filter, editor, ekspor, grafik (13 jenis, Apache ECharts), KPI, gauge, teks, gambar, sematan, tombol, pemisah. Filter, seleksi, dan luasan peta saling tertaut antarwidget; semua data tetap melewati izin dan kebijakan baris/kolom dataset. Aplikasi publik bisa dibuka tanpa login di `/apps/view/{id}`.
 - **OGC**: impor WMS/WFS/WMTS lewat proxy yang dikeraskan terhadap SSRF.
 
 ## Mulai cepat

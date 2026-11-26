@@ -44,7 +44,7 @@ export { fetchTeams, toggleTeam, createTeam, fetchTeam, setTeamMember, removeTea
 export type { Org, AuditEntry } from './api/organization';
 export { fetchOrganization, fetchMembers, createMember, updateMember, fetchPrivilegeCatalog, fetchAudit } from './api/organization';
 
-export { fetchActivity, fetchDashboards, fetchNotifications, markNotificationsRead } from './api/activity';
-export type { Dashboard, NotificationsPayload, NotificationItem } from './api/activity';
+export { fetchActivity, fetchNotifications, markNotificationsRead } from './api/activity';
+export type { NotificationsPayload, NotificationItem } from './api/activity';
 
 export { PORTAL_APPS } from './api/apps';

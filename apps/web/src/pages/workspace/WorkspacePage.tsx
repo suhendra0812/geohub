@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Globe2,
   LayoutGrid,
+  LayoutTemplate,
   List,
   Map as MapIcon,
   MoreHorizontal,
@@ -87,6 +88,7 @@ export function WorkspacePage() {
 
   const open = (a: PortalAsset) => {
     if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id);
+    else if (a.type === 'app') navigate('/apps/view/' + a.id);
     else setManage(a);
   };
 
@@ -145,6 +147,9 @@ export function WorkspacePage() {
                   </button>
                   <button onClick={() => navigate('/workspace/asset/add-ogc')}>
                     <Globe2 size={16} strokeWidth={1.75} /> Layanan OGC (WMS/WFS/WMTS)
+                  </button>
+                  <button onClick={() => navigate('/apps/app-builder')}>
+                    <LayoutTemplate size={16} strokeWidth={1.75} /> Aplikasi (App Builder)
                   </button>
                   <button
                     onClick={() => {

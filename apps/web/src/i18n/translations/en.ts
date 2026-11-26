@@ -6,7 +6,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'nav.workspace': 'Workspace',
   'nav.teams': 'Teams',
   'nav.organization': 'Organization',
-  'nav.insights': 'Insight Board',
+  'nav.appBuilder': 'App Builder',
   'nav.exitPortal': 'Exit to Portal',
   'nav.expandMenu': 'Expand menu',
   'nav.collapseMenu': 'Collapse menu',
@@ -59,7 +59,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
 
   // App launcher / featured apps
   'apps.desc.map-studio': 'Create and analyze interactive maps with GIS layers',
-  'apps.desc.insight-board': 'Visualize geospatial data in the form of dashboards',
+  'apps.desc.app-builder': 'Build web apps and dashboards from map, data and chart widgets',
   'apps.desc.field': 'Collect field data offline with GPS, photos and automatic sync',
 
   // Recent activity actions
@@ -87,7 +87,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'title.workspace': 'Workspace',
   'title.teams': 'Teams',
   'title.organization': 'Organization',
-  'title.insights': 'Insight Board',
+  'title.appBuilder': 'App Builder',
 
   // Workspace page
   'workspace.subtitle': 'Manage your geospatial assets, layers, maps, and content',
@@ -191,20 +191,6 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'settings.security.publicDir': 'Show organization in the public directory',
   'settings.security.auditLog': 'Enable activity audit logs',
 
-  // Insight board
-  'insight.title': 'Insight Board',
-  'insight.subtitle': 'Select a dashboard to view your organization geospatial analytics.',
-  'insight.create': 'Create Dashboard',
-  'insight.createAlert': 'Dashboard creation will be available after backend integration.',
-  'insight.myDashboards': 'My Dashboards',
-  'insight.count': '{n} dashboards available',
-  'insight.sortLabel': 'Sort dashboards',
-  'insight.sortUpdated': 'Last updated',
-  'insight.sortTitle': 'Name A–Z',
-  'insight.widget': '{n} widgets',
-  'insight.by': 'By {owner}',
-  'insight.updated': 'Updated {date}',
-  'insight.open': 'Open Dashboard',
 
   // Add vector asset form
   'addAsset.title': 'Add Vector Asset',

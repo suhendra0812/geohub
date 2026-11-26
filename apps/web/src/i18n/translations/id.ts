@@ -6,7 +6,7 @@ const idDict = {
   'nav.workspace': 'Ruang Kerja',
   'nav.teams': 'Tim',
   'nav.organization': 'Organisasi',
-  'nav.insights': 'Insight Board',
+  'nav.appBuilder': 'App Builder',
   'nav.exitPortal': 'Keluar ke Portal',
   'nav.expandMenu': 'Perluas menu',
   'nav.collapseMenu': 'Ciutkan menu',
@@ -59,7 +59,7 @@ const idDict = {
 
   // App launcher / featured apps
   'apps.desc.map-studio': 'Buat dan analisis peta interaktif dengan layer GIS',
-  'apps.desc.insight-board': 'Visualisasi data geospasial dalam bentuk dashboard',
+  'apps.desc.app-builder': 'Rakit aplikasi web dan dashboard dari widget peta, data, dan grafik',
   'apps.desc.field': 'Kumpulkan data lapangan offline dengan GPS, foto, dan sinkron otomatis',
 
   // Recent activity actions
@@ -86,7 +86,7 @@ const idDict = {
   'title.workspace': 'Ruang Kerja',
   'title.teams': 'Tim',
   'title.organization': 'Organisasi',
-  'title.insights': 'Insight Board',
+  'title.appBuilder': 'App Builder',
 
   // Workspace page
   'workspace.subtitle': 'Kelola aset, layer, peta, dan konten geospasial Anda',
@@ -190,20 +190,6 @@ const idDict = {
   'settings.security.publicDir': 'Tampilkan organisasi di direktori publik',
   'settings.security.auditLog': 'Aktifkan audit log aktivitas',
 
-  // Insight board
-  'insight.title': 'Insight Board',
-  'insight.subtitle': 'Pilih dashboard untuk melihat analitik geospasial organisasi Anda.',
-  'insight.create': 'Buat Dashboard',
-  'insight.createAlert': 'Pembuatan dashboard tersedia setelah integrasi backend.',
-  'insight.myDashboards': 'Dashboard Saya',
-  'insight.count': '{n} dashboard tersedia',
-  'insight.sortLabel': 'Urutkan dashboard',
-  'insight.sortUpdated': 'Terakhir diperbarui',
-  'insight.sortTitle': 'Nama A–Z',
-  'insight.widget': '{n} widget',
-  'insight.by': 'Oleh {owner}',
-  'insight.updated': 'Diperbarui {date}',
-  'insight.open': 'Buka Dashboard',
 
   // Add vector asset form
   'addAsset.title': 'Tambah Aset Vektor',

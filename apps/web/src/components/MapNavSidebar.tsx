@@ -104,7 +104,7 @@ const getNavItems = (t: (key: import('../i18n/translations').TranslationKey) => 
   { to: '/workspace', label: t('nav.workspace'), icon: <BoxIcon /> },
   { to: '/teams', label: t('nav.teams'), icon: <UsersIcon /> },
   { to: '/organization', label: t('nav.organization'), icon: <BuildingIcon /> },
-  { to: '/apps/insight-board', label: t('nav.insights'), icon: <ChartIcon /> },
+  { to: '/apps/app-builder', label: t('nav.appBuilder'), icon: <ChartIcon /> },
 ];
 
 export const MapNavSidebar: React.FC<{ onBeforeNavigate?: () => boolean }> = ({ onBeforeNavigate }) => {

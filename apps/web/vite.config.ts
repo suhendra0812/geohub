@@ -75,6 +75,8 @@ export default defineConfig(({ mode }) => {
             react: ['react', 'react-dom', 'react-router-dom'],
             maplibre: ['maplibre-gl'],
             editor: ['maplibre-gl-geo-editor', '@geoman-io/maplibre-geoman-free'],
+            echarts: ['echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers'],
+            grid: ['react-grid-layout'],
           },
         },
       },

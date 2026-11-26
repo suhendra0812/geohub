@@ -23,7 +23,9 @@ const AddVectorAssetPage = lazy(() => import('./pages/workspace/AddVectorAssetPa
 const AddOgcAssetPage = lazy(() => import('./pages/workspace/AddOgcAssetPage').then((m) => ({ default: m.AddOgcAssetPage })));
 const TeamsPage = lazy(() => import('./pages/teams/TeamsPage').then((m) => ({ default: m.TeamsPage })));
 const OrganizationPage = lazy(() => import('./pages/organization/OrganizationPage').then((m) => ({ default: m.OrganizationPage })));
-const InsightBoardPage = lazy(() => import('./pages/insights/InsightBoardPage').then((m) => ({ default: m.InsightBoardPage })));
+const AppBuilderPage = lazy(() => import('./pages/appbuilder/AppBuilderPage').then((m) => ({ default: m.AppBuilderPage })));
+const AppEditorPage = lazy(() => import('./pages/appbuilder/AppEditorPage').then((m) => ({ default: m.AppEditorPage })));
+const AppViewerPage = lazy(() => import('./pages/appbuilder/AppViewerPage').then((m) => ({ default: m.AppViewerPage })));
 const SecurityPage = lazy(() => import('./pages/settings/SecurityPage').then((m) => ({ default: m.SecurityPage })));
 const AdminPage = lazy(() => import('./pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 const MapStudio = lazy(() => import('./pages/MapStudioRoute'));
@@ -87,13 +89,17 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                 <Route path="/workspace/asset/add-ogc" element={portal(<AddOgcAssetPage />)} />
                 <Route path="/teams" element={portal(<TeamsPage />)} />
                 <Route path="/organization" element={portal(<OrganizationPage />)} />
-                <Route path="/apps/insight-board" element={portal(<InsightBoardPage />)} />
+                <Route path="/apps/app-builder" element={portal(<AppBuilderPage />)} />
+                <Route path="/apps/insight-board" element={<Navigate to="/apps/app-builder" replace />} />
                 <Route path="/settings/security" element={portal(<SecurityPage />)} />
                 <Route path="/admin" element={portal(<AdminPage />)} />
 
                 {/* Full-screen apps */}
                 <Route path="/apps/map-studio" element={<RequireAuth><MapStudio /></RequireAuth>} />
                 <Route path="/field" element={<RequireAuth><FieldPage /></RequireAuth>} />
+                <Route path="/apps/app-builder/:id/edit" element={<RequireAuth><AppEditorPage /></RequireAuth>} />
+                {/* Published apps: public ones open without signing in */}
+                <Route path="/apps/view/:id" element={<AppViewerPage />} />
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

@@ -13,7 +13,7 @@ x-restart: &restart
 
 services:
   db:
-    container_name: geohub-db
+    container_name: geohub-postgis
     image: postgis/postgis:17-3.5-alpine
     <<: *restart
     environment:
@@ -32,7 +32,7 @@ services:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
 
   storage:
-    container_name: geohub-storage
+    container_name: geohub-rustfs
     image: rustfs/rustfs:1.0.6
     <<: *restart
     environment:
@@ -47,7 +47,7 @@ services:
       - "${STORAGE_PORT:-9000}:9000"
 
   api:
-    container_name: geohub-api
+    container_name: geohub-api-rust
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -88,7 +88,7 @@ services:
       - "127.0.0.1:${API_PORT:-8080}:8080"
 
   web:
-    container_name: geohub-web
+    container_name: geohub-web-nginx
     build:
       context: apps/web
       secrets: [extra_ca]

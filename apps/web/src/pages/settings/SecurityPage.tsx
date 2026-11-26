@@ -11,6 +11,7 @@ import {
   type SessionInfo,
 } from '../../services/api';
 import { useAuth } from '../../auth';
+import { tx } from '../../i18n';
 
 const fmt = (s: string | null) => (s ? new Date(s).toLocaleString() : '—');
 const err = (e: unknown) => (e instanceof ApiError ? e.message : String((e as Error)?.message ?? e));
@@ -51,7 +52,7 @@ export function SecurityPage() {
     <div className="page-settings">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Keamanan akun</h1>
+          <h1 className="page-title">{tx('Keamanan akun', 'Account security')}</h1>
           <p className="page-subtitle">
             {user?.name} · peran <b>{user?.accessLevel}</b> · {user?.privileges?.length ?? 0} hak akses
           </p>
@@ -60,14 +61,14 @@ export function SecurityPage() {
       {msg && <div className={`gh-alert ${msg.ok ? '' : 'err'}`}>{msg.text}</div>}
 
       <section className="gh-card">
-        <h3>Perangkat &amp; sesi aktif</h3>
-        <p className="gh-muted small">Setiap login membuat sesi per perangkat. Cabut sesi yang tidak dikenali.</p>
+        <h3>{tx('Perangkat & sesi aktif', 'Devices & active sessions')}</h3>
+        <p className="gh-muted small">{tx('Setiap login membuat sesi per perangkat. Cabut sesi yang tidak dikenali.', 'Every sign-in creates a session per device. Revoke sessions you don\'t recognize.')}</p>
         <table className="gh-table">
           <thead>
             <tr>
-              <th>Perangkat</th>
+              <th>{tx('Perangkat', 'Device')}</th>
               <th>IP</th>
-              <th>Terakhir aktif</th>
+              <th>{tx('Terakhir aktif', 'Last active')}</th>
               <th />
             </tr>
           </thead>
@@ -78,8 +79,8 @@ export function SecurityPage() {
                 <td>{s.ip}</td>
                 <td>{fmt(s.last_used_at)}</td>
                 <td>
-                  <button className="gh-btn ghost small" onClick={() => act(() => revokeSession(s.id), 'Sesi dicabut.')}>
-                    Cabut
+                  <button className="gh-btn ghost small" onClick={() => act(() => revokeSession(s.id), tx('Sesi dicabut.', 'Session revoked.'))}>
+                    {tx('Cabut', 'Revoke')}
                   </button>
                 </td>
               </tr>
@@ -89,23 +90,23 @@ export function SecurityPage() {
       </section>
 
       <section className="gh-card">
-        <h3>API key pribadi</h3>
+        <h3>{tx('API key pribadi', 'Personal API keys')}</h3>
         <p className="gh-muted small">
-          Untuk skrip, QGIS, atau integrasi. Key memakai izin Anda, tidak bisa dipakai untuk admin atau mengelola key lain, dan sebaiknya
-          <b> hanya-baca</b>. Key hanya ditampilkan sekali.
+          {tx('Untuk skrip, QGIS, atau integrasi. Key memakai izin Anda, tidak bisa dipakai untuk admin atau mengelola key lain, dan sebaiknya', 'For scripts, QGIS or integrations. Keys use your permissions, cannot be used for admin or to manage other keys, and should ideally be')}
+          <b> {tx('hanya-baca', 'read-only')}</b>. {tx('Key hanya ditampilkan sekali.', 'A key is shown only once.')}
         </p>
         {newKey && (
           <div className="gh-alert">
-            Salin sekarang: <code className="gh-code">{newKey}</code>{' '}
+            {tx('Salin sekarang:', 'Copy it now:')} <code className="gh-code">{newKey}</code>{' '}
             <button className="gh-btn ghost small" onClick={() => navigator.clipboard?.writeText(newKey)}>
-              Salin
+              {tx('Salin', 'Copy')}
             </button>
           </div>
         )}
         <div className="gh-row">
-          <input placeholder="Nama key" value={keyName} onChange={(e) => setKeyName(e.target.value)} />
+          <input placeholder={tx('Nama key', 'Key name')} value={keyName} onChange={(e) => setKeyName(e.target.value)} />
           <label className="gh-check">
-            <input type="checkbox" checked={keyRO} onChange={(e) => setKeyRO(e.target.checked)} /> hanya-baca
+            <input type="checkbox" checked={keyRO} onChange={(e) => setKeyRO(e.target.checked)} /> {tx('hanya-baca', 'read-only')}
           </label>
           <select value={keyDays} onChange={(e) => setKeyDays(Number(e.target.value))}>
             {[7, 30, 90, 180, 365].map((d) => (
@@ -122,10 +123,10 @@ export function SecurityPage() {
                 const k = await createApiKey(keyName.trim(), keyRO, keyDays);
                 setNewKey(k.key);
                 setKeyName('');
-              }, 'API key dibuat.')
+              }, tx('API key dibuat.', 'API key created.'))
             }
           >
-            Buat key
+            {tx('Buat key', 'Create key')}
           </button>
         </div>
         <table className="gh-table">
@@ -135,12 +136,12 @@ export function SecurityPage() {
                 <td>
                   <b>{k.name}</b> <code className="gh-code">{k.prefix}…</code>
                 </td>
-                <td>{k.read_only ? 'hanya-baca' : 'baca-tulis'}</td>
+                <td>{k.read_only ? tx('hanya-baca', 'read-only') : tx('baca-tulis', 'read-write')}</td>
                 <td className="gh-muted">kedaluwarsa {fmt(k.expires_at)}</td>
                 <td className="gh-muted">dipakai {fmt(k.last_used_at)}</td>
                 <td>
-                  <button className="gh-btn ghost small" onClick={() => act(() => revokeApiKey(k.id), 'Key dicabut.')}>
-                    Cabut
+                  <button className="gh-btn ghost small" onClick={() => act(() => revokeApiKey(k.id), tx('Key dicabut.', 'Key revoked.'))}>
+                    {tx('Cabut', 'Revoke')}
                   </button>
                 </td>
               </tr>
@@ -150,18 +151,18 @@ export function SecurityPage() {
       </section>
 
       <section className="gh-card">
-        <h3>Ganti kata sandi</h3>
-        <p className="gh-muted small">Minimal 10 karakter. Semua perangkat akan keluar setelah kata sandi diganti.</p>
+        <h3>{tx('Ganti kata sandi', 'Change password')}</h3>
+        <p className="gh-muted small">{tx('Minimal 10 karakter. Semua perangkat akan keluar setelah kata sandi diganti.', 'At least 10 characters. All devices are signed out after the password changes.')}</p>
         <div className="gh-row">
-          <input type="password" autoComplete="current-password" placeholder="Kata sandi saat ini" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-          <input type="password" autoComplete="new-password" placeholder="Kata sandi baru" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-          <input type="password" autoComplete="new-password" placeholder="Ulangi" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
+          <input type="password" autoComplete="current-password" placeholder={tx('Kata sandi saat ini', 'Current password')} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+          <input type="password" autoComplete="new-password" placeholder={tx('Kata sandi baru', 'New password')} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+          <input type="password" autoComplete="new-password" placeholder={tx('Ulangi', 'Repeat')} value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
           <button
             className="gh-btn"
             disabled={pw.next.length < 10 || pw.next !== pw.confirm}
-            onClick={() => act(async () => (await changePassword(pw.current, pw.next), await logout()), 'Kata sandi diganti. Silakan masuk kembali.')}
+            onClick={() => act(async () => (await changePassword(pw.current, pw.next), await logout()), tx('Kata sandi diganti. Silakan masuk kembali.', 'Password changed. Please sign in again.'))}
           >
-            Simpan
+            {tx('Simpan', 'Save')}
           </button>
         </div>
       </section>

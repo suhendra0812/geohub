@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { FilterCondition, FilterOp, LayerFilter, LayerItem } from '../../types/map';
 import { FILTER_OPS, distinctValues, filterActive, layerFeatures, layerFields, type FieldInfo } from '../../lib/layerView';
 import { FieldSelect, Section, Seg, Toggle, uid } from './controls';
+import { getLocale, tx } from '../../i18n';
 
 const EMPTY: LayerFilter = { enabled: true, match: 'all', conditions: [] };
 
@@ -41,7 +42,7 @@ function Condition({
             onChange({ ...c, field, op: valid ? c.op : 'eq', value: '', value2: '' });
           }}
         />
-        <button className="lp-icon danger" onClick={onRemove} title="Hapus kondisi" type="button">
+        <button className="lp-icon danger" onClick={onRemove} title={tx('Hapus kondisi', 'Remove condition')} type="button">
           <Trash2 size={14} strokeWidth={1.75} />
         </button>
       </div>
@@ -55,9 +56,9 @@ function Condition({
       {op.arity >= 1 &&
         (f?.type === 'boolean' ? (
           <select className="lp-input" value={c.value ?? ''} onChange={(e) => onChange({ ...c, value: e.target.value })}>
-            <option value="">— pilih —</option>
-            <option value="true">Ya (true)</option>
-            <option value="false">Tidak (false)</option>
+            <option value="">{tx('— pilih —', '— choose —')}</option>
+            <option value="true">{tx('Ya (true)', 'Yes (true)')}</option>
+            <option value="false">{tx('Tidak (false)', 'No (false)')}</option>
           </select>
         ) : (
           <>
@@ -66,14 +67,14 @@ function Condition({
               type={c.op === 'in' || c.op === 'not_in' ? 'text' : inputType(f)}
               value={c.value ?? ''}
               list={suggestions.length ? listId : undefined}
-              placeholder={c.op === 'in' || c.op === 'not_in' ? 'nilai1, nilai2, …' : op.arity === 2 ? 'dari' : 'nilai'}
+              placeholder={c.op === 'in' || c.op === 'not_in' ? tx('nilai1, nilai2, …', 'value1, value2, …') : op.arity === 2 ? tx('dari', 'of') : tx('nilai', 'value')}
               onChange={(e) => onChange({ ...c, value: e.target.value })}
             />
             {suggestions.length > 0 && (
               <datalist id={listId}>
                 {suggestions.map((s) => (
                   <option key={s.value} value={s.value}>
-                    {s.count} fitur
+                    {tx('{n} fitur', '{n} features', { n: s.count })}
                   </option>
                 ))}
               </datalist>
@@ -92,31 +93,31 @@ export function FilterTab({ layer, onChange }: { layer: LayerItem; onChange: (p:
   const { all, shown } = layerFeatures(layer);
   const active = filterActive(filter);
 
-  if (!layer.data) return <div className="lp-empty">Filter hanya tersedia untuk layer vektor.</div>;
+  if (!layer.data) return <div className="lp-empty">{tx('Filter hanya tersedia untuk layer vektor.', 'Filters are only available for vector layers.')}</div>;
 
   return (
     <>
       <div className={`lp-banner ${active ? 'on' : ''}`}>
-        <strong>{shown.length.toLocaleString('id-ID')}</strong> dari {all.length.toLocaleString('id-ID')} fitur ditampilkan
+        <strong>{shown.length.toLocaleString(getLocale())}</strong> {tx('dari', 'of')} {all.length.toLocaleString(getLocale())} fitur ditampilkan
         {active && (
           <button className="lp-link" type="button" onClick={() => onChange({ filter: { ...filter, conditions: [] } })}>
-            Hapus filter
+            {tx('Hapus filter', 'Clear filter')}
           </button>
         )}
       </div>
-      <Section title="Kondisi" aside={<Toggle checked={filter.enabled} onChange={(enabled) => set({ enabled })} label="Aktif" />}>
+      <Section title={tx('Kondisi', 'Conditions')} aside={<Toggle checked={filter.enabled} onChange={(enabled) => set({ enabled })} label={tx('Aktif', 'On')} />}>
         {filter.conditions.length > 1 && (
           <div className="lp-match">
-            <span>Tampilkan fitur yang memenuhi</span>
+            <span>{tx('Tampilkan fitur yang memenuhi', 'Show features that match')}</span>
             <Seg
               value={filter.match}
               onChange={(match) => set({ match })}
               options={[
-                { value: 'all', label: 'semua' },
-                { value: 'any', label: 'salah satu' }
+                { value: 'all', get label() { return tx('semua', 'all'); } },
+                { value: 'any', get label() { return tx('salah satu', 'any'); } }
               ]}
             />
-            <span>kondisi</span>
+            <span>{tx('kondisi', 'conditions')}</span>
           </div>
         )}
         {filter.conditions.map((c, i) => (
@@ -129,16 +130,16 @@ export function FilterTab({ layer, onChange }: { layer: LayerItem; onChange: (p:
             onRemove={() => set({ conditions: filter.conditions.filter((_, j) => j !== i) })}
           />
         ))}
-        {!filter.conditions.length && <p className="lp-muted">Belum ada kondisi. Semua fitur ditampilkan.</p>}
+        {!filter.conditions.length && <p className="lp-muted">{tx('Belum ada kondisi. Semua fitur ditampilkan.', 'No conditions yet. All features are shown.')}</p>}
         <button
           className="lp-btn ghost"
           type="button"
           onClick={() => set({ enabled: true, conditions: [...filter.conditions, { id: uid(), field: fields[0]?.name ?? '', op: 'eq', value: '' }] })}
         >
-          <Plus size={14} strokeWidth={1.75} /> Tambah kondisi
+          <Plus size={14} strokeWidth={1.75} /> {tx('Tambah kondisi', 'Add condition')}
         </button>
       </Section>
-      <p className="lp-hint block">Filter memengaruhi peta, pop-up, label, dan tabel atribut. Data sumber tidak berubah.</p>
+      <p className="lp-hint block">{tx('Filter memengaruhi peta, pop-up, label, dan tabel atribut. Data sumber tidak berubah.', 'Filters affect the map, pop-ups, labels and the attribute table. Source data is not changed.')}</p>
     </>
   );
 }

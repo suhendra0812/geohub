@@ -1,5 +1,6 @@
 import React from 'react';
 import { BasemapOption } from '../../types/map';
+import { tx } from '../../i18n';
 
 interface SaveMapModalProps {
   saving: boolean;
@@ -30,48 +31,48 @@ export const SaveMapModal: React.FC<SaveMapModalProps> = ({
     <div className="save-map-overlay" onClick={() => !saving && onClose()}>
       <div className="save-map-modal" onClick={(e) => e.stopPropagation()}>
         <div className="save-map-header">
-          <h3>Simpan Peta sebagai Aset</h3>
+          <h3>{tx('Simpan Peta sebagai Aset', 'Save Map as Item')}</h3>
           <button className="save-map-close" onClick={() => !saving && onClose()} disabled={saving}>
             &times;
           </button>
         </div>
         <div className="save-map-body">
           <label className="save-map-field">
-            <span>Judul Peta</span>
+            <span>{tx('Judul Peta', 'Map Title')}</span>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Peta Sebaran IKN"
+              placeholder={tx('Contoh: Peta Sebaran IKN', 'e.g. IKN Distribution Map')}
               autoFocus
               disabled={saving}
             />
           </label>
           <label className="save-map-field">
-            <span>Deskripsi (opsional)</span>
+            <span>{tx('Deskripsi (opsional)', 'Description (optional)')}</span>
             <textarea
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
-              placeholder="Deskripsi singkat peta"
+              placeholder={tx('Deskripsi singkat peta', 'Short map description')}
               rows={3}
               disabled={saving}
             />
           </label>
           <div className="save-map-summary">
-            {layerCount} layer ditambahkan · {basemapName}
+            {tx('{n} layer ditambahkan · {b}', '{n} layers added · {b}', { n: layerCount, b: basemapName })}
           </div>
           {msg && <div className={`save-map-msg ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</div>}
         </div>
         <div className="save-map-footer">
           <button className="save-map-btn cancel" onClick={() => !saving && onClose()} disabled={saving}>
-            Batal
+            {tx('Batal', 'Cancel')}
           </button>
           <button
             className="save-map-btn confirm"
             onClick={onSubmit}
             disabled={saving || !title.trim()}
           >
-            {saving ? 'Menyimpan…' : 'Simpan Peta'}
+            {saving ? tx('Menyimpan…', 'Saving…') : tx('Simpan Peta', 'Save Map')}
           </button>
         </div>
       </div>

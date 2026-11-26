@@ -12,7 +12,7 @@ import './styles/gh.css';
 import { PortalLayout } from './layouts/PortalLayout';
 import { HomePage } from './pages/workspace/HomePage';
 import { WorkspacePage } from './pages/workspace/WorkspacePage';
-import { LanguageProvider } from './i18n';
+import { LanguageProvider, tx } from './i18n';
 import { AuthProvider, RequireAuth } from './auth';
 import { LoginPage } from './pages/auth/LoginPage';
 import { registerServiceWorker } from './pwa';
@@ -50,10 +50,10 @@ class ErrorBoundary extends React.Component<
       return (
         <div className="app-loading" role="alert">
           <div className="panel" style={{ maxWidth: 520 }}>
-            <div className="panel-head">Terjadi kesalahan</div>
-            <p className="gh-muted" style={{ marginBottom: 16 }}>{this.state.error?.message || "Unknown error"}</p>
+            <div className="panel-head">{tx('Terjadi kesalahan', 'Something went wrong')}</div>
+            <p className="gh-muted" style={{ marginBottom: 16 }}>{this.state.error?.message || tx('Kesalahan tidak dikenal', 'Unknown error')}</p>
             <button className="gh-btn" onClick={() => { this.setState({ hasError: false, error: null }); window.location.reload(); }}>
-              Muat ulang
+              {tx('Muat ulang', 'Reload')}
             </button>
           </div>
         </div>
@@ -63,7 +63,7 @@ class ErrorBoundary extends React.Component<
   }
 }
 
-const Loading = () => <div className="app-loading">Memuat…</div>;
+const Loading = () => <div className="app-loading">{tx('Memuat…', 'Loading…')}</div>;
 const portal = (el: React.ReactNode) => (
   <RequireAuth>
     <PortalLayout>

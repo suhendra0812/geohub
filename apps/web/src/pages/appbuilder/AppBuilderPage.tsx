@@ -5,7 +5,7 @@ import { createAsset, deleteAsset, fetchFeatures, searchAssets } from '../../ser
 import type { PortalAsset } from '../../types/portal';
 import { can } from '../../types/portal';
 import { useAuth } from '../../auth';
-import { useLanguage } from '../../i18n';
+import { useLanguage, tx } from '../../i18n';
 import { AccessBadge, EmptyState, PageHeader, SearchInput, timeAgo } from '../../components/ui';
 import { AssetSettingsDialog } from '../../components/AssetSettingsDialog';
 import { TEMPLATES, type TemplateDef } from '../../appbuilder/templates';
@@ -47,8 +47,8 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
   const previews = useMemo(() => Object.fromEntries(TEMPLATES.map((t) => [t.id, t.build(DUMMY)])), []);
 
   const create = async () => {
-    if (!title.trim()) return setErr('Judul wajib diisi');
-    if (tpl.needsData && !source) return setErr('Pilih dataset untuk template ini');
+    if (!title.trim()) return setErr(tx('Judul wajib diisi', 'Title is required'));
+    if (tpl.needsData && !source) return setErr(tx('Pilih dataset untuk template ini', 'Choose a dataset for this template'));
     setBusy(true);
     setErr(null);
     try {
@@ -68,13 +68,13 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="gh-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="gh-modal ab-new" role="dialog" aria-modal="true" aria-label="Aplikasi baru">
+      <div className="gh-modal ab-new" role="dialog" aria-modal="true" aria-label={tx('Aplikasi baru', 'New app')}>
         <div className="gh-modal-head">
           <div>
-            <div className="gh-modal-title">Aplikasi baru</div>
-            <div className="gh-muted small">Pilih template sebagai titik awal. Semua bagian bisa diubah di editor.</div>
+            <div className="gh-modal-title">{tx('Aplikasi baru', 'New app')}</div>
+            <div className="gh-muted small">{tx('Pilih template sebagai titik awal. Semua bagian bisa diubah di editor.', 'Pick a template as a starting point. Everything can be changed in the editor.')}</div>
           </div>
-          <button className="ui-icon-btn" onClick={onClose} aria-label="Tutup">
+          <button className="ui-icon-btn" onClick={onClose} aria-label={tx('Tutup', 'Close')}>
             <X size={16} />
           </button>
         </div>
@@ -90,13 +90,13 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
           </div>
           <div className="ab-new-form">
             <label>
-              <span>Judul aplikasi</span>
-              <input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="mis. Dashboard Hidran Cikarang" />
+              <span>{tx('Judul aplikasi', 'App title')}</span>
+              <input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tx('mis. Dashboard Hidran Cikarang', 'e.g. Cikarang Hydrant Dashboard')} />
             </label>
             <label>
-              <span>Dataset utama {tpl.needsData ? '' : '(opsional)'}</span>
+              <span>{tx('Dataset utama', 'Primary dataset')} {tpl.needsData ? '' : tx('(opsional)', '(optional)')}</span>
               <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
-                <option value="">— pilih dataset —</option>
+                <option value="">{tx('— pilih dataset —', '— choose dataset —')}</option>
                 {datasets.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.title}
@@ -108,10 +108,10 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
           {err && <div className="gh-alert err">{err}</div>}
           <div className="dialog-actions">
             <button className="gh-btn ghost" onClick={onClose}>
-              Batal
+              {tx('Batal', 'Cancel')}
             </button>
             <button className="gh-btn" onClick={() => void create()} disabled={busy}>
-              {busy ? 'Menyiapkan…' : `Buat dengan ${tpl.name}`}
+              {busy ? tx('Menyiapkan…', 'Preparing…') : tx('Buat dengan {t}', 'Create with {t}', { t: tpl.name })}
             </button>
           </div>
         </div>
@@ -142,7 +142,7 @@ export function AppBuilderPage() {
   }, [q]);
 
   const remove = async (a: PortalAsset) => {
-    if (!window.confirm(`Hapus aplikasi “${a.title}”?`)) return;
+    if (!window.confirm(tx('Hapus aplikasi “{t}”?', 'Delete app “{t}”?', { t: a.title }))) return;
     await deleteAsset(a.id);
     void load();
   };
@@ -153,24 +153,24 @@ export function AppBuilderPage() {
     <div className="page">
       <PageHeader
         title="App Builder"
-        subtitle="Rakit aplikasi web dan dashboard dari peta, data, grafik, dan konten — tanpa kode."
+        subtitle={tx('Rakit aplikasi web dan dashboard dari peta, data, grafik, dan konten — tanpa kode.', 'Build web apps and dashboards from maps, data, charts and content — no code.')}
         actions={
           can(user, 'content:create') && (
             <button className="gh-btn" onClick={() => setCreating(true)}>
-              <Plus size={16} strokeWidth={1.75} /> Aplikasi baru
+              <Plus size={16} strokeWidth={1.75} /> {tx('Aplikasi baru', 'New app')}
             </button>
           )
         }
       />
       <div className="toolbar">
-        <SearchInput value={q} onChange={setQ} placeholder="Cari aplikasi…" />
-        <span className="toolbar-count">{loading ? 'Memuat…' : `${apps.length} aplikasi`}</span>
+        <SearchInput value={q} onChange={setQ} placeholder={tx('Cari aplikasi…', 'Search apps…')} />
+        <span className="toolbar-count">{loading ? tx('Memuat…', 'Loading…') : tx('{n} aplikasi', '{n} apps', { n: apps.length })}</span>
       </div>
       {!loading && apps.length === 0 ? (
-        <EmptyState icon={LayoutTemplate} title={q ? 'Tidak ada aplikasi yang cocok' : 'Belum ada aplikasi'}>
+        <EmptyState icon={LayoutTemplate} title={q ? tx('Tidak ada aplikasi yang cocok', 'No matching apps') : tx('Belum ada aplikasi', 'No apps yet')}>
           {!q && can(user, 'content:create') && (
             <button className="gh-btn" onClick={() => setCreating(true)}>
-              <Plus size={16} strokeWidth={1.75} /> Mulai dari template
+              <Plus size={16} strokeWidth={1.75} /> {tx('Mulai dari template', 'Start from a template')}
             </button>
           )}
         </EmptyState>
@@ -180,31 +180,31 @@ export function AppBuilderPage() {
             const cfg = isAppConfig(a.config) ? a.config : null;
             return (
               <article key={a.id} className="ab-app-card">
-                <button className="ab-app-cover" onClick={() => navigate(`/apps/view/${a.id}`)} aria-label={`Buka ${a.title}`}>
+                <button className="ab-app-cover" onClick={() => navigate(`/apps/view/${a.id}`)} aria-label={tx('Buka {t}', 'Open {t}', { t: a.title })}>
                   {cfg ? <LayoutThumb app={cfg} /> : <LayoutTemplate size={28} strokeWidth={1.25} />}
                 </button>
                 <div className="ab-appcard-body">
                   <div className="ab-app-title">{a.title}</div>
                   <div className="ab-app-meta">
-                    <AccessBadge access={a.access} label={a.access === 'public' ? 'Publik' : a.access === 'org' ? 'Organisasi' : 'Privat'} />
-                    {cfg && <span className="meta-dim">{TEMPLATES.find((t) => t.id === cfg.template)?.name ?? 'Kustom'}</span>}
+                    <AccessBadge access={a.access} label={a.access === 'public' ? tx('Publik', 'Public') : a.access === 'org' ? tx('Organisasi', 'Organization') : tx('Privat', 'Private')} />
+                    {cfg && <span className="meta-dim">{TEMPLATES.find((t) => t.id === cfg.template)?.name ?? tx('Kustom', 'Custom')}</span>}
                     <span className="meta-dim push">{timeAgo(a.modified, lang)}</span>
                   </div>
                   <div className="ab-app-actions">
                     <button className="gh-btn ghost small" onClick={() => navigate(`/apps/view/${a.id}`)}>
-                      <Eye size={14} strokeWidth={1.75} /> Buka
+                      <Eye size={14} strokeWidth={1.75} /> {tx('Buka', 'Open')}
                     </button>
                     {canEdit(a) && (
                       <button className="gh-btn ghost small" onClick={() => navigate(`/apps/app-builder/${a.id}/edit`)}>
-                        <PencilRuler size={14} strokeWidth={1.75} /> Edit
+                        <PencilRuler size={14} strokeWidth={1.75} /> {tx('Edit', tx('Edit', 'Edit'))}
                       </button>
                     )}
                     <span className="push" />
-                    <button className="ui-icon-btn sm" title="Kelola akses" onClick={() => setManage(a)}>
+                    <button className="ui-icon-btn sm" title={tx('Kelola akses', 'Manage access')} onClick={() => setManage(a)}>
                       <MoreHorizontal size={15} strokeWidth={1.75} />
                     </button>
                     {a.ownerId === user?.id && (
-                      <button className="ui-icon-btn sm" title="Hapus" onClick={() => void remove(a)}>
+                      <button className="ui-icon-btn sm" title={tx('Hapus', 'Delete')} onClick={() => void remove(a)}>
                         <Trash2 size={15} strokeWidth={1.75} />
                       </button>
                     )}

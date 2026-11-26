@@ -13,6 +13,7 @@ import { useAuth } from '../../auth';
 import type { PortalAsset } from '../../types/portal';
 import { db, type CachedFeature, type ConflictRecord, type DatasetMeta, type FieldField } from '../../field/db';
 import { attach, deleteFeature, download, removeDownload, saveFeature, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync';
+import { tx } from '../../i18n';
 
 type Tab = 'datasets' | 'map' | 'issues';
 type Draft = { id: string | null; geometry: GeoJSON.Geometry | null; props: Record<string, unknown> };
@@ -70,10 +71,10 @@ export function FieldPage() {
     setMsg(null);
     try {
       const meta = await download(id);
-      setMsg(meta.canWrite ? `“${meta.title}” siap dipakai offline.` : `“${meta.title}” diunduh (hanya-baca).`);
+      setMsg(meta.canWrite ? tx('“{t}” siap dipakai offline.', '“{t}” is ready for offline use.', { t: meta.title }) : tx('“{t}” diunduh (hanya-baca).', '“{t}” downloaded (read-only).', { t: meta.title }));
       await reload();
     } catch (e) {
-      setMsg(`Gagal mengunduh: ${(e as Error).message}`);
+      setMsg(tx('Gagal mengunduh: {m}', 'Download failed: {m}', { m: (e as Error).message }));
     } finally {
       setBusy(null);
     }
@@ -81,7 +82,7 @@ export function FieldPage() {
 
   const doRemove = async (id: string) => {
     const pending = (await db.all<{ assetId: string }>('queue')).some((q) => q.assetId === id);
-    if (pending && !confirm('Masih ada perubahan yang belum tersinkron. Hapus dari perangkat?')) return;
+    if (pending && !confirm(tx('Masih ada perubahan yang belum tersinkron. Hapus dari perangkat?', 'There are unsynced changes. Remove from this device?'))) return;
     await removeDownload(id);
     await reload();
   };
@@ -100,13 +101,13 @@ export function FieldPage() {
           <span>{online ? 'Online' : 'Offline'}</span>
           {!!sync?.pending && <span className="ui-badge warning">{sync.pending} antre</span>}
           <button className="field-btn small" disabled={!online || sync?.running} onClick={() => void syncAll()}>
-            <RefreshCw size={14} strokeWidth={1.75} className={sync?.running ? 'spin' : ''} /> {sync?.running ? 'Sinkron…' : 'Sinkron'}
+            <RefreshCw size={14} strokeWidth={1.75} className={sync?.running ? 'spin' : ''} /> {sync?.running ? tx('Sinkron…', 'Syncing…') : tx('Sinkron', 'Sync')}
           </button>
           <ThemeCycleButton className="field-btn small ghost icon" />
         </div>
       </header>
 
-      {offline && <div className="field-note">Masuk dari cache. Login ulang saat online untuk sinkron.</div>}
+      {offline && <div className="field-note">{tx('Masuk dari cache. Login ulang saat online untuk sinkron.', 'Signed in from cache. Sign in again when online to sync.')}</div>}
       {sync?.error && <div className="field-note err">Sinkron gagal: {sync.error}</div>}
       {msg && (
         <div className="field-note" onClick={() => setMsg(null)}>
@@ -117,26 +118,26 @@ export function FieldPage() {
       <main className="field-main">
         {tab === 'datasets' && (
           <section className="field-list">
-            <h3>Di perangkat</h3>
-            {downloaded.length === 0 && <p className="muted">Belum ada dataset offline. Unduh dari daftar di bawah.</p>}
+            <h3>{tx('Di perangkat', 'On this device')}</h3>
+            {downloaded.length === 0 && <p className="muted">{tx('Belum ada dataset offline. Unduh dari daftar di bawah.', 'No offline datasets yet. Download one from the list below.')}</p>}
             {downloaded.map((d) => (
               <div key={d.id} className="field-card">
                 <div className="grow" onClick={() => (setActive(d), setTab('map'))}>
                   <div className="title">{d.title}</div>
                   <div className="meta">
-                    {d.canWrite ? <><Pencil size={12} strokeWidth={1.75} /> bisa diedit</> : <><Eye size={12} strokeWidth={1.75} /> hanya-baca</>} · {fmtTime(d.downloadedAt)}
+                    {d.canWrite ? <><Pencil size={12} strokeWidth={1.75} /> {tx('bisa diedit', 'editable')}</> : <><Eye size={12} strokeWidth={1.75} /> {tx('hanya-baca', 'read-only')}</>} · {fmtTime(d.downloadedAt)}
                   </div>
                 </div>
                 <button className="field-btn" onClick={() => (setActive(d), setTab('map'))}>
-                  Buka
+                  {tx('Buka', 'Open')}
                 </button>
-                <button className="field-btn ghost" title="Hapus dari perangkat" onClick={() => void doRemove(d.id)}>
+                <button className="field-btn ghost" title={tx('Hapus dari perangkat', 'Remove from device')} onClick={() => void doRemove(d.id)}>
                   <X size={16} strokeWidth={1.75} />
                 </button>
               </div>
             ))}
 
-            <h3>Tersedia {online ? '' : '(butuh koneksi)'}</h3>
+            <h3>Tersedia {online ? '' : tx('(butuh koneksi)', '(needs a connection)')}</h3>
             {available
               .filter((a) => !downloadedIds.has(a.id))
               .map((a) => (
@@ -148,7 +149,7 @@ export function FieldPage() {
                     </div>
                   </div>
                   <button className="field-btn" disabled={!online || busy === a.id} onClick={() => void doDownload(a.id)}>
-                    {busy === a.id ? 'Mengunduh…' : 'Unduh'}
+                    {busy === a.id ? tx('Mengunduh…', 'Downloading…') : tx('Unduh', 'Download')}
                   </button>
                 </div>
               ))}
@@ -158,25 +159,25 @@ export function FieldPage() {
           </section>
         )}
 
-        {tab === 'map' && (active ? <CollectView dataset={active} onChanged={reload} /> : <div className="field-empty"><Library size={28} strokeWidth={1.75} /><span>Pilih dataset dari tab Dataset terlebih dahulu.</span></div>)}
+        {tab === 'map' && (active ? <CollectView dataset={active} onChanged={reload} /> : <div className="field-empty"><Library size={28} strokeWidth={1.75} /><span>{tx('Pilih dataset dari tab Dataset terlebih dahulu.', 'Choose a dataset from the Datasets tab first.')}</span></div>)}
 
         {tab === 'issues' && (
           <section className="field-list">
             <h3>Konflik &amp; penolakan</h3>
-            {issues.length === 0 && <p className="muted">Tidak ada masalah sinkronisasi.</p>}
+            {issues.length === 0 && <p className="muted">{tx('Tidak ada masalah sinkronisasi.', 'No sync issues.')}</p>}
             {issues.map((c) => (
               <div key={c.key} className="field-card column">
                 <div className="title">
-                  {c.status === 'conflict' ? <><GitMerge size={14} strokeWidth={1.75} /> Konflik</> : c.status === 'denied' ? <><Ban size={14} strokeWidth={1.75} /> Ditolak</> : <><AlertCircle size={14} strokeWidth={1.75} /> Galat</>} · {c.id.slice(0, 8)}
+                  {c.status === 'conflict' ? <><GitMerge size={14} strokeWidth={1.75} /> {tx('Konflik', 'Conflict')}</> : c.status === 'denied' ? <><Ban size={14} strokeWidth={1.75} /> {tx('Ditolak', 'Rejected')}</> : <><AlertCircle size={14} strokeWidth={1.75} /> {tx('Galat', 'Error')}</>} · {c.id.slice(0, 8)}
                 </div>
                 <div className="muted small">
                   {c.status === 'conflict'
-                    ? 'Fitur ini diubah orang lain. Versi server dipertahankan; edit ulang bila perlu.'
-                    : c.message ?? 'Di luar baris yang boleh Anda ubah.'}
+                    ? tx('Fitur ini diubah orang lain. Versi server dipertahankan; edit ulang bila perlu.', 'Someone else changed this feature. The server version was kept; edit again if needed.')
+                    : c.message ?? tx('Di luar baris yang boleh Anda ubah.', 'Outside the rows you may edit.')}
                 </div>
                 {c.local && <pre className="field-pre">Lokal: {JSON.stringify(c.local)}</pre>}
                 <button className="field-btn ghost small" onClick={() => void db.del('conflicts', c.key).then(reload)}>
-                  Tutup
+                  {tx('Tutup', 'Close')}
                 </button>
               </div>
             ))}
@@ -189,10 +190,10 @@ export function FieldPage() {
           <Library size={20} strokeWidth={1.75} /><span>Dataset</span>
         </button>
         <button className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
-          <MapIcon size={20} strokeWidth={1.75} /><span>Peta</span>
+          <MapIcon size={20} strokeWidth={1.75} /><span>{tx('Peta', 'Map')}</span>
         </button>
         <button className={tab === 'issues' ? 'active' : ''} onClick={() => setTab('issues')}>
-          <AlertTriangle size={20} strokeWidth={1.75} /><span>Masalah{issues.length ? ` (${issues.length})` : ''}</span>
+          <AlertTriangle size={20} strokeWidth={1.75} /><span>{tx('Masalah', 'Issues')}{issues.length ? ` (${issues.length})` : ''}</span>
         </button>
       </nav>
     </div>
@@ -299,7 +300,7 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
 
   const startPoint = (where: 'gps' | 'center') => {
     const c = where === 'gps' ? gpsCoord() : centerCoord();
-    if (!c) return alert('Lokasi GPS belum tersedia.');
+    if (!c) return alert(tx('Lokasi GPS belum tersedia.', 'GPS location not available yet.'));
     const props: Record<string, unknown> = {};
     if (where === 'gps' && gps) props._gps_accuracy_m = Math.round(gps.coords.accuracy * 10) / 10;
     setDraft({ id: null, geometry: { type: 'Point', coordinates: c }, props });
@@ -307,14 +308,14 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
 
   const addVertex = (where: 'gps' | 'center') => {
     const c = where === 'gps' ? gpsCoord() : centerCoord();
-    if (!c) return alert('Lokasi GPS belum tersedia.');
+    if (!c) return alert(tx('Lokasi GPS belum tersedia.', 'GPS location not available yet.'));
     setVertices((v) => [...(v ?? []), c]);
   };
 
   const finishShape = () => {
     const v = vertices ?? [];
-    if (geomKind === 'line' && v.length < 2) return alert('Garis butuh minimal 2 titik.');
-    if (geomKind === 'polygon' && v.length < 3) return alert('Poligon butuh minimal 3 titik.');
+    if (geomKind === 'line' && v.length < 2) return alert(tx('Garis butuh minimal 2 titik.', 'A line needs at least 2 points.'));
+    if (geomKind === 'polygon' && v.length < 3) return alert(tx('Poligon butuh minimal 3 titik.', 'A polygon needs at least 3 points.'));
     const geometry: GeoJSON.Geometry = geomKind === 'polygon' ? { type: 'Polygon', coordinates: [[...v, v[0]]] } : { type: 'LineString', coordinates: v };
     setVertices(null);
     setDraft({ id: null, geometry, props: {} });
@@ -326,28 +327,28 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
       <div className="field-crosshair"><Crosshair size={26} strokeWidth={1.5} /></div>
       <div className="field-chip right">
         <Satellite size={14} strokeWidth={1.75} />
-        {gps ? `±${Math.round(gps.coords.accuracy)} m` : 'Mencari GPS…'}
-        <button className={`field-btn small icon ${follow ? '' : 'ghost'}`} onClick={() => setFollow((f) => !f)} title="Ikuti posisi">
+        {gps ? `±${Math.round(gps.coords.accuracy)} m` : tx('Mencari GPS…', 'Finding GPS…')}
+        <button className={`field-btn small icon ${follow ? '' : 'ghost'}`} onClick={() => setFollow((f) => !f)} title={tx('Ikuti posisi', 'Follow position')}>
           <Navigation size={14} strokeWidth={1.75} />
         </button>
       </div>
       <div className="field-chip left">
-        {dataset.title} · {features.length} fitur {dataset.canWrite ? '' : '· hanya-baca'}
+        {dataset.title} · {tx('{n} fitur', '{n} features', { n: features.length })} {dataset.canWrite ? '' : tx('· hanya-baca', '· read-only')}
       </div>
 
       {dataset.canWrite && !draft && (
         <div className="field-actions">
           {geomKind === 'point' ? (
             <>
-              <button className="field-btn" onClick={() => startPoint('gps')}><LocateFixed size={16} strokeWidth={1.75} /> Titik GPS</button>
-              <button className="field-btn ghost" onClick={() => startPoint('center')}><Plus size={16} strokeWidth={1.75} /> Titik di tengah</button>
+              <button className="field-btn" onClick={() => startPoint('gps')}><LocateFixed size={16} strokeWidth={1.75} /> {tx('Titik GPS', 'GPS point')}</button>
+              <button className="field-btn ghost" onClick={() => startPoint('center')}><Plus size={16} strokeWidth={1.75} /> {tx('Titik di tengah', 'Point at center')}</button>
             </>
           ) : vertices ? (
             <>
               <button className="field-btn ghost" onClick={() => addVertex('center')}><Plus size={16} strokeWidth={1.75} /> Vertex</button>
-              <button className="field-btn ghost" onClick={() => addVertex('gps')}><LocateFixed size={16} strokeWidth={1.75} /> Vertex GPS</button>
+              <button className="field-btn ghost" onClick={() => addVertex('gps')}><LocateFixed size={16} strokeWidth={1.75} /> {tx('Vertex GPS', 'GPS vertex')}</button>
               <button className="field-btn" onClick={finishShape}>Selesai ({vertices.length})</button>
-              <button className="field-btn ghost" onClick={() => setVertices(null)}>Batal</button>
+              <button className="field-btn ghost" onClick={() => setVertices(null)}>{tx('Batal', 'Cancel')}</button>
             </>
           ) : (
             <button className="field-btn" onClick={() => setVertices([])}>
@@ -411,7 +412,7 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
 
   const save = async () => {
     const missing = fields.filter((f) => f.nullable === false && (values[f.name] === undefined || values[f.name] === ''));
-    if (missing.length) return setError(`Wajib diisi: ${missing.map((m) => m.alias || m.name).join(', ')}`);
+    if (missing.length) return setError(tx('Wajib diisi: {f}', 'Required: {f}', { f: missing.map((m) => m.alias || m.name).join(', ') }));
     const props: Record<string, unknown> = {};
     for (const f of fields) {
       const v = values[f.name];
@@ -426,7 +427,7 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
   };
 
   const remove = async () => {
-    if (!draft.id || !confirm('Hapus fitur ini?')) return;
+    if (!draft.id || !confirm(tx('Hapus fitur ini?', 'Delete this feature?'))) return;
     await deleteFeature(dataset.id, draft.id);
     onSaved();
   };
@@ -434,13 +435,13 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
   return (
     <div className="field-sheet">
       <div className="field-sheet-head">
-        <strong>{draft.id ? 'Ubah fitur' : 'Fitur baru'}</strong>
+        <strong>{draft.id ? tx('Ubah fitur', 'Edit feature') : tx('Fitur baru', 'New feature')}</strong>
         <button className="field-btn ghost small" onClick={onClose}>
-          Tutup
+          {tx('Tutup', 'Close')}
         </button>
       </div>
       <div className="field-form">
-        {fields.length === 0 && <p className="muted small">Dataset tanpa skema atribut.</p>}
+        {fields.length === 0 && <p className="muted small">{tx('Dataset tanpa skema atribut.', 'Dataset has no attribute schema.')}</p>}
         {fields.map((f) => {
           const t = inputType(f);
           return (
@@ -465,7 +466,7 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
         })}
         {dataset.canWrite && (
           <label>
-            <span>Foto / lampiran</span>
+            <span>{tx('Foto / lampiran', 'Photo / attachment')}</span>
             <input type="file" accept="image/*,audio/*,application/pdf" capture="environment" multiple onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} />
             {photos.length > 0 && <span className="muted small">{photos.length} file akan diunggah saat sinkron</span>}
           </label>
@@ -476,11 +477,11 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
         <div className="field-sheet-foot">
           {draft.id && (
             <button className="field-btn danger" onClick={() => void remove()}>
-              Hapus
+              {tx('Hapus', 'Delete')}
             </button>
           )}
           <button className="field-btn" onClick={() => void save()}>
-            Simpan
+            {tx('Simpan', 'Save')}
           </button>
         </div>
       )}

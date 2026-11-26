@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MapPin, Check } from 'lucide-react';
 import { BasemapOption, SpatialBookmark } from '../types/map';
 import { BASEMAPS } from '../services/basemaps';
-import { useLanguage } from '../i18n';
+import { useLanguage, tx } from '../i18n';
 
 interface MapCanvasToolbarProps {
   currentBasemap: BasemapOption;
@@ -59,7 +59,7 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
           setIsOpen(!isOpen);
           setOpenMenu(null);
         }}
-        title={isOpen ? 'Hide toolbox' : 'Show toolbox'}
+        title={isOpen ? tx('Sembunyikan toolbox', 'Hide toolbox') : tx('Tampilkan toolbox', 'Show toolbox')}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="1.4" fill="currentColor" />
@@ -73,18 +73,18 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
       {shown && (
         <div className={`map-canvas-tools-panel ${wide ? 'is-wide' : ''}`}>
           {/* Navigation Controls (custom, replacing built-in Maplibre) */}
-          <button className="map-canvas-tool" onClick={onZoomIn} title="Zoom In">
+          <button className="map-canvas-tool" onClick={onZoomIn} title={tx('Perbesar', tx('Perbesar', 'Zoom In'))}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
           </button>
-          <button className="map-canvas-tool" onClick={onZoomOut} title="Zoom Out">
+          <button className="map-canvas-tool" onClick={onZoomOut} title={tx('Perkecil', tx('Perkecil', 'Zoom Out'))}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
           </button>
-          <button className={`map-canvas-tool ${isFullscreen ? 'active' : ''}`} onClick={onToggleFullscreen} title="Fullscreen">
+          <button className={`map-canvas-tool ${isFullscreen ? 'active' : ''}`} onClick={onToggleFullscreen} title={tx('Layar penuh', tx('Layar penuh', 'Fullscreen'))}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               {isFullscreen ? (
                 <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
@@ -93,7 +93,7 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
               )}
             </svg>
           </button>
-          <button className="map-canvas-tool" onClick={onLocate} title="Find My Location">
+          <button className="map-canvas-tool" onClick={onLocate} title={tx('Lokasi saya', tx('Lokasi saya', 'Find My Location'))}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="3"></circle>
               <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>

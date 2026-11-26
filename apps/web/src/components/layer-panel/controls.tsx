@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import type { FieldInfo, FieldType } from '../../lib/layerView';
+import { tx } from '../../i18n';
 
 export function Section({ title, children, aside }: { title?: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
@@ -67,12 +68,17 @@ export function Range({ value, min, max, step, onChange, unit }: { value: number
   );
 }
 
-export const TYPE_LABEL: Record<FieldType, string> = { number: 'Angka', string: 'Teks', date: 'Tanggal', boolean: 'Ya/Tidak' };
+export const TYPE_LABEL: Record<FieldType, string> = {
+  get number() { return tx('Angka', 'Number'); },
+  get string() { return tx('Teks', 'Text'); },
+  get date() { return tx('Tanggal', 'Date'); },
+  get boolean() { return tx('Ya/Tidak', 'Yes/No'); }
+};
 
 export function TypeBadge({ type, computed }: { type: FieldType; computed?: boolean }) {
   return (
-    <span className={`lp-type t-${type}`} title={computed ? 'Field hasil ekspresi' : TYPE_LABEL[type]}>
-      {computed ? 'ƒx' : type === 'number' ? '123' : type === 'date' ? 'tgl' : type === 'boolean' ? 'y/t' : 'abc'}
+    <span className={`lp-type t-${type}`} title={computed ? tx('Field hasil ekspresi', 'Expression field') : TYPE_LABEL[type]}>
+      {computed ? 'ƒx' : type === 'number' ? '123' : type === 'date' ? tx('tgl', 'date') : type === 'boolean' ? tx('y/t', 'y/n') : 'abc'}
     </span>
   );
 }

@@ -23,7 +23,7 @@ import {
 import { createAsset, deleteAsset, searchAssets, setFavorite, uploadAssetFile, type AssetQuery } from '../../services/api';
 import type { PortalAsset } from '../../types/portal';
 import { can } from '../../types/portal';
-import { useLanguage } from '../../i18n';
+import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
 import { AssetSettingsDialog } from '../../components/AssetSettingsDialog';
 import { AccessBadge, AssetTypeIcon, EmptyState, PageHeader, SearchInput, Tabs, formatBytes, timeAgo } from '../../components/ui';
@@ -112,10 +112,10 @@ export function WorkspacePage() {
   };
 
   const uploadFile = async (f: File) => {
-    setBusy(`Mengunggah ${f.name}…`);
+    setBusy(tx('Mengunggah {f}…', 'Uploading {f}…', { f: f.name }));
     try {
       const a = await createAsset({ title: f.name, type: 'file', access: 'private' });
-      await uploadAssetFile(a.id, f, (p) => setBusy(`Mengunggah ${f.name}… ${p}%`));
+      await uploadAssetFile(a.id, f, (p) => setBusy(tx('Mengunggah {f}… {p}%', 'Uploading {f}… {p}%', { f: f.name, p })));
       await load();
     } catch (e) {
       alert((e as Error).message);
@@ -130,26 +130,26 @@ export function WorkspacePage() {
     <div className="page">
       <PageHeader
         title={t('nav.workspace')}
-        subtitle="Semua peta, dataset, layanan, dan file yang dapat Anda akses."
+        subtitle={tx('Semua peta, dataset, layanan, dan file yang dapat Anda akses.', 'All maps, datasets, services and files you can access.')}
         actions={
           canCreate && (
             <div className="menu-anchor">
               <button className="gh-btn" onClick={() => setCreateOpen((v) => !v)}>
-                <Plus size={16} strokeWidth={1.75} /> Buat <ChevronDown size={14} strokeWidth={1.75} />
+                <Plus size={16} strokeWidth={1.75} /> {tx('Buat', 'Create')} <ChevronDown size={14} strokeWidth={1.75} />
               </button>
               {createOpen && (
                 <div className="menu" onMouseLeave={() => setCreateOpen(false)}>
                   <button onClick={() => navigate('/apps/map-studio')}>
-                    <MapIcon size={16} strokeWidth={1.75} /> Peta baru
+                    <MapIcon size={16} strokeWidth={1.75} /> {tx('Peta baru', 'New map')}
                   </button>
                   <button onClick={() => navigate('/workspace/asset/add-vector')}>
-                    <Database size={16} strokeWidth={1.75} /> Dataset vektor
+                    <Database size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
                   </button>
                   <button onClick={() => navigate('/workspace/asset/add-ogc')}>
-                    <Globe2 size={16} strokeWidth={1.75} /> Layanan OGC (WMS/WFS/WMTS)
+                    <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC (WMS/WFS/WMTS)', 'OGC service (WMS/WFS/WMTS)')}
                   </button>
                   <button onClick={() => navigate('/apps/app-builder')}>
-                    <LayoutTemplate size={16} strokeWidth={1.75} /> Aplikasi (App Builder)
+                    <LayoutTemplate size={16} strokeWidth={1.75} /> {tx('Aplikasi (App Builder)', 'App (App Builder)')}
                   </button>
                   <button
                     onClick={() => {
@@ -157,7 +157,7 @@ export function WorkspacePage() {
                       fileInput.current?.click();
                     }}
                   >
-                    <Upload size={16} strokeWidth={1.75} /> Unggah file
+                    <Upload size={16} strokeWidth={1.75} /> {tx('Unggah file', 'Upload file')}
                   </button>
                 </div>
               )}
@@ -173,7 +173,7 @@ export function WorkspacePage() {
         value={tab}
         onChange={setTab}
         items={[
-          { id: 'all', label: 'Semua', icon: FolderOpen },
+          { id: 'all', label: tx('Semua', 'All'), icon: FolderOpen },
           { id: 'mine', label: t('workspace.tab.myAssets'), icon: UserRound },
           { id: 'shared', label: t('workspace.tab.shared'), icon: Users },
           { id: 'favorites', label: t('workspace.tab.favorites'), icon: Star },
@@ -181,37 +181,37 @@ export function WorkspacePage() {
       />
 
       <div className="toolbar">
-        <SearchInput value={q} onChange={setQ} placeholder="Cari judul, tag, atau deskripsi…" />
-        <select className="select" value={type} onChange={(e) => setType(e.target.value)} aria-label="Tipe">
-          <option value="">Semua tipe</option>
+        <SearchInput value={q} onChange={setQ} placeholder={tx('Cari judul, tag, atau deskripsi…', 'Search title, tag or description…')} />
+        <select className="select" value={type} onChange={(e) => setType(e.target.value)} aria-label={tx('Tipe', 'Type')}>
+          <option value="">{tx('Semua tipe', 'All types')}</option>
           {TYPES.map((x) => (
             <option key={x} value={x}>
               {t('typeLabel.' + x)}
             </option>
           ))}
         </select>
-        <select className="select" value={sort} onChange={(e) => setSort(e.target.value as AssetQuery['sort'])} aria-label="Urutkan">
-          <option value="modified">Terakhir diubah</option>
-          <option value="created">Terbaru dibuat</option>
-          <option value="title">Judul A–Z</option>
-          <option value="views">Paling banyak dilihat</option>
+        <select className="select" value={sort} onChange={(e) => setSort(e.target.value as AssetQuery['sort'])} aria-label={tx('Urutkan', 'Sort')}>
+          <option value="modified">{tx('Terakhir diubah', 'Last modified')}</option>
+          <option value="created">{tx('Terbaru dibuat', 'Newest')}</option>
+          <option value="title">{tx('Judul A–Z', 'Title A–Z')}</option>
+          <option value="views">{tx('Paling banyak dilihat', 'Most viewed')}</option>
         </select>
-        <span className="toolbar-count">{loading ? 'Memuat…' : `${total} aset`}</span>
+        <span className="toolbar-count">{loading ? tx('Memuat…', 'Loading…') : tx('{n} aset', '{n} items', { n: total })}</span>
         <div className="seg">
           <button className={view === 'grid' ? 'active' : ''} onClick={() => setView('grid')} aria-label="Grid">
             <LayoutGrid size={15} strokeWidth={1.75} />
           </button>
-          <button className={view === 'list' ? 'active' : ''} onClick={() => setView('list')} aria-label="Daftar">
+          <button className={view === 'list' ? 'active' : ''} onClick={() => setView('list')} aria-label={tx('Daftar', 'List')}>
             <List size={15} strokeWidth={1.75} />
           </button>
         </div>
       </div>
 
       {!loading && items.length === 0 ? (
-        <EmptyState icon={Inbox} title={q || type ? 'Tidak ada aset yang cocok' : 'Belum ada aset di sini'}>
+        <EmptyState icon={Inbox} title={q || type ? tx('Tidak ada aset yang cocok', 'No matching items') : tx('Belum ada aset di sini', 'No items here yet')}>
           {(q || type) && (
             <button className="gh-btn ghost" onClick={() => (setQ(''), setType(''))}>
-              Hapus filter
+              {tx('Hapus filter', 'Clear filters')}
             </button>
           )}
         </EmptyState>
@@ -226,7 +226,7 @@ export function WorkspacePage() {
                 <span className="asset-tile-type">{t('typeLabel.' + a.type)}</span>
                 <button
                   className={`ui-icon-btn sm fav ${a.favorited ? 'on' : ''}`}
-                  title="Favorit"
+                  title={tx('Favorit', 'Favorite')}
                   onClick={(e) => {
                     e.stopPropagation();
                     void toggleFav(a);
@@ -248,13 +248,13 @@ export function WorkspacePage() {
               )}
               <div className="asset-tile-meta">
                 <AccessBadge access={a.access} label={t('access.' + a.access)} />
-                {a.shared && <Share2 size={13} strokeWidth={1.75} className="meta-dim" aria-label="Dibagikan" />}
+                {a.shared && <Share2 size={13} strokeWidth={1.75} className="meta-dim" aria-label={tx('Dibagikan', 'Shared')} />}
                 <span className="meta-dim">{a.owner}</span>
                 <span className="meta-dim push">{timeAgo(a.modified, lang)}</span>
               </div>
               <div className="asset-tile-actions" onClick={(e) => e.stopPropagation()}>
                 <button className="gh-btn ghost small" onClick={() => setManage(a)}>
-                  <MoreHorizontal size={14} strokeWidth={1.75} /> Kelola
+                  <MoreHorizontal size={14} strokeWidth={1.75} /> {tx('Kelola', 'Manage')}
                 </button>
                 {a.ownerId === user?.id && (
                   <button className="ui-icon-btn sm" title={t('workspace.delete')} onClick={() => void remove(a)}>
@@ -270,12 +270,12 @@ export function WorkspacePage() {
           <table className="gh-table">
             <thead>
               <tr>
-                <th>Judul</th>
-                <th>Tipe</th>
-                <th>Akses</th>
-                <th>Pemilik</th>
-                <th>Diubah</th>
-                <th className="num">Dilihat</th>
+                <th>{tx('Judul', 'Title')}</th>
+                <th>{tx('Tipe', 'Type')}</th>
+                <th>{tx('Akses', 'Access')}</th>
+                <th>{tx('Pemilik', 'Owner')}</th>
+                <th>{tx('Diubah', 'Modified')}</th>
+                <th className="num">{tx('Dilihat', 'Views')}</th>
                 <th />
               </tr>
             </thead>
@@ -300,7 +300,7 @@ export function WorkspacePage() {
                     {a.sizeBytes ? ` · ${formatBytes(a.sizeBytes)}` : ''}
                   </td>
                   <td onClick={(e) => e.stopPropagation()} className="row-actions">
-                    <button className="ui-icon-btn sm" title="Kelola" onClick={() => setManage(a)}>
+                    <button className="ui-icon-btn sm" title={tx('Kelola', 'Manage')} onClick={() => setManage(a)}>
                       <MoreHorizontal size={15} strokeWidth={1.75} />
                     </button>
                     {a.ownerId === user?.id && (

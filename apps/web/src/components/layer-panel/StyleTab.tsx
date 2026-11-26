@@ -11,19 +11,20 @@ import {
   rampColors
 } from '../../lib/layerView';
 import { ColorInput, FieldSelect, Range, Row, Section, Seg, Toggle } from './controls';
+import { getLocale, tx } from '../../i18n';
 
 const TYPES: { type: RendererType; label: string; desc: string; icon: typeof Shapes }[] = [
-  { type: 'single', label: 'Simbol tunggal', desc: 'Semua fitur dengan simbol yang sama', icon: Shapes },
-  { type: 'unique', label: 'Kategori', desc: 'Warna berbeda per nilai unik', icon: Tags },
-  { type: 'graduated', label: 'Gradasi', desc: 'Warna atau ukuran menurut angka', icon: TrendingUp }
+  { type: 'single', get label() { return tx('Simbol tunggal', 'Single symbol'); }, get desc() { return tx('Semua fitur dengan simbol yang sama', 'All features with the same symbol'); }, icon: Shapes },
+  { type: 'unique', get label() { return tx('Kategori', 'Categories'); }, get desc() { return tx('Warna berbeda per nilai unik', 'A different color per unique value'); }, icon: Tags },
+  { type: 'graduated', get label() { return tx('Gradasi', 'Graduated'); }, get desc() { return tx('Warna atau ukuran menurut angka', 'Color or size by a number'); }, icon: TrendingUp }
 ];
 
 const METHODS: { value: ClassMethod; label: string }[] = [
-  { value: 'jenks', label: 'Natural breaks (Jenks)' },
-  { value: 'quantile', label: 'Kuantil' },
-  { value: 'equal', label: 'Interval sama' },
-  { value: 'continuous', label: 'Kontinu (tanpa kelas)' },
-  { value: 'manual', label: 'Manual' }
+  { value: 'jenks', get label() { return tx('Natural breaks (Jenks)', 'Natural breaks (Jenks)'); } },
+  { value: 'quantile', get label() { return tx('Kuantil', 'Quantile'); } },
+  { value: 'equal', get label() { return tx('Interval sama', 'Equal interval'); } },
+  { value: 'continuous', get label() { return tx('Kontinu (tanpa kelas)', 'Continuous (unclassed)'); } },
+  { value: 'manual', get label() { return tx('Manual', 'Manual'); } }
 ];
 
 function RampPreview({ ramp, reverse }: { ramp: string; reverse?: boolean }) {
@@ -38,21 +39,21 @@ function BaseSymbol({ layer, onStyle, hideMainColor }: { layer: LayerItem; onSty
   const line = g.includes('Line');
   const point = g.includes('Point');
   return (
-    <Section title="Simbol">
+    <Section title={tx('Simbol', 'Symbol')}>
       {poly && (
         <>
           {!hideMainColor && (
-            <Row label="Warna isi">
+            <Row label={tx('Warna isi', 'Fill color')}>
               <ColorInput value={s.fillColor} onChange={(fillColor) => onStyle({ fillColor })} />
             </Row>
           )}
-          <Row label="Transparansi isi">
+          <Row label={tx('Transparansi isi', 'Fill opacity')}>
             <Range value={s.fillOpacity ?? 0.4} min={0} max={1} step={0.05} onChange={(fillOpacity) => onStyle({ fillOpacity })} />
           </Row>
-          <Row label="Warna garis tepi">
+          <Row label={tx('Warna garis tepi', 'Outline color')}>
             <ColorInput value={s.strokeColor} onChange={(strokeColor) => onStyle({ strokeColor })} />
           </Row>
-          <Row label="Tebal garis tepi">
+          <Row label={tx('Tebal garis tepi', 'Outline width')}>
             <Range value={s.strokeWidth ?? 2} min={0} max={8} step={0.5} onChange={(strokeWidth) => onStyle({ strokeWidth })} unit=" px" />
           </Row>
         </>
@@ -60,11 +61,11 @@ function BaseSymbol({ layer, onStyle, hideMainColor }: { layer: LayerItem; onSty
       {line && (
         <>
           {!hideMainColor && (
-            <Row label="Warna garis">
+            <Row label={tx('Warna garis', 'Line color')}>
               <ColorInput value={s.strokeColor} onChange={(strokeColor) => onStyle({ strokeColor })} />
             </Row>
           )}
-          <Row label="Tebal garis">
+          <Row label={tx('Tebal garis', 'Line width')}>
             <Range value={s.strokeWidth ?? 3} min={0.5} max={16} step={0.5} onChange={(strokeWidth) => onStyle({ strokeWidth })} unit=" px" />
           </Row>
         </>
@@ -72,20 +73,20 @@ function BaseSymbol({ layer, onStyle, hideMainColor }: { layer: LayerItem; onSty
       {point && (
         <>
           {!hideMainColor && (
-            <Row label="Warna titik">
+            <Row label={tx('Warna titik', 'Point color')}>
               <ColorInput value={s.circleColor} onChange={(circleColor) => onStyle({ circleColor })} />
             </Row>
           )}
-          <Row label="Ukuran titik">
+          <Row label={tx('Ukuran titik', 'Point size')}>
             <Range value={s.circleRadius ?? 8} min={2} max={30} step={1} onChange={(circleRadius) => onStyle({ circleRadius })} unit=" px" />
           </Row>
-          <Row label="Transparansi titik">
+          <Row label={tx('Transparansi titik', 'Point opacity')}>
             <Range value={s.fillOpacity ?? 0.9} min={0} max={1} step={0.05} onChange={(fillOpacity) => onStyle({ fillOpacity })} />
           </Row>
-          <Row label="Warna tepi titik">
+          <Row label={tx('Warna tepi titik', 'Point outline color')}>
             <ColorInput value={s.circleStrokeColor} onChange={(circleStrokeColor) => onStyle({ circleStrokeColor })} />
           </Row>
-          <Row label="Tebal tepi titik">
+          <Row label={tx('Tebal tepi titik', 'Point outline width')}>
             <Range value={s.circleStrokeWidth ?? 1.5} min={0} max={6} step={0.5} onChange={(circleStrokeWidth) => onStyle({ circleStrokeWidth })} unit=" px" />
           </Row>
         </>
@@ -100,7 +101,7 @@ function UniqueEditor({ layer, r, set }: { layer: LayerItem; r: LayerRenderer; s
   const total = distinctValues(layer, r.field ?? '', 10_000).filter((v) => v.value !== '').length;
   return (
     <>
-      <Row label="Palet warna">
+      <Row label={tx('Palet warna', 'Color palette')}>
         <select className="lp-input" value={r.palette ?? 'vivid'} onChange={(e) => set({ ...r, palette: e.target.value }, true)}>
           {Object.entries(PALETTES).map(([id, p]) => (
             <option key={id} value={id}>
@@ -117,12 +118,12 @@ function UniqueEditor({ layer, r, set }: { layer: LayerItem; r: LayerRenderer; s
             <span className="lp-count">{counts.get(c.value) ?? 0}</span>
           </div>
         ))}
-        {!classes.length && <p className="lp-muted">Field ini tidak punya nilai.</p>}
+        {!classes.length && <p className="lp-muted">{tx('Field ini tidak punya nilai.', 'This field has no values.')}</p>}
       </div>
-      {total > classes.length && <p className="lp-hint block">Menampilkan {classes.length} dari {total} nilai terbanyak; sisanya masuk “Lainnya”.</p>}
+      {total > classes.length && <p className="lp-hint block">{tx('Menampilkan {n} dari {t} nilai terbanyak; sisanya masuk “Lainnya”.', 'Showing the {n} most frequent of {t} values; the rest go to “Other”.', { n: classes.length, t: total })}</p>}
       <div className="lp-class other">
         <ColorInput value={r.otherColor ?? '#9ca3af'} onChange={(otherColor) => set({ ...r, otherColor })} />
-        <input className="lp-input" value={r.otherLabel ?? 'Lainnya'} onChange={(e) => set({ ...r, otherLabel: e.target.value })} />
+        <input className="lp-input" value={r.otherLabel ?? tx('Lainnya', 'Other')} onChange={(e) => set({ ...r, otherLabel: e.target.value })} />
         <Toggle checked={r.showOther !== false} onChange={(showOther) => set({ ...r, showOther })} label="" />
       </div>
     </>
@@ -146,22 +147,22 @@ function GraduatedEditor({ layer, r, set }: { layer: LayerItem; r: LayerRenderer
     <>
       {stats && (
         <p className="lp-hint block">
-          {stats.n.toLocaleString('id-ID')} nilai · min {stats.min.toLocaleString('id-ID')} · maks {stats.max.toLocaleString('id-ID')}
+          {tx('{n} nilai · min {a} · maks {b}', '{n} values · min {a} · max {b}', { n: stats.n.toLocaleString(getLocale()), a: stats.min.toLocaleString(getLocale()), b: stats.max.toLocaleString(getLocale()) })}
         </p>
       )}
       {canSize && (
-        <Row label="Variasikan">
+        <Row label={tx('Variasikan', 'Vary by')}>
           <Seg
             value={r.vary ?? 'color'}
             onChange={(vary) => set({ ...r, vary }, true)}
             options={[
-              { value: 'color', label: 'Warna' },
-              { value: 'size', label: 'Ukuran' }
+              { value: 'color', get label() { return tx('Warna', 'Color'); } },
+              { value: 'size', get label() { return tx('Ukuran', 'Size'); } }
             ]}
           />
         </Row>
       )}
-      <Row label="Metode">
+      <Row label={tx('Metode', 'Method')}>
         <select className="lp-input" value={method} onChange={(e) => set({ ...r, method: e.target.value as ClassMethod, ...(e.target.value === 'manual' ? {} : { breaks: undefined }) }, true)}>
           {METHODS.map((m) => (
             <option key={m.value} value={m.value}>
@@ -171,12 +172,12 @@ function GraduatedEditor({ layer, r, set }: { layer: LayerItem; r: LayerRenderer
         </select>
       </Row>
       {method !== 'continuous' && (
-        <Row label="Jumlah kelas">
+        <Row label={tx('Jumlah kelas', 'Number of classes')}>
           <Range value={r.count ?? 5} min={2} max={9} step={1} onChange={(count) => set({ ...r, count, ...(method === 'manual' ? { method: 'equal' } : {}) }, true)} />
         </Row>
       )}
       {(r.vary ?? 'color') === 'color' ? (
-        <Row label="Gradasi warna">
+        <Row label={tx('Gradasi warna', 'Color ramp')}>
           <div className="lp-ramp-pick">
             <select className="lp-input" value={r.ramp ?? 'blues'} onChange={(e) => set({ ...r, ramp: e.target.value }, true)}>
               {Object.entries(RAMPS).map(([id, p]) => (
@@ -186,15 +187,15 @@ function GraduatedEditor({ layer, r, set }: { layer: LayerItem; r: LayerRenderer
               ))}
             </select>
             <RampPreview ramp={r.ramp ?? 'blues'} reverse={r.reverse} />
-            <Toggle checked={!!r.reverse} onChange={(reverse) => set({ ...r, reverse }, true)} label="Balik" />
+            <Toggle checked={!!r.reverse} onChange={(reverse) => set({ ...r, reverse }, true)} label={tx('Balik', 'Reverse')} />
           </div>
         </Row>
       ) : (
         <>
-          <Row label="Ukuran minimum">
+          <Row label={tx('Ukuran minimum', 'Minimum size')}>
             <Range value={r.sizeMin ?? 4} min={1} max={30} step={1} onChange={(sizeMin) => set({ ...r, sizeMin }, true)} unit=" px" />
           </Row>
-          <Row label="Ukuran maksimum">
+          <Row label={tx('Ukuran maksimum', 'Maximum size')}>
             <Range value={r.sizeMax ?? 18} min={2} max={48} step={1} onChange={(sizeMax) => set({ ...r, sizeMax }, true)} unit=" px" />
           </Row>
         </>
@@ -203,7 +204,7 @@ function GraduatedEditor({ layer, r, set }: { layer: LayerItem; r: LayerRenderer
         <div className="lp-classes">
           <div className="lp-class head">
             <span />
-            <span>Mulai dari</span>
+            <span>{tx('Mulai dari', 'From')}</span>
             <span>Label</span>
           </div>
           {breaks.map((b, i) => (
@@ -213,7 +214,7 @@ function GraduatedEditor({ layer, r, set }: { layer: LayerItem; r: LayerRenderer
               ) : (
                 <span className="lp-size-dot" style={{ width: Math.min(26, (b.size ?? 6) * 1.2), height: Math.min(26, (b.size ?? 6) * 1.2) }} />
               )}
-              <input className="lp-input" type="number" value={b.min} disabled={i === 0} title={i === 0 ? 'Kelas pertama dimulai dari nilai terkecil' : ''} onChange={(e) => editBreak(i, { min: Number(e.target.value) })} />
+              <input className="lp-input" type="number" value={b.min} disabled={i === 0} title={i === 0 ? tx('Kelas pertama dimulai dari nilai terkecil', 'The first class starts at the smallest value') : ''} onChange={(e) => editBreak(i, { min: Number(e.target.value) })} />
               <input className="lp-input" value={b.label} onChange={(e) => editBreak(i, { label: e.target.value })} />
             </div>
           ))}
@@ -221,7 +222,7 @@ function GraduatedEditor({ layer, r, set }: { layer: LayerItem; r: LayerRenderer
       )}
       <div className="lp-class other">
         <ColorInput value={r.otherColor ?? '#d1d5db'} onChange={(otherColor) => set({ ...r, otherColor })} />
-        <span className="lp-muted">Warna untuk nilai kosong</span>
+        <span className="lp-muted">{tx('Warna untuk nilai kosong', 'Color for empty values')}</span>
       </div>
     </>
   );
@@ -234,7 +235,7 @@ export function StyleTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
   const onStyle = (s: Partial<LayerStyle>) => onChange({ style: { ...layer.style, ...s } });
 
   if (layer.itemType === 'raster') {
-    return <div className="lp-empty">Layer raster (WMS/WMTS) memakai gaya dari server. Atur transparansi di daftar layer.</div>;
+    return <div className="lp-empty">{tx('Layer raster (WMS/WMTS) memakai gaya dari server. Atur transparansi di daftar layer.', 'Raster layers (WMS/WMTS) use the server\'s style. Set transparency in the layer list.')}</div>;
   }
 
   const pickType = (type: RendererType) => {
@@ -251,7 +252,7 @@ export function StyleTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
         {TYPES.map((t) => {
           const disabled = t.type === 'graduated' && !fields.some((f) => f.type === 'number');
           return (
-            <button key={t.type} type="button" className={`lp-card ${r.type === t.type ? 'on' : ''}`} onClick={() => pickType(t.type)} disabled={disabled} title={disabled ? 'Tidak ada field angka' : t.desc}>
+            <button key={t.type} type="button" className={`lp-card ${r.type === t.type ? 'on' : ''}`} onClick={() => pickType(t.type)} disabled={disabled} title={disabled ? tx('Tidak ada field angka', 'No number fields') : t.desc}>
               <t.icon size={18} strokeWidth={1.5} />
               <strong>{t.label}</strong>
               <span>{t.desc}</span>
@@ -265,13 +266,13 @@ export function StyleTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
           title={r.type === 'unique' ? 'Kategori' : 'Gradasi'}
           aside={
             r.field && (
-              <button className="lp-link" type="button" onClick={() => set({ ...r, ...(r.method === 'manual' ? { method: 'jenks' } : {}), breaks: undefined }, true)} title="Hitung ulang dari data">
-                <RefreshCw size={13} strokeWidth={1.75} /> Hitung ulang
+              <button className="lp-link" type="button" onClick={() => set({ ...r, ...(r.method === 'manual' ? { method: 'jenks' } : {}), breaks: undefined }, true)} title={tx('Hitung ulang dari data', 'Recalculate from data')}>
+                <RefreshCw size={13} strokeWidth={1.75} /> {tx('Hitung ulang', 'Recalculate')}
               </button>
             )
           }
         >
-          <Row label="Field">
+          <Row label={tx('Field', tx('Field', 'Field'))}>
             <FieldSelect fields={fields} types={r.type === 'graduated' ? ['number'] : undefined} value={r.field} onChange={(field) => set({ ...r, field, classes: undefined, breaks: undefined, method: r.method === 'manual' ? 'jenks' : r.method }, true)} />
           </Row>
           {r.field && r.type === 'unique' && <UniqueEditor layer={layer} r={r} set={set} />}

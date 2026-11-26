@@ -6,17 +6,18 @@ import { StyleTab } from './StyleTab';
 import { LabelTab, PopupTab } from './PopupLabelTabs';
 import { ExpressionTab, FieldsTab, SourceTab } from './DataTabs';
 import type { IconType } from '../ui';
+import { tx } from '../../i18n';
 
 export type LayerTab = 'filter' | 'style' | 'popup' | 'labels' | 'fields' | 'expression' | 'source';
 
 export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: IconType }[] = [
-  { id: 'filter', label: 'Filter', title: 'Filter — atur data yang tampil', icon: Filter },
-  { id: 'style', label: 'Style', title: 'Style — simbologi tunggal, kategori, atau gradasi', icon: Palette },
-  { id: 'popup', label: 'Pop-up', title: 'Pop-up — templat informasi fitur', icon: MessageSquareText },
-  { id: 'labels', label: 'Label', title: 'Label — teks label pada fitur', icon: Tag },
-  { id: 'fields', label: 'Fields', title: 'Fields — alias, urutan, dan format', icon: ListChecks },
-  { id: 'expression', label: 'Ekspresi', title: 'Ekspresi — field hasil rumus', icon: Calculator },
-  { id: 'source', label: 'Sumber', title: 'Sumber — asal dan skema data', icon: Database }
+  { id: 'filter', get label() { return tx('Filter', 'Filter'); }, get title() { return tx('Filter — atur data yang tampil', 'Filter — choose which data is shown'); }, icon: Filter },
+  { id: 'style', get label() { return tx('Style', 'Style'); }, get title() { return tx('Style — simbologi tunggal, kategori, atau gradasi', 'Style — single, category or graduated symbology'); }, icon: Palette },
+  { id: 'popup', get label() { return tx('Pop-up', 'Pop-up'); }, get title() { return tx('Pop-up — templat informasi fitur', 'Pop-up — feature info template'); }, icon: MessageSquareText },
+  { id: 'labels', get label() { return tx('Label', 'Labels'); }, get title() { return tx('Label — teks label pada fitur', 'Labels — text labels on features'); }, icon: Tag },
+  { id: 'fields', get label() { return tx('Fields', 'Fields'); }, get title() { return tx('Fields — alias, urutan, dan format', 'Fields — aliases, order and formats'); }, icon: ListChecks },
+  { id: 'expression', get label() { return tx('Ekspresi', 'Expressions'); }, get title() { return tx('Ekspresi — field hasil rumus', 'Expressions — calculated fields'); }, icon: Calculator },
+  { id: 'source', get label() { return tx('Sumber', 'Source'); }, get title() { return tx('Sumber — asal dan skema data', 'Source — data origin and schema'); }, icon: Database }
 ];
 
 /** Is this tab "on" for the layer (dot indicator in the strip)? */
@@ -49,7 +50,7 @@ export function LayerSettingsStrip({
   onPick: (tab: LayerTab) => void;
 }) {
   return (
-    <nav className="lp-strip" aria-label="Pengaturan layer">
+    <nav className="lp-strip" aria-label={tx('Pengaturan layer', 'Layer settings')}>
       {LAYER_TABS.map((t) => (
         <button
           key={t.id}
@@ -57,7 +58,7 @@ export function LayerSettingsStrip({
           className={`lp-strip-btn ${open && tab === t.id ? 'on' : ''}`}
           onClick={() => onPick(t.id)}
           disabled={!layer}
-          title={layer ? t.title : 'Pilih layer di daftar Layer dulu'}
+          title={layer ? t.title : tx('Pilih layer di daftar Layer dulu', 'Select a layer in the Layers list first')}
           aria-pressed={open && tab === t.id}
         >
           <t.icon size={18} strokeWidth={1.6} />
@@ -94,7 +95,7 @@ export function LayerPanel({
           </span>
           <strong title={layer.name}>{layer.name}</strong>
         </div>
-        <button className="lp-icon" onClick={onClose} aria-label="Tutup panel">
+        <button className="lp-icon" onClick={onClose} aria-label={tx('Tutup panel', 'Close panel')}>
           <X size={16} />
         </button>
       </header>

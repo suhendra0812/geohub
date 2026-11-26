@@ -1,5 +1,6 @@
 import type { LayerItem } from '../types/map';
 import { legendOf } from '../lib/layerView';
+import { tx } from '../i18n';
 
 /** Swatch matching the layer geometry: square (polygon), line, or circle (point). */
 export function Swatch({ layer, color, size }: { layer: LayerItem; color: string; size?: number }) {
@@ -50,7 +51,7 @@ export function LayerLegend({ layer, compact }: { layer: LayerItem; compact?: bo
           <span className="lg-label">{e.label}</span>
         </div>
       ))}
-      {lg.entries.length > max && <div className="lg-more">+{lg.entries.length - max} kelas lainnya</div>}
+      {lg.entries.length > max && <div className="lg-more">+{lg.entries.length - max} {tx('kelas lainnya', 'more classes')}</div>}
     </div>
   );
 }

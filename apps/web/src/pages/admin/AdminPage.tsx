@@ -10,6 +10,7 @@ import {
 } from '../../services/api';
 import { useAuth } from '../../auth';
 import { can, type OrgMember } from '../../types/portal';
+import { tx } from '../../i18n';
 
 const ROLES = ['viewer', 'member', 'publisher', 'admin'] as const;
 const err = (e: unknown) => (e instanceof ApiError ? e.message : String((e as Error)?.message ?? e));
@@ -47,7 +48,7 @@ export function AdminPage() {
     if (tab === 'audit') void loadAudit();
   }, [tab, loadAudit]);
 
-  if (!can(user, 'users:admin')) return <div className="page-settings"><p>Halaman ini khusus administrator.</p></div>;
+  if (!can(user, 'users:admin')) return <div className="page-settings"><p>{tx('Halaman ini khusus administrator.', 'This page is for administrators only.')}</p></div>;
 
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     setMsg(null);
@@ -66,16 +67,16 @@ export function AdminPage() {
     <div className="page-settings">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Administrasi</h1>
-          <p className="page-subtitle">Pengguna, peran, hak akses granular, dan jejak audit organisasi.</p>
+          <h1 className="page-title">{tx('Administrasi', 'Administration')}</h1>
+          <p className="page-subtitle">{tx('Pengguna, peran, hak akses granular, dan jejak audit organisasi.', 'Users, roles, granular privileges and the organization\'s audit trail.')}</p>
         </div>
       </div>
       <div className="gh-tabs">
         <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>
-          Pengguna
+          {tx('Pengguna', 'Users')}
         </button>
         <button className={tab === 'audit' ? 'active' : ''} onClick={() => setTab('audit')}>
-          Audit log
+          {tx('Audit log', tx('Audit log', 'Audit log'))}
         </button>
       </div>
       {msg && <div className={`gh-alert ${msg.ok ? '' : 'err'}`}>{msg.text}</div>}
@@ -83,12 +84,12 @@ export function AdminPage() {
       {tab === 'users' && (
         <>
           <section className="gh-card">
-            <h3>Tambah pengguna</h3>
+            <h3>{tx('Tambah pengguna', 'Add user')}</h3>
             <div className="gh-row">
               <input placeholder="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
               <input placeholder="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-              <input placeholder="nama tampilan" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
-              <input type="password" placeholder="kata sandi awal (≥10)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <input placeholder={tx('nama tampilan', 'display name')} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
+              <input type="password" placeholder={tx('kata sandi awal (≥10)', 'initial password (≥10)')} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                 {ROLES.map((r) => (
                   <option key={r}>{r}</option>
@@ -100,10 +101,10 @@ export function AdminPage() {
                   act(async () => {
                     await createMember(form);
                     setForm({ username: '', email: '', display_name: '', password: '', role: 'member' });
-                  }, 'Pengguna dibuat.')
+                  }, tx('Pengguna dibuat.', 'User created.'))
                 }
               >
-                Tambah
+                {tx('Tambah', 'Add')}
               </button>
             </div>
           </section>
@@ -112,11 +113,11 @@ export function AdminPage() {
             <table className="gh-table">
               <thead>
                 <tr>
-                  <th>Pengguna</th>
-                  <th>Peran</th>
-                  <th>Status</th>
-                  <th>Login terakhir</th>
-                  <th>Aset</th>
+                  <th>{tx('Pengguna', 'Users')}</th>
+                  <th>{tx('Peran', 'Role')}</th>
+                  <th>{tx('Status', tx('Status', 'Status'))}</th>
+                  <th>{tx('Login terakhir', 'Last login')}</th>
+                  <th>{tx('Aset', 'Items')}</th>
                   <th />
                 </tr>
               </thead>
@@ -128,22 +129,22 @@ export function AdminPage() {
                       <div className="gh-muted small">{m.email}</div>
                     </td>
                     <td>
-                      <select value={m.accessLevel} disabled={m.id === user?.id} onChange={(e) => act(() => updateMember(m.id, { role: e.target.value }), 'Peran diperbarui.')}>
+                      <select value={m.accessLevel} disabled={m.id === user?.id} onChange={(e) => act(() => updateMember(m.id, { role: e.target.value }), tx('Peran diperbarui.', 'Role updated.'))}>
                         {ROLES.map((r) => (
                           <option key={r}>{r}</option>
                         ))}
                       </select>
                     </td>
-                    <td><span className={`ui-badge ${m.status === 'active' ? 'success' : m.status === 'locked' ? 'warning' : ''}`}>{m.status === 'active' ? 'Aktif' : m.status === 'locked' ? 'Terkunci' : 'Nonaktif'}</span></td>
+                    <td><span className={`ui-badge ${m.status === 'active' ? 'success' : m.status === 'locked' ? 'warning' : ''}`}>{m.status === 'active' ? tx('Aktif', 'Active') : m.status === 'locked' ? tx('Terkunci', 'Locked') : tx('Nonaktif', 'Disabled')}</span></td>
                     <td className="gh-muted">{m.lastLogin ? new Date(m.lastLogin).toLocaleString() : '—'}</td>
                     <td>{m.assetCount ?? 0}</td>
                     <td className="gh-actions">
                       <button className="gh-btn ghost small" onClick={() => setEditing(m)}>
-                        Hak akses
+                        {tx('Hak akses', 'Privileges')}
                       </button>
                       {m.status === 'locked' && (
-                        <button className="gh-btn ghost small" onClick={() => act(() => updateMember(m.id, { unlock: true }), 'Akun dibuka.')}>
-                          Buka kunci
+                        <button className="gh-btn ghost small" onClick={() => act(() => updateMember(m.id, { unlock: true }), tx('Akun dibuka.', 'Account unlocked.'))}>
+                          {tx('Buka kunci', 'Unlock')}
                         </button>
                       )}
                       {m.id !== user?.id && (
@@ -152,11 +153,11 @@ export function AdminPage() {
                           onClick={() =>
                             act(
                               () => updateMember(m.id, { is_active: m.status === 'disabled' }),
-                              m.status === 'disabled' ? 'Akun diaktifkan.' : 'Akun dinonaktifkan; sesi & API key dicabut.',
+                              m.status === 'disabled' ? tx('Akun diaktifkan.', 'Account enabled.') : tx('Akun dinonaktifkan; sesi & API key dicabut.', 'Account disabled; sessions & API keys revoked.'),
                             )
                           }
                         >
-                          {m.status === 'disabled' ? 'Aktifkan' : 'Nonaktifkan'}
+                          {m.status === 'disabled' ? tx('Aktifkan', 'Enable') : tx('Nonaktifkan', 'Disable')}
                         </button>
                       )}
                     </td>
@@ -168,9 +169,9 @@ export function AdminPage() {
 
           {editing && catalog && (
             <section className="gh-card">
-              <h3>Hak akses: {editing.name}</h3>
+              <h3>{tx('Hak akses', 'Privileges')}: {editing.name}</h3>
               <p className="gh-muted small">
-                Default dari peran <b>{editing.accessLevel}</b>. Centang untuk menambah, hapus centang untuk mencabut secara individual.
+                {tx('Default dari peran', 'Defaults from role')} <b>{editing.accessLevel}</b>. {tx('Centang untuk menambah, hapus centang untuk mencabut secara individual.', 'Check to grant, uncheck to revoke individually.')}
               </p>
               <PrivilegeEditor
                 all={catalog.privileges}
@@ -181,7 +182,7 @@ export function AdminPage() {
                   act(async () => {
                     await updateMember(editing.id, { privileges_granted: granted, privileges_revoked: revoked });
                     setEditing(null);
-                  }, 'Hak akses disimpan.')
+                  }, tx('Hak akses disimpan.', 'Privileges saved.'))
                 }
                 onCancel={() => setEditing(null)}
               />
@@ -193,18 +194,18 @@ export function AdminPage() {
       {tab === 'audit' && (
         <section className="gh-card">
           <div className="gh-row">
-            <input placeholder="filter aksi, mis. asset. / auth." value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} />
+            <input placeholder={tx('filter aksi, mis. asset. / auth.', 'filter actions, e.g. asset. / auth.')} value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} />
             <button className="gh-btn ghost" onClick={() => void loadAudit()}>
-              Muat
+              {tx('Muat', 'Load')}
             </button>
           </div>
           <table className="gh-table">
             <thead>
               <tr>
-                <th>Waktu</th>
-                <th>Pelaku</th>
-                <th>Aksi</th>
-                <th>Target</th>
+                <th>{tx('Waktu', 'Time')}</th>
+                <th>{tx('Pelaku', 'Actor')}</th>
+                <th>{tx('Aksi', 'Action')}</th>
+                <th>{tx('Target', tx('Target', 'Target'))}</th>
                 <th>IP</th>
               </tr>
             </thead>
@@ -226,7 +227,7 @@ export function AdminPage() {
           </table>
           {audit.length >= 100 && (
             <button className="gh-btn ghost" onClick={() => void loadAudit(audit[audit.length - 1].id)}>
-              Muat lebih lama
+              {tx('Muat lebih lama', 'Load older')}
             </button>
           )}
         </section>
@@ -270,10 +271,10 @@ function PrivilegeEditor(props: {
             )
           }
         >
-          Simpan
+          {tx('Simpan', 'Save')}
         </button>
         <button className="gh-btn ghost" onClick={props.onCancel}>
-          Batal
+          {tx('Batal', 'Cancel')}
         </button>
       </div>
     </>

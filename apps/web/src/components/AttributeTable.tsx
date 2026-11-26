@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, ChevronsUpDown, Download, Filter, Pencil, Trash2, X, ZoomIn } from 'lucide-react';
 import { LayerItem } from '../types/map';
 import { filterActive, formatValue, layerFeatures, layerFields, type ViewFeature } from '../lib/layerView';
+import { getLocale, tx } from '../i18n';
 
 function isLayerEditable(layer: LayerItem | undefined): boolean {
   return !!layer && layer.itemType === 'vector' && !layer.isLive && !!layer.data && Array.isArray(layer.data.features);
@@ -75,7 +76,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
         const ea = va === null || va === undefined || va === '';
         const eb = vb === null || vb === undefined || vb === '';
         if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1;
-        const d = type === 'number' ? Number(va) - Number(vb) : String(va).localeCompare(String(vb), 'id', { numeric: true });
+        const d = type === 'number' ? Number(va) - Number(vb) : String(va).localeCompare(String(vb), getLocale(), { numeric: true });
         return sort.asc ? d : -d;
       });
     }
@@ -137,8 +138,8 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
     setEditor(null);
   };
   const remove = (vf: ViewFeature) => {
-    const label = String(vf.props[columns[0]?.name] ?? 'fitur ini');
-    if (window.confirm(`Hapus "${label}" dari ${layer.name}?`)) onDeleteFeature(layer.id, vf.index);
+    const label = String(vf.props[columns[0]?.name] ?? tx('fitur ini', 'this feature'));
+    if (window.confirm(tx('Hapus "{f}" dari {l}?', 'Delete "{f}" from {l}?', { f: label, l: layer.name }))) onDeleteFeature(layer.id, vf.index);
   };
 
   const startResize = (e: React.PointerEvent) => {
@@ -160,29 +161,29 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
 
   return (
     <section className="at-dock" style={{ height }} aria-label={`Tabel atribut ${layer.name}`}>
-      <div className="at-grip" onPointerDown={startResize} title="Seret untuk mengubah tinggi" />
+      <div className="at-grip" onPointerDown={startResize} title={tx('Seret untuk mengubah tinggi', 'Drag to resize')} />
       <header className="at-head">
         <div className="at-title">
           <strong>{layer.name}</strong>
           <span className="at-count">
-            {rows.length.toLocaleString('id-ID')} dari {all.length.toLocaleString('id-ID')} fitur
+            {tx('{n} dari {t} fitur', '{n} of {t} features', { n: rows.length.toLocaleString(getLocale()), t: all.length.toLocaleString(getLocale()) })}
           </span>
         </div>
         <div className="at-tools">
           {hasFilter && (
-            <label className="at-chk" title="Hanya fitur yang lolos filter layer">
+            <label className="at-chk" title={tx('Hanya fitur yang lolos filter layer', 'Only features that pass the layer filter')}>
               <input type="checkbox" checked={onlyFiltered} onChange={(e) => setOnlyFiltered(e.target.checked)} />
-              Sesuai filter
+              {tx('Sesuai filter', 'Filtered only')}
             </label>
           )}
-          <button className={`lp-icon ${hasFilter ? 'on' : ''}`} onClick={onOpenFilter} title="Atur filter layer">
+          <button className={`lp-icon ${hasFilter ? 'on' : ''}`} onClick={onOpenFilter} title={tx('Atur filter layer', 'Set layer filter')}>
             <Filter size={15} strokeWidth={1.75} />
           </button>
-          <input className="lp-input at-search" placeholder="Cari…" value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} />
-          <button className="lp-icon" onClick={exportCsv} title="Ekspor CSV (hasil saat ini)">
+          <input className="lp-input at-search" placeholder={tx('Cari…', 'Search…')} value={search} onChange={(e) => (setSearch(e.target.value), setPage(1))} />
+          <button className="lp-icon" onClick={exportCsv} title={tx('Ekspor CSV (hasil saat ini)', 'Export CSV (current results)')}>
             <Download size={15} strokeWidth={1.75} />
           </button>
-          <button className="lp-icon" onClick={onClose} aria-label="Tutup tabel">
+          <button className="lp-icon" onClick={onClose} aria-label={tx('Tutup tabel', 'Close table')}>
             <X size={16} />
           </button>
         </div>
@@ -190,7 +191,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
 
       <div className="at-scroll">
         {!columns.length ? (
-          <div className="at-empty">Layer ini tidak punya atribut yang ditampilkan.</div>
+          <div className="at-empty">{tx('Layer ini tidak punya atribut yang ditampilkan.', 'This layer has no displayed attributes.')}</div>
         ) : (
           <table className="at-table">
             <thead>
@@ -211,15 +212,15 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
               {pageRows.map((vf) => (
                 <tr key={vf.index} className={selectedFid === vf.index ? 'sel' : ''} onClick={() => onSelectFeature(vf.index)}>
                   <td className="at-act" onClick={(e) => e.stopPropagation()}>
-                    <button className="lp-icon" onClick={() => onZoomToFeature(vf.feature)} title="Zoom ke fitur">
+                    <button className="lp-icon" onClick={() => onZoomToFeature(vf.feature)} title={tx('Zoom ke fitur', 'Zoom to feature')}>
                       <ZoomIn size={14} strokeWidth={1.75} />
                     </button>
                     {canEdit && (
                       <>
-                        <button className="lp-icon" onClick={() => openEdit(vf)} title="Ubah atribut">
+                        <button className="lp-icon" onClick={() => openEdit(vf)} title={tx('Ubah atribut', 'Edit attributes')}>
                           <Pencil size={13} strokeWidth={1.75} />
                         </button>
-                        <button className="lp-icon danger" onClick={() => remove(vf)} title="Hapus fitur">
+                        <button className="lp-icon danger" onClick={() => remove(vf)} title={tx('Hapus fitur', 'Delete feature')}>
                           <Trash2 size={13} strokeWidth={1.75} />
                         </button>
                       </>
@@ -238,7 +239,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
               {!pageRows.length && (
                 <tr>
                   <td colSpan={columns.length + 1} className="at-empty">
-                    Tidak ada fitur yang cocok.
+                    {tx('Tidak ada fitur yang cocok.', 'No matching features.')}
                   </td>
                 </tr>
               )}
@@ -248,7 +249,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
       </div>
 
       <footer className="at-foot">
-        <select className="lp-input at-size" value={pageSize} onChange={(e) => (setPageSize(Number(e.target.value)), setPage(1))} aria-label="Baris per halaman">
+        <select className="lp-input at-size" value={pageSize} onChange={(e) => (setPageSize(Number(e.target.value)), setPage(1))} aria-label={tx('Baris per halaman', 'Rows per page')}>
           {PAGE_SIZES.map((n) => (
             <option key={n} value={n}>
               {n} / halaman
@@ -257,13 +258,13 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
         </select>
         <span className="push" />
         <button className="lp-btn ghost small" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          Sebelumnya
+          {tx('Sebelumnya', 'Previous')}
         </button>
         <span className="at-page">
           {page} / {pages}
         </span>
         <button className="lp-btn ghost small" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-          Berikutnya
+          {tx('Berikutnya', 'Next')}
         </button>
       </footer>
 
@@ -271,8 +272,8 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
         <div className="attr-editor-overlay" onClick={() => setEditor(null)}>
           <div className="attr-editor-modal" onClick={(e) => e.stopPropagation()}>
             <div className="attr-editor-header">
-              <h4>Ubah atribut</h4>
-              <button className="lp-icon" onClick={() => setEditor(null)} aria-label="Tutup">
+              <h4>{tx('Ubah atribut', 'Edit attributes')}</h4>
+              <button className="lp-icon" onClick={() => setEditor(null)} aria-label={tx('Tutup', 'Close')}>
                 <X size={16} />
               </button>
             </div>
@@ -292,10 +293,10 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
             </div>
             <div className="attr-editor-footer">
               <button className="attr-editor-btn cancel" onClick={() => setEditor(null)}>
-                Batal
+                {tx('Batal', 'Cancel')}
               </button>
               <button className="attr-editor-btn save" onClick={saveEdit}>
-                Simpan
+                {tx('Simpan', 'Save')}
               </button>
             </div>
           </div>

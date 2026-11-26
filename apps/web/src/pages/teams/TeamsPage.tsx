@@ -3,7 +3,7 @@ import { Check, LogIn, LogOut, Plus, Trash2, UserPlus, Users, X } from 'lucide-r
 import { createTeam, deleteTeam, fetchMembers, fetchTeam, fetchTeams, removeTeamMember, setTeamMember, toggleTeam, ApiError, type TeamMember } from '../../services/api';
 import type { OrgMember, PortalTeam } from '../../types/portal';
 import { can } from '../../types/portal';
-import { useLanguage } from '../../i18n';
+import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
 import { AccessBadge, Avatar, EmptyState, PageHeader, SearchInput, Tabs } from '../../components/ui';
 
@@ -76,7 +76,7 @@ export function TeamsPage() {
                   <AccessBadge access={tm.access} label={t('access.' + tm.access)} />
                   {tm.joined && (
                     <span className="ui-badge success">
-                      <Check size={12} strokeWidth={2} /> {tm.myRole === 'manager' ? 'Pengelola' : t('teams.joinedBadge')}
+                      <Check size={12} strokeWidth={2} /> {tm.myRole === 'manager' ? tx('Pengelola', 'Manager') : t('teams.joinedBadge')}
                     </span>
                   )}
                 </div>
@@ -90,7 +90,7 @@ export function TeamsPage() {
                 <span>
                   <b>{tm.assetCount}</b> {t('teams.asset')}
                 </span>
-                <span className="meta-dim">{tm.open ? 'Terbuka' : 'Tertutup'}</span>
+                <span className="meta-dim">{tm.open ? tx('Terbuka', 'Open') : tx('Tertutup', 'Closed')}</span>
               </div>
               <div className="team-card-actions">
                 <button className="gh-btn ghost small" onClick={() => setDetail(tm.id)}>
@@ -105,7 +105,7 @@ export function TeamsPage() {
                     <LogIn size={14} strokeWidth={1.75} /> {t('teams.join')}
                   </button>
                 ) : (
-                  <span className="meta-dim small">Minta pengelola menambahkan Anda</span>
+                  <span className="meta-dim small">{tx('Minta pengelola menambahkan Anda', 'Ask a manager to add you')}</span>
                 )}
               </div>
             </article>
@@ -130,45 +130,45 @@ function CreateTeamDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       await createTeam({ name: name.trim(), description, access, open });
       onCreated();
     } catch (e) {
-      setErr(errMsg(e) ?? 'Gagal');
+      setErr(errMsg(e) ?? tx('Gagal', 'Failed'));
     }
   };
   return (
     <div className="gh-modal-backdrop" onClick={onClose}>
       <div className="gh-modal narrow" onClick={(e) => e.stopPropagation()}>
         <div className="gh-modal-head">
-          <div className="gh-modal-title">Tim baru</div>
-          <button className="ui-icon-btn" onClick={onClose} aria-label="Tutup">
+          <div className="gh-modal-title">{tx('Tim baru', 'New team')}</div>
+          <button className="ui-icon-btn" onClick={onClose} aria-label={tx('Tutup', 'Close')}>
             <X size={18} strokeWidth={1.75} />
           </button>
         </div>
         <div className="gh-modal-body form-stack">
           <label>
-            Nama tim
+            {tx('Nama tim', 'Team name')}
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           </label>
           <label>
-            Deskripsi
+            {tx('Deskripsi', 'Description')}
             <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
           <label>
-            Visibilitas
+            {tx('Visibilitas', 'Visibility')}
             <select className="input" value={access} onChange={(e) => setAccess(e.target.value)}>
-              <option value="private">Privat — hanya anggota</option>
-              <option value="org">Organisasi</option>
-              <option value="public">Publik</option>
+              <option value="private">{tx('Privat — hanya anggota', 'Private — members only')}</option>
+              <option value="org">{tx('Organisasi', 'Organization')}</option>
+              <option value="public">{tx('Publik', 'Public')}</option>
             </select>
           </label>
           <label className="gh-check">
-            <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> Anggota organisasi boleh bergabung sendiri
+            <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> {tx('Anggota organisasi boleh bergabung sendiri', 'Organization members may join on their own')}
           </label>
           {err && <div className="gh-alert err">{err}</div>}
           <div className="dialog-actions">
             <button className="gh-btn ghost" onClick={onClose}>
-              Batal
+              {tx('Batal', 'Cancel')}
             </button>
             <button className="gh-btn" disabled={!name.trim()} onClick={() => void submit()}>
-              Buat tim
+              {tx('Buat tim', 'Create team')}
             </button>
           </div>
         </div>
@@ -183,7 +183,7 @@ function TeamDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
   const [org, setOrg] = useState<OrgMember[]>([]);
   const [pick, setPick] = useState('');
   const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => fetchTeam(id).then(setData).catch((e) => setErr(errMsg(e) ?? 'Gagal')), [id]);
+  const load = useCallback(() => fetchTeam(id).then(setData).catch((e) => setErr(errMsg(e) ?? tx('Gagal', 'Failed'))), [id]);
   useEffect(() => {
     void load();
     fetchMembers().then(setOrg).catch(() => {});
@@ -196,7 +196,7 @@ function TeamDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
       await load();
       onChanged();
     } catch (e) {
-      setErr(errMsg(e) ?? 'Gagal');
+      setErr(errMsg(e) ?? tx('Gagal', 'Failed'));
     }
   };
 
@@ -206,10 +206,10 @@ function TeamDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
       <div className="gh-modal" onClick={(e) => e.stopPropagation()}>
         <div className="gh-modal-head">
           <div>
-            <div className="gh-modal-title">{data?.team.name ?? 'Tim'}</div>
+            <div className="gh-modal-title">{data?.team.name ?? tx('Tim', 'Team')}</div>
             <div className="gh-muted small">{data?.team.description}</div>
           </div>
-          <button className="ui-icon-btn" onClick={onClose} aria-label="Tutup">
+          <button className="ui-icon-btn" onClick={onClose} aria-label={tx('Tutup', 'Close')}>
             <X size={18} strokeWidth={1.75} />
           </button>
         </div>
@@ -218,7 +218,7 @@ function TeamDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
           {data?.can_manage && (
             <div className="gh-row">
               <select className="input" value={pick} onChange={(e) => setPick(e.target.value)}>
-                <option value="">Tambah anggota…</option>
+                <option value="">{tx('Tambah anggota…', 'Add member…')}</option>
                 {org
                   .filter((m) => !inTeam.has(m.id) && m.status === 'active')
                   .map((m) => (
@@ -228,7 +228,7 @@ function TeamDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
                   ))}
               </select>
               <button className="gh-btn" disabled={!pick} onClick={() => void act(async () => (await setTeamMember(id, pick), setPick('')))}>
-                <UserPlus size={15} strokeWidth={1.75} /> Tambah
+                <UserPlus size={15} strokeWidth={1.75} /> {tx('Tambah', 'Add')}
               </button>
             </div>
           )}
@@ -247,16 +247,16 @@ function TeamDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
                   <td>
                     {data.can_manage && m.user_id !== user?.id ? (
                       <select className="input sm" value={m.role} onChange={(e) => void act(() => setTeamMember(id, m.user_id, e.target.value as 'member' | 'manager'))}>
-                        <option value="member">Anggota</option>
-                        <option value="manager">Pengelola</option>
+                        <option value="member">{tx('Anggota', 'Member')}</option>
+                        <option value="manager">{tx('Pengelola', 'Manager')}</option>
                       </select>
                     ) : (
-                      <span className="ui-badge">{m.role === 'manager' ? 'Pengelola' : 'Anggota'}</span>
+                      <span className="ui-badge">{m.role === 'manager' ? tx('Pengelola', 'Manager') : tx('Anggota', 'Member')}</span>
                     )}
                   </td>
                   <td className="row-actions">
                     {data.can_manage && m.user_id !== user?.id && (
-                      <button className="ui-icon-btn sm" title="Keluarkan" onClick={() => void act(() => removeTeamMember(id, m.user_id))}>
+                      <button className="ui-icon-btn sm" title={tx('Keluarkan', 'Remove')} onClick={() => void act(() => removeTeamMember(id, m.user_id))}>
                         <X size={15} strokeWidth={1.75} />
                       </button>
                     )}
@@ -270,10 +270,10 @@ function TeamDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
               <button
                 className="gh-btn ghost danger-text"
                 onClick={() => {
-                  if (confirm('Hapus tim ini? Akses yang dibagikan ke tim akan hilang.')) void deleteTeam(id).then(() => (onChanged(), onClose()));
+                  if (confirm(tx('Hapus tim ini? Akses yang dibagikan ke tim akan hilang.', 'Delete this team? Access shared with the team will be lost.'))) void deleteTeam(id).then(() => (onChanged(), onClose()));
                 }}
               >
-                <Trash2 size={15} strokeWidth={1.75} /> Hapus tim
+                <Trash2 size={15} strokeWidth={1.75} /> {tx('Hapus tim', 'Delete team')}
               </button>
             </div>
           )}

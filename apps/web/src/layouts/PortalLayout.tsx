@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Bell, Building2, FolderOpen, Home, KeyRound, LayoutGrid, LayoutTemplate, LogOut, Menu, Shield, UserCog, Users, WifiOff, X } from 'lucide-react';
+import { Bell, Building2, FolderOpen, Home, KeyRound, LayoutGrid, LogOut, Menu, Shield, UserCog, Users, WifiOff, X } from 'lucide-react';
 import { fetchNotifications, markNotificationsRead, PORTAL_APPS, type NotificationItem } from '../services/api';
 import { can } from '../types/portal';
-import { useLanguage } from '../i18n';
+import { useLanguage, tx } from '../i18n';
 import { useAuth } from '../auth';
 import { ThemeToggle } from '../theme';
 import { APP_ICONS, Avatar, Logo, timeAgo } from '../components/ui';
@@ -52,7 +52,6 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
     { to: '/workspace', label: t('nav.workspace'), icon: FolderOpen },
     { to: '/teams', label: t('nav.teams'), icon: Users },
     { to: '/organization', label: t('nav.organization'), icon: Building2 },
-    { to: '/apps/app-builder', label: t('nav.appBuilder'), icon: LayoutTemplate },
     ...(can(user, 'users:admin') ? [{ to: '/admin', label: 'Admin', icon: Shield }] : []),
   ];
 
@@ -120,7 +119,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
             {panel === 'notif' && (
               <div className="shell-pop shell-pop--notif">
                 <div className="shell-pop-title">{t('nav.notifications')}</div>
-                {notifs.length === 0 && <div className="shell-pop-empty">Belum ada notifikasi.</div>}
+                {notifs.length === 0 && <div className="shell-pop-empty">{tx('Belum ada notifikasi.', 'No notifications yet.')}</div>}
                 {notifs.slice(0, 12).map((n) => (
                   <button key={n.id} className={`shell-notif ${n.read ? '' : 'unread'}`} onClick={() => n.link && go(n.link)}>
                     <span className="shell-notif-msg">{n.message}</span>
@@ -158,7 +157,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
                   <KeyRound size={16} strokeWidth={1.75} /> Keamanan &amp; API key
                 </button>
                 <div className="shell-menu-theme">
-                  <span>Tema</span>
+                  <span>{tx('Tema', 'Theme')}</span>
                   <ThemeToggle />
                 </div>
                 <div className="shell-pop-sep" />
@@ -173,7 +172,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
 
       {offline && (
         <div className="offline-banner">
-          <WifiOff size={14} strokeWidth={1.75} /> Mode offline — data dari cache perangkat. Perubahan disinkronkan saat online.
+          <WifiOff size={14} strokeWidth={1.75} /> {tx('Mode offline — data dari cache perangkat. Perubahan disinkronkan saat online.', 'Offline mode — data from the device cache. Changes sync when you\'re back online.')}
         </div>
       )}
 

@@ -19,7 +19,7 @@ import { useLayers } from './app/hooks/useLayers';
 import { useMeasurement } from './app/hooks/useMeasurement';
 import { useMapProject } from './app/hooks/useMapProject';
 import { SaveMapModal } from './app/components/SaveMapModal';
-import { useLanguage } from './i18n';
+import { useLanguage, tx } from './i18n';
 
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
@@ -162,8 +162,8 @@ export default function MapStudioApp() {
     }
     setCrudNotice(
       ok
-        ? { kind: 'ok', text: 'Data tersimpan di backend.' }
-        : { kind: 'err', text: 'Gagal menyimpan ke backend.' }
+        ? { kind: 'ok', text: tx('Data tersimpan di backend.', 'Data saved to the backend.') }
+        : { kind: 'err', text: tx('Gagal menyimpan ke backend.', 'Failed to save to the backend.') }
     );
   }, []);
 
@@ -566,7 +566,7 @@ export default function MapStudioApp() {
               />
             )}
 
-            <div className="map-scale-bar" title="Approximate scale">
+            <div className="map-scale-bar" title={tx('Perkiraan skala', tx('Perkiraan skala', 'Approximate scale'))}>
               <div className="map-scale-line" style={{ width: `${scale.width}px` }}></div>
               <span className="map-scale-label">{scale.label}</span>
             </div>
@@ -663,11 +663,13 @@ function WebGLErrorScreen() {
         }}
       >
         <h2 style={{ color: '#fcd34d', marginBottom: '12px', fontSize: '18px' }}>
-          <AlertTriangle size={18} strokeWidth={1.75} /> WebGL Hardware Acceleration Required
+          <AlertTriangle size={18} strokeWidth={1.75} /> {tx('Akselerasi perangkat keras WebGL diperlukan', tx('Akselerasi perangkat keras WebGL diperlukan', 'WebGL Hardware Acceleration Required'))}
         </h2>
         <p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: 1.5, marginBottom: '16px' }}>
-          MapLibre GL requires WebGL support in your browser. Please ensure hardware acceleration
-          is enabled in your browser settings (e.g. Chrome:{' '}
+          {tx(
+            'MapLibre GL membutuhkan dukungan WebGL di browser. Pastikan akselerasi perangkat keras aktif di pengaturan browser (mis. Chrome:',
+            'MapLibre GL requires WebGL support in your browser. Please ensure hardware acceleration is enabled in your browser settings (e.g. Chrome:'
+          )}{' '}
           <code>chrome://settings/system</code> &gt; "Use graphics acceleration when available").
         </p>
         <button
@@ -682,7 +684,7 @@ function WebGLErrorScreen() {
             fontWeight: 600
           }}
         >
-          Retry Initialization
+          {tx('Coba lagi', tx('Coba lagi', 'Retry Initialization'))}
         </button>
       </div>
     </div>

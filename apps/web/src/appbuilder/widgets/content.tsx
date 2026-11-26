@@ -4,6 +4,7 @@ import { collectionBBox, useAppData } from '../data';
 import { useAppConfig } from '../controls';
 import type { WidgetConfig } from '../types';
 import { Markdown, safeUrl } from '../../components/Markdown';
+import { tx } from '../../i18n';
 
 export { Markdown, safeUrl };
 
@@ -39,12 +40,12 @@ export function ImageWidget({ w }: { w: WidgetConfig }) {
 export function EmbedWidget({ w }: { w: WidgetConfig }) {
   const { design } = useAppData();
   const url = (w.props.url || '').trim();
-  if (!/^https:\/\//i.test(url)) return <div className="ab-placeholder">Masukkan URL https yang mengizinkan disematkan (iframe)</div>;
+  if (!/^https:\/\//i.test(url)) return <div className="ab-placeholder">{tx('Masukkan URL https yang mengizinkan disematkan (iframe)', 'Enter an https URL that allows embedding (iframe)')}</div>;
   return (
     <div className="ab-embed">
       <iframe
         src={url}
-        title={w.title || 'Embed'}
+        title={w.title || tx('Embed', tx('Embed', tx('Embed', 'Embed')))}
         sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
         referrerPolicy="no-referrer"
         loading="lazy"
@@ -76,11 +77,11 @@ export function ButtonWidget({ w }: { w: WidgetConfig }) {
     <div className={`ab-button align-${p.align || 'center'}`}>
       {href ? (
         <a className={cls} href={href} target={p.newTab !== false ? '_blank' : undefined} rel="noopener noreferrer" onClick={(e) => design && e.preventDefault()}>
-          {p.label || 'Buka'} {p.newTab !== false && <ExternalLink size={14} strokeWidth={1.75} />}
+          {p.label || tx('Buka', 'Open')} {p.newTab !== false && <ExternalLink size={14} strokeWidth={1.75} />}
         </a>
       ) : (
         <button className={cls} onClick={run}>
-          {p.label || (p.action === 'clear' ? 'Reset filter' : 'Tombol')}
+          {p.label || (p.action === 'clear' ? tx('Reset filter', 'Reset filters') : tx('Tombol', 'Button'))}
         </button>
       )}
     </div>

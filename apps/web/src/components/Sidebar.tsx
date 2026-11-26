@@ -3,7 +3,7 @@ import { Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as
 import { LayerItem, GeoDataset } from '../types/map';
 import { DATASET_CATALOG, assetToDataset } from '../services/datasets';
 import { fetchAssets } from '../services/api';
-import { useLanguage } from '../i18n';
+import { useLanguage, tx } from '../i18n';
 import { OgcImportPanel } from './OgcImportPanel';
 import { LayerLegend, LayerSymbol } from './LayerLegend';
 import { filterActive, layerFeatures } from '../lib/layerView';
@@ -277,15 +277,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           </button>
                           <LayerSymbol layer={layer} />
 
-                          <div className="layer-title-info" onDoubleClick={() => onZoomToLayer(layer.id)} title="Klik untuk memilih, klik dua kali untuk zoom">
+                          <div className="layer-title-info" onDoubleClick={() => onZoomToLayer(layer.id)} title={tx('Klik untuk memilih, klik dua kali untuk zoom', 'Click to select, double-click to zoom')}>
                             <div className="layer-name">{layer.name}</div>
                             <div className="layer-meta">
                               <span className={`geom-badge badge-${layer.geometryType.toLowerCase()}`}>
                                 {layer.geometryType}
                               </span>
-                              <span className="feat-count">{filtered ? `${shownCount}/${featureCount} fitur` : t('sidebar.featureCount', { n: featureCount })}</span>
+                              <span className="feat-count">{filtered ? tx('{a}/{b} fitur', '{a}/{b} features', { a: shownCount, b: featureCount }) : t('sidebar.featureCount', { n: featureCount })}</span>
                               {filtered && (
-                                <button className="layer-flag" title="Filter aktif — klik untuk mengatur" onClick={(e) => { e.stopPropagation(); onOpenSettings(layer.id, 'filter'); }}>
+                                <button className="layer-flag" title={tx('Filter aktif — klik untuk mengatur', 'Filter active — click to adjust')} onClick={(e) => { e.stopPropagation(); onOpenSettings(layer.id, 'filter'); }}>
                                   <FilterIcon size={11} strokeWidth={2} />
                                 </button>
                               )}
@@ -330,20 +330,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           <button
                             className="card-action-btn"
                             onClick={() => onOpenSettings(layer.id, 'style')}
-                            title="Properti layer: filter, style, pop-up, label, fields, ekspresi, sumber"
+                            title={tx('Properti layer: filter, style, pop-up, label, fields, ekspresi, sumber', 'Layer properties: filter, style, pop-up, labels, fields, expressions, source')}
                           >
                             <SlidersHorizontal size={13} strokeWidth={1.75} />
-                            <span>Properti</span>
+                            <span>{tx('Properti', 'Properties')}</span>
                           </button>
 
                           {layer.data && (
                             <button
                               className={`card-action-btn ${tableLayerId === layer.id ? 'editing-target-active' : ''}`}
                               onClick={() => onOpenTable(layer.id)}
-                              title="Buka tabel atribut layer ini"
+                              title={tx('Buka tabel atribut layer ini', 'Open this layer\'s attribute table')}
                             >
                               <Table2 size={13} strokeWidth={1.75} />
-                              <span>Tabel</span>
+                              <span>{tx('Tabel', 'Table')}</span>
                             </button>
                           )}
 

@@ -4,6 +4,7 @@ import { searchAssets } from '../services/api';
 import type { PortalAsset } from '../types/portal';
 import { useDataset, type FieldType } from './data';
 import type { AppConfig } from './types';
+import { tx } from '../i18n';
 
 export const AppConfigCtx = createContext<AppConfig | null>(null);
 export const useAppConfig = () => useContext(AppConfigCtx);
@@ -126,18 +127,18 @@ export function Color({ label, value, onChange }: { label: string; value: string
   );
 }
 
-export function SourcePick({ value, onChange, label = 'Sumber data' }: { value: string; onChange: (v: string) => void; label?: string }) {
+export function SourcePick({ value, onChange, label = tx('Sumber data', 'Data source') }: { value: string; onChange: (v: string) => void; label?: string }) {
   const list = useDatasetOptions();
   return (
     <Row label={label}>
       <select className="ab-input" value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-        <option value="">— pilih dataset —</option>
+        <option value="">{tx('— pilih dataset —', '— choose dataset —')}</option>
         {list.map((a) => (
           <option key={a.id} value={a.id}>
             {a.title}
           </option>
         ))}
-        {value && !list.some((a) => a.id === value) && <option value={value}>(dataset tidak tersedia)</option>}
+        {value && !list.some((a) => a.id === value) && <option value={value}>{tx('(dataset tidak tersedia)', '(dataset unavailable)')}</option>}
       </select>
     </Row>
   );
@@ -145,7 +146,7 @@ export function SourcePick({ value, onChange, label = 'Sumber data' }: { value: 
 
 const TYPE_HINT: Record<FieldType, string> = { number: '123', string: 'Aa', date: 'tgl', boolean: 'y/n' };
 
-export function FieldPick({ source, value, onChange, label = 'Field', types, allowEmpty = true, emptyLabel = '— tidak ada —' }: { source: string; value: string; onChange: (v: string) => void; label?: string; types?: FieldType[]; allowEmpty?: boolean; emptyLabel?: string }) {
+export function FieldPick({ source, value, onChange, label = 'Field', types, allowEmpty = true, emptyLabel = tx('— tidak ada —', '— none —') }: { source: string; value: string; onChange: (v: string) => void; label?: string; types?: FieldType[]; allowEmpty?: boolean; emptyLabel?: string }) {
   const ds = useDataset(source);
   const fields = ds.fields.filter((f) => !types || types.includes(f.type));
   return (
@@ -162,7 +163,7 @@ export function FieldPick({ source, value, onChange, label = 'Field', types, all
   );
 }
 
-export function FieldsPick({ source, value, onChange, label = 'Kolom', hint = 'Kosong = semua kolom' }: { source: string; value: string[]; onChange: (v: string[]) => void; label?: string; hint?: string }) {
+export function FieldsPick({ source, value, onChange, label = tx('Kolom', 'Columns'), hint = tx('Kosong = semua kolom', 'Empty = all columns') }: { source: string; value: string[]; onChange: (v: string[]) => void; label?: string; hint?: string }) {
   const ds = useDataset(source);
   const sel = new Set(value ?? []);
   return (
@@ -179,7 +180,7 @@ export function FieldsPick({ source, value, onChange, label = 'Kolom', hint = 'K
             {f.name}
           </button>
         ))}
-        {!ds.fields.length && <span className="ab-field-hint">{source ? 'Memuat kolom…' : 'Pilih sumber data dulu'}</span>}
+        {!ds.fields.length && <span className="ab-field-hint">{source ? tx('Memuat kolom…', 'Loading columns…') : tx('Pilih sumber data dulu', 'Choose a data source first')}</span>}
       </div>
       <span className="ab-field-hint">{hint}</span>
     </div>
@@ -187,10 +188,10 @@ export function FieldsPick({ source, value, onChange, label = 'Kolom', hint = 'K
 }
 
 export const AGG_OPTIONS = [
-  { value: 'count', label: 'Jumlah fitur' },
-  { value: 'sum', label: 'Total (sum)' },
-  { value: 'avg', label: 'Rata-rata' },
-  { value: 'min', label: 'Minimum' },
-  { value: 'max', label: 'Maksimum' },
-  { value: 'distinct', label: 'Nilai unik' },
+  { value: 'count', get label() { return tx('Jumlah fitur', 'Feature count'); } },
+  { value: 'sum', get label() { return tx('Total (sum)', 'Total (sum)'); } },
+  { value: 'avg', get label() { return tx('Rata-rata', 'Average'); } },
+  { value: 'min', get label() { return tx('Minimum', 'Minimum'); } },
+  { value: 'max', get label() { return tx('Maksimum', 'Maximum'); } },
+  { value: 'distinct', get label() { return tx('Nilai unik', 'Distinct values'); } },
 ] as const;

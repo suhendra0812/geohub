@@ -25,6 +25,7 @@ import type {
   UniqueClass
 } from '../types/map';
 import { compileExpression } from './layerExpr';
+import { getLocale, tx } from '../i18n';
 
 export type FieldType = 'number' | 'string' | 'date' | 'boolean';
 
@@ -141,7 +142,7 @@ export function layerFields(layer: LayerItem): FieldInfo[] {
 /* formatting                                                          */
 /* ------------------------------------------------------------------ */
 
-const LOCALE = 'id-ID';
+
 
 export function formatValue(v: unknown, info?: Pick<FieldInfo, 'type' | 'format'>): string {
   if (v === null || v === undefined || v === '') return '—';
@@ -161,7 +162,7 @@ export function formatValue(v: unknown, info?: Pick<FieldInfo, 'type' | 'format'
         useGrouping: fmt.separator !== false,
         ...(d !== undefined ? { minimumFractionDigits: d, maximumFractionDigits: d } : { maximumFractionDigits: Math.abs(base) < 10 ? 3 : 2 })
       };
-      const s = kind === 'currency' ? `Rp ${base.toLocaleString(LOCALE, { ...opts, ...(d === undefined ? { maximumFractionDigits: 0 } : {}) })}` : base.toLocaleString(LOCALE, opts);
+      const s = kind === 'currency' ? `Rp ${base.toLocaleString(getLocale(), { ...opts, ...(d === undefined ? { maximumFractionDigits: 0 } : {}) })}` : base.toLocaleString(getLocale(), opts);
       return pre + s + (kind === 'percent' ? '%' : '') + suf;
     }
     case 'date':
@@ -169,10 +170,10 @@ export function formatValue(v: unknown, info?: Pick<FieldInfo, 'type' | 'format'
       const d = new Date(typeof v === 'number' ? v : String(v));
       if (Number.isNaN(d.getTime())) return pre + String(v) + suf;
       const hasTime = kind === 'datetime' || (fmt.kind === 'auto' && typeof v === 'string' && /T\d{2}:\d{2}/.test(v) && !/T00:00(:00)?/.test(v));
-      return pre + d.toLocaleString(LOCALE, hasTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }) + suf;
+      return pre + d.toLocaleString(getLocale(), hasTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }) + suf;
     }
     default:
-      if (typeof v === 'boolean') return pre + (v ? 'Ya' : 'Tidak') + suf;
+      if (typeof v === 'boolean') return pre + (v ? tx('Ya', 'Yes') : tx('Tidak', 'No')) + suf;
       if (typeof v === 'object') return pre + JSON.stringify(v) + suf;
       return pre + String(v) + suf;
   }
@@ -348,17 +349,17 @@ export const PALETTES: Record<string, { name: string; colors: string[] }> = {
 };
 
 export const RAMPS: Record<string, { name: string; colors: string[] }> = {
-  blues: { name: 'Biru', colors: ['#eff6ff', '#bfdbfe', '#60a5fa', '#2563eb', '#1e3a8a'] },
-  greens: { name: 'Hijau', colors: ['#f0fdf4', '#bbf7d0', '#4ade80', '#16a34a', '#14532d'] },
-  oranges: { name: 'Oranye', colors: ['#fff7ed', '#fed7aa', '#fb923c', '#ea580c', '#7c2d12'] },
-  reds: { name: 'Merah', colors: ['#fef2f2', '#fecaca', '#f87171', '#dc2626', '#7f1d1d'] },
-  purples: { name: 'Ungu', colors: ['#faf5ff', '#e9d5ff', '#c084fc', '#9333ea', '#581c87'] },
-  ylorrd: { name: 'Kuning–Merah', colors: ['#ffffcc', '#fed976', '#fd8d3c', '#e31a1c', '#800026'] },
+  blues: { get name() { return tx('Biru', 'Blues'); }, colors: ['#eff6ff', '#bfdbfe', '#60a5fa', '#2563eb', '#1e3a8a'] },
+  greens: { get name() { return tx('Hijau', 'Greens'); }, colors: ['#f0fdf4', '#bbf7d0', '#4ade80', '#16a34a', '#14532d'] },
+  oranges: { get name() { return tx('Oranye', 'Oranges'); }, colors: ['#fff7ed', '#fed7aa', '#fb923c', '#ea580c', '#7c2d12'] },
+  reds: { get name() { return tx('Merah', 'Reds'); }, colors: ['#fef2f2', '#fecaca', '#f87171', '#dc2626', '#7f1d1d'] },
+  purples: { get name() { return tx('Ungu', 'Purples'); }, colors: ['#faf5ff', '#e9d5ff', '#c084fc', '#9333ea', '#581c87'] },
+  ylorrd: { get name() { return tx('Kuning–Merah', 'Yellow–Red'); }, colors: ['#ffffcc', '#fed976', '#fd8d3c', '#e31a1c', '#800026'] },
   viridis: { name: 'Viridis', colors: ['#440154', '#3b528b', '#21918c', '#5ec962', '#fde725'] },
   magma: { name: 'Magma', colors: ['#000004', '#51127c', '#b73779', '#fc8961', '#fcfdbf'] },
-  rdylgn: { name: 'Merah–Hijau', colors: ['#d7191c', '#fdae61', '#ffffbf', '#a6d96a', '#1a9641'] },
-  spectral: { name: 'Spektral', colors: ['#9e0142', '#f46d43', '#fee08b', '#abdda4', '#3288bd', '#5e4fa2'] },
-  rdbu: { name: 'Merah–Biru', colors: ['#b2182b', '#ef8a62', '#f7f7f7', '#67a9cf', '#2166ac'] }
+  rdylgn: { get name() { return tx('Merah–Hijau', 'Red–Green'); }, colors: ['#d7191c', '#fdae61', '#ffffbf', '#a6d96a', '#1a9641'] },
+  spectral: { get name() { return tx('Spektral', 'Spectral'); }, colors: ['#9e0142', '#f46d43', '#fee08b', '#abdda4', '#3288bd', '#5e4fa2'] },
+  rdbu: { get name() { return tx('Merah–Biru', 'Red–Blue'); }, colors: ['#b2182b', '#ef8a62', '#f7f7f7', '#67a9cf', '#2166ac'] }
 };
 
 const hex = (c: string) => {
@@ -474,7 +475,7 @@ export function breaksFrom(bounds: number[], colors: string[], sizes?: [number, 
     return {
       min,
       max,
-      label: `${min.toLocaleString(LOCALE)} – ${max.toLocaleString(LOCALE)}`,
+      label: `${min.toLocaleString(getLocale())} – ${max.toLocaleString(getLocale())}`,
       color: colors[Math.min(colors.length - 1, i)],
       ...(sizes ? { size: Number((sizes[0] + ((sizes[1] - sizes[0]) * i) / Math.max(1, n - 1)).toFixed(1)) } : {})
     };
@@ -670,7 +671,7 @@ export function legendOf(layer: LayerItem): Legend {
   if (r.type === 'unique' && r.field && r.classes?.length) {
     const entries = r.classes.map((c) => ({ label: c.label || c.value, color: c.color }));
     const more = distinctValues(layer, r.field, 10_000).filter((v) => v.value !== '').length > r.classes.length;
-    if (r.showOther !== false && more) entries.push({ label: r.otherLabel || 'Lainnya', color: r.otherColor ?? '#9ca3af' });
+    if (r.showOther !== false && more) entries.push({ label: r.otherLabel || tx('Lainnya', 'Other'), color: r.otherColor ?? '#9ca3af' });
     return { title, entries };
   }
   if (r.type === 'graduated' && r.field && r.breaks?.length) {
@@ -679,7 +680,7 @@ export function legendOf(layer: LayerItem): Legend {
       return {
         title,
         entries: [],
-        gradient: { from: b[0].color, to: b[b.length - 1].color, min: b[0].min.toLocaleString(LOCALE), max: b[b.length - 1].max.toLocaleString(LOCALE) }
+        gradient: { from: b[0].color, to: b[b.length - 1].color, min: b[0].min.toLocaleString(getLocale()), max: b[b.length - 1].max.toLocaleString(getLocale()) }
       };
     }
     if (r.vary === 'size') {
@@ -687,8 +688,8 @@ export function legendOf(layer: LayerItem): Legend {
         return {
           title,
           entries: [
-            { label: b[0].min.toLocaleString(LOCALE), color: base, size: r.sizeMin ?? 4 },
-            { label: b[b.length - 1].max.toLocaleString(LOCALE), color: base, size: r.sizeMax ?? 18 }
+            { label: b[0].min.toLocaleString(getLocale()), color: base, size: r.sizeMin ?? 4 },
+            { label: b[b.length - 1].max.toLocaleString(getLocale()), color: base, size: r.sizeMax ?? 18 }
           ]
         };
       return { title, entries: b.map((x) => ({ label: x.label, color: base, size: x.size })) };
@@ -703,19 +704,19 @@ export function legendOf(layer: LayerItem): Legend {
 /* ------------------------------------------------------------------ */
 
 export const FILTER_OPS: { op: FilterOp; label: string; types: FieldType[]; arity: 0 | 1 | 2 }[] = [
-  { op: 'eq', label: 'sama dengan', types: ['string', 'number', 'date', 'boolean'], arity: 1 },
-  { op: 'ne', label: 'tidak sama dengan', types: ['string', 'number', 'date', 'boolean'], arity: 1 },
-  { op: 'gt', label: 'lebih dari', types: ['number', 'date'], arity: 1 },
-  { op: 'gte', label: 'minimal', types: ['number', 'date'], arity: 1 },
-  { op: 'lt', label: 'kurang dari', types: ['number', 'date'], arity: 1 },
-  { op: 'lte', label: 'maksimal', types: ['number', 'date'], arity: 1 },
-  { op: 'between', label: 'di antara', types: ['number', 'date'], arity: 2 },
-  { op: 'contains', label: 'mengandung', types: ['string'], arity: 1 },
-  { op: 'not_contains', label: 'tidak mengandung', types: ['string'], arity: 1 },
-  { op: 'starts', label: 'diawali', types: ['string'], arity: 1 },
-  { op: 'ends', label: 'diakhiri', types: ['string'], arity: 1 },
-  { op: 'in', label: 'salah satu dari', types: ['string', 'number'], arity: 1 },
-  { op: 'not_in', label: 'bukan salah satu dari', types: ['string', 'number'], arity: 1 },
-  { op: 'empty', label: 'kosong', types: ['string', 'number', 'date', 'boolean'], arity: 0 },
-  { op: 'not_empty', label: 'tidak kosong', types: ['string', 'number', 'date', 'boolean'], arity: 0 }
+  { op: 'eq', get label() { return tx('sama dengan', 'equals'); }, types: ['string', 'number', 'date', 'boolean'], arity: 1 },
+  { op: 'ne', get label() { return tx('tidak sama dengan', 'does not equal'); }, types: ['string', 'number', 'date', 'boolean'], arity: 1 },
+  { op: 'gt', get label() { return tx('lebih dari', 'greater than'); }, types: ['number', 'date'], arity: 1 },
+  { op: 'gte', get label() { return tx('minimal', 'at least'); }, types: ['number', 'date'], arity: 1 },
+  { op: 'lt', get label() { return tx('kurang dari', 'less than'); }, types: ['number', 'date'], arity: 1 },
+  { op: 'lte', get label() { return tx('maksimal', 'at most'); }, types: ['number', 'date'], arity: 1 },
+  { op: 'between', get label() { return tx('di antara', 'between'); }, types: ['number', 'date'], arity: 2 },
+  { op: 'contains', get label() { return tx('mengandung', 'contains'); }, types: ['string'], arity: 1 },
+  { op: 'not_contains', get label() { return tx('tidak mengandung', 'does not contain'); }, types: ['string'], arity: 1 },
+  { op: 'starts', get label() { return tx('diawali', 'starts with'); }, types: ['string'], arity: 1 },
+  { op: 'ends', get label() { return tx('diakhiri', 'ends with'); }, types: ['string'], arity: 1 },
+  { op: 'in', get label() { return tx('salah satu dari', 'is any of'); }, types: ['string', 'number'], arity: 1 },
+  { op: 'not_in', get label() { return tx('bukan salah satu dari', 'is none of'); }, types: ['string', 'number'], arity: 1 },
+  { op: 'empty', get label() { return tx('kosong', 'is empty'); }, types: ['string', 'number', 'date', 'boolean'], arity: 0 },
+  { op: 'not_empty', get label() { return tx('tidak kosong', 'is not empty'); }, types: ['string', 'number', 'date', 'boolean'], arity: 0 }
 ];

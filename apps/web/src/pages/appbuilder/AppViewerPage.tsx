@@ -11,6 +11,7 @@ import { AppConfigCtx } from '../../appbuilder/controls';
 import type { AppConfig } from '../../appbuilder/types';
 import { AppView, normalizeConfig } from '../../appbuilder/AppView';
 import '../../styles/appbuilder.css';
+import { tx } from '../../i18n';
 
 /** Published app. Public apps open without signing in (data still obeys dataset access). */
 export function AppViewerPage() {
@@ -25,7 +26,7 @@ export function AppViewerPage() {
     setError(null);
     fetchAsset(id)
       .then((a) => {
-        if (a.type !== 'app') throw new Error('Aset ini bukan aplikasi');
+        if (a.type !== 'app') throw new Error(tx('Aset ini bukan aplikasi', 'This item is not an app'));
         setAsset(a);
         setApp(normalizeConfig(a.config, a.title));
         document.title = `${a.title} · GeoHub`;
@@ -40,40 +41,40 @@ export function AppViewerPage() {
     return (
       <div className="app-loading">
         <div className="panel" style={{ maxWidth: 440 }}>
-          <div className="panel-head">Aplikasi tidak tersedia</div>
+          <div className="panel-head">{tx('Aplikasi tidak tersedia', 'App unavailable')}</div>
           <p className="gh-muted" style={{ marginBottom: 16 }}>
-            {user ? 'Aplikasi tidak ditemukan atau tidak dibagikan kepada Anda.' : 'Aplikasi ini mungkin privat. Masuk untuk melihatnya.'}
+            {user ? tx('Aplikasi tidak ditemukan atau tidak dibagikan kepada Anda.', 'App not found or not shared with you.') : tx('Aplikasi ini mungkin privat. Masuk untuk melihatnya.', 'This app may be private. Sign in to view it.')}
           </p>
           {user ? (
             <Link className="gh-btn ghost" to="/apps/app-builder">
-              Kembali
+              {tx('Kembali', 'Back')}
             </Link>
           ) : (
             <Link className="gh-btn" to={`/login?next=${encodeURIComponent(`/apps/view/${id}`)}`}>
-              <LogIn size={15} strokeWidth={1.75} /> Masuk
+              <LogIn size={15} strokeWidth={1.75} /> {tx('Masuk', 'Sign in')}
             </Link>
           )}
         </div>
       </div>
     );
-  if (!app || !asset) return <div className="app-loading">Memuat aplikasi…</div>;
+  if (!app || !asset) return <div className="app-loading">{tx('Memuat aplikasi…', 'Loading app…')}</div>;
 
   const canEdit = asset.permission === 'edit' || asset.permission === 'manage';
   const actions = (
     <div className="ab-app-actions-bar">
       {user && (
-        <Link className="ui-icon-btn" to="/apps/app-builder" title="Kembali ke portal">
+        <Link className="ui-icon-btn" to="/apps/app-builder" title={tx('Kembali ke portal', 'Back to portal')}>
           <ArrowLeft size={16} strokeWidth={1.75} />
         </Link>
       )}
       {canEdit && (
         <Link className="gh-btn ghost small" to={`/apps/app-builder/${asset.id}/edit`}>
-          <PencilRuler size={14} strokeWidth={1.75} /> Edit
+          <PencilRuler size={14} strokeWidth={1.75} /> {tx('Edit', tx('Edit', 'Edit'))}
         </Link>
       )}
       {!user && (
         <Link className="gh-btn ghost small" to={`/login?next=${encodeURIComponent(`/apps/view/${id}`)}`}>
-          <LogIn size={14} strokeWidth={1.75} /> Masuk
+          <LogIn size={14} strokeWidth={1.75} /> {tx('Masuk', 'Sign in')}
         </Link>
       )}
       <ThemeCycleButton />

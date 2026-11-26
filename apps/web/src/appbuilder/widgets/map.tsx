@@ -9,6 +9,7 @@ import { useTheme } from '../../theme';
 import { collectionBBox, featureBBox, featureId, formatNumber, formatValue, setPointer, useAppData, useDataset, usePointer, useRows, type Feature, type MapApi, type MapView } from '../data';
 import { useAppConfig } from '../controls';
 import type { WidgetConfig } from '../types';
+import { tx } from '../../i18n';
 
 export interface MapSourceCfg {
   id: string;
@@ -294,7 +295,7 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
       {map && gen > 0 && sources.map((s) => <MapSource key={s.id} map={map} gen={gen} src={s} sel={sel && sel.source === s.id ? sel.id : null} />)}
       {tools.measure && (
         <div className="ab-map-tools">
-          <button className={`ab-map-btn ${measure ? 'on' : ''}`} title="Ukur jarak" onClick={() => setMeasure(measure ? null : [])}>
+          <button className={`ab-map-btn ${measure ? 'on' : ''}`} title={tx('Ukur jarak', 'Measure distance')} onClick={() => setMeasure(measure ? null : [])}>
             <Ruler size={16} strokeWidth={1.75} />
           </button>
         </div>
@@ -302,8 +303,8 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
       {measure && (
         <div className="ab-map-hint">
           <Ruler size={14} strokeWidth={1.75} />
-          {measure.length < 2 ? 'Klik peta untuk menambah titik ukur' : dist >= 1000 ? `${formatNumber(dist / 1000, 2)} km` : `${formatNumber(dist, 0)} m`}
-          <button onClick={() => setMeasure(null)} aria-label="Tutup">
+          {measure.length < 2 ? tx('Klik peta untuk menambah titik ukur', 'Click the map to add measure points') : dist >= 1000 ? `${formatNumber(dist / 1000, 2)} km` : `${formatNumber(dist, 0)} m`}
+          <button onClick={() => setMeasure(null)} aria-label={tx('Tutup', 'Close')}>
             <X size={14} />
           </button>
         </div>
@@ -317,13 +318,13 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
               pickRef.current = null;
               setPicking(null);
             }}
-            aria-label="Batal"
+            aria-label={tx('Batal', 'Cancel')}
           >
             <X size={14} />
           </button>
         </div>
       )}
-      {!sources.length && <div className="ab-map-empty">Tambahkan layer dataset di pengaturan widget</div>}
+      {!sources.length && <div className="ab-map-empty">{tx('Tambahkan layer dataset di pengaturan widget', 'Add a dataset layer in the widget settings')}</div>}
     </div>
   );
 }
@@ -352,7 +353,7 @@ function SourceRow({ src, toggle }: { src: MapSourceCfg; toggle?: boolean }) {
         <>
           <button
             className="ab-mini"
-            title="Perbesar ke layer"
+            title={tx('Perbesar ke layer', 'Zoom to layer')}
             onClick={() => {
               const b = collectionBBox(rows);
               if (b) map()?.fitBounds(b);
@@ -360,7 +361,7 @@ function SourceRow({ src, toggle }: { src: MapSourceCfg; toggle?: boolean }) {
           >
             <ZoomIn size={14} strokeWidth={1.75} />
           </button>
-          <button className="ab-mini" title={off ? 'Tampilkan' : 'Sembunyikan'} onClick={() => toggleHidden(src.id)}>
+          <button className="ab-mini" title={off ? tx('Tampilkan', 'Show') : tx('Sembunyikan', 'Hide')} onClick={() => toggleHidden(src.id)}>
             {off ? <EyeOff size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />}
           </button>
         </>
@@ -371,7 +372,7 @@ function SourceRow({ src, toggle }: { src: MapSourceCfg; toggle?: boolean }) {
 
 export function LegendWidget() {
   const sources = useMapSources();
-  if (!sources.length) return <div className="ab-placeholder">Belum ada layer di widget Peta</div>;
+  if (!sources.length) return <div className="ab-placeholder">{tx('Belum ada layer di widget Peta', 'The Map widget has no layers yet')}</div>;
   return (
     <div className="ab-legend">
       {sources.map((s) => (
@@ -383,7 +384,7 @@ export function LegendWidget() {
 
 export function LayersWidget() {
   const sources = useMapSources();
-  if (!sources.length) return <div className="ab-placeholder">Belum ada layer di widget Peta</div>;
+  if (!sources.length) return <div className="ab-placeholder">{tx('Belum ada layer di widget Peta', 'The Map widget has no layers yet')}</div>;
   return (
     <div className="ab-legend">
       {sources.map((s) => (
@@ -403,7 +404,7 @@ export function BasemapWidget({ w }: { w: WidgetConfig }) {
     <div className="ab-basemaps">
       <button className={`ab-basemap ${current === 'auto' ? 'on' : ''}`} onClick={() => setBasemap(null)}>
         <span className="ab-basemap-swatch auto" />
-        <span>Otomatis (tema)</span>
+        <span>{tx('Otomatis (tema)', 'Automatic (theme)')}</span>
       </button>
       {BASEMAPS.filter((b) => allowed.includes(b.id)).map((b) => (
         <button key={b.id} className={`ab-basemap ${current === b.id ? 'on' : ''}`} onClick={() => setBasemap(b.id)} title={b.description}>
@@ -438,9 +439,9 @@ export function SearchWidget({ w }: { w: WidgetConfig }) {
     <div className="ab-search">
       <div className="ab-search-box">
         <SearchIcon size={15} strokeWidth={1.75} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={w.props.placeholder || 'Cari fitur…'} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={w.props.placeholder || tx('Cari fitur…', 'Search features…')} />
         {q && (
-          <button className="ab-mini" onClick={() => setQ('')} aria-label="Hapus">
+          <button className="ab-mini" onClick={() => setQ('')} aria-label={tx('Hapus', 'Clear')}>
             <X size={14} />
           </button>
         )}
@@ -459,7 +460,7 @@ export function SearchWidget({ w }: { w: WidgetConfig }) {
               <span>{fields.filter((k) => k !== labelField).slice(0, 2).map((k) => formatValue(f.properties?.[k])).join(' · ')}</span>
             </button>
           ))}
-          {!hits.length && <div className="ab-search-empty">Tidak ditemukan</div>}
+          {!hits.length && <div className="ab-search-empty">{tx('Tidak ditemukan', 'No matches')}</div>}
         </div>
       )}
     </div>
@@ -476,7 +477,7 @@ export interface BookmarkItem {
 export function BookmarksWidget({ w }: { w: WidgetConfig }) {
   const { map } = useAppData();
   const items: BookmarkItem[] = w.props.items ?? [];
-  if (!items.length) return <div className="ab-placeholder">Belum ada penanda. Tambahkan dari pengaturan widget.</div>;
+  if (!items.length) return <div className="ab-placeholder">{tx('Belum ada penanda. Tambahkan dari pengaturan widget.', 'No bookmarks yet. Add them in the widget settings.')}</div>;
   return (
     <div className={`ab-bookmarks ${w.props.layout === 'row' ? 'row' : ''}`}>
       {items.map((b, i) => (
@@ -504,7 +505,7 @@ export function CoordinatesWidget({ w }: { w: WidgetConfig }) {
   return (
     <div className="ab-coords">
       <Crosshair size={14} strokeWidth={1.75} />
-      {p ? (fmt === 'dms' ? `${dms(p[1], 'U', 'S')}  ${dms(p[0], 'T', 'B')}` : `${p[1].toFixed(5)}, ${p[0].toFixed(5)}`) : 'Arahkan kursor ke peta'}
+      {p ? (fmt === 'dms' ? `${dms(p[1], tx('U', 'N'), tx('S', 'S'))}  ${dms(p[0], tx('T', 'E'), tx('B', 'W'))}` : `${p[1].toFixed(5)}, ${p[0].toFixed(5)}`) : tx('Arahkan kursor ke peta', 'Point at the map')}
     </div>
   );
 }

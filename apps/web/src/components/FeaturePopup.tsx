@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Copy, Table2, X, ZoomIn } from 'lucide-react
 import type { LayerItem } from '../types/map';
 import { formatValue, layerFeatures, layerFields, layerPopup, renderTemplate } from '../lib/layerView';
 import { Markdown } from './Markdown';
+import { tx } from '../i18n';
 
 export interface PopupHit {
   layerId: string;
@@ -38,7 +39,7 @@ export function PopupBody({ layer, props, coordinates }: { layer: LayerItem; pro
             ))}
             {!list.length && (
               <tr>
-                <td className="fp-muted">Tidak ada field yang ditampilkan.</td>
+                <td className="fp-muted">{tx('Tidak ada field yang ditampilkan.', 'No fields are displayed.')}</td>
               </tr>
             )}
           </tbody>
@@ -84,23 +85,23 @@ export function FeaturePopup({
   };
 
   return (
-    <div className="fp-card fp-floating" role="dialog" aria-label="Pop-up fitur">
+    <div className="fp-card fp-floating" role="dialog" aria-label={tx('Pop-up fitur', 'Feature pop-up')}>
       <div className="fp-head">
         <span className="fp-layer" title={layer.name}>
           {layer.name}
         </span>
         {hits.length > 1 && (
           <span className="fp-nav">
-            <button className="lp-icon" onClick={() => setI((i - 1 + hits.length) % hits.length)} aria-label="Sebelumnya">
+            <button className="lp-icon" onClick={() => setI((i - 1 + hits.length) % hits.length)} aria-label={tx('Sebelumnya', 'Previous')}>
               <ChevronLeft size={15} />
             </button>
             {i + 1} / {hits.length}
-            <button className="lp-icon" onClick={() => setI((i + 1) % hits.length)} aria-label="Berikutnya">
+            <button className="lp-icon" onClick={() => setI((i + 1) % hits.length)} aria-label={tx('Berikutnya', 'Next')}>
               <ChevronRight size={15} />
             </button>
           </span>
         )}
-        <button className="lp-icon" onClick={onClose} aria-label="Tutup">
+        <button className="lp-icon" onClick={onClose} aria-label={tx('Tutup', 'Close')}>
           <X size={15} />
         </button>
       </div>
@@ -109,12 +110,12 @@ export function FeaturePopup({
       </div>
       <div className="fp-foot">
         <button className="lp-btn ghost small" onClick={() => onZoom(vf.feature)}>
-          <ZoomIn size={14} strokeWidth={1.75} /> Zoom ke
+          <ZoomIn size={14} strokeWidth={1.75} /> {tx('Zoom ke', 'Zoom to')}
         </button>
         <button className="lp-btn ghost small" onClick={() => onOpenTable(layer.id)}>
-          <Table2 size={14} strokeWidth={1.75} /> Tabel
+          <Table2 size={14} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
         </button>
-        <button className="lp-icon" onClick={copy} title="Salin atribut (JSON)">
+        <button className="lp-icon" onClick={copy} title={tx('Salin atribut (JSON)', 'Copy attributes (JSON)')}>
           <Copy size={14} strokeWidth={1.75} />
         </button>
       </div>

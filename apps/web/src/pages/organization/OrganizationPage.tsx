@@ -5,7 +5,7 @@ import { fetchMembers, fetchOrganization, fetchPrivilegeCatalog, ApiError, type 
 import { send } from '../../services/api/http';
 import type { OrgMember } from '../../types/portal';
 import { can } from '../../types/portal';
-import { useLanguage } from '../../i18n';
+import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
 import { ThemeToggle } from '../../theme';
 import { Avatar, PageHeader, SearchInput, StatCard, Tabs, formatBytes, timeAgo } from '../../components/ui';
@@ -47,9 +47,9 @@ export function OrganizationPage() {
         description: form.description,
         settings: { ...(org?.settings ?? {}), website: form.website, location: form.location },
       });
-      setMsg({ ok: true, text: 'Profil organisasi disimpan.' });
+      setMsg({ ok: true, text: tx('Profil organisasi disimpan.', 'Organization profile saved.') });
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof ApiError ? e.message : 'Gagal menyimpan' });
+      setMsg({ ok: false, text: e instanceof ApiError ? e.message : tx('Gagal menyimpan', 'Failed to save') });
     }
   };
 
@@ -62,7 +62,7 @@ export function OrganizationPage() {
         items={[
           { id: 'overview', label: t('org.tab.overview'), icon: Building2 },
           { id: 'members', label: t('org.tab.members'), icon: Users, count: members.length },
-          { id: 'roles', label: 'Peran & hak akses', icon: Shield },
+          { id: 'roles', label: tx('Peran & hak akses', 'Roles & privileges'), icon: Shield },
           { id: 'settings', label: t('settings.tab'), icon: Settings },
         ]}
       />
@@ -75,7 +75,7 @@ export function OrganizationPage() {
             </span>
             <div>
               <h2>{org?.name}</h2>
-              <p>{org?.description || 'Belum ada deskripsi.'}</p>
+              <p>{org?.description || tx('Belum ada deskripsi.', 'No description yet.')}</p>
               <div className="org-meta">
                 {org?.location && <span>{org.location}</span>}
                 {org?.website && <span>{org.website}</span>}
@@ -87,7 +87,7 @@ export function OrganizationPage() {
             <StatCard icon={UserRound} label={t('org.stat.totalMembers')} value={org?.member_count ?? '—'} />
             <StatCard icon={Layers} label={t('org.stat.totalAssets')} value={org?.asset_count ?? '—'} />
             <StatCard icon={Users} label={t('org.stat.totalTeams')} value={org?.team_count ?? '—'} />
-            <StatCard icon={HardDrive} label={t('org.stat.storage')} value={formatBytes(org?.storage_used ?? 0)} hint={`dari ${formatBytes(org?.storage_limit ?? 0)}`} />
+            <StatCard icon={HardDrive} label={t('org.stat.storage')} value={formatBytes(org?.storage_used ?? 0)} hint={tx('dari {n}', 'of {n}', { n: formatBytes(org?.storage_limit ?? 0) })} />
           </section>
           <section className="panel">
             <div className="panel-head">{t('org.storage.title')}</div>
@@ -108,7 +108,7 @@ export function OrganizationPage() {
             <SearchInput value={q} onChange={setQ} placeholder={t('org.members.searchPlaceholder')} />
             {can(user, 'users:admin') && (
               <Link to="/admin" className="gh-btn ghost">
-                <Shield size={15} strokeWidth={1.75} /> Kelola di Admin
+                <Shield size={15} strokeWidth={1.75} /> {tx('Kelola di Admin', 'Manage in Admin')}
               </Link>
             )}
           </div>
@@ -120,7 +120,7 @@ export function OrganizationPage() {
                   <th>{t('org.members.colAccess')}</th>
                   <th>{t('org.members.colStatus')}</th>
                   <th>{t('org.members.colLastLogin')}</th>
-                  <th className="num">Aset</th>
+                  <th className="num">{tx('Aset', 'Items')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -141,7 +141,7 @@ export function OrganizationPage() {
                     </td>
                     <td>
                       <span className={`ui-badge ${m.status === 'active' ? 'success' : m.status === 'locked' ? 'warning' : ''}`}>
-                        {m.status === 'active' ? 'Aktif' : m.status === 'locked' ? 'Terkunci' : 'Nonaktif'}
+                        {m.status === 'active' ? tx('Aktif', 'Active') : m.status === 'locked' ? tx('Terkunci', 'Locked') : tx('Nonaktif', 'Disabled')}
                       </span>
                     </td>
                     <td className="meta-dim">{m.lastLogin ? timeAgo(m.lastLogin, lang) : '—'}</td>
@@ -161,7 +161,7 @@ export function OrganizationPage() {
             <table className="gh-table matrix">
               <thead>
                 <tr>
-                  <th>Hak akses</th>
+                  <th>{tx('Hak akses', 'Privileges')}</th>
                   {ROLE_ORDER.map((r) => (
                     <th key={r} className="center">
                       {t('accessLevel.' + r)}
@@ -191,11 +191,11 @@ export function OrganizationPage() {
       {tab === 'settings' && (
         <div className="settings-grid">
           <section className="panel">
-            <div className="panel-head">Tampilan</div>
+            <div className="panel-head">{tx('Tampilan', 'Appearance')}</div>
             <div className="setting-row">
               <div>
-                <div className="setting-label">Tema</div>
-                <div className="setting-desc">Terang, gelap, atau mengikuti sistem.</div>
+                <div className="setting-label">{tx('Tema', 'Theme')}</div>
+                <div className="setting-desc">{tx('Terang, gelap, atau mengikuti sistem.', 'Light, dark, or follow the system.')}</div>
               </div>
               <ThemeToggle />
             </div>
@@ -219,7 +219,7 @@ export function OrganizationPage() {
 
           <section className="panel">
             <div className="panel-head">{t('settings.orgProfile')}</div>
-            {!isAdmin && <p className="gh-muted small">Hanya admin organisasi yang dapat mengubah profil.</p>}
+            {!isAdmin && <p className="gh-muted small">{tx('Hanya admin organisasi yang dapat mengubah profil.', 'Only organization admins can change the profile.')}</p>}
             <div className="form-stack">
               <label>
                 {t('settings.orgName')}
@@ -234,7 +234,7 @@ export function OrganizationPage() {
                 <input className="input" disabled={!isAdmin} value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
               </label>
               <label>
-                Lokasi
+                {tx('Lokasi', 'Location')}
                 <input className="input" disabled={!isAdmin} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
               </label>
               {msg && <div className={`gh-alert ${msg.ok ? '' : 'err'}`}>{msg.text}</div>}

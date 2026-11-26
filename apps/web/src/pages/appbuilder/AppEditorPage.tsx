@@ -11,6 +11,7 @@ import { CATEGORIES, WIDGET_LIST, WIDGETS } from '../../appbuilder/widgets/regis
 import { deriveSmall, newId, reconcileSmall, type AppConfig, type WidgetConfig, type WidgetType } from '../../appbuilder/types';
 import { AppView, normalizeConfig } from '../../appbuilder/AppView';
 import '../../styles/appbuilder.css';
+import { tx, useLanguage } from '../../i18n';
 
 type Device = 'desktop' | 'tablet' | 'phone';
 const DEVICE_WIDTH: Record<Device, number | null> = { desktop: null, tablet: 900, phone: 390 };
@@ -56,17 +57,17 @@ function WidgetPanel({ w, app, onChange, onClose }: { w: WidgetConfig; app: AppC
           <strong>{def.label}</strong>
           <span>{def.description}</span>
         </div>
-        <button className="ab-mini" onClick={onClose} aria-label="Tutup">
+        <button className="ab-mini" onClick={onClose} aria-label={tx('Tutup', 'Close')}>
           <X size={14} />
         </button>
       </div>
-      <Section title="Umum">
-        <Text label="Judul" value={w.title} onChange={(v) => onChange((x) => ({ ...x, title: v }))} />
-        <Toggle label="Tampilkan judul" value={w.showTitle} onChange={(v) => onChange((x) => ({ ...x, showTitle: v }))} />
-        <Seg label="Bingkai" value={w.frame ?? 'card'} onChange={(v) => onChange((x) => ({ ...x, frame: v }))} options={[{ value: 'card', label: 'Kartu' }, { value: 'plain', label: 'Polos' }, { value: 'accent', label: 'Aksen' }]} />
+      <Section title={tx('Umum', 'General')}>
+        <Text label={tx('Judul', 'Title')} value={w.title} onChange={(v) => onChange((x) => ({ ...x, title: v }))} />
+        <Toggle label={tx('Tampilkan judul', 'Show title')} value={w.showTitle} onChange={(v) => onChange((x) => ({ ...x, showTitle: v }))} />
+        <Seg label={tx('Bingkai', 'Frame')} value={w.frame ?? 'card'} onChange={(v) => onChange((x) => ({ ...x, frame: v }))} options={[{ value: 'card', label: tx('Kartu', 'Card') }, { value: 'plain', label: tx('Polos', 'Plain') }, { value: 'accent', label: tx('Aksen', 'Accent') }]} />
       </Section>
       {S && (
-        <Section title="Pengaturan">
+        <Section title={tx('Pengaturan', 'Settings')}>
           <S w={w} app={app} set={(patch) => onChange((x) => ({ ...x, props: { ...x.props, ...patch } }))} />
         </Section>
       )}
@@ -82,28 +83,28 @@ function AppPanel({ app, onChange }: { app: AppConfig; onChange: (fn: (a: AppCon
           <Settings2 size={16} strokeWidth={1.75} />
         </span>
         <div className="grow">
-          <strong>Pengaturan aplikasi</strong>
-          <span>Klik widget di kanvas untuk mengubahnya.</span>
+          <strong>{tx('Pengaturan aplikasi', 'App settings')}</strong>
+          <span>{tx('Klik widget di kanvas untuk mengubahnya.', 'Click a widget on the canvas to edit it.')}</span>
         </div>
       </div>
       <Section title="Header">
-        <Toggle label="Tampilkan header" value={app.header.show} onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, show: v } }))} />
-        <Text label="Judul" value={app.header.title} onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, title: v } }))} />
-        <Text label="Subjudul" value={app.header.subtitle} onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, subtitle: v } }))} />
-        <Text label="URL logo" value={app.header.logoUrl ?? ''} onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, logoUrl: v } }))} placeholder="https://…" />
+        <Toggle label={tx('Tampilkan header', 'Show header')} value={app.header.show} onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, show: v } }))} />
+        <Text label={tx('Judul', 'Title')} value={app.header.title} onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, title: v } }))} />
+        <Text label={tx('Subjudul', 'Subtitle')} value={app.header.subtitle} onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, subtitle: v } }))} />
+        <Text label={tx('URL logo', 'Logo URL')} value={app.header.logoUrl ?? ''} onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, logoUrl: v } }))} placeholder="https://…" />
       </Section>
-      <Section title="Tata letak">
-        <Seg label="Kepadatan" value={app.theme.density} onChange={(v) => onChange((a) => ({ ...a, theme: { ...a.theme, density: v } }))} options={[{ value: 'comfortable', label: 'Lega' }, { value: 'compact', label: 'Rapat' }]} />
-        <Num label="Tinggi baris grid (px)" value={app.grid.rowHeight} min={16} max={80} onChange={(v) => onChange((a) => ({ ...a, grid: { ...a.grid, rowHeight: v ?? 32 } }))} />
-        <Num label="Jarak antar widget (px)" value={app.grid.gap} min={0} max={32} onChange={(v) => onChange((a) => ({ ...a, grid: { ...a.grid, gap: v ?? 12 } }))} />
+      <Section title={tx('Tata letak', 'Layout')}>
+        <Seg label={tx('Kepadatan', 'Density')} value={app.theme.density} onChange={(v) => onChange((a) => ({ ...a, theme: { ...a.theme, density: v } }))} options={[{ value: 'comfortable', label: tx('Lega', 'Comfortable') }, { value: 'compact', label: tx('Rapat', 'Compact') }]} />
+        <Num label={tx('Tinggi baris grid (px)', 'Grid row height (px)')} value={app.grid.rowHeight} min={16} max={80} onChange={(v) => onChange((a) => ({ ...a, grid: { ...a.grid, rowHeight: v ?? 32 } }))} />
+        <Num label={tx('Jarak antar widget (px)', 'Gap between widgets (px)')} value={app.grid.gap} min={0} max={32} onChange={(v) => onChange((a) => ({ ...a, grid: { ...a.grid, gap: v ?? 12 } }))} />
         <Pick
-          label="Lebar maksimum"
+          label={tx('Lebar maksimum', 'Max width')}
           value={String(app.grid.maxWidth ?? '')}
           onChange={(v) => onChange((a) => ({ ...a, grid: { ...a.grid, maxWidth: v ? Number(v) : null } }))}
-          options={[{ value: '', label: 'Penuh' }, { value: '1200', label: '1200 px' }, { value: '1440', label: '1440 px' }, { value: '1680', label: '1680 px' }]}
+          options={[{ value: '', label: tx('Penuh', 'Full') }, { value: '1200', label: '1200 px' }, { value: '1440', label: '1440 px' }, { value: '1680', label: '1680 px' }]}
         />
         <button className="gh-btn ghost small" onClick={() => onChange((a) => ({ ...a, layouts: { ...a.layouts, sm: deriveSmall(a.layouts.lg) } }))}>
-          Susun ulang tata letak ponsel dari desktop
+          {tx('Susun ulang tata letak ponsel dari desktop', 'Rebuild the phone layout from desktop')}
         </button>
       </Section>
     </div>
@@ -128,8 +129,8 @@ export function AppEditorPage() {
   useEffect(() => {
     fetchAsset(id)
       .then((a) => {
-        if (a.type !== 'app') throw new Error('Aset ini bukan aplikasi');
-        if (a.permission !== 'edit' && a.permission !== 'manage') throw new Error('Anda tidak punya izin mengedit aplikasi ini');
+        if (a.type !== 'app') throw new Error(tx('Aset ini bukan aplikasi', 'This item is not an app'));
+        if (a.permission !== 'edit' && a.permission !== 'manage') throw new Error(tx('Anda tidak punya izin mengedit aplikasi ini', 'You don\'t have permission to edit this app'));
         const cfg = normalizeConfig(a.config, a.title);
         setAsset(a);
         h.reset(cfg);
@@ -148,9 +149,9 @@ export function AppEditorPage() {
       const title = app.header.title.trim() || asset.title;
       await updateAsset(asset.id, { title, config: app as unknown as Record<string, unknown> });
       setSaved(JSON.stringify(app));
-      setToast('Tersimpan');
+      setToast(tx('Tersimpan', 'Saved'));
     } catch (e) {
-      setToast('Gagal menyimpan: ' + (e as Error).message);
+      setToast(tx('Gagal menyimpan: ', 'Failed to save: ') + (e as Error).message);
     } finally {
       setSaving(false);
       setTimeout(() => setToast(null), 2200);
@@ -207,7 +208,7 @@ export function AppEditorPage() {
         if (!src || !l) return a;
         const lgItem = { i: nid, x: l.x, y: l.y + l.h, w: l.w, h: l.h };
         const lg = [...a.layouts.lg, lgItem];
-        return { ...a, widgets: { ...a.widgets, [nid]: { ...structuredClone(src), id: nid, title: src.title + ' (salinan)' } }, layouts: { lg, sm: reconcileSmall(lg, a.layouts.sm) } };
+        return { ...a, widgets: { ...a.widgets, [nid]: { ...structuredClone(src), id: nid, title: src.title + tx(' (salinan)', ' (copy)') } }, layouts: { lg, sm: reconcileSmall(lg, a.layouts.sm) } };
       });
       setSelected(nid);
     },
@@ -243,21 +244,23 @@ export function AppEditorPage() {
   }, [save, h, selected, remove, duplicate, preview]);
 
   const selW = app && selected ? app.widgets[selected] : null;
-  const grouped = useMemo(() => CATEGORIES.map((c) => ({ ...c, items: WIDGET_LIST.filter((d) => d.category === c.id) })), []);
+  const { lang } = useLanguage();
+  // Category labels are language-dependent getters: recompute when the UI language changes.
+  const grouped = useMemo(() => CATEGORIES.map((c) => ({ id: c.id, label: c.label, items: WIDGET_LIST.filter((d) => d.category === c.id) })), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error)
     return (
       <div className="app-loading">
         <div className="panel" style={{ maxWidth: 460 }}>
-          <div className="panel-head">Tidak dapat membuka editor</div>
+          <div className="panel-head">{tx('Tidak dapat membuka editor', 'Cannot open the editor')}</div>
           <p className="gh-muted">{error}</p>
           <Link className="gh-btn ghost" to="/apps/app-builder">
-            Kembali
+            {tx('Kembali', 'Back')}
           </Link>
         </div>
       </div>
     );
-  if (!app || !asset) return <div className="app-loading">Memuat editor…</div>;
+  if (!app || !asset) return <div className="app-loading">{tx('Memuat editor…', 'Loading editor…')}</div>;
 
   const width = DEVICE_WIDTH[device];
 
@@ -266,21 +269,21 @@ export function AppEditorPage() {
       <AppDataProvider design={!preview}>
         <div className="ab-editor-shell">
           <header className="ab-topbar">
-            <button className="ui-icon-btn" title="Kembali ke App Builder" onClick={() => (!dirty || window.confirm('Ada perubahan yang belum disimpan. Tinggalkan editor?')) && navigate('/apps/app-builder')}>
+            <button className="ui-icon-btn" title={tx('Kembali ke App Builder', 'Back to App Builder')} onClick={() => (!dirty || window.confirm(tx('Ada perubahan yang belum disimpan. Tinggalkan editor?', 'You have unsaved changes. Leave the editor?'))) && navigate('/apps/app-builder')}>
               <ArrowLeft size={17} strokeWidth={1.75} />
             </button>
-            <button className={`ui-icon-btn ${palette ? 'on' : ''}`} title="Panel widget" onClick={() => setPalette((v) => !v)}>
+            <button className={`ui-icon-btn ${palette ? 'on' : ''}`} title={tx('Panel widget', 'Widget panel')} onClick={() => setPalette((v) => !v)}>
               <PanelLeft size={17} strokeWidth={1.75} />
             </button>
-            <input className="ab-title-input" value={app.header.title} onChange={(e) => h.set((a) => ({ ...a, header: { ...a.header, title: e.target.value } }), true)} aria-label="Judul aplikasi" />
-            {dirty && <span className="ab-dirty">Belum disimpan</span>}
+            <input className="ab-title-input" value={app.header.title} onChange={(e) => h.set((a) => ({ ...a, header: { ...a.header, title: e.target.value } }), true)} aria-label={tx('Judul aplikasi', 'App title')} />
+            {dirty && <span className="ab-dirty">{tx('Belum disimpan', 'Unsaved')}</span>}
             <span className="push" />
             <div className="ab-seg">
-              <button className={!preview ? 'active' : ''} onClick={() => setPreview(false)} title="Mode desain">
-                <MousePointer2 size={14} strokeWidth={1.75} /> <span>Desain</span>
+              <button className={!preview ? 'active' : ''} onClick={() => setPreview(false)} title={tx('Mode desain', 'Design mode')}>
+                <MousePointer2 size={14} strokeWidth={1.75} /> <span>{tx('Desain', 'Design')}</span>
               </button>
-              <button className={preview ? 'active' : ''} onClick={() => (setPreview(true), setSelected(null))} title="Mode pratinjau (interaktif)">
-                <Eye size={14} strokeWidth={1.75} /> <span>Pratinjau</span>
+              <button className={preview ? 'active' : ''} onClick={() => (setPreview(true), setSelected(null))} title={tx('Mode pratinjau (interaktif)', 'Preview mode (interactive)')}>
+                <Eye size={14} strokeWidth={1.75} /> <span>{tx('Pratinjau', 'Preview')}</span>
               </button>
             </div>
             <div className="ab-seg">
@@ -288,7 +291,7 @@ export function AppEditorPage() {
                 [
                   ['desktop', Monitor, 'Desktop'],
                   ['tablet', Tablet, 'Tablet'],
-                  ['phone', Smartphone, 'Ponsel'],
+                  ['phone', Smartphone, tx('Ponsel', 'Phone')],
                 ] as const
               ).map(([d, I, label]) => (
                 <button key={d} className={device === d ? 'active' : ''} onClick={() => setDevice(d)} title={label}>
@@ -296,18 +299,18 @@ export function AppEditorPage() {
                 </button>
               ))}
             </div>
-            <button className="ui-icon-btn" title="Urungkan (Ctrl+Z)" disabled={!h.canUndo} onClick={h.undo}>
+            <button className="ui-icon-btn" title={tx('Urungkan (Ctrl+Z)', 'Undo (Ctrl+Z)')} disabled={!h.canUndo} onClick={h.undo}>
               <Undo2 size={16} strokeWidth={1.75} />
             </button>
-            <button className="ui-icon-btn" title="Ulangi (Ctrl+Y)" disabled={!h.canRedo} onClick={h.redo}>
+            <button className="ui-icon-btn" title={tx('Ulangi (Ctrl+Y)', 'Redo (Ctrl+Y)')} disabled={!h.canRedo} onClick={h.redo}>
               <Redo2 size={16} strokeWidth={1.75} />
             </button>
             <ThemeCycleButton />
             <Link className="gh-btn ghost small" to={`/apps/view/${asset.id}`} target="_blank">
-              <Eye size={14} strokeWidth={1.75} /> Lihat
+              <Eye size={14} strokeWidth={1.75} /> {tx('Lihat', 'View')}
             </Link>
             <button className="gh-btn small" onClick={() => void save()} disabled={saving || !dirty}>
-              <Save size={14} strokeWidth={1.75} /> {saving ? 'Menyimpan…' : 'Simpan'}
+              <Save size={14} strokeWidth={1.75} /> {saving ? tx('Menyimpan…', 'Saving…') : tx('Simpan', 'Save')}
             </button>
           </header>
 

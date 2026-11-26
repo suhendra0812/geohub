@@ -4,14 +4,15 @@ import { ArrowDown, ArrowUp, Download, MapPin, MousePointerClick, Plus, RotateCc
 import { send } from '../../services/api/http';
 import { featureId, formatValue, useAppData, useDataset, useRows, type Feature, type FieldInfo, type Predicate } from '../data';
 import type { WidgetConfig } from '../types';
+import { tx } from '../../i18n';
 
 const SYSTEM = /^(_|id$|fid$|objectid$|gid$)/i;
 const visibleFields = (fields: FieldInfo[], pick?: string[]) => (pick?.length ? pick : fields.map((f) => f.name).filter((n) => !SYSTEM.test(n)));
 
 function Status({ status, error, source }: { status: string; error?: string; source?: string }) {
-  if (!source) return <div className="ab-placeholder">Pilih sumber data di pengaturan widget</div>;
-  if (status === 'loading') return <div className="ab-placeholder">Memuat data…</div>;
-  if (status === 'error') return <div className="ab-placeholder err">{error || 'Gagal memuat data'}</div>;
+  if (!source) return <div className="ab-placeholder">{tx('Pilih sumber data di pengaturan widget', 'Choose a data source in the widget settings')}</div>;
+  if (status === 'loading') return <div className="ab-placeholder">{tx('Memuat data…', 'Loading data…')}</div>;
+  if (status === 'error') return <div className="ab-placeholder err">{error || tx('Gagal memuat data', 'Failed to load data')}</div>;
   return null;
 }
 
@@ -55,7 +56,7 @@ export function TableWidget({ w }: { w: WidgetConfig }) {
     <div className="ab-table">
       {p.search !== false && (
         <div className="ab-table-bar">
-          <input className="ab-input sm" placeholder="Cari di tabel…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="ab-input sm" placeholder={tx('Cari di tabel…', 'Search the table…')} value={q} onChange={(e) => setQ(e.target.value)} />
           <span className="ab-muted">
             {list.length} / {ds.features.length}
           </span>
@@ -86,7 +87,7 @@ export function TableWidget({ w }: { w: WidgetConfig }) {
             })}
           </tbody>
         </table>
-        {!shown.length && <div className="ab-placeholder">Tidak ada baris</div>}
+        {!shown.length && <div className="ab-placeholder">{tx('Tidak ada baris', 'No rows')}</div>}
       </div>
       {pages > 1 && (
         <div className="ab-table-foot">
@@ -117,7 +118,7 @@ export function DetailsWidget({ w }: { w: WidgetConfig }) {
     return (
       <div className="ab-placeholder">
         <MousePointerClick size={18} strokeWidth={1.5} />
-        Pilih fitur di peta, tabel, atau daftar
+        {tx('Pilih fitur di peta, tabel, atau daftar', 'Select a feature on the map, table or list')}
       </div>
     );
   const cols = visibleFields(ds.fields, p.fields);
@@ -126,7 +127,7 @@ export function DetailsWidget({ w }: { w: WidgetConfig }) {
     <div className="ab-details">
       <div className="ab-details-head">
         <strong>{title}</strong>
-        <button className="ab-mini" onClick={() => select(null)} aria-label="Tutup">
+        <button className="ab-mini" onClick={() => select(null)} aria-label={tx('Tutup', 'Close')}>
           <X size={14} />
         </button>
       </div>
@@ -170,7 +171,7 @@ export function ListWidget({ w }: { w: WidgetConfig }) {
           </button>
         );
       })}
-      {!rows.length && <div className="ab-placeholder">Tidak ada data</div>}
+      {!rows.length && <div className="ab-placeholder">{tx('Tidak ada data', 'No data')}</div>}
     </div>
   );
 }
@@ -211,12 +212,12 @@ export function FilterWidget({ w }: { w: WidgetConfig }) {
   const apply = (pred: Predicate | null) => setFilter(w.id, pred ? { source: p.source, preds: [pred] } : null);
   useEffect(() => () => setFilter(w.id, null), [w.id, setFilter]);
 
-  if (!p.source || !p.field) return <div className="ab-placeholder">Pilih sumber data dan field filter</div>;
+  if (!p.source || !p.field) return <div className="ab-placeholder">{tx('Pilih sumber data dan field filter', 'Choose a data source and filter field')}</div>;
   if (ds.status !== 'ready') return <Status status={ds.status} error={ds.error} source={p.source} />;
 
   const sel = (current?.op === 'in' ? (current.value as string[]) : []) ?? [];
   const reset = current && (
-    <button className="ab-mini" title="Reset" onClick={() => apply(null)}>
+    <button className="ab-mini" title={tx('Reset', tx('Reset', tx('Reset', tx('Reset', 'Reset'))))} onClick={() => apply(null)}>
       <RotateCcw size={14} strokeWidth={1.75} />
     </button>
   );
@@ -249,7 +250,7 @@ export function FilterWidget({ w }: { w: WidgetConfig }) {
     return (
       <div className="ab-filter row">
         <select className="ab-input" value={sel[0] ?? ''} onChange={(e) => apply(e.target.value ? { field: p.field, op: 'in', value: [e.target.value] } : null)}>
-          <option value="">Semua {p.field}</option>
+          <option value="">{tx('Semua', 'All')} {p.field}</option>
           {options.map((o) => (
             <option key={o.v} value={o.v}>
               {o.v} ({o.n})
@@ -278,14 +279,14 @@ export function FilterWidget({ w }: { w: WidgetConfig }) {
     return (
       <div className="ab-filter row">
         <input className="ab-input" type="date" value={(a as string) ?? ''} onChange={(e) => apply(e.target.value || b ? { field: p.field, op: 'between', value: [e.target.value || null, b] } : null)} />
-        <span className="ab-muted">s/d</span>
+        <span className="ab-muted">{tx('s/d', 'to')}</span>
         <input className="ab-input" type="date" value={(b as string) ?? ''} onChange={(e) => apply(a || e.target.value ? { field: p.field, op: 'between', value: [a, e.target.value ? e.target.value + 'T23:59:59' : null] } : null)} />
         {reset}
       </div>
     );
 
   // numeric range
-  if (!range) return <div className="ab-placeholder">Field tidak bernilai angka</div>;
+  if (!range) return <div className="ab-placeholder">{tx('Field tidak bernilai angka', 'Field has no numeric values')}</div>;
   const lo = (a as number) ?? range[0];
   const hi = (b as number) ?? range[1];
   const step = (range[1] - range[0]) / 100 || 1;
@@ -330,13 +331,13 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
     if (f) setDraft({ id: featureId(f), isNew: false, geometry: f.geometry, props: { ...(f.properties ?? {}) }, version: (f as Feature).version });
   }, [selection, ds.features, p.source]);
 
-  if (!p.source) return <div className="ab-placeholder">Pilih dataset yang dapat diedit</div>;
+  if (!p.source) return <div className="ab-placeholder">{tx('Pilih dataset yang dapat diedit', 'Choose an editable dataset')}</div>;
   if (ds.status !== 'ready') return <Status status={ds.status} error={ds.error} source={p.source} />;
-  if (!canEdit) return <div className="ab-placeholder">Anda hanya punya akses lihat ke dataset ini</div>;
+  if (!canEdit) return <div className="ab-placeholder">{tx('Anda hanya punya akses lihat ke dataset ini', 'You only have view access to this dataset')}</div>;
 
   const add = async () => {
     if (design) return;
-    const pt = await map()?.pick('Klik peta untuk menempatkan titik baru');
+    const pt = await map()?.pick(tx('Klik peta untuk menempatkan titik baru', 'Click the map to place a new point'));
     if (!pt) return;
     select(null);
     setMsg(null);
@@ -345,16 +346,16 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
 
   const save = async (del = false) => {
     if (!draft) return;
-    if (del && !window.confirm('Hapus fitur ini?')) return;
+    if (del && !window.confirm(tx('Hapus fitur ini?', 'Delete this feature?'))) return;
     setBusy(true);
     setMsg(null);
     try {
       const op = del ? { op: 'delete', id: draft.id, base_version: draft.version } : { op: 'upsert', id: draft.id, base_version: draft.isNew ? undefined : draft.version, geometry: draft.geometry, properties: draft.props };
       const { results } = await send<{ results: OpResult[] }>('POST', `/api/assets/${p.source}/sync`, { ops: [op] });
       const r = results[0];
-      if (r?.status !== 'ok') throw new Error(r?.message || (r?.status === 'conflict' ? 'Fitur telah diubah orang lain; muat ulang.' : 'Ditolak oleh kebijakan akses'));
+      if (r?.status !== 'ok') throw new Error(r?.message || (r?.status === 'conflict' ? tx('Fitur telah diubah orang lain; muat ulang.', 'Someone else changed this feature; reload.') : tx('Ditolak oleh kebijakan akses', 'Rejected by the access policy')));
       await reload(p.source);
-      setMsg({ ok: true, text: del ? 'Fitur dihapus' : 'Tersimpan' });
+      setMsg({ ok: true, text: del ? tx('Fitur dihapus', 'Feature deleted') : tx('Tersimpan', 'Saved') });
       if (del) {
         setDraft(null);
         select(null);
@@ -376,12 +377,12 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
       <div className="ab-editor-bar">
         {p.allowAdd !== false && (
           <button className="gh-btn small" onClick={() => void add()} disabled={busy}>
-            <Plus size={14} strokeWidth={1.75} /> Tambah titik
+            <Plus size={14} strokeWidth={1.75} /> {tx('Tambah titik', 'Add point')}
           </button>
         )}
         {draft && (
           <span className="ab-muted">
-            <MapPin size={13} strokeWidth={1.75} /> {draft.isNew ? 'Fitur baru' : 'Mengedit fitur'}
+            <MapPin size={13} strokeWidth={1.75} /> {draft.isNew ? tx('Fitur baru', 'New feature') : tx('Mengedit fitur', 'Editing feature')}
           </span>
         )}
       </div>
@@ -389,7 +390,7 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
       {!draft ? (
         <div className="ab-placeholder">
           <MousePointerClick size={18} strokeWidth={1.5} />
-          Pilih fitur untuk diedit{p.allowAdd !== false ? ' atau tambah titik baru' : ''}
+          {p.allowAdd !== false ? tx('Pilih fitur untuk diedit atau tambah titik baru', 'Select a feature to edit or add a new point') : tx('Pilih fitur untuk diedit', 'Select a feature to edit')}
         </div>
       ) : (
         <form
@@ -421,15 +422,15 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
           <div className="ab-editor-actions">
             {!draft.isNew && p.allowDelete !== false && (
               <button type="button" className="gh-btn ghost small" onClick={() => void save(true)} disabled={busy}>
-                <Trash2 size={14} strokeWidth={1.75} /> Hapus
+                <Trash2 size={14} strokeWidth={1.75} /> {tx('Hapus', 'Delete')}
               </button>
             )}
             <span className="push" />
             <button type="button" className="gh-btn ghost small" onClick={() => (setDraft(null), select(null))} disabled={busy}>
-              Batal
+              {tx('Batal', 'Cancel')}
             </button>
             <button type="submit" className="gh-btn small" disabled={busy}>
-              <Save size={14} strokeWidth={1.75} /> {busy ? 'Menyimpan…' : 'Simpan'}
+              <Save size={14} strokeWidth={1.75} /> {busy ? tx('Menyimpan…', 'Saving…') : tx('Simpan', 'Save')}
             </button>
           </div>
         </form>
@@ -472,7 +473,7 @@ export function ExportWidget({ w }: { w: WidgetConfig }) {
   return (
     <div className="ab-export">
       <span className="ab-muted">
-        {rows.length} fitur{filtered ? ' (tersaring)' : ''}
+        {filtered ? tx('{n} fitur (tersaring)', '{n} features (filtered)', { n: rows.length }) : tx('{n} fitur', '{n} features', { n: rows.length })}
       </span>
       <div className="ab-export-btns">
         {p.csv !== false && (

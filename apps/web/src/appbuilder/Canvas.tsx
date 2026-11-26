@@ -6,6 +6,7 @@ import 'react-grid-layout/css/styles.css';
 import { Copy, GripVertical, Trash2 } from 'lucide-react';
 import { WIDGETS } from './widgets/registry';
 import { BREAKPOINTS, COLS, reconcileSmall, type AppConfig, type GridLayout as GL, type WidgetConfig, type WidgetType } from './types';
+import { tx } from '../i18n';
 
 class WidgetBoundary extends Component<{ children: ReactNode; name: string }, { err: Error | null }> {
   state = { err: null as Error | null };
@@ -23,7 +24,7 @@ export const dragging: { type: WidgetType | null } = { type: null };
 
 const Frame = memo(function Frame({ w, edit, selected, onSelect, onRemove, onDuplicate }: { w: WidgetConfig; edit: boolean; selected: boolean; onSelect?: (id: string) => void; onRemove?: (id: string) => void; onDuplicate?: (id: string) => void }) {
   const def = WIDGETS[w.type];
-  if (!def) return <div className="ab-placeholder err">Widget tidak dikenal: {w.type}</div>;
+  if (!def) return <div className="ab-placeholder err">{tx('Widget tidak dikenal: {t}', 'Unknown widget: {t}', { t: w.type })}</div>;
   const View = def.View;
   return (
     <div className={`ab-cell frame-${w.frame ?? 'card'} type-${w.type} ${selected ? 'selected' : ''}`}>
@@ -41,10 +42,10 @@ const Frame = memo(function Frame({ w, edit, selected, onSelect, onRemove, onDup
           </div>
           {selected && (
             <div className="ab-cell-actions">
-              <button title="Duplikat" onMouseDown={(e) => e.stopPropagation()} onClick={() => onDuplicate?.(w.id)}>
+              <button title={tx('Duplikat', 'Duplicate')} onMouseDown={(e) => e.stopPropagation()} onClick={() => onDuplicate?.(w.id)}>
                 <Copy size={13} strokeWidth={1.75} />
               </button>
-              <button title="Hapus" onMouseDown={(e) => e.stopPropagation()} onClick={() => onRemove?.(w.id)}>
+              <button title={tx('Hapus', 'Delete')} onMouseDown={(e) => e.stopPropagation()} onClick={() => onRemove?.(w.id)}>
                 <Trash2 size={13} strokeWidth={1.75} />
               </button>
             </div>
@@ -165,7 +166,7 @@ export function AppCanvas({
           })}
         </GridLayout>
       )}
-      {edit && !layout.length && <div className="ab-canvas-empty">Seret widget dari panel kiri ke sini, atau klik widget untuk menambahkannya.</div>}
+      {edit && !layout.length && <div className="ab-canvas-empty">{tx('Seret widget dari panel kiri ke sini, atau klik widget untuk menambahkannya.', 'Drag widgets here from the left panel, or click a widget to add it.')}</div>}
     </div>
   );
 }

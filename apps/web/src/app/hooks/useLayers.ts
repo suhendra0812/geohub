@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { tx } from '../../i18n';
 import {
   LayerItem,
   LayerStyle,
@@ -217,7 +218,7 @@ export function useLayers(options: {
         || schema[0]?.name;
       const newLayer: LayerItem = {
         id: 'imported-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-        name: name?.trim() || 'Impor GeoJSON',
+        name: name?.trim() || tx('Impor GeoJSON', 'GeoJSON import'),
         itemType: 'vector',
         sourceType: 'geojson',
         geometryType: cleanType,

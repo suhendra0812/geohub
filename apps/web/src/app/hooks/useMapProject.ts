@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { tx } from '../../i18n';
 import { useSearchParams } from 'react-router-dom';
 import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map';
 import { BASEMAPS } from '../../services/basemaps';
@@ -77,7 +78,7 @@ export function useMapProject(options: {
           .forEach((l: any) => {
             fetchFeatures(l.assetId)
               .then((fc) => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: fc, featureCount: fc.features.length } : x))))
-              .catch(() => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: { type: 'FeatureCollection', features: [] }, error: 'Tidak punya akses ke dataset ini' } : x))));
+              .catch(() => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: { type: 'FeatureCollection', features: [] }, error: tx('Tidak punya akses ke dataset ini', 'No access to this dataset') } : x))));
           });
       }
       setProjectName(title || config.title || '');
@@ -179,7 +180,7 @@ export function useMapProject(options: {
 
   const handleBeforeNavigate = useCallback((): boolean => {
     if (!hasUnsavedChanges) return true;
-    const ok = window.confirm('Ada perubahan yang belum disimpan. Tinggalkan Map Studio?');
+    const ok = window.confirm(tx('Ada perubahan yang belum disimpan. Tinggalkan Map Studio?', 'You have unsaved changes. Leave Map Studio?'));
     return ok;
   }, [hasUnsavedChanges]);
 
@@ -246,7 +247,7 @@ export function useMapProject(options: {
   const submitSaveMap = useCallback(async () => {
     const title = saveTitle.trim();
     if (!title) {
-      setSaveMsg({ ok: false, text: 'Judul tidak boleh kosong' });
+      setSaveMsg({ ok: false, text: tx('Judul tidak boleh kosong', 'Title cannot be empty') });
       return;
     }
     setSaving(true);
@@ -281,12 +282,12 @@ export function useMapProject(options: {
         ok: true,
         text:
           currentAssetId && saveModeRef.current === 'save'
-            ? 'Perubahan tersimpan'
-            : 'Peta berhasil disimpan ke Workspace'
+            ? tx('Perubahan tersimpan', 'Changes saved')
+            : tx('Peta berhasil disimpan ke Workspace', 'Map saved to Workspace')
       });
       setTimeout(() => setShowSaveModal(false), 1200);
     } catch (err: any) {
-      setSaveMsg({ ok: false, text: err?.message || 'Gagal menyimpan peta' });
+      setSaveMsg({ ok: false, text: err?.message || tx('Gagal menyimpan peta', 'Failed to save map') });
     } finally {
       setSaving(false);
     }

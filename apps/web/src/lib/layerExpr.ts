@@ -12,6 +12,8 @@
  * Geometry variables: $area (m²), $length (m), $perimeter (m), $x, $y (centroid), $geometry (type).
  */
 
+import { getLocale, tx } from '../i18n';
+
 type Value = number | string | boolean | null | Date;
 
 type Node =
@@ -71,14 +73,14 @@ function lex(src: string): Tok[] {
           i += 2;
         } else s += src[i++];
       }
-      if (src[i] !== c) throw new ExprError(`String tidak ditutup (posisi ${start + 1})`);
+      if (src[i] !== c) throw new ExprError(tx('String tidak ditutup (posisi {p})', 'Unterminated string (position {p})', { p: start + 1 }));
       i++;
       out.push({ t: 'str', v: s, pos: start });
       continue;
     }
     if (c === '[') {
       const end = src.indexOf(']', i);
-      if (end < 0) throw new ExprError(`Kurung siku tidak ditutup (posisi ${start + 1})`);
+      if (end < 0) throw new ExprError(tx('Kurung siku tidak ditutup (posisi {p})', 'Unclosed square bracket (position {p})', { p: start + 1 }));
       out.push({ t: 'field', v: src.slice(i + 1, end).trim().replace(/^(["'])(.*)\1$/, '$2'), pos: start });
       i = end + 1;
       continue;
@@ -105,7 +107,7 @@ function lex(src: string): Tok[] {
       continue;
     }
     const op = OPS.find((o) => src.startsWith(o, i));
-    if (!op) throw new ExprError(`Karakter tidak dikenal "${c}" (posisi ${start + 1})`);
+    if (!op) throw new ExprError(tx('Karakter tidak dikenal "{c}" (posisi {p})', 'Unknown character "{c}" (position {p})', { c, p: start + 1 }));
     out.push({ t: 'op', v: op, pos: start });
     i += op.length;
   }
@@ -163,7 +165,7 @@ export function parseExpression(src: string): Node {
     switch (t.t) {
       case 'num': {
         const n = Number(t.v);
-        if (!Number.isFinite(n)) throw new ExprError(`Angka tidak valid "${t.v}"`);
+        if (!Number.isFinite(n)) throw new ExprError(tx('Angka tidak valid "{v}"', 'Invalid number "{v}"', { v: t.v }));
         return { k: 'lit', v: n };
       }
       case 'str':
@@ -172,7 +174,7 @@ export function parseExpression(src: string): Node {
         return { k: 'field', name: t.v };
       case '(': {
         const e = expr(0);
-        if (next().t !== ')') throw new ExprError(`Kurung ")" kurang (posisi ${t.pos + 1})`);
+        if (next().t !== ')') throw new ExprError(tx('Kurung ")" kurang (posisi {p})', 'Missing ")" (position {p})', { p: t.pos + 1 }));
         return e;
       }
       case 'var': {
@@ -181,16 +183,16 @@ export function parseExpression(src: string): Node {
           if (dot.t === 'op' && dot.v === '.') {
             next();
             const id = next();
-            if (id.t !== 'id') throw new ExprError('Nama field setelah $feature. tidak valid');
+            if (id.t !== 'id') throw new ExprError(tx('Nama field setelah $feature. tidak valid', 'Invalid field name after $feature.'));
             return { k: 'field', name: id.v };
           }
           if (dot.t === 'field') {
             next();
             return { k: 'field', name: dot.v };
           }
-          throw new ExprError('Gunakan $feature.nama atau $feature["nama"]');
+          throw new ExprError(tx('Gunakan $feature.nama atau $feature["nama"]', 'Use $feature.name or $feature["name"]'));
         }
-        if (!GEOM_VARS.has(t.v)) throw new ExprError(`Variabel tidak dikenal $${t.v}`);
+        if (!GEOM_VARS.has(t.v)) throw new ExprError(tx('Variabel tidak dikenal ${v}', 'Unknown variable ${v}', { v: t.v }));
         return { k: 'var', name: t.v };
       }
       case 'id': {
@@ -201,7 +203,7 @@ export function parseExpression(src: string): Node {
         if (peek().t === '(') {
           next();
           const fn = low;
-          if (!FUNCS[fn]) throw new ExprError(`Fungsi tidak dikenal ${t.v}()`);
+          if (!FUNCS[fn]) throw new ExprError(tx('Fungsi tidak dikenal {f}()', 'Unknown function {f}()', { f: t.v }));
           const args: Node[] = [];
           if (peek().t !== ')') {
             for (;;) {
@@ -213,23 +215,23 @@ export function parseExpression(src: string): Node {
               break;
             }
           }
-          if (next().t !== ')') throw new ExprError(`Kurung ")" kurang setelah argumen ${t.v}()`);
+          if (next().t !== ')') throw new ExprError(tx('Kurung ")" kurang setelah argumen {f}()', 'Missing ")" after the arguments of {f}()', { f: t.v }));
           const [min, max] = FUNCS[fn].arity;
           if (args.length < min || args.length > max)
-            throw new ExprError(`${t.v.toUpperCase()}() butuh ${min === max ? min : `${min}–${max === Infinity ? 'n' : max}`} argumen`);
+            throw new ExprError(tx('{f}() butuh {n} argumen', '{f}() takes {n} arguments', { f: t.v.toUpperCase(), n: min === max ? min : `${min}–${max === Infinity ? 'n' : max}` }));
           return { k: 'call', fn, args };
         }
         return { k: 'field', name: t.v };
       }
       case 'eof':
-        throw new ExprError('Ekspresi tidak lengkap');
+        throw new ExprError(tx('Ekspresi tidak lengkap', 'Incomplete expression'));
       default:
-        throw new ExprError(`Token tak terduga "${t.v}" (posisi ${t.pos + 1})`);
+        throw new ExprError(tx('Token tak terduga "{v}" (posisi {p})', 'Unexpected token "{v}" (position {p})', { v: t.v, p: t.pos + 1 }));
     }
   }
 
   const tree = expr(0);
-  if (peek().t !== 'eof') throw new ExprError(`Token tak terduga "${peek().v}" (posisi ${peek().pos + 1})`);
+  if (peek().t !== 'eof') throw new ExprError(tx('Token tak terduga "{v}" (posisi {p})', 'Unexpected token "{v}" (position {p})', { v: peek().v, p: peek().pos + 1 }));
   return tree;
 }
 
@@ -279,43 +281,54 @@ const DIFF_UNITS: Record<string, number> = {
   detik: 1000, menit: 60_000, jam: 3_600_000, hari: DAY, minggu: 7 * DAY
 };
 
-type Fn = { arity: [number, number]; fn: (args: Value[]) => Value; doc: string; group: string };
+export type FnGroup = 'math' | 'text' | 'logic' | 'date';
+
+/** Function group labels (current UI language). */
+export const FN_GROUPS: { id: FnGroup | 'geometry'; readonly label: string }[] = [
+  { id: 'math', get label() { return tx('Matematika', 'Math'); } },
+  { id: 'text', get label() { return tx('Teks', 'Text'); } },
+  { id: 'logic', get label() { return tx('Logika', 'Logic'); } },
+  { id: 'date', get label() { return tx('Tanggal', 'Date'); } },
+  { id: 'geometry', get label() { return tx('Geometri', 'Geometry'); } }
+];
+
+type Fn = { arity: [number, number]; fn: (args: Value[]) => Value; readonly doc: string; group: FnGroup };
 
 export const FUNCS: Record<string, Fn> = {
   // math
-  round: { group: 'Matematika', arity: [1, 2], doc: 'ROUND(x, desimal)', fn: ([x, d]) => { const p = 10 ** (num(d ?? 0) || 0); return finite(Math.round(num(x) * p) / p); } },
-  floor: { group: 'Matematika', arity: [1, 1], doc: 'FLOOR(x)', fn: ([x]) => finite(Math.floor(num(x))) },
-  ceil: { group: 'Matematika', arity: [1, 1], doc: 'CEIL(x)', fn: ([x]) => finite(Math.ceil(num(x))) },
-  abs: { group: 'Matematika', arity: [1, 1], doc: 'ABS(x)', fn: ([x]) => finite(Math.abs(num(x))) },
-  sqrt: { group: 'Matematika', arity: [1, 1], doc: 'SQRT(x)', fn: ([x]) => finite(Math.sqrt(num(x))) },
-  pow: { group: 'Matematika', arity: [2, 2], doc: 'POW(x, n)', fn: ([x, n]) => finite(num(x) ** num(n)) },
-  log: { group: 'Matematika', arity: [1, 1], doc: 'LOG(x) — natural', fn: ([x]) => finite(Math.log(num(x))) },
-  log10: { group: 'Matematika', arity: [1, 1], doc: 'LOG10(x)', fn: ([x]) => finite(Math.log10(num(x))) },
-  min: { group: 'Matematika', arity: [1, Infinity], doc: 'MIN(a, b, …)', fn: (a) => finite(Math.min(...a.map(num).filter((n) => !Number.isNaN(n)))) },
-  max: { group: 'Matematika', arity: [1, Infinity], doc: 'MAX(a, b, …)', fn: (a) => finite(Math.max(...a.map(num).filter((n) => !Number.isNaN(n)))) },
-  number: { group: 'Matematika', arity: [1, 2], doc: 'NUMBER(x, default)', fn: ([x, d]) => { const n = num(x); return Number.isFinite(n) ? n : d ?? null; } },
+  round: { group: 'math', arity: [1, 2], get doc() { return tx('ROUND(x, desimal)', 'ROUND(x, decimals)'); }, fn: ([x, d]) => { const p = 10 ** (num(d ?? 0) || 0); return finite(Math.round(num(x) * p) / p); } },
+  floor: { group: 'math', arity: [1, 1], doc: 'FLOOR(x)', fn: ([x]) => finite(Math.floor(num(x))) },
+  ceil: { group: 'math', arity: [1, 1], doc: 'CEIL(x)', fn: ([x]) => finite(Math.ceil(num(x))) },
+  abs: { group: 'math', arity: [1, 1], doc: 'ABS(x)', fn: ([x]) => finite(Math.abs(num(x))) },
+  sqrt: { group: 'math', arity: [1, 1], doc: 'SQRT(x)', fn: ([x]) => finite(Math.sqrt(num(x))) },
+  pow: { group: 'math', arity: [2, 2], doc: 'POW(x, n)', fn: ([x, n]) => finite(num(x) ** num(n)) },
+  log: { group: 'math', arity: [1, 1], doc: 'LOG(x) — natural', fn: ([x]) => finite(Math.log(num(x))) },
+  log10: { group: 'math', arity: [1, 1], doc: 'LOG10(x)', fn: ([x]) => finite(Math.log10(num(x))) },
+  min: { group: 'math', arity: [1, Infinity], doc: 'MIN(a, b, …)', fn: (a) => finite(Math.min(...a.map(num).filter((n) => !Number.isNaN(n)))) },
+  max: { group: 'math', arity: [1, Infinity], doc: 'MAX(a, b, …)', fn: (a) => finite(Math.max(...a.map(num).filter((n) => !Number.isNaN(n)))) },
+  number: { group: 'math', arity: [1, 2], doc: 'NUMBER(x, default)', fn: ([x, d]) => { const n = num(x); return Number.isFinite(n) ? n : d ?? null; } },
   // text
-  concat: { group: 'Teks', arity: [1, Infinity], doc: 'CONCAT(a, b, …)', fn: (a) => a.map(str).join('') },
-  upper: { group: 'Teks', arity: [1, 1], doc: 'UPPER(s)', fn: ([s]) => str(s).toUpperCase() },
-  lower: { group: 'Teks', arity: [1, 1], doc: 'LOWER(s)', fn: ([s]) => str(s).toLowerCase() },
-  proper: { group: 'Teks', arity: [1, 1], doc: 'PROPER(s) — Huruf Awal Kapital', fn: ([s]) => str(s).toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase()) },
-  trim: { group: 'Teks', arity: [1, 1], doc: 'TRIM(s)', fn: ([s]) => str(s).trim() },
-  left: { group: 'Teks', arity: [2, 2], doc: 'LEFT(s, n)', fn: ([s, n]) => str(s).slice(0, Math.max(0, num(n))) },
-  right: { group: 'Teks', arity: [2, 2], doc: 'RIGHT(s, n)', fn: ([s, n]) => { const t = str(s); const k = Math.max(0, num(n)); return k ? t.slice(-k) : ''; } },
-  mid: { group: 'Teks', arity: [2, 3], doc: 'MID(s, mulai, panjang) — mulai dari 0', fn: ([s, a, n]) => str(s).substr(num(a), n === undefined ? undefined : num(n)) },
-  len: { group: 'Teks', arity: [1, 1], doc: 'LEN(s)', fn: ([s]) => str(s).length },
-  replace: { group: 'Teks', arity: [3, 3], doc: 'REPLACE(s, cari, ganti)', fn: ([s, a, b]) => str(s).split(str(a)).join(str(b)) },
-  contains: { group: 'Teks', arity: [2, 2], doc: 'CONTAINS(s, sub)', fn: ([s, a]) => str(s).toLowerCase().includes(str(a).toLowerCase()) },
+  concat: { group: 'text', arity: [1, Infinity], doc: 'CONCAT(a, b, …)', fn: (a) => a.map(str).join('') },
+  upper: { group: 'text', arity: [1, 1], doc: 'UPPER(s)', fn: ([s]) => str(s).toUpperCase() },
+  lower: { group: 'text', arity: [1, 1], doc: 'LOWER(s)', fn: ([s]) => str(s).toLowerCase() },
+  proper: { group: 'text', arity: [1, 1], get doc() { return tx('PROPER(s) — Huruf Awal Kapital', 'PROPER(s) — Title Case'); }, fn: ([s]) => str(s).toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase()) },
+  trim: { group: 'text', arity: [1, 1], doc: 'TRIM(s)', fn: ([s]) => str(s).trim() },
+  left: { group: 'text', arity: [2, 2], doc: 'LEFT(s, n)', fn: ([s, n]) => str(s).slice(0, Math.max(0, num(n))) },
+  right: { group: 'text', arity: [2, 2], doc: 'RIGHT(s, n)', fn: ([s, n]) => { const t = str(s); const k = Math.max(0, num(n)); return k ? t.slice(-k) : ''; } },
+  mid: { group: 'text', arity: [2, 3], get doc() { return tx('MID(s, mulai, panjang) — mulai dari 0', 'MID(s, start, length) — start at 0'); }, fn: ([s, a, n]) => str(s).substr(num(a), n === undefined ? undefined : num(n)) },
+  len: { group: 'text', arity: [1, 1], doc: 'LEN(s)', fn: ([s]) => str(s).length },
+  replace: { group: 'text', arity: [3, 3], get doc() { return tx('REPLACE(s, cari, ganti)', 'REPLACE(s, find, replace)'); }, fn: ([s, a, b]) => str(s).split(str(a)).join(str(b)) },
+  contains: { group: 'text', arity: [2, 2], doc: 'CONTAINS(s, sub)', fn: ([s, a]) => str(s).toLowerCase().includes(str(a).toLowerCase()) },
   text: {
-    group: 'Teks',
+    group: 'text',
     arity: [1, 2],
-    doc: 'TEXT(x, desimal)',
-    fn: ([x, d]) => (d === undefined ? str(x) : Number.isFinite(num(x)) ? num(x).toLocaleString('id-ID', { minimumFractionDigits: num(d), maximumFractionDigits: num(d) }) : str(x))
+    get doc() { return tx('TEXT(x, desimal)', 'TEXT(x, decimals)'); },
+    fn: ([x, d]) => (d === undefined ? str(x) : Number.isFinite(num(x)) ? num(x).toLocaleString(getLocale(), { minimumFractionDigits: num(d), maximumFractionDigits: num(d) }) : str(x))
   },
   // logic
-  iif: { group: 'Logika', arity: [3, 3], doc: 'IIF(kondisi, jika_benar, jika_salah)', fn: ([c, a, b]) => (truthy(c) ? a : b) },
+  iif: { group: 'logic', arity: [3, 3], get doc() { return tx('IIF(kondisi, jika_benar, jika_salah)', 'IIF(condition, if_true, if_false)'); }, fn: ([c, a, b]) => (truthy(c) ? a : b) },
   when: {
-    group: 'Logika',
+    group: 'logic',
     arity: [3, Infinity],
     doc: 'WHEN(k1, v1, k2, v2, …, default)',
     fn: (a) => {
@@ -324,7 +337,7 @@ export const FUNCS: Record<string, Fn> = {
     }
   },
   decode: {
-    group: 'Logika',
+    group: 'logic',
     arity: [3, Infinity],
     doc: 'DECODE(x, n1, v1, n2, v2, …, default)',
     fn: ([x, ...rest]) => {
@@ -332,17 +345,17 @@ export const FUNCS: Record<string, Fn> = {
       return rest.length % 2 ? rest[rest.length - 1] : null;
     }
   },
-  coalesce: { group: 'Logika', arity: [1, Infinity], doc: 'COALESCE(a, b, …) — nilai pertama yang tidak kosong', fn: (a) => a.find((v) => v !== null && v !== '') ?? null },
-  defaultvalue: { group: 'Logika', arity: [2, 2], doc: 'DEFAULTVALUE(x, default)', fn: ([x, d]) => (x === null || x === '' ? d : x) },
-  isempty: { group: 'Logika', arity: [1, 1], doc: 'ISEMPTY(x)', fn: ([x]) => x === null || x === '' },
+  coalesce: { group: 'logic', arity: [1, Infinity], get doc() { return tx('COALESCE(a, b, …) — nilai pertama yang tidak kosong', 'COALESCE(a, b, …) — first non-empty value'); }, fn: (a) => a.find((v) => v !== null && v !== '') ?? null },
+  defaultvalue: { group: 'logic', arity: [2, 2], doc: 'DEFAULTVALUE(x, default)', fn: ([x, d]) => (x === null || x === '' ? d : x) },
+  isempty: { group: 'logic', arity: [1, 1], doc: 'ISEMPTY(x)', fn: ([x]) => x === null || x === '' },
   // date
-  now: { group: 'Tanggal', arity: [0, 0], doc: 'NOW()', fn: () => new Date() },
-  date: { group: 'Tanggal', arity: [1, 1], doc: 'DATE(x) — ubah teks ke tanggal', fn: ([x]) => toDate(x) },
-  year: { group: 'Tanggal', arity: [1, 1], doc: 'YEAR(tgl)', fn: ([x]) => toDate(x)?.getFullYear() ?? null },
-  month: { group: 'Tanggal', arity: [1, 1], doc: 'MONTH(tgl) — 1–12', fn: ([x]) => { const d = toDate(x); return d ? d.getMonth() + 1 : null; } },
-  day: { group: 'Tanggal', arity: [1, 1], doc: 'DAY(tgl)', fn: ([x]) => toDate(x)?.getDate() ?? null },
+  now: { group: 'date', arity: [0, 0], doc: 'NOW()', fn: () => new Date() },
+  date: { group: 'date', arity: [1, 1], get doc() { return tx('DATE(x) — ubah teks ke tanggal', 'DATE(x) — convert text to a date'); }, fn: ([x]) => toDate(x) },
+  year: { group: 'date', arity: [1, 1], get doc() { return tx('YEAR(tgl)', 'YEAR(date)'); }, fn: ([x]) => toDate(x)?.getFullYear() ?? null },
+  month: { group: 'date', arity: [1, 1], get doc() { return tx('MONTH(tgl) — 1–12', 'MONTH(date) — 1–12'); }, fn: ([x]) => { const d = toDate(x); return d ? d.getMonth() + 1 : null; } },
+  day: { group: 'date', arity: [1, 1], get doc() { return tx('DAY(tgl)', 'DAY(date)'); }, fn: ([x]) => toDate(x)?.getDate() ?? null },
   datediff: {
-    group: 'Tanggal',
+    group: 'date',
     arity: [2, 3],
     doc: "DATEDIFF(a, b, 'days') — a − b",
     fn: ([a, b, u]) => {
@@ -358,12 +371,12 @@ export const FUNCS: Record<string, Fn> = {
 const GEOM_VARS = new Set(['area', 'length', 'perimeter', 'x', 'y', 'geometry']);
 
 export const GEOMETRY_VARIABLES: { name: string; doc: string }[] = [
-  { name: '$area', doc: 'Luas poligon (m²)' },
-  { name: '$length', doc: 'Panjang garis (m)' },
-  { name: '$perimeter', doc: 'Keliling poligon (m)' },
-  { name: '$x', doc: 'Bujur titik tengah' },
-  { name: '$y', doc: 'Lintang titik tengah' },
-  { name: '$geometry', doc: 'Jenis geometri' }
+  { name: '$area', get doc() { return tx('Luas poligon (m²)', 'Polygon area (m²)'); } },
+  { name: '$length', get doc() { return tx('Panjang garis (m)', 'Line length (m)'); } },
+  { name: '$perimeter', get doc() { return tx('Keliling poligon (m)', 'Polygon perimeter (m)'); } },
+  { name: '$x', get doc() { return tx('Bujur titik tengah', 'Centroid longitude'); } },
+  { name: '$y', get doc() { return tx('Lintang titik tengah', 'Centroid latitude'); } },
+  { name: '$geometry', get doc() { return tx('Jenis geometri', 'Geometry type'); } }
 ];
 
 /* geodesic helpers (spherical; good enough for display) */
@@ -475,7 +488,7 @@ function evalNode(n: Node, ctx: ExprContext): Value {
         case '>=':
           return a !== null && b !== null && compare(a, b) >= 0;
       }
-      throw new ExprError(`Operator ${n.op} tidak didukung`);
+      throw new ExprError(tx('Operator {o} tidak didukung', 'Operator {o} is not supported', { o: n.op }));
     }
     case 'call':
       return FUNCS[n.fn].fn(n.args.map((a) => evalNode(a, ctx)));
@@ -510,12 +523,12 @@ export function compileExpression(src: string): (ctx: ExprContext) => Value {
 
 /** Returns an error message, or null when the expression is valid for these fields. */
 export function validateExpression(src: string, fields: string[]): string | null {
-  if (!src.trim()) return 'Ekspresi masih kosong';
+  if (!src.trim()) return tx('Ekspresi masih kosong', 'Expression is empty');
   try {
     const tree = parseExpression(src);
     const known = new Set(fields);
     const missing = [...referencedFields(tree)].filter((f) => !known.has(f));
-    if (missing.length) return `Field tidak ditemukan: ${missing.join(', ')}`;
+    if (missing.length) return tx('Field tidak ditemukan: {f}', 'Field not found: {f}', { f: missing.join(', ') });
     return null;
   } catch (e) {
     return (e as Error).message;

@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { isAppConfig, reconcileSmall, type AppConfig } from './types';
 import { templateById } from './templates';
+import { tx } from '../i18n';
 
 /** Accept current, legacy (insight-board) and empty configs. */
 export function normalizeConfig(raw: unknown, title: string): AppConfig {
@@ -17,7 +18,7 @@ export function AppView({ app, children, actions }: { app: AppConfig; children: 
         <header className="ab-app-header">
           {logo && <img src={logo} alt="" className="ab-app-logo" referrerPolicy="no-referrer" />}
           <div className="ab-app-heading">
-            <h1>{app.header.title || 'Aplikasi tanpa judul'}</h1>
+            <h1>{app.header.title || tx('Aplikasi tanpa judul', 'Untitled app')}</h1>
             {app.header.subtitle && <p>{app.header.subtitle}</p>}
           </div>
           <span className="push" />

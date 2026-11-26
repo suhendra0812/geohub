@@ -4,7 +4,7 @@ import { ArrowRight, Building2, Eye, FolderOpen, Globe2, Layers, Map as MapIcon,
 import { fetchActivity, fetchMembers, fetchTeams, PORTAL_APPS, searchAssets } from '../../services/api';
 import type { ActivityItem, OrgMember, PortalAsset, PortalTeam } from '../../types/portal';
 import { can } from '../../types/portal';
-import { useLanguage } from '../../i18n';
+import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
 import { APP_ICONS, AccessBadge, AssetTypeIcon, Avatar, EmptyState, StatCard, timeAgo } from '../../components/ui';
 
@@ -41,7 +41,7 @@ export function HomePage() {
   };
 
   const hour = new Date().getHours();
-  const greet = hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 19 ? 'Selamat sore' : 'Selamat malam';
+  const greet = hour < 11 ? tx('Selamat pagi', 'Good morning') : hour < 15 ? tx('Selamat siang', 'Good afternoon') : hour < 19 ? tx('Selamat sore', 'Good afternoon') : tx('Selamat malam', 'Good evening');
 
   return (
     <div className="page">
@@ -49,7 +49,7 @@ export function HomePage() {
         <div>
           <div className="home-eyebrow">{user?.organization}</div>
           <h1 className="home-title">
-            {lang === 'id' ? greet : 'Welcome back'}, {user?.name?.split(' ')[0]}
+            {greet}, {user?.name?.split(' ')[0]}
           </h1>
           <p className="home-sub">{t('hero.subtitle')}</p>
         </div>
@@ -64,10 +64,10 @@ export function HomePage() {
       </section>
 
       <section className="stat-grid">
-        <StatCard icon={Layers} label={t('stat.totalAssets')} value={total ?? '—'} hint="dapat Anda akses" />
-        <StatCard icon={Globe2} label={t('stat.publicAssets')} value={publicCount ?? '—'} hint="terbuka untuk publik" />
-        <StatCard icon={Users} label={t('stat.activeTeams')} value={teams.length} hint={`${teams.filter((x) => x.joined).length} Anda ikuti`} />
-        <StatCard icon={UserRound} label={t('stat.members')} value={members.length} hint="anggota organisasi" />
+        <StatCard icon={Layers} label={t('stat.totalAssets')} value={total ?? '—'} hint={tx('dapat Anda akses', 'you can access')} />
+        <StatCard icon={Globe2} label={t('stat.publicAssets')} value={publicCount ?? '—'} hint={tx('terbuka untuk publik', 'open to the public')} />
+        <StatCard icon={Users} label={t('stat.activeTeams')} value={teams.length} hint={tx('{n} Anda ikuti', '{n} joined', { n: teams.filter((x) => x.joined).length })} />
+        <StatCard icon={UserRound} label={t('stat.members')} value={members.length} hint={tx('anggota organisasi', 'organization members')} />
       </section>
 
       <div className="home-grid">
@@ -80,10 +80,10 @@ export function HomePage() {
               </button>
             </div>
             {assets.length === 0 ? (
-              <EmptyState icon={Layers} title="Belum ada aset">
+              <EmptyState icon={Layers} title={tx('Belum ada aset', 'No items yet')}>
                 {can(user, 'content:create') && (
                   <button className="gh-btn" onClick={() => navigate('/workspace/asset/add-vector')}>
-                    <Plus size={16} strokeWidth={1.75} /> Buat dataset
+                    <Plus size={16} strokeWidth={1.75} /> {tx('Buat dataset', 'Create dataset')}
                   </button>
                 )}
               </EmptyState>
@@ -139,7 +139,7 @@ export function HomePage() {
         <aside className="home-aside">
           <section className="panel">
             <div className="panel-head">{t('home.recentActivity')}</div>
-            {activity.length === 0 && <div className="panel-empty">Belum ada aktivitas.</div>}
+            {activity.length === 0 && <div className="panel-empty">{tx('Belum ada aktivitas.', 'No activity yet.')}</div>}
             <ul className="activity">
               {activity.slice(0, 10).map((item) => (
                 <li key={item.id}>

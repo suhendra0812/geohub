@@ -7,6 +7,7 @@ import type { GeoEditorOptions } from 'maplibre-gl-geo-editor';
 import { BasemapOption, EditorGeomanTool } from '../../types/map';
 import { getGeoJsonBounds } from '../../services/gisUtils';
 import { queryableLayerIds } from '../../lib/mapSync';
+import { tx } from '../../i18n';
 
 export interface MapCoords {
   lng: number;
@@ -180,6 +181,7 @@ export function useMap(basemap: BasemapOption) {
         attributePanelPosition: 'right',
         attributePanelTop: 10,
         attributePanelWidth: 320,
+        attributePanelTitle: tx('Properti fitur', 'Feature properties'),
         onFeatureCreate: (feature) => syncHandlersRef.current.onFeatureCreated(feature),
         onFeatureEdit: () => syncHandlersRef.current.onDataChanged(),
         onFeatureDelete: () => syncHandlersRef.current.onDataChanged(),
@@ -192,6 +194,12 @@ export function useMap(basemap: BasemapOption) {
       const editor = new GeoEditor(editorOptions);
       mapInstance.addControl(editor, 'top-left');
       editorRef.current = editor;
+      // The library hard-codes its attribute panel buttons in English: relabel them.
+      mapInstance.getContainer().querySelectorAll<HTMLButtonElement>('.geo-editor-attribute-panel-footer .geo-editor-btn').forEach((btn) => {
+        if (btn.dataset.saveBtn) btn.textContent = tx('Simpan', 'Save');
+        else btn.textContent = tx('Batal', 'Cancel');
+      });
+      mapInstance.getContainer().querySelectorAll<HTMLButtonElement>('.geo-editor-attribute-panel-close').forEach((btn) => (btn.title = tx('Tutup', 'Close')));
 
       // Geoman is required by the geo-editor API. Wire it up synchronously so
       // loadGeoJson can be called immediately, then let the editor drive the

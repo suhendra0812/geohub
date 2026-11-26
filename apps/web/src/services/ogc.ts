@@ -1,5 +1,6 @@
 import { BASE } from './api/http';
 import type { LayerItem, OgcLayerSource, OgcServiceType } from '../types/map';
+import { tx } from '../i18n';
 
 export type { OgcServiceType };
 
@@ -73,7 +74,7 @@ async function fetchText(url: string): Promise<string> {
     const proxyUrl = `${BASE}/api/ogc/proxy?url=${encodeURIComponent(url)}`;
     const res = await fetch(proxyUrl);
     if (!res.ok) {
-      throw new Error(`Gagal mengambil layanan OGC (HTTP ${res.status})`);
+      throw new Error(tx('Gagal mengambil layanan OGC (HTTP {s})', 'Failed to fetch the OGC service (HTTP {s})', { s: res.status }));
     }
     return await res.text();
   }
@@ -373,7 +374,7 @@ function parseWmtsCapabilities(text: string, baseUrl: string): OgcCapabilities {
 }
 
 export async function fetchCapabilities(url: string, serviceType: OgcServiceType): Promise<OgcCapabilities> {
-  if (!isHttpUrl(url)) throw new Error('URL layanan OGC tidak valid.');
+  if (!isHttpUrl(url)) throw new Error(tx('URL layanan OGC tidak valid.', 'Invalid OGC service URL.'));
   const capsUrl = buildCapabilitiesUrl(url, serviceType);
   const text = await fetchText(capsUrl);
   let caps: OgcCapabilities;
@@ -382,10 +383,10 @@ export async function fetchCapabilities(url: string, serviceType: OgcServiceType
     else if (serviceType === 'WFS') caps = parseWfsCapabilities(text, url);
     else caps = parseWmtsCapabilities(text, url);
   } catch (e) {
-    throw new Error('Gagal membaca dokumen GetCapabilities. ' + (e instanceof Error ? e.message : ''));
+    throw new Error(tx('Gagal membaca dokumen GetCapabilities. ', 'Failed to read the GetCapabilities document. ') + (e instanceof Error ? e.message : ''));
   }
   if (caps.layers.length === 0) {
-    throw new Error('Tidak ada layer yang ditemukan pada layanan OGC tersebut.');
+    throw new Error(tx('Tidak ada layer yang ditemukan pada layanan OGC tersebut.', 'No layers were found in that OGC service.'));
   }
   return caps;
 }
@@ -502,7 +503,7 @@ async function fetchWfsGeoJson(caps: OgcCapabilities, typeName: string, maxFeatu
     }
   }
   throw new Error(
-    'Gagal mengambil fitur WFS. Pastikan server mendukung output GeoJSON (application/json) dan CORS diizinkan. ' +
+    tx('Gagal mengambil fitur WFS. Pastikan server mendukung output GeoJSON (application/json) dan CORS diizinkan. ', 'Failed to fetch WFS features. Make sure the server supports GeoJSON output (application/json) and allows CORS. ') +
       (lastErr?.message ?? '')
   );
 }

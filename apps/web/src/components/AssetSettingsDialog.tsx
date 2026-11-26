@@ -1,6 +1,7 @@
 // Asset settings: visibility, shares (user/team, permission, expiry),
 // row/field-level policies for datasets, "view as" preview and file storage.
 import { Building2, Globe2, Lock, Paperclip, User, Users, X } from 'lucide-react';
+import { getLocale, tx } from '../i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ApiError,
@@ -28,29 +29,29 @@ type Tab = 'access' | 'policies' | 'file';
 const OPS: { op: string; label: string }[] = [
   { op: 'eq', label: '=' },
   { op: 'ne', label: '≠' },
-  { op: 'in', label: 'salah satu dari' },
-  { op: 'contains', label: 'mengandung' },
+  { op: 'in', get label() { return tx('salah satu dari', 'is any of'); } },
+  { op: 'contains', get label() { return tx('mengandung', 'contains'); } },
   { op: 'gt', label: '>' },
   { op: 'gte', label: '≥' },
   { op: 'lt', label: '<' },
   { op: 'lte', label: '≤' },
 ];
 
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error)?.message ?? 'Gagal');
+const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error)?.message ?? tx('Gagal', 'Failed'));
 
 function describeRule(r: PolicyRule): string {
   const who =
     r.principal.kind === 'any'
-      ? 'Semua yang punya akses'
+      ? tx('Semua yang punya akses', 'Everyone with access')
       : r.principal.kind === 'authenticated'
-        ? 'Semua pengguna login'
+        ? tx('Semua pengguna login', 'All signed-in users')
         : r.principal.kind === 'role'
-          ? `Peran ≥ ${r.principal.role}`
-          : `${r.principal.kind === 'team' ? 'Tim' : 'Pengguna'} ${r.principal.id.slice(0, 8)}`;
+          ? tx('Peran ≥ {r}', 'Role ≥ {r}', { r: r.principal.role })
+          : `${r.principal.kind === 'team' ? tx('Tim', 'Team') : tx('Pengguna', 'User')} ${r.principal.id.slice(0, 8)}`;
   const f = r.row_filter as Record<string, unknown> | null | undefined;
-  const rows = f ? `baris: ${String(f.field ?? '')} ${String(f.op)} ${JSON.stringify(f.value ?? f.values ?? '')}` : 'semua baris';
-  const fields = r.fields ? `kolom: ${r.fields.join(', ') || '(tidak ada)'}` : 'semua kolom';
-  return `${who} · ${rows} · ${fields}${r.editable ? ' · boleh edit' : ''}`;
+  const rows = f ? `${tx('baris', 'rows')}: ${String(f.field ?? '')} ${String(f.op)} ${JSON.stringify(f.value ?? f.values ?? '')}` : tx('semua baris', 'all rows');
+  const fields = r.fields ? `${tx('kolom', 'columns')}: ${r.fields.join(', ') || tx('(tidak ada)', '(none)')}` : tx('semua kolom', 'all columns');
+  return `${who} · ${rows} · ${fields}${r.editable ? tx(' · boleh edit', ' · can edit') : ''}`;
 }
 
 export function AssetSettingsDialog({ asset: initial, onClose, onChanged }: { asset: PortalAsset; onClose: () => void; onChanged: () => void }) {
@@ -102,26 +103,26 @@ export function AssetSettingsDialog({ asset: initial, onClose, onChanged }: { as
 
   return (
     <div className="gh-modal-backdrop" onClick={onClose}>
-      <div className="gh-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Pengaturan aset">
+      <div className="gh-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tx('Pengaturan aset', 'Item settings')}>
         <div className="gh-modal-head">
           <div>
             <div className="gh-modal-title">{asset.title}</div>
             <div className="gh-muted">
-              {asset.type} · pemilik {asset.owner} · izin Anda: <b>{asset.permission ?? '—'}</b>
+              {asset.type} · {tx('pemilik', 'owner')} {asset.owner} · {tx('izin Anda', 'your permission')}: <b>{asset.permission ?? '—'}</b>
             </div>
           </div>
-          <button className="ui-icon-btn" onClick={onClose} aria-label="Tutup">
+          <button className="ui-icon-btn" onClick={onClose} aria-label={tx('Tutup', 'Close')}>
             <X size={18} strokeWidth={1.75} />
           </button>
         </div>
 
         <div className="gh-tabs">
           <button className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>
-            Akses &amp; berbagi
+            {tx('Akses & berbagi', 'Access & sharing')}
           </button>
           {isDataset && (
             <button className={tab === 'policies' ? 'active' : ''} onClick={() => setTab('policies')}>
-              Keamanan data
+              {tx('Keamanan data', 'Data security')}
             </button>
           )}
           <button className={tab === 'file' ? 'active' : ''} onClick={() => setTab('file')}>
@@ -143,9 +144,9 @@ export function AssetSettingsDialog({ asset: initial, onClose, onChanged }: { as
               members={members.filter((m) => m.id !== asset.ownerId && m.status === 'active')}
               teams={teams}
               nameOf={nameOf}
-              onVisibility={(v) => run(() => updateAsset(asset.id, { access: v }), 'Visibilitas diperbarui.')}
-              onShare={(s) => run(() => putShare(asset.id, s), 'Akses dibagikan.')}
-              onUnshare={(s) => run(() => deleteShare(asset.id, s.principal_type, s.principal_id), 'Akses dicabut.')}
+              onVisibility={(v) => run(() => updateAsset(asset.id, { access: v }), tx('Visibilitas diperbarui.', 'Visibility updated.'))}
+              onShare={(s) => run(() => putShare(asset.id, s), tx('Akses dibagikan.', 'Access shared.'))}
+              onUnshare={(s) => run(() => deleteShare(asset.id, s.principal_type, s.principal_id), tx('Akses dicabut.', 'Access revoked.'))}
             />
           )}
           {tab === 'policies' && isDataset && (
@@ -155,11 +156,11 @@ export function AssetSettingsDialog({ asset: initial, onClose, onChanged }: { as
               policies={policies}
               members={members}
               teams={teams}
-              onCreate={(name, rule) => run(() => createPolicy(asset.id, name, rule), 'Kebijakan ditambahkan.')}
-              onDelete={(p) => run(() => deletePolicy(asset.id, p.id), 'Kebijakan dihapus.')}
+              onCreate={(name, rule) => run(() => createPolicy(asset.id, name, rule), tx('Kebijakan ditambahkan.', 'Policy added.'))}
+              onDelete={(p) => run(() => deletePolicy(asset.id, p.id), tx('Kebijakan dihapus.', 'Policy deleted.'))}
             />
           )}
-          {tab === 'file' && <FileTab asset={asset} onUploaded={() => run(async () => {}, 'File tersimpan di object storage.')} />}
+          {tab === 'file' && <FileTab asset={asset} onUploaded={() => run(async () => {}, tx('File tersimpan di object storage.', 'File saved to object storage.'))} />}
         </div>
       </div>
     </div>
@@ -185,38 +186,38 @@ function AccessTab(props: {
   const [perm, setPerm] = useState('view');
   const [expires, setExpires] = useState('');
 
-  if (!manage) return <p className="gh-muted">Hanya pemilik atau pengelola yang dapat mengubah akses aset ini.</p>;
+  if (!manage) return <p className="gh-muted">{tx('Hanya pemilik atau pengelola yang dapat mengubah akses aset ini.', 'Only the owner or a manager can change access to this item.')}</p>;
   const options = ptype === 'team' ? props.teams.map((t) => ({ id: t.id, label: t.name })) : props.members.map((m) => ({ id: m.id, label: `${m.name} (@${m.username})` }));
 
   return (
     <>
-      <h4>Visibilitas dasar</h4>
+      <h4>{tx('Visibilitas dasar', 'Base visibility')}</h4>
       <div className="gh-seg">
         {(['private', 'org', 'public'] as const).map((v) => (
           <button
             key={v}
             className={asset.access === v ? 'active' : ''}
             disabled={(v === 'public' && !props.canPublic) || (v === 'org' && !props.canOrg)}
-            title={v === 'public' && !props.canPublic ? 'Butuh hak share:public (peran publisher)' : undefined}
+            title={v === 'public' && !props.canPublic ? tx('Butuh hak share:public (peran publisher)', 'Requires the share:public privilege (publisher role)') : undefined}
             onClick={() => props.onVisibility(v)}
           >
-            {v === 'private' ? <><Lock size={14} strokeWidth={1.75} /> Privat</> : v === 'org' ? <><Building2 size={14} strokeWidth={1.75} /> Organisasi</> : <><Globe2 size={14} strokeWidth={1.75} /> Publik</>}
+            {v === 'private' ? <><Lock size={14} strokeWidth={1.75} /> {tx('Privat', 'Private')}</> : v === 'org' ? <><Building2 size={14} strokeWidth={1.75} /> {tx('Organisasi', 'Organization')}</> : <><Globe2 size={14} strokeWidth={1.75} /> {tx('Publik', 'Public')}</>}
           </button>
         ))}
       </div>
 
-      <h4>Dibagikan kepada</h4>
-      {props.shares.length === 0 && <p className="gh-muted">Belum dibagikan ke pengguna atau tim tertentu.</p>}
+      <h4>{tx('Dibagikan kepada', 'Shared with')}</h4>
+      {props.shares.length === 0 && <p className="gh-muted">{tx('Belum dibagikan ke pengguna atau tim tertentu.', 'Not shared with specific users or teams yet.')}</p>}
       <table className="gh-table">
         <tbody>
           {props.shares.map((s) => (
             <tr key={s.principal_type + s.principal_id}>
               <td><span className="cell-title">{s.principal_type === 'team' ? <Users size={15} strokeWidth={1.75} /> : <User size={15} strokeWidth={1.75} />} {props.nameOf(s)}</span></td>
               <td>{s.permission}</td>
-              <td className="gh-muted">{s.expires_at ? `s.d. ${new Date(s.expires_at).toLocaleDateString()}` : 'tanpa batas'}</td>
+              <td className="gh-muted">{s.expires_at ? tx('s.d. {d}', 'until {d}', { d: new Date(s.expires_at).toLocaleDateString(getLocale()) }) : tx('tanpa batas', 'no expiry')}</td>
               <td>
                 <button className="gh-btn ghost small" onClick={() => props.onUnshare(s)}>
-                  Cabut
+                  {tx('Cabut', 'Revoke')}
                 </button>
               </td>
             </tr>
@@ -226,11 +227,11 @@ function AccessTab(props: {
 
       <div className="gh-row">
         <select value={ptype} onChange={(e) => (setPtype(e.target.value as 'user' | 'team'), setPid(''))}>
-          <option value="team">Tim</option>
-          <option value="user">Pengguna</option>
+          <option value="team">{tx('Tim', 'Team')}</option>
+          <option value="user">{tx('Pengguna', 'User')}</option>
         </select>
         <select value={pid} onChange={(e) => setPid(e.target.value)}>
-          <option value="">— pilih —</option>
+          <option value="">{tx('— pilih —', '— choose —')}</option>
           {options.map((o) => (
             <option key={o.id} value={o.id}>
               {o.label}
@@ -238,20 +239,20 @@ function AccessTab(props: {
           ))}
         </select>
         <select value={perm} onChange={(e) => setPerm(e.target.value)}>
-          <option value="view">Lihat</option>
+          <option value="view">{tx('Lihat', 'View')}</option>
           <option value="edit">Edit</option>
-          <option value="manage">Kelola</option>
+          <option value="manage">{tx('Kelola', 'Manage')}</option>
         </select>
-        <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} title="Kedaluwarsa (opsional)" />
+        <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} title={tx('Kedaluwarsa (opsional)', 'Expires (optional)')} />
         <button
           className="gh-btn"
           disabled={!pid}
           onClick={() => props.onShare({ principal_type: ptype, principal_id: pid, permission: perm, expires_at: expires ? new Date(expires + 'T23:59:59').toISOString() : null })}
         >
-          Bagikan
+          {tx('Bagikan', 'Share')}
         </button>
       </div>
-      <p className="gh-muted small">Berbagi tidak pernah melintasi organisasi. Akses yang kedaluwarsa otomatis tidak berlaku.</p>
+      <p className="gh-muted small">{tx('Berbagi tidak pernah melintasi organisasi. Akses yang kedaluwarsa otomatis tidak berlaku.', 'Sharing never crosses organizations. Expired access stops working automatically.')}</p>
     </>
   );
 }
@@ -282,7 +283,7 @@ function PoliciesTab(props: {
   const [previewUser, setPreviewUser] = useState('');
   const [preview, setPreview] = useState<EffectiveAccess | null>(null);
 
-  if (!props.manage) return <p className="gh-muted">Hanya pengelola dataset yang dapat mengatur kebijakan.</p>;
+  if (!props.manage) return <p className="gh-muted">{tx('Hanya pengelola dataset yang dapat mengatur kebijakan.', 'Only dataset managers can configure policies.')}</p>;
 
   const build = (): PolicyRule => {
     const principal: PolicyRule['principal'] =
@@ -313,11 +314,13 @@ function PoliciesTab(props: {
   return (
     <>
       <p className="gh-muted small">
-        Kebijakan membatasi <b>baris</b> dan <b>kolom</b> yang terlihat/diedit, ditegakkan di API, vector tile, ekspor dan sinkron offline. Setelah ada
-        satu kebijakan, pengguna tanpa kebijakan yang cocok <b>tidak melihat baris apa pun</b> (deny by default). Pemilik &amp; pengelola tidak dibatasi.
+        {tx(
+          'Kebijakan membatasi baris dan kolom yang terlihat/diedit, ditegakkan di API, vector tile, ekspor dan sinkron offline. Setelah ada satu kebijakan, pengguna tanpa kebijakan yang cocok tidak melihat baris apa pun (deny by default). Pemilik & pengelola tidak dibatasi.',
+          'Policies limit which rows and columns are visible/editable, enforced in the API, vector tiles, exports and offline sync. Once a policy exists, users without a matching policy see no rows at all (deny by default). Owners & managers are not restricted.'
+        )}
       </p>
-      <h4>Kebijakan aktif</h4>
-      {props.policies.length === 0 && <p className="gh-muted">Tidak ada — semua yang punya akses melihat seluruh data.</p>}
+      <h4>{tx('Kebijakan aktif', 'Active policies')}</h4>
+      {props.policies.length === 0 && <p className="gh-muted">{tx('Tidak ada — semua yang punya akses melihat seluruh data.', 'None — everyone with access sees all data.')}</p>}
       {props.policies.map((p) => (
         <div key={p.id} className="gh-policy">
           <div>
@@ -325,32 +328,32 @@ function PoliciesTab(props: {
             <div className="gh-muted small">{describeRule(p.rule)}</div>
           </div>
           <button className="gh-btn ghost small" onClick={() => props.onDelete(p)}>
-            Hapus
+            {tx('Hapus', 'Delete')}
           </button>
         </div>
       ))}
 
-      <h4>Tambah kebijakan</h4>
+      <h4>{tx('Tambah kebijakan', 'Add policy')}</h4>
       <div className="gh-grid">
         <label>
-          Nama
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. Tim Cikarang" />
+          {tx('Nama', 'Name')}
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={tx('mis. Tim Cikarang', 'e.g. Cikarang team')} />
         </label>
         <label>
-          Berlaku untuk
+          {tx('Berlaku untuk', 'Applies to')}
           <select value={kind} onChange={(e) => (setKind(e.target.value as PolicyRule['principal']['kind']), setPid(''))}>
-            <option value="team">Tim</option>
-            <option value="user">Pengguna</option>
-            <option value="role">Peran minimal</option>
-            <option value="authenticated">Semua pengguna login</option>
-            <option value="any">Semua (termasuk publik)</option>
+            <option value="team">{tx('Tim', 'Team')}</option>
+            <option value="user">{tx('Pengguna', 'User')}</option>
+            <option value="role">{tx('Peran minimal', 'Minimum role')}</option>
+            <option value="authenticated">{tx('Semua pengguna login', 'All signed-in users')}</option>
+            <option value="any">{tx('Semua (termasuk publik)', 'Everyone (including public)')}</option>
           </select>
         </label>
         {(kind === 'team' || kind === 'user') && (
           <label>
-            {kind === 'team' ? 'Tim' : 'Pengguna'}
+            {kind === 'team' ? tx('Tim', 'Team') : tx('Pengguna', 'User')}
             <select value={pid} onChange={(e) => setPid(e.target.value)}>
-              <option value="">— pilih —</option>
+              <option value="">{tx('— pilih —', '— choose —')}</option>
               {(kind === 'team' ? props.teams.map((t) => ({ id: t.id, l: t.name })) : props.members.map((m) => ({ id: m.id, l: m.name }))).map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.l}
@@ -361,7 +364,7 @@ function PoliciesTab(props: {
         )}
         {kind === 'role' && (
           <label>
-            Peran
+            {tx('Peran', 'Role')}
             <select value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
               <option value="viewer">viewer</option>
               <option value="member">member</option>
@@ -374,8 +377,8 @@ function PoliciesTab(props: {
 
       <div className="gh-grid">
         <label>
-          Filter baris: kolom
-          <input list="gh-schema" value={field} onChange={(e) => setField(e.target.value)} placeholder="(kosong = semua baris)" />
+          {tx('Filter baris: kolom', 'Row filter: column')}
+          <input list="gh-schema" value={field} onChange={(e) => setField(e.target.value)} placeholder={tx('(kosong = semua baris)', '(empty = all rows)')} />
           <datalist id="gh-schema">
             {schema.map((s) => (
               <option key={s} value={s} />
@@ -393,26 +396,26 @@ function PoliciesTab(props: {
           </select>
         </label>
         <label>
-          Nilai
+          {tx('Nilai', 'Value')}
           <input value={value} onChange={(e) => setValue(e.target.value)} disabled={!field || !!viewerRef} placeholder={op === 'in' ? 'a, b, c' : ''} />
         </label>
         <label>
-          …atau nilai dinamis
+          {tx('…atau nilai dinamis', '…or a dynamic value')}
           <select value={viewerRef} onChange={(e) => setViewerRef(e.target.value)} disabled={!field}>
             <option value="">—</option>
-            <option value="username">username penonton</option>
-            <option value="id">id penonton</option>
-            <option value="teams">tim penonton (untuk “salah satu dari”)</option>
+            <option value="username">{tx('username penonton', 'viewer username')}</option>
+            <option value="id">{tx('id penonton', 'viewer id')}</option>
+            <option value="teams">{tx('tim penonton (untuk “salah satu dari”)', 'viewer teams (for “is any of”)')}</option>
           </select>
         </label>
       </div>
 
       <label className="gh-check">
-        <input type="checkbox" checked={fields !== null} onChange={(e) => setFields(e.target.checked ? [] : null)} /> Batasi kolom yang terlihat
+        <input type="checkbox" checked={fields !== null} onChange={(e) => setFields(e.target.checked ? [] : null)} /> {tx('Batasi kolom yang terlihat', 'Limit visible columns')}
       </label>
       {fields !== null && (
         <div className="gh-chips">
-          {schema.length === 0 && <span className="gh-muted small">Skema tidak diketahui — ketik nama kolom dipisah koma:</span>}
+          {schema.length === 0 && <span className="gh-muted small">{tx('Skema tidak diketahui — ketik nama kolom dipisah koma:', 'Schema unknown — type column names separated by commas:')}</span>}
           {schema.length === 0 ? (
             <input onChange={(e) => setFields(e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} />
           ) : (
@@ -425,7 +428,7 @@ function PoliciesTab(props: {
         </div>
       )}
       <label className="gh-check">
-        <input type="checkbox" checked={editable} onChange={(e) => setEditable(e.target.checked)} /> Boleh mengedit baris ini (tetap butuh izin edit)
+        <input type="checkbox" checked={editable} onChange={(e) => setEditable(e.target.checked)} /> {tx('Boleh mengedit baris ini (tetap butuh izin edit)', 'May edit these rows (edit permission still required)')}
       </label>
       <button
         className="gh-btn"
@@ -435,13 +438,13 @@ function PoliciesTab(props: {
           setName('');
         }}
       >
-        Tambah kebijakan
+        {tx('Tambah kebijakan', 'Add policy')}
       </button>
 
-      <h4>Pratinjau sebagai pengguna</h4>
+      <h4>{tx('Pratinjau sebagai pengguna', 'Preview as user')}</h4>
       <div className="gh-row">
         <select value={previewUser} onChange={(e) => setPreviewUser(e.target.value)}>
-          <option value="">— pilih pengguna —</option>
+          <option value="">{tx('— pilih pengguna —', '— choose user —')}</option>
           {props.members.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
@@ -449,13 +452,13 @@ function PoliciesTab(props: {
           ))}
         </select>
         <button className="gh-btn ghost" disabled={!previewUser} onClick={() => void doPreview()}>
-          Cek akses
+          {tx('Cek akses', 'Check access')}
         </button>
       </div>
       {preview && (
         <div className="gh-alert">
-          Izin: <b>{preview.permission}</b> · baca: {preview.can_read ? 'ya' : 'tidak'} · edit: {preview.can_write ? 'ya' : 'tidak'} · kolom:{' '}
-          {preview.fields ? preview.fields.join(', ') || '(tidak ada)' : 'semua'}
+          {tx('Izin', 'Permission')}: <b>{preview.permission}</b> · {tx('baca', 'read')}: {preview.can_read ? tx('ya', 'yes') : tx('tidak', 'no')} · edit: {preview.can_write ? tx('ya', 'yes') : tx('tidak', 'no')} · {tx('kolom', 'columns')}:{' '}
+          {preview.fields ? preview.fields.join(', ') || tx('(tidak ada)', '(none)') : tx('semua', 'all')}
         </div>
       )}
     </>
@@ -469,18 +472,20 @@ function FileTab({ asset, onUploaded }: { asset: PortalAsset; onUploaded: () => 
   return (
     <>
       <p className="gh-muted small">
-        File disimpan di object storage (S3-compatible). Unggah/unduh langsung ke storage memakai URL bertanda tangan berumur pendek; API hanya
-        memeriksa izin.
+        {tx(
+          'File disimpan di object storage (S3-compatible). Unggah/unduh langsung ke storage memakai URL bertanda tangan berumur pendek; API hanya memeriksa izin.',
+          'Files are stored in object storage (S3-compatible). Uploads/downloads go straight to storage with short-lived signed URLs; the API only checks permissions.'
+        )}
       </p>
       {asset.hasFile ? (
         <p>
           <Paperclip size={14} strokeWidth={1.75} /> {String(asset.config?.filename ?? 'file')} · {((asset.sizeBytes ?? 0) / 1024 / 1024).toFixed(2)} MB ·{' '}
           <a href={withToken(downloadUrl(asset.id))} target="_blank" rel="noreferrer">
-            Unduh
+            {tx('Unduh', 'Download')}
           </a>
         </p>
       ) : (
-        <p className="gh-muted">Belum ada file.</p>
+        <p className="gh-muted">{tx('Belum ada file.', 'No file yet.')}</p>
       )}
       {canEdit && (
         <label className="gh-upload">
@@ -501,7 +506,7 @@ function FileTab({ asset, onUploaded }: { asset: PortalAsset; onUploaded: () => 
               }
             }}
           />
-          {pct !== null ? `Mengunggah… ${pct}%` : asset.hasFile ? 'Ganti file' : 'Unggah file'}
+          {pct !== null ? tx('Mengunggah… {p}%', 'Uploading… {p}%', { p: pct }) : asset.hasFile ? tx('Ganti file', 'Replace file') : tx('Unggah file', 'Upload file')}
         </label>
       )}
       {err && <div className="gh-alert err">{err}</div>}

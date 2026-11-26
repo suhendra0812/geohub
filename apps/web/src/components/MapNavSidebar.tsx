@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useLanguage } from '../i18n';
+import { useLanguage, tx } from '../i18n';
 import { useAuth } from '../auth';
 import { useTheme } from '../theme';
 import { Moon, Sun } from 'lucide-react';
@@ -53,16 +53,6 @@ function BuildingIcon() {
   );
 }
 
-function ChartIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <line x1="18" y1="20" x2="18" y2="10" />
-      <line x1="12" y1="20" x2="12" y2="4" />
-      <line x1="6" y1="20" x2="6" y2="14" />
-    </svg>
-  );
-}
-
 function LogoutIcon() {
   return (
     <svg {...ICON_PROPS}>
@@ -104,7 +94,6 @@ const getNavItems = (t: (key: import('../i18n/translations').TranslationKey) => 
   { to: '/workspace', label: t('nav.workspace'), icon: <BoxIcon /> },
   { to: '/teams', label: t('nav.teams'), icon: <UsersIcon /> },
   { to: '/organization', label: t('nav.organization'), icon: <BuildingIcon /> },
-  { to: '/apps/app-builder', label: t('nav.appBuilder'), icon: <ChartIcon /> },
 ];
 
 export const MapNavSidebar: React.FC<{ onBeforeNavigate?: () => boolean }> = ({ onBeforeNavigate }) => {
@@ -166,9 +155,9 @@ export const MapNavSidebar: React.FC<{ onBeforeNavigate?: () => boolean }> = ({ 
 
       {/* Sign Out */}
       <div className="map-nav-footer">
-        <button className="map-nav-link" onClick={() => setMode(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}>
+        <button className="map-nav-link" onClick={() => setMode(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? tx('Tema terang', 'Light theme') : tx('Tema gelap', 'Dark theme')}>
           <span className="map-nav-icon">{theme === 'dark' ? <Sun size={18} strokeWidth={1.75} /> : <Moon size={18} strokeWidth={1.75} />}</span>
-          {!collapsed && <span className="map-nav-label">{theme === 'dark' ? 'Tema terang' : 'Tema gelap'}</span>}
+          {!collapsed && <span className="map-nav-label">{theme === 'dark' ? tx('Tema terang', 'Light theme') : tx('Tema gelap', 'Dark theme')}</span>}
         </button>
         <button
           className="map-nav-link map-nav-exit"

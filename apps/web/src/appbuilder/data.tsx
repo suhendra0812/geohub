@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { fetchAsset, fetchFeatures } from '../services/api';
 import type { PortalAsset } from '../types/portal';
 import type { Agg } from './types';
+import { getLocale, tx } from '../i18n';
 
 export type FieldType = 'number' | 'string' | 'boolean' | 'date';
 export interface FieldInfo {
@@ -326,7 +327,7 @@ export function groupRows(rows: Feature[], by: string, bucket?: 'day' | 'month' 
   for (const r of rows) {
     let k = r.properties?.[by];
     if (bucket && typeof k === 'string') k = bucket === 'year' ? k.slice(0, 4) : bucket === 'month' ? k.slice(0, 7) : k.slice(0, 10);
-    const key = k === null || k === undefined || k === '' ? '(kosong)' : String(k);
+    const key = k === null || k === undefined || k === '' ? EMPTY_LABEL() : String(k);
     const list = m.get(key);
     if (list) list.push(r);
     else m.set(key, [r]);
@@ -334,19 +335,23 @@ export function groupRows(rows: Feature[], by: string, bucket?: 'day' | 'month' 
   return m;
 }
 
+/** Group label for empty values and for the tail beyond a category limit (current UI language). */
+export const EMPTY_LABEL = () => tx('(kosong)', '(empty)');
+export const OTHER_LABEL = () => tx('Lainnya', 'Other');
+
 export function formatNumber(v: number, decimals?: number, compact = false): string {
   if (!Number.isFinite(v)) return '–';
   const d = decimals ?? (Math.abs(v) >= 100 || Number.isInteger(v) ? 0 : 2);
-  return new Intl.NumberFormat('id-ID', compact ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: d, minimumFractionDigits: d }).format(v);
+  return new Intl.NumberFormat(getLocale(), compact ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: d, minimumFractionDigits: d }).format(v);
 }
 
 export function formatValue(v: unknown): string {
   if (v === null || v === undefined || v === '') return '–';
   if (typeof v === 'number') return formatNumber(v);
-  if (typeof v === 'boolean') return v ? 'Ya' : 'Tidak';
+  if (typeof v === 'boolean') return v ? tx('Ya', 'Yes') : tx('Tidak', 'No');
   if (typeof v === 'string' && DATE_RE.test(v)) {
     const d = new Date(v);
-    if (!Number.isNaN(d.getTime())) return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (!Number.isNaN(d.getTime())) return d.toLocaleDateString(getLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   }
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);

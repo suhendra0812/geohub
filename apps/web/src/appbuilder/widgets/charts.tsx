@@ -4,23 +4,24 @@ import { useMemo } from 'react';
 import { Activity, AlertTriangle, BarChart3, Building2, CheckCircle2, Droplets, Flame, Gauge as GaugeIcon, Hash, Leaf, MapPin, Percent, Ruler, TrendingDown, TrendingUp, Users, Wallet, Zap, type LucideIcon } from 'lucide-react';
 import { useTheme } from '../../theme';
 import { EChart, PALETTES, tokens, type EChartsOption } from '../EChart';
-import { aggregate, formatNumber, groupRows, useAppData, useRows, type Feature, type FieldInfo } from '../data';
+import { EMPTY_LABEL, OTHER_LABEL, aggregate, formatNumber, groupRows, useAppData, useRows, type Feature, type FieldInfo } from '../data';
 import type { Agg, WidgetConfig, WidgetProps } from '../types';
+import { tx } from '../../i18n';
 
 export const CHART_KINDS = [
-  { value: 'bar', label: 'Batang' },
-  { value: 'hbar', label: 'Batang horizontal' },
-  { value: 'line', label: 'Garis' },
-  { value: 'area', label: 'Area' },
-  { value: 'pie', label: 'Pai' },
-  { value: 'donut', label: 'Donat' },
-  { value: 'rose', label: 'Nightingale (rose)' },
-  { value: 'funnel', label: 'Corong' },
-  { value: 'treemap', label: 'Treemap' },
-  { value: 'scatter', label: 'Sebar (scatter)' },
-  { value: 'histogram', label: 'Histogram' },
-  { value: 'heatmap', label: 'Heatmap' },
-  { value: 'radar', label: 'Radar' },
+  { value: 'bar', get label() { return tx('Batang', 'Bar'); } },
+  { value: 'hbar', get label() { return tx('Batang horizontal', 'Horizontal bar'); } },
+  { value: 'line', get label() { return tx('Garis', 'Line'); } },
+  { value: 'area', get label() { return tx('Area', 'Area'); } },
+  { value: 'pie', get label() { return tx('Pai', 'Pie'); } },
+  { value: 'donut', get label() { return tx('Donat', 'Donut'); } },
+  { value: 'rose', get label() { return tx('Nightingale (rose)', 'Nightingale (rose)'); } },
+  { value: 'funnel', get label() { return tx('Corong', 'Funnel'); } },
+  { value: 'treemap', get label() { return tx('Treemap', 'Treemap'); } },
+  { value: 'scatter', get label() { return tx('Sebar (scatter)', 'Scatter'); } },
+  { value: 'histogram', get label() { return tx('Histogram', 'Histogram'); } },
+  { value: 'heatmap', get label() { return tx('Heatmap', 'Heatmap'); } },
+  { value: 'radar', get label() { return tx('Radar', 'Radar'); } },
 ] as const;
 export type ChartKind = (typeof CHART_KINDS)[number]['value'];
 
@@ -52,7 +53,7 @@ function buckets(rows: Feature[], p: WidgetProps, fields: FieldInfo[]): Bucket[]
   const isDate = fields.find((f) => f.name === p.category)?.type === 'date';
   const g = groupRows(rows, p.category, isDate ? p.dateBucket || 'month' : undefined);
   let out = [...g.entries()].map(([name, list]) => ({ name, value: aggregate(list, p.agg || 'count', p.valueField) }));
-  if (isDate) out = out.filter((x) => x.name !== '(kosong)');
+  if (isDate) out = out.filter((x) => x.name !== EMPTY_LABEL());
   if (isDate || p.sort === 'label') out.sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true }));
   else if (p.sort === 'value-asc') out.sort((a, b) => a.value - b.value);
   else out.sort((a, b) => b.value - a.value);
@@ -60,7 +61,7 @@ function buckets(rows: Feature[], p: WidgetProps, fields: FieldInfo[]): Bucket[]
   if (!isDate && limit > 0 && out.length > limit) {
     const rest = out.slice(limit - 1);
     out = out.slice(0, limit - 1);
-    out.push({ name: 'Lainnya', value: rest.reduce((s, x) => s + x.value, 0) });
+    out.push({ name: OTHER_LABEL(), value: rest.reduce((s, x) => s + x.value, 0) });
   }
   return out;
 }
@@ -192,7 +193,7 @@ export function buildChartOption(p: WidgetProps, rows: Feature[], fields: FieldI
 
   if (kind === 'radar') {
     const cats = b.map((x) => x.name);
-    const groups = p.seriesField ? [...groupRows(rows, p.seriesField).entries()].slice(0, 6) : [['Nilai', rows] as [string, Feature[]]];
+    const groups = p.seriesField ? [...groupRows(rows, p.seriesField).entries()].slice(0, 6) : [[tx('Nilai', 'Value'), rows] as [string, Feature[]]];
     const series = groups.map(([name, list]) => {
       const g = groupRows(list, p.category);
       return { name, value: cats.map((c) => aggregate(g.get(c) ?? [], p.agg || 'count', p.valueField)) };
@@ -230,7 +231,7 @@ export function buildChartOption(p: WidgetProps, rows: Feature[], fields: FieldI
       return { ...common, name, stack: p.stacked ? 'total' : undefined, data: cats.map((c) => aggregate(g.get(c) ?? [], p.agg || 'count', p.valueField)) };
     });
   } else {
-    series = [{ ...common, name: p.valueField || 'Jumlah', data: b.map((x) => ({ value: x.value, itemStyle: { color: dim(x.name, mono || seriesType === 'line' ? accent : accent) } })) }];
+    series = [{ ...common, name: p.valueField || tx('Jumlah', 'Count'), data: b.map((x) => ({ value: x.value, itemStyle: { color: dim(x.name, mono || seriesType === 'line' ? accent : accent) } })) }];
     if (!mono && seriesType === 'bar' && p.colorMode === 'palette') {
       series = [{ ...common, data: b.map((x, i) => ({ value: x.value, itemStyle: { color: dim(x.name, palette[i % palette.length]) } })) }];
     }
@@ -259,10 +260,10 @@ export function ChartWidget({ w }: { w: WidgetConfig }) {
   const { theme } = useTheme();
   const active = (filters[w.id]?.preds[0]?.value as string[] | undefined) ?? NONE;
   const option = useMemo(() => buildChartOption(p, rows, fields, theme === 'dark', active), [p, rows, fields, theme, active]);
-  if (!p.source) return <div className="ab-placeholder">Pilih sumber data di pengaturan widget</div>;
-  if (status === 'loading') return <div className="ab-placeholder">Memuat data…</div>;
+  if (!p.source) return <div className="ab-placeholder">{tx('Pilih sumber data di pengaturan widget', 'Choose a data source in the widget settings')}</div>;
+  if (status === 'loading') return <div className="ab-placeholder">{tx('Memuat data…', 'Loading data…')}</div>;
   if (status === 'error') return <div className="ab-placeholder err">{error}</div>;
-  if (!Object.keys(option).length) return <div className="ab-placeholder">Lengkapi field kategori/nilai di pengaturan</div>;
+  if (!Object.keys(option).length) return <div className="ab-placeholder">{tx('Lengkapi field kategori/nilai di pengaturan', 'Complete the category/value fields in the settings')}</div>;
   const crossFilter = p.crossFilter !== false && !['scatter', 'histogram', 'heatmap', 'radar'].includes(p.kind) && p.category;
   return (
     <EChart
@@ -270,7 +271,7 @@ export function ChartWidget({ w }: { w: WidgetConfig }) {
       onClick={
         crossFilter && !design
           ? ({ name }) => {
-              if (!name || name === 'Lainnya') return;
+              if (!name || name === OTHER_LABEL()) return;
               const next = active.includes(name) ? active.filter((x) => x !== name) : [...active, name];
               setFilter(w.id, next.length ? { source: p.source, preds: [{ field: p.category, op: 'in', value: next }] } : null);
             }
@@ -293,7 +294,7 @@ export function KpiWidget({ w }: { w: WidgetConfig }) {
 
   const spark = useMemo(() => {
     if (!p.trendField) return null;
-    const g = [...groupRows(rows, p.trendField, p.trendBucket || 'month').entries()].filter(([k]) => k !== '(kosong)').sort((a, b) => a[0].localeCompare(b[0]));
+    const g = [...groupRows(rows, p.trendField, p.trendBucket || 'month').entries()].filter(([k]) => k !== EMPTY_LABEL()).sort((a, b) => a[0].localeCompare(b[0]));
     if (g.length < 2) return null;
     const data = g.map(([, list]) => aggregate(list, (p.agg || 'count') as Agg, p.field));
     const color = tokens().accent;
@@ -310,7 +311,7 @@ export function KpiWidget({ w }: { w: WidgetConfig }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, p.trendField, p.trendBucket, p.agg, p.field, theme]);
 
-  if (!p.source) return <div className="ab-placeholder">Pilih sumber data di pengaturan widget</div>;
+  if (!p.source) return <div className="ab-placeholder">{tx('Pilih sumber data di pengaturan widget', 'Choose a data source in the widget settings')}</div>;
   if (status === 'error') return <div className="ab-placeholder err">{error}</div>;
 
   return (
@@ -339,7 +340,7 @@ export function KpiWidget({ w }: { w: WidgetConfig }) {
             <span style={{ width: `${Math.min(100, pct)}%` }} />
           </div>
           <span>
-            {formatNumber(pct, 0)}% dari target {formatNumber(target!)}
+            {tx('{p}% dari target {t}', '{p}% of target {t}', { p: formatNumber(pct, 0), t: formatNumber(target!) })}
           </span>
         </div>
       )}
@@ -386,7 +387,7 @@ export function GaugeWidget({ w }: { w: WidgetConfig }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, p.min, p.max, p.style, p.color, p.label, p.suffix, p.decimals, theme]);
-  if (!p.source) return <div className="ab-placeholder">Pilih sumber data di pengaturan widget</div>;
-  if (status === 'loading') return <div className="ab-placeholder">Memuat data…</div>;
+  if (!p.source) return <div className="ab-placeholder">{tx('Pilih sumber data di pengaturan widget', 'Choose a data source in the widget settings')}</div>;
+  if (status === 'loading') return <div className="ab-placeholder">{tx('Memuat data…', 'Loading data…')}</div>;
   return <EChart option={option} />;
 }

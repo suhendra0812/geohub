@@ -208,6 +208,14 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 .cell-strong + .ui-badge { align-self: flex-start; }
 .cell-sub { font-size: 12px; color: var(--text-3); font-weight: 400; }
 .row-actions { display: flex; justify-content: flex-end; gap: 2px; white-space: nowrap; }
+/* Utility classes on <td> must not turn the cell into a flex box (breaks column alignment). */
+.gh-table td.meta-dim,
+.gh-table td.row-actions { display: table-cell; }
+.gh-table td.meta-dim { white-space: nowrap; }
+.gh-table td.meta-dim > svg { vertical-align: -2px; margin-right: 3px; }
+.gh-table td.row-actions { width: 1%; text-align: right; }
+.gh-table th.num { text-align: right; }
+.gh-table td.row-actions > * { display: inline-flex; vertical-align: middle; }
 
 /* ---------- menu ---------- */
 .menu-anchor { position: relative; }

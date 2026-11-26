@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MapPin, Check } from 'lucide-react';
 import { BasemapOption, SpatialBookmark } from '../types/map';
 import { BASEMAPS } from '../services/basemaps';
@@ -9,8 +9,6 @@ interface MapCanvasToolbarProps {
   onSelectBasemap: (basemap: BasemapOption) => void;
   onSelectBookmark: (bookmark: SpatialBookmark) => void;
   onExportScreenshot: () => void;
-  onToggleAttributeTable: () => void;
-  isAttributeTableOpen: boolean;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onToggleFullscreen: () => void;
@@ -34,8 +32,6 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
   onSelectBasemap,
   onSelectBookmark,
   onExportScreenshot,
-  onToggleAttributeTable,
-  isAttributeTableOpen,
   onZoomIn,
   onZoomOut,
   onToggleFullscreen,
@@ -43,7 +39,10 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
   isFullscreen
 }) => {
   const [openMenu, setOpenMenu] = useState<'bookmarks' | 'basemap' | null>(null);
+  // Widescreen: the toolbox is always shown (no kebab). Smaller screens keep it collapsible.
+  const wide = useWidescreen();
   const [isOpen, setIsOpen] = useState(false);
+  const shown = wide || isOpen;
   const { t } = useLanguage();
 
   const toggleMenu = (menu: 'bookmarks' | 'basemap') => {
@@ -52,7 +51,8 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
 
   return (
     <div className="map-canvas-toolbar">
-      {/* Toggle button to show/hide toolbox (default hidden) */}
+      {/* Toggle button to show/hide toolbox (hidden on widescreen, where the toolbox is always open) */}
+      {!wide && (
       <button
         className={`map-canvas-tool map-canvas-toolbar-toggle ${isOpen ? 'active' : ''}`}
         onClick={() => {
@@ -67,10 +67,11 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
           <circle cx="12" cy="19" r="1.4" fill="currentColor" />
         </svg>
       </button>
+      )}
 
       {/* Collapsible toolbox */}
-      {isOpen && (
-        <div className="map-canvas-tools-panel">
+      {shown && (
+        <div className={`map-canvas-tools-panel ${wide ? 'is-wide' : ''}`}>
           {/* Navigation Controls (custom, replacing built-in Maplibre) */}
           <button className="map-canvas-tool" onClick={onZoomIn} title="Zoom In">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -170,17 +171,6 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
             )}
           </div>
 
-          {/* Attribute Table Drawer Button */}
-          <button
-            className={`map-canvas-tool ${isAttributeTableOpen ? 'active' : ''}`}
-            onClick={onToggleAttributeTable}
-            title={t('navbar.tableTitle')}
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"></path>
-            </svg>
-          </button>
-
           {/* Export Screenshot */}
           <button className="map-canvas-tool" onClick={onExportScreenshot} title={t('navbar.screenshotTitle')}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -193,3 +183,17 @@ export const MapCanvasToolbar: React.FC<MapCanvasToolbarProps> = ({
     </div>
   );
 };
+
+const WIDE_QUERY = '(min-width: 1280px) and (min-height: 640px)';
+
+/** True on widescreen viewports (≥ 1280 px wide), kept in sync with resizes. */
+export function useWidescreen(): boolean {
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(WIDE_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(WIDE_QUERY);
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}

@@ -1,5 +1,6 @@
 import '../lib/maplibre';
 import '../styles/map-studio.css';
+import '../styles/layer-panel.css';
 import MapStudioApp from '../App';
 import { MapStudioLayout } from '../layouts/MapStudioLayout';
 

@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Pencil, ChevronUp, ChevronDown, X } from 'lucide-react';
+import { Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as FilterIcon } from 'lucide-react';
 import { LayerItem, GeoDataset } from '../types/map';
 import { DATASET_CATALOG, assetToDataset } from '../services/datasets';
 import { fetchAssets } from '../services/api';
 import { useLanguage } from '../i18n';
 import { OgcImportPanel } from './OgcImportPanel';
+import { LayerLegend, LayerSymbol } from './LayerLegend';
+import { filterActive, layerFeatures } from '../lib/layerView';
+import type { LayerTab } from './layer-panel/LayerPanel';
 
 interface SidebarProps {
   layers: LayerItem[];
@@ -13,7 +16,11 @@ interface SidebarProps {
   onRemoveLayer: (layerId: string) => void;
   onMoveLayer: (layerId: string, direction: 'up' | 'down') => void;
   onZoomToLayer: (layerId: string) => void;
-  onOpenStyler: (layer: LayerItem) => void;
+  selectedLayerId: string | null;
+  onSelectLayer: (layerId: string) => void;
+  onOpenSettings: (layerId: string, tab: LayerTab) => void;
+  onOpenTable: (layerId: string) => void;
+  tableLayerId: string | null;
   onAddDataset: (dataset: GeoDataset) => void;
   onAddOgcLayer: (layer: LayerItem) => void;
   onImportGeoJson: (data: GeoJSON.FeatureCollection, name: string) => void;
@@ -37,7 +44,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onRemoveLayer,
   onMoveLayer,
   onZoomToLayer,
-  onOpenStyler,
+  selectedLayerId,
+  onSelectLayer,
+  onOpenSettings,
+  onOpenTable,
+  tableLayerId,
   onAddDataset,
   onAddOgcLayer,
   onImportGeoJson,
@@ -235,8 +246,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div className="layers-list">
                   {layers.map((layer, index) => {
                     const featureCount = layer.data?.features?.length || 0;
+                    const filtered = filterActive(layer.filter);
+                    const shownCount = filtered ? layerFeatures(layer).shown.length : featureCount;
+                    const selected = selectedLayerId === layer.id;
                     return (
-                      <div key={layer.id} className={`layer-card ${layer.visible ? '' : 'layer-hidden'} ${editingTargetLayerId === layer.id ? 'editing-target-card' : ''}`}>
+                      <div
+                        key={layer.id}
+                        className={`layer-card ${layer.visible ? '' : 'layer-hidden'} ${editingTargetLayerId === layer.id ? 'editing-target-card' : ''} ${selected ? 'layer-selected' : ''}`}
+                        onClick={() => onSelectLayer(layer.id)}
+                        aria-current={selected || undefined}
+                      >
                         {/* Card Top Row */}
                         <div className="layer-card-top">
                           <button
@@ -256,19 +275,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               </svg>
                             )}
                           </button>
+                          <LayerSymbol layer={layer} />
 
-                          <div className="layer-title-info" onClick={() => onZoomToLayer(layer.id)} title={t('sidebar.zoomTitle')}>
+                          <div className="layer-title-info" onDoubleClick={() => onZoomToLayer(layer.id)} title="Klik untuk memilih, klik dua kali untuk zoom">
                             <div className="layer-name">{layer.name}</div>
                             <div className="layer-meta">
                               <span className={`geom-badge badge-${layer.geometryType.toLowerCase()}`}>
                                 {layer.geometryType}
                               </span>
-                              <span className="feat-count">{t('sidebar.featureCount', { n: featureCount })}</span>
+                              <span className="feat-count">{filtered ? `${shownCount}/${featureCount} fitur` : t('sidebar.featureCount', { n: featureCount })}</span>
+                              {filtered && (
+                                <button className="layer-flag" title="Filter aktif — klik untuk mengatur" onClick={(e) => { e.stopPropagation(); onOpenSettings(layer.id, 'filter'); }}>
+                                  <FilterIcon size={11} strokeWidth={2} />
+                                </button>
+                              )}
                               {layer.isLive && <span className="live-pulse">LIVE</span>}
                             </div>
                           </div>
 
-                          <div className="layer-color-indicator" style={{ backgroundColor: layer.style.fillColor || layer.style.circleColor }}></div>
+                          
                         </div>
 
                         {/* Opacity Control */}
@@ -283,6 +308,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onChange={(e) => onChangeLayerOpacity(layer.id, parseFloat(e.target.value))}
                           />
                         </div>
+
+                        <LayerLegend layer={layer} compact />
 
                         {/* Layer Actions Toolbar */}
                         <div className="layer-card-actions">
@@ -302,14 +329,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                           <button
                             className="card-action-btn"
-                            onClick={() => onOpenStyler(layer)}
-                            title={t('sidebar.actionStyleTitle')}
+                            onClick={() => onOpenSettings(layer.id, 'style')}
+                            title="Properti layer: filter, style, pop-up, label, fields, ekspresi, sumber"
                           >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
-                            </svg>
-                            <span>{t('sidebar.actionStyle')}</span>
+                            <SlidersHorizontal size={13} strokeWidth={1.75} />
+                            <span>Properti</span>
                           </button>
+
+                          {layer.data && (
+                            <button
+                              className={`card-action-btn ${tableLayerId === layer.id ? 'editing-target-active' : ''}`}
+                              onClick={() => onOpenTable(layer.id)}
+                              title="Buka tabel atribut layer ini"
+                            >
+                              <Table2 size={13} strokeWidth={1.75} />
+                              <span>Tabel</span>
+                            </button>
+                          )}
 
                           {isEditable(layer) && (
                             <button

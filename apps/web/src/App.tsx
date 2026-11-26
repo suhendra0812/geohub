@@ -9,7 +9,7 @@ import type { AttributeSchema, AttributeFieldDefinition } from 'maplibre-gl-geo-
 import { BASEMAPS, DEFAULT_BASEMAP } from './services/basemaps';
 import { useTheme } from './theme';
 import { updateAsset, replaceFeatures } from './services/api';
-import { syncLayersToMap, removeLayerFromMap } from './lib/mapSync';
+import { syncLayersToMap, removeLayerFromMap, styleReady } from './lib/mapSync';
 import { buildMeasurementGeoJson } from './lib/geometry';
 import { computeScaleBar } from './lib/scaleBar';
 import { LayerItem, BasemapOption } from './types/map';
@@ -23,11 +23,12 @@ import { useLanguage } from './i18n';
 
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
-import { LayerStyler } from './components/LayerStyler';
 import { MapTools } from './components/MapTools';
 import { MapCanvasToolbar } from './components/MapCanvasToolbar';
 import { AttributeTable } from './components/AttributeTable';
-import { FeatureInspector } from './components/FeatureInspector';
+import { FeaturePopup, type PopupHit } from './components/FeaturePopup';
+import { LayerPanel, LayerSettingsStrip, type LayerTab } from './components/layer-panel/LayerPanel';
+import { layerPopup } from './lib/layerView';
 import { MapNavSidebar } from './components/MapNavSidebar';
 
 const backendUrl = (path: string): string => {
@@ -112,18 +113,18 @@ export default function MapStudioApp() {
   const layersRef = useRef<LayerItem[]>([]);
   layersRef.current = layers;
 
-  // ---- measurement / inspection state (fed into map click context) ----
-  const [inspectedFeature, setInspectedFeature] = useState<{
-    layerName: string;
-    geometryType: string;
-    properties: Record<string, any>;
-    coordinates?: [number, number];
-  } | null>(null);
-  const [isAttributeTableOpen, setIsAttributeTableOpen] = useState(false);
+  // ---- pop-up state (fed into map click context) ----
+  const [popupHits, setPopupHits] = useState<PopupHit[] | null>(null);
+  const [highlight, setHighlight] = useState<{ layerId: string; fid: number } | null>(null);
   const [crudNotice, setCrudNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  // Proportional default: narrower drawer on small laptops so the map stays usable
-  const [attributePanelWidth, setAttributePanelWidth] = useState(() =>
-    typeof window !== 'undefined' && window.innerWidth < 1280 ? 420 : 560
+
+  // ---- layer selection, properties panel and attribute table (per layer) ----
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [panelTab, setPanelTab] = useState<LayerTab>('style');
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [tableLayerId, setTableLayerId] = useState<string | null>(null);
+  const [tableHeight, setTableHeight] = useState(() =>
+    typeof window !== 'undefined' ? Math.round(Math.min(360, Math.max(220, window.innerHeight * 0.34))) : 300
   );
 
   const {
@@ -184,17 +185,12 @@ export default function MapStudioApp() {
   editingTargetRef.current = editingTargetLayerId;
 
   const {
-    editingLayer,
-    setEditingLayer,
-    selectedTableLayerId,
-    setSelectedTableLayerId,
     replaceLayerData,
     handleToggleLayerVisibility,
     handleChangeLayerOpacity,
     handleRemoveLayer,
     handleMoveLayer,
     handleZoomToLayer,
-    handleUpdateStyle,
     handleAddDataset,
     handleImportGeoJson,
     handleAddOgcLayer,
@@ -326,10 +322,38 @@ export default function MapStudioApp() {
       };
       setLayers((prev) => [newLayer, ...prev]);
       setEditingTargetLayerId(newLayer.id);
-      setSelectedTableLayerId(newLayer.id);
+      setSelectedLayerId(newLayer.id);
     },
-    [syncEditorToLayer, setSelectedTableLayerId]
+    [syncEditorToLayer]
   );
+
+  // Live edits from the layer properties panel (filter, style, pop-up, labels, fields, expressions).
+  const handleUpdateLayer = useCallback((layerId: string, patch: Partial<LayerItem>) => {
+    setLayers((prev) => prev.map((l) => (l.id === layerId ? { ...l, ...patch } : l)));
+  }, []);
+
+  const openLayerSettings = useCallback((layerId: string, tab: LayerTab) => {
+    setSelectedLayerId(layerId);
+    setPanelTab(tab);
+    setPanelOpen(true);
+  }, []);
+
+  const openTable = useCallback((layerId: string) => {
+    setSelectedLayerId(layerId);
+    setTableLayerId((cur) => (cur === layerId ? null : layerId));
+  }, []);
+
+  // Keep selection / table / pop-up pointing at existing layers.
+  useEffect(() => {
+    const ids = new Set(layers.map((l) => l.id));
+    if (selectedLayerId && !ids.has(selectedLayerId)) setSelectedLayerId(layers[0]?.id ?? null);
+    if (!selectedLayerId && layers.length) setSelectedLayerId(layers[0].id);
+    if (tableLayerId && !ids.has(tableLayerId)) setTableLayerId(null);
+    if (popupHits && popupHits.some((h) => !ids.has(h.layerId))) setPopupHits(null);
+  }, [layers, selectedLayerId, tableLayerId, popupHits]);
+
+  const selectedLayer = layers.find((l) => l.id === selectedLayerId) ?? null;
+  const tableLayer = layers.find((l) => l.id === tableLayerId) ?? null;
 
   // Wire the geo-editor callbacks into the app once.
   useEffect(() => {
@@ -394,10 +418,15 @@ export default function MapStudioApp() {
     setClickContext({
       measurementMode,
       layerNamesBySuffixId,
+      popupLayerIds: layers.filter((l) => l.visible && l.data && layerPopup(l).enabled).map((l) => l.id),
       onAddMeasurePoint: addMeasurePoint,
-      onInspect: setInspectedFeature
+      onInspect: (info) => setPopupHits(info ? info.hits : null)
     });
   }, [layers, measurementMode, addMeasurePoint, setClickContext]);
+
+  const onPopupActive = useCallback((hit: PopupHit | null) => {
+    setHighlight(hit ? { layerId: hit.layerId, fid: hit.fid } : null);
+  }, []);
 
   // Sync layer sources/styles to the map. The layer currently being edited is
   // rendered by the geo-editor instead of mapSync, so skip it here.
@@ -407,19 +436,19 @@ export default function MapStudioApp() {
     const syncLayers = editingTargetLayerId
       ? layers.filter((l) => l.id !== editingTargetLayerId)
       : layers;
-    const syncFn = () => syncLayersToMap(map, syncLayers);
-    if (map.isStyleLoaded()) {
+    const syncFn = () => syncLayersToMap(map, syncLayers, highlight);
+    if (styleReady(map)) {
       syncFn();
     } else {
       map.once('style.load', syncFn);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, mapRef.current, editingTargetLayerId]);
+  }, [layers, mapRef.current, editingTargetLayerId, highlight]);
 
   // Sync measurement overlay.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !styleReady(map)) return;
     try {
       const sourceId = 'measurement-source';
       const geoJson = buildMeasurementGeoJson(measurePoints, measurementMode);
@@ -463,10 +492,7 @@ export default function MapStudioApp() {
     <div className="map-studio-app">
       <MapNavSidebar onBeforeNavigate={handleBeforeNavigate} />
 
-      <div
-        className="map-studio-content"
-        style={{ '--attr-drawer-w': isAttributeTableOpen ? `${attributePanelWidth}px` : '0px' } as React.CSSProperties}
-      >
+      <div className="map-studio-content">
         <Navbar
           projectName={projectName}
           hasUnsavedChanges={hasUnsavedChanges}
@@ -482,7 +508,11 @@ export default function MapStudioApp() {
             onRemoveLayer={handleRemoveLayer}
             onMoveLayer={handleMoveLayer}
             onZoomToLayer={handleZoomToLayer}
-            onOpenStyler={setEditingLayer}
+            selectedLayerId={selectedLayerId}
+            onSelectLayer={setSelectedLayerId}
+            onOpenSettings={openLayerSettings}
+            onOpenTable={openTable}
+            tableLayerId={tableLayerId}
             onAddDataset={handleAddDataset}
             onAddOgcLayer={handleAddOgcLayer}
             onImportGeoJson={handleImportGeoJson}
@@ -490,6 +520,7 @@ export default function MapStudioApp() {
             onToggleEditingTarget={toggleEditingLayer}
           />
 
+          <div className="map-center-col">
           <div className="map-view-wrapper">
             <div ref={mapContainer} className="map-canvas" />
 
@@ -517,8 +548,6 @@ export default function MapStudioApp() {
               onSelectBasemap={setCurrentBasemap}
               onSelectBookmark={(bm) => selectBookmark(bm.center, bm.zoom, bm.pitch, bm.bearing)}
               onExportScreenshot={exportScreenshot}
-              onToggleAttributeTable={() => setIsAttributeTableOpen(!isAttributeTableOpen)}
-              isAttributeTableOpen={isAttributeTableOpen}
               onZoomIn={zoomIn}
               onZoomOut={zoomOut}
               onToggleFullscreen={toggleFullscreen}
@@ -526,39 +555,59 @@ export default function MapStudioApp() {
               isFullscreen={isFullscreen}
             />
 
-            <FeatureInspector
-              featureInfo={inspectedFeature}
-              onClose={() => setInspectedFeature(null)}
-            />
+            {popupHits && popupHits.length > 0 && (
+              <FeaturePopup
+                hits={popupHits}
+                layers={layers}
+                onClose={() => setPopupHits(null)}
+                onActive={onPopupActive}
+                onZoom={handleZoomToFeature}
+                onOpenTable={openTable}
+              />
+            )}
 
             <div className="map-scale-bar" title="Approximate scale">
               <div className="map-scale-line" style={{ width: `${scale.width}px` }}></div>
               <span className="map-scale-label">{scale.label}</span>
             </div>
           </div>
+
+          {tableLayer && (
+            <AttributeTable
+              layer={tableLayer}
+              height={tableHeight}
+              onResize={setTableHeight}
+              selectedFid={highlight && highlight.layerId === tableLayer.id ? highlight.fid : null}
+              onSelectFeature={(fid) => setPopupHits([{ layerId: tableLayer.id, fid }])}
+              onZoomToFeature={handleZoomToFeature}
+              onUpdateFeature={handleUpdateFeature}
+              onDeleteFeature={handleDeleteFeature}
+              onOpenFilter={() => openLayerSettings(tableLayer.id, 'filter')}
+              onClose={() => setTableLayerId(null)}
+            />
+          )}
+          </div>
+
+          {panelOpen && selectedLayer && (
+            <LayerPanel
+              layer={selectedLayer}
+              tab={panelTab}
+              onTab={setPanelTab}
+              onChange={(patch) => handleUpdateLayer(selectedLayer.id, patch)}
+              onClose={() => setPanelOpen(false)}
+              onOpenTable={() => openTable(selectedLayer.id)}
+            />
+          )}
+          <LayerSettingsStrip
+            layer={selectedLayer}
+            tab={panelTab}
+            open={panelOpen && !!selectedLayer}
+            onPick={(tab) => {
+              if (panelOpen && tab === panelTab) setPanelOpen(false);
+              else if (selectedLayer) openLayerSettings(selectedLayer.id, tab);
+            }}
+          />
         </div>
-
-        {isAttributeTableOpen && (
-          <AttributeTable
-            layers={layers}
-            selectedLayerId={selectedTableLayerId}
-            onSelectLayer={setSelectedTableLayerId}
-            onZoomToFeature={handleZoomToFeature}
-            onUpdateFeature={handleUpdateFeature}
-            onDeleteFeature={handleDeleteFeature}
-            panelWidth={attributePanelWidth}
-            onPanelResize={setAttributePanelWidth}
-            onClose={() => setIsAttributeTableOpen(false)}
-          />
-        )}
-
-        {editingLayer && (
-          <LayerStyler
-            layer={editingLayer}
-            onUpdateStyle={handleUpdateStyle}
-            onClose={() => setEditingLayer(null)}
-          />
-        )}
 
         {crudNotice && (
           <div className={`crud-notice crud-${crudNotice.kind}`}>

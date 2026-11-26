@@ -6,6 +6,7 @@ import { Geoman } from '@geoman-io/maplibre-geoman-free';
 import type { GeoEditorOptions } from 'maplibre-gl-geo-editor';
 import { BasemapOption, EditorGeomanTool } from '../../types/map';
 import { getGeoJsonBounds } from '../../services/gisUtils';
+import { queryableLayerIds } from '../../lib/mapSync';
 
 export interface MapCoords {
   lng: number;
@@ -18,11 +19,10 @@ export interface MapCoords {
 export const DEFAULT_CENTER: [number, number] = [116.75, -1.05];
 export const DEFAULT_ZOOM = 5.2;
 
+/** Features under a map click (top-most first), as layer id + feature index. */
 export interface InspectedFeature {
-  layerName: string;
-  geometryType: string;
-  properties: Record<string, any>;
-  coordinates?: [number, number];
+  hits: { layerId: string; fid: number; coordinates: [number, number] }[];
+  coordinates: [number, number];
 }
 
 export interface EditorSyncHandlers {
@@ -55,6 +55,8 @@ function modeToGeomanTool(mode: string | null | undefined): EditorGeomanTool | n
 interface ClickContext {
   measurementMode: 'none' | 'distance' | 'area';
   layerNamesBySuffixId: Record<string, string>;
+  /** Layers whose pop-up is enabled (only these are queried). */
+  popupLayerIds?: string[];
   onAddMeasurePoint: (pt: [number, number]) => void;
   onInspect: (feat: InspectedFeature | null) => void;
 }
@@ -250,22 +252,24 @@ export function useMap(basemap: BasemapOption) {
             [e.point.x - 5, e.point.y - 5],
             [e.point.x + 5, e.point.y + 5]
           ];
-          const style = mapInstance.getStyle();
-          const layerIds = (style?.layers || [])
-            .map((l) => l.id)
-            .filter((id) => id.includes('-fill') || id.includes('-circle') || id.includes('-line'));
+          const base = ctx.popupLayerIds ?? Object.keys(ctx.layerNamesBySuffixId);
+          const layerIds = queryableLayerIds(mapInstance, base);
 
           if (layerIds.length > 0) {
             const features = mapInstance.queryRenderedFeatures(bbox, { layers: layerIds });
-            if (features.length > 0) {
-              const topFeat = features[0];
-              const layerId = topFeat.layer.id.replace(/-(fill|stroke|circle|line|label)$/, '');
-              ctx.onInspect({
-                layerName: ctx.layerNamesBySuffixId[layerId] || layerId,
-                geometryType: topFeat.geometry.type,
-                properties: topFeat.properties || {},
-                coordinates: coords
-              });
+            const seen = new Set<string>();
+            const hits: InspectedFeature['hits'] = [];
+            for (const f of features) {
+              const layerId = f.layer.id.replace(/-(fill|stroke|circle|line|label|hl)$/, '');
+              const fid = Number(f.properties?.__fid);
+              if (!Number.isInteger(fid)) continue;
+              const key = layerId + ':' + fid;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              hits.push({ layerId, fid, coordinates: coords });
+            }
+            if (hits.length > 0) {
+              ctx.onInspect({ hits, coordinates: coords });
               return;
             }
           }

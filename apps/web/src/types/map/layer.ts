@@ -38,7 +38,7 @@ export interface DatasetFieldSchema {
   nullable?: boolean;
 }
 
-export interface LayerItem {
+export interface LayerItem extends LayerItemConfig {
   id: string;
   name: string;
   description?: string;
@@ -60,4 +60,131 @@ export interface LayerItem {
   config?: Record<string, unknown>;
   serviceType?: OgcServiceType;
   ogc?: OgcLayerSource;
+}
+
+/* ------------------------------------------------------------------ *
+ * Layer configuration (Map Viewer–style): filter, symbology, pop-up, *
+ * labels, field settings and calculated (expression) fields.         *
+ * Everything is optional so older saved maps keep loading.           *
+ * ------------------------------------------------------------------ */
+
+export type FilterOp =
+  | 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte'
+  | 'contains' | 'not_contains' | 'starts' | 'ends'
+  | 'in' | 'not_in' | 'between' | 'empty' | 'not_empty';
+
+export interface FilterCondition {
+  id: string;
+  field: string;
+  op: FilterOp;
+  value?: string;
+  value2?: string;
+}
+
+export interface LayerFilter {
+  enabled: boolean;
+  match: 'all' | 'any';
+  conditions: FilterCondition[];
+}
+
+export type RendererType = 'single' | 'unique' | 'graduated';
+export type ClassMethod = 'continuous' | 'equal' | 'quantile' | 'jenks' | 'manual';
+
+export interface UniqueClass {
+  value: string;
+  label: string;
+  color: string;
+}
+
+export interface ClassBreak {
+  /** Lower bound (inclusive); the first class starts at -Infinity when rendering. */
+  min: number;
+  max: number;
+  label: string;
+  color: string;
+  size?: number;
+}
+
+export interface LayerRenderer {
+  type: RendererType;
+  field?: string;
+  /** unique values */
+  palette?: string;
+  classes?: UniqueClass[];
+  showOther?: boolean;
+  otherColor?: string;
+  otherLabel?: string;
+  /** graduated */
+  method?: ClassMethod;
+  count?: number;
+  ramp?: string;
+  reverse?: boolean;
+  vary?: 'color' | 'size';
+  sizeMin?: number;
+  sizeMax?: number;
+  breaks?: ClassBreak[];
+}
+
+export interface LayerPopup {
+  enabled: boolean;
+  /** Title template, e.g. "{nama} – {kecamatan}". */
+  title: string;
+  /** fields = attribute list, text = templated text, both = text then list. */
+  mode: 'fields' | 'text' | 'both';
+  /** Templated text (supports {field}, **bold**, *italic*, line breaks, links). */
+  text: string;
+  /** Ordered field names shown in the list (undefined = all visible fields). */
+  fields?: string[];
+  showCoords?: boolean;
+}
+
+export type LabelPlacement = 'above' | 'below' | 'center' | 'left' | 'right' | 'line';
+
+export interface LayerLabels {
+  enabled: boolean;
+  /** Text template, e.g. "{nama}" or "{nama}\n{kapasitas} L". */
+  template: string;
+  size: number;
+  color: string;
+  haloColor: string;
+  haloWidth: number;
+  bold?: boolean;
+  placement: LabelPlacement;
+  minZoom?: number;
+  maxZoom?: number;
+  allowOverlap?: boolean;
+}
+
+export type FieldFormatKind = 'auto' | 'number' | 'percent' | 'currency' | 'date' | 'datetime' | 'text';
+
+export interface FieldFormat {
+  kind: FieldFormatKind;
+  decimals?: number;
+  separator?: boolean;
+  prefix?: string;
+  suffix?: string;
+}
+
+export interface FieldSetting {
+  name: string;
+  alias?: string;
+  /** Hidden fields are left out of the pop-up list and attribute table. */
+  visible?: boolean;
+  format?: FieldFormat;
+}
+
+export interface ExpressionField {
+  name: string;
+  alias: string;
+  expression: string;
+  type: 'number' | 'string' | 'boolean';
+}
+
+export interface LayerItemConfig {
+  filter?: LayerFilter;
+  renderer?: LayerRenderer;
+  popup?: LayerPopup;
+  labels?: LayerLabels;
+  fields?: FieldSetting[];
+  expressions?: ExpressionField[];
 }

@@ -214,7 +214,14 @@ export function useMapProject(options: {
         isLive: l.isLive,
         lastUpdated: l.lastUpdated,
         serviceType: l.serviceType,
-        ogc: l.ogc
+        ogc: l.ogc,
+        // Map Viewer–style layer configuration
+        filter: l.filter,
+        renderer: l.renderer,
+        popup: l.popup,
+        labels: l.labels,
+        fields: l.fields,
+        expressions: l.expressions
       }))
     }),
     [currentBasemap.id, mapCoords, layers]

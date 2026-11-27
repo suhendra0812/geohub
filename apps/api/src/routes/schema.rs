@@ -184,7 +184,8 @@ pub async fn get(State(state): State<AppState>, Auth(p): Auth, Path(id): Path<Uu
     let stats = rows
         .into_iter()
         .map(|r| {
-            let types = r.types.as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), v.as_i64().unwrap_or(0))).collect()).unwrap_or_default();
+            let types =
+                r.types.as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), v.as_i64().unwrap_or(0))).collect()).unwrap_or_default();
             let sample = r.sample.as_array().cloned().unwrap_or_default();
             (r.key, FieldStats { non_null: r.non_null, distinct: r.distinct, types, sample })
         })
@@ -271,7 +272,12 @@ fn validate_field(f: &FieldDef) -> Result<()> {
             }
             let mut seen = HashSet::new();
             for v in values {
-                if v.code.is_object() || v.code.is_array() || v.code.is_null() || !seen.insert(v.code.to_string()) || v.label.chars().count() > 200 {
+                if v.code.is_object()
+                    || v.code.is_array()
+                    || v.code.is_null()
+                    || !seen.insert(v.code.to_string())
+                    || v.label.chars().count() > 200
+                {
                     return Err(AppError::bad(format!("{}: pick-list codes must be unique scalars", f.name)));
                 }
             }
@@ -476,12 +482,8 @@ pub async fn put(
         .await?;
     tx.commit().await?;
 
-    let added: Vec<&str> = b
-        .fields
-        .iter()
-        .filter(|f| previous(&f.name).is_none() && !present.contains(&f.name))
-        .map(|f| f.name.as_str())
-        .collect();
+    let added: Vec<&str> =
+        b.fields.iter().filter(|f| previous(&f.name).is_none() && !present.contains(&f.name)).map(|f| f.name.as_str()).collect();
     let renames: Vec<Value> = b.renames.iter().filter(|r| r.from != r.to).map(|r| json!({ "from": r.from, "to": r.to })).collect();
     audit::record(
         &state,

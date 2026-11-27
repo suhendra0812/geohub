@@ -162,14 +162,12 @@ pub async fn move_items(State(state): State<AppState>, Auth(p): Auth, meta: ReqM
         None => None,
     };
     // updated_at is not bumped (see migration 0002): moving is organisation, not an edit.
-    let moved: Vec<(Uuid,)> = sqlx::query_as(
-        "UPDATE assets SET folder_id = $3 WHERE id = ANY($1) AND owner_id = $2 RETURNING id",
-    )
-    .bind(&b.ids)
-    .bind(p.user_id)
-    .bind(b.folder)
-    .fetch_all(&state.db)
-    .await?;
+    let moved: Vec<(Uuid,)> = sqlx::query_as("UPDATE assets SET folder_id = $3 WHERE id = ANY($1) AND owner_id = $2 RETURNING id")
+        .bind(&b.ids)
+        .bind(p.user_id)
+        .bind(b.folder)
+        .fetch_all(&state.db)
+        .await?;
     let moved: Vec<Uuid> = moved.into_iter().map(|r| r.0).collect();
     let skipped: Vec<Uuid> = b.ids.iter().filter(|id| !moved.contains(id)).copied().collect();
     let mut ev = Event::new("asset.moved").details(json!({ "items": moved, "skipped": skipped.len() }));
@@ -182,7 +180,9 @@ pub async fn move_items(State(state): State<AppState>, Auth(p): Auth, meta: ReqM
 
 fn dup_title(e: sqlx::Error) -> AppError {
     match &e {
-        sqlx::Error::Database(db) if db.code().as_deref() == Some("23505") => AppError::Conflict("a folder with that title already exists".into()),
+        sqlx::Error::Database(db) if db.code().as_deref() == Some("23505") => {
+            AppError::Conflict("a folder with that title already exists".into())
+        }
         _ => e.into(),
     }
 }

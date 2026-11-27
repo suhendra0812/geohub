@@ -387,7 +387,10 @@ async fn end_to_end() {
     let status = json!([{ "name": "status", "alias": "Status", "dataType": "text", "defaultValue": "ok",
         "domain": { "type": "coded", "values": [{ "code": "ok", "label": "Baik" }, { "code": "rusak", "label": "Rusak" }] } }]);
     let (s, sc) = admin
-        .put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": fields("population", status.clone()), "renames": [{ "from": "pop", "to": "population" }] }))
+        .put(
+            &format!("/api/assets/{ds_id}/schema"),
+            json!({ "fields": fields("population", status.clone()), "renames": [{ "from": "pop", "to": "population" }] }),
+        )
         .await;
     assert_eq!(s, StatusCode::OK, "{sc}");
     assert!(sc["unregistered"].as_array().unwrap().is_empty(), "{sc}");
@@ -414,11 +417,19 @@ async fn end_to_end() {
     let (s, e) = admin.put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": req })).await;
     assert_eq!(s, StatusCode::CONFLICT, "required while features lack a value: {e}");
     let (s, _) = admin
-        .put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": fields("population", json!([{ "name": "2bad", "dataType": "text" }])) }))
+        .put(
+            &format!("/api/assets/{ds_id}/schema"),
+            json!({ "fields": fields("population", json!([{ "name": "2bad", "dataType": "text" }])) }),
+        )
         .await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "invalid new field name");
     // drop a field that only a field list uses
-    let kept = json!([fields("population", status.clone())[0], fields("population", status.clone())[1], fields("population", status.clone())[2], status[0]]);
+    let kept = json!([
+        fields("population", status.clone())[0],
+        fields("population", status.clone())[1],
+        fields("population", status.clone())[2],
+        status[0]
+    ]);
     let (s, e) = admin.put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": kept, "drops": ["secret"] })).await;
     assert_eq!(s, StatusCode::OK, "{e}");
     let (_, f) = admin.get(&format!("/api/assets/{ds_id}/features")).await;

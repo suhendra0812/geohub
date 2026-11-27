@@ -38,7 +38,6 @@ import type { PortalAsset } from '../../types/portal';
 import { can } from '../../types/portal';
 import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
-import { AssetSettingsDialog, type Tab as SettingsTab } from '../../components/AssetSettingsDialog';
 import { AccessBadge, AssetTypeIcon, EmptyState, PageHeader, SearchInput, Tabs, formatBytes, timeAgo } from '../../components/ui';
 import { DRAG_ITEMS_MIME, FolderSidebar, MoveDialog, type FolderKey } from '../../components/workspace/Folders';
 import { ItemMenu } from '../../components/workspace/ItemMenu';
@@ -67,12 +66,7 @@ export function WorkspacePage() {
   const [items, setItems] = useState<PortalAsset[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [manage, setManage] = useState<PortalAsset | null>(null);
-  const [manageTab, setManageTab] = useState<SettingsTab>('access');
-  const openSettings = (a: PortalAsset, tabName: SettingsTab = 'access') => {
-    setManageTab(tabName);
-    setManage(a);
-  };
+  const details = (a: PortalAsset) => navigate('/workspace/item/' + a.id);
   const [createOpen, setCreateOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -136,21 +130,18 @@ export function WorkspacePage() {
     return () => window.clearTimeout(h);
   }, [load]);
 
-  // Deep link: /workspace?asset=<id> opens its settings.
+  // Old deep link: /workspace?asset=<id> → the asset details page.
   useEffect(() => {
     const id = params.get('asset');
-    if (id && items.length) {
-      const a = items.find((x) => x.id === id);
-      if (a) setManage(a);
-    }
-  }, [params, items]);
+    if (id) navigate('/workspace/item/' + id, { replace: true });
+  }, [params, navigate]);
 
   useEffect(() => localStorage.setItem('geohub_ws_view', view), [view]);
 
   const open = (a: PortalAsset) => {
     if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id);
     else if (a.type === 'app') navigate('/apps/view/' + a.id);
-    else setManage(a);
+    else details(a);
   };
 
   const toggleFav = async (a: PortalAsset) => {
@@ -469,8 +460,7 @@ export function WorkspacePage() {
               <div className="asset-tile-actions" onClick={(e) => e.stopPropagation()}>
                 <ItemMenu
                   variant="button"
-                  onManage={() => openSettings(a)}
-                  onSchema={(a.type === 'dataset' || a.type === 'form') && (a.permission === 'manage' || mine(a)) ? () => openSettings(a, 'schema') : undefined}
+                  onDetails={() => details(a)}
                   onMove={canCreate && mine(a) ? () => setMoveIds([a.id]) : undefined}
                   onDelete={mine(a) ? () => void remove(a) : undefined}
                 />
@@ -526,8 +516,7 @@ export function WorkspacePage() {
                   <td onClick={(e) => e.stopPropagation()} className="row-actions">
                     <ItemMenu
                       variant="icon"
-                      onManage={() => openSettings(a)}
-                  onSchema={(a.type === 'dataset' || a.type === 'form') && (a.permission === 'manage' || mine(a)) ? () => openSettings(a, 'schema') : undefined}
+                      onDetails={() => details(a)}
                       onMove={canCreate && mine(a) ? () => setMoveIds([a.id]) : undefined}
                       onDelete={mine(a) ? () => void remove(a) : undefined}
                     />
@@ -557,17 +546,6 @@ export function WorkspacePage() {
         />
       )}
 
-      {manage && (
-        <AssetSettingsDialog
-          asset={manage}
-          initialTab={manageTab}
-          onClose={() => {
-            setManage(null);
-            if (params.get('asset')) setParams({}, { replace: true });
-          }}
-          onChanged={() => void Promise.all([load(), loadFolders()])}
-        />
-      )}
     </div>
   );
 }

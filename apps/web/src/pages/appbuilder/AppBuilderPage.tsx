@@ -7,7 +7,6 @@ import { can } from '../../types/portal';
 import { useAuth } from '../../auth';
 import { useLanguage, tx } from '../../i18n';
 import { AccessBadge, EmptyState, PageHeader, SearchInput, timeAgo } from '../../components/ui';
-import { AssetSettingsDialog } from '../../components/AssetSettingsDialog';
 import { TEMPLATES, type TemplateDef } from '../../appbuilder/templates';
 import { guessFields, inferFields, type Feature } from '../../appbuilder/data';
 import { isAppConfig, type AppConfig, type GridLayout } from '../../appbuilder/types';
@@ -129,7 +128,6 @@ export function AppBuilderPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
-  const [manage, setManage] = useState<PortalAsset | null>(null);
 
   const load = () =>
     searchAssets({ type: 'app', limit: 100, sort: 'modified', q: q.trim() || undefined })
@@ -207,7 +205,7 @@ export function AppBuilderPage() {
                       </button>
                     )}
                     <span className="push" />
-                    <button className="ui-icon-btn sm" title={tx('Kelola akses', 'Manage access')} onClick={() => setManage(a)}>
+                    <button className="ui-icon-btn sm" title={tx('Kelola akses', 'Manage access')} onClick={() => navigate('/workspace/item/' + a.id + '?tab=settings')}>
                       <MoreHorizontal size={15} strokeWidth={1.75} />
                     </button>
                     {a.ownerId === user?.id && (
@@ -223,7 +221,6 @@ export function AppBuilderPage() {
         </div>
       )}
       {creating && <NewAppDialog onClose={() => setCreating(false)} />}
-      {manage && <AssetSettingsDialog asset={manage} onClose={() => setManage(null)} onChanged={load} />}
     </div>
   );
 }

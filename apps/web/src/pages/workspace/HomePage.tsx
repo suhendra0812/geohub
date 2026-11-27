@@ -37,7 +37,7 @@ export function HomePage() {
 
   const open = (a: PortalAsset) => {
     if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id);
-    else navigate('/workspace?asset=' + a.id);
+    else navigate('/workspace/item/' + a.id);
   };
 
   const hour = new Date().getHours();

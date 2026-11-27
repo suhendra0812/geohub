@@ -1,24 +1,23 @@
-// "Kelola" (Manage) dropdown for a content item: settings & access, move to
+// "Kelola" (Manage) dropdown for a content item: asset details, move to
 // folder, delete. Rendered in a portal with fixed positioning so it is never
 // clipped by scrolling tables or cards.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, FolderInput, ListTree, MoreHorizontal, Settings2, Trash2 } from 'lucide-react';
+import { ChevronDown, FolderInput, Info, MoreHorizontal, Trash2 } from 'lucide-react';
 import { tx } from '../../i18n';
 
 export interface ItemMenuProps {
   /** `button` = labelled "Kelola" button (cards), `icon` = ⋯ icon button (table rows). */
   variant: 'button' | 'icon';
-  onManage: () => void;
-  /** Datasets you manage: open the schema editor. */
-  onSchema?: () => void;
+  /** Open the asset details page. */
+  onDetails: () => void;
   onMove?: () => void;
   onDelete?: () => void;
 }
 
 const MENU_W = 220;
 
-export function ItemMenu({ variant, onManage, onSchema, onMove, onDelete }: ItemMenuProps) {
+export function ItemMenu({ variant, onDetails, onMove, onDelete }: ItemMenuProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -103,8 +102,7 @@ export function ItemMenu({ variant, onManage, onSchema, onMove, onDelete }: Item
             style={{ position: 'fixed', top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: MENU_W, right: 'auto' }}
             onClick={(e) => e.stopPropagation()}
           >
-            {item(<Settings2 size={16} strokeWidth={1.75} />, tx('Pengaturan & akses', 'Settings & access'), onManage)}
-            {item(<ListTree size={16} strokeWidth={1.75} />, tx('Skema data', 'Data schema'), onSchema)}
+            {item(<Info size={16} strokeWidth={1.75} />, tx('Detail aset', 'Item details'), onDetails)}
             {item(<FolderInput size={16} strokeWidth={1.75} />, tx('Pindahkan ke folder…', 'Move to folder…'), onMove)}
             {onDelete && <div className="menu-sep" role="separator" />}
             {item(<Trash2 size={16} strokeWidth={1.75} />, tx('Hapus', 'Delete'), onDelete, true)}

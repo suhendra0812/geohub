@@ -21,6 +21,7 @@ import { DialogHost } from './components/dialogs';
 
 // Heavy or rarely used screens are split into their own chunks.
 const AddVectorAssetPage = lazy(() => import('./pages/workspace/AddVectorAssetPage').then((m) => ({ default: m.AddVectorAssetPage })));
+const AssetDetailsPage = lazy(() => import('./pages/workspace/AssetDetailsPage').then((m) => ({ default: m.AssetDetailsPage })));
 const AddOgcAssetPage = lazy(() => import('./pages/workspace/AddOgcAssetPage').then((m) => ({ default: m.AddOgcAssetPage })));
 const TeamsPage = lazy(() => import('./pages/teams/TeamsPage').then((m) => ({ default: m.TeamsPage })));
 const OrganizationPage = lazy(() => import('./pages/organization/OrganizationPage').then((m) => ({ default: m.OrganizationPage })));
@@ -87,6 +88,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
                 <Route path="/" element={portal(<HomePage />)} />
                 <Route path="/workspace" element={portal(<WorkspacePage />)} />
+                <Route path="/workspace/item/:id" element={portal(<AssetDetailsPage />)} />
                 <Route path="/workspace/asset/add-vector" element={portal(<AddVectorAssetPage />)} />
                 <Route path="/workspace/asset/add-ogc" element={portal(<AddOgcAssetPage />)} />
                 <Route path="/teams" element={portal(<TeamsPage />)} />

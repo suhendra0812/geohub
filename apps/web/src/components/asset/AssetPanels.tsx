@@ -1,31 +1,11 @@
-// Asset settings: visibility, shares (user/team, permission, expiry),
-// row/field-level policies for datasets, "view as" preview and file storage.
-import { Building2, Globe2, Lock, Paperclip, User, Users, X } from 'lucide-react';
-import { getLocale, tx } from '../i18n';
-import { SchemaEditor } from './SchemaEditor';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ApiError,
-  createPolicy,
-  deletePolicy,
-  deleteShare,
-  downloadUrl,
-  effectiveAccess,
-  fetchAsset,
-  fetchMembers,
-  fetchTeams,
-  listPolicies,
-  listShares,
-  putShare,
-  updateAsset,
-  uploadAssetFile,
-  withToken,
-  type EffectiveAccess,
-} from '../services/api';
-import { useAuth } from '../auth';
-import { can, type AssetPolicy, type AssetShare, type OrgMember, type PolicyRule, type PortalAsset, type PortalTeam } from '../types/portal';
-
-export type Tab = 'access' | 'schema' | 'policies' | 'file';
+// Asset settings panels used by the asset details page: sharing (visibility,
+// user/team shares with expiry), row/field-level policies for datasets with a
+// "view as" preview, and file storage.
+import { Building2, Globe2, Lock, Paperclip, User, Users } from 'lucide-react';
+import { getLocale, tx } from '../../i18n';
+import { useMemo, useState } from 'react';
+import { ApiError, downloadUrl, effectiveAccess, uploadAssetFile, withToken, type EffectiveAccess } from '../../services/api';
+import type { AssetPolicy, AssetShare, OrgMember, PolicyRule, PortalAsset, PortalTeam } from '../../types/portal';
 
 const OPS: { op: string; label: string }[] = [
   { op: 'eq', label: '=' },
@@ -38,7 +18,7 @@ const OPS: { op: string; label: string }[] = [
   { op: 'lte', label: '≤' },
 ];
 
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error)?.message ?? tx('Gagal', 'Failed'));
+export const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error)?.message ?? tx('Gagal', 'Failed'));
 
 function describeRule(r: PolicyRule): string {
   const who =
@@ -55,136 +35,7 @@ function describeRule(r: PolicyRule): string {
   return `${who} · ${rows} · ${fields}${r.editable ? tx(' · boleh edit', ' · can edit') : ''}`;
 }
 
-export function AssetSettingsDialog({
-  asset: initial,
-  onClose,
-  onChanged,
-  initialTab = 'access'
-}: {
-  asset: PortalAsset;
-  onClose: () => void;
-  onChanged: () => void;
-  initialTab?: Tab;
-}) {
-  const { user } = useAuth();
-  const [asset, setAsset] = useState(initial);
-  const [tab, setTab] = useState<Tab>(initialTab);
-  const [shares, setShares] = useState<AssetShare[]>([]);
-  const [policies, setPolicies] = useState<AssetPolicy[]>([]);
-  const [members, setMembers] = useState<OrgMember[]>([]);
-  const [teams, setTeams] = useState<PortalTeam[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const isDataset = asset.type === 'dataset' || asset.type === 'form';
-  const manage = asset.permission === 'manage';
-
-  const refresh = useCallback(async () => {
-    try {
-      const a = await fetchAsset(initial.id);
-      setAsset(a);
-      if (a.permission === 'manage') {
-        setShares(await listShares(a.id));
-        if (a.type === 'dataset' || a.type === 'form') setPolicies(await listPolicies(a.id));
-      }
-    } catch (e) {
-      setError(errMsg(e));
-    }
-  }, [initial.id]);
-
-  useEffect(() => {
-    void refresh();
-    fetchMembers().then(setMembers).catch(() => {});
-    fetchTeams().then(setTeams).catch(() => {});
-  }, [refresh]);
-
-  const run = async (fn: () => Promise<unknown>, ok?: string) => {
-    setError(null);
-    setNotice(null);
-    try {
-      await fn();
-      await refresh();
-      onChanged();
-      if (ok) setNotice(ok);
-    } catch (e) {
-      setError(errMsg(e));
-    }
-  };
-
-  const nameOf = (s: AssetShare) => s.principal_name ?? s.principal_id.slice(0, 8);
-
-  return (
-    <div className="gh-modal-backdrop" onClick={onClose}>
-      <div className="gh-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tx('Pengaturan aset', 'Item settings')}>
-        <div className="gh-modal-head">
-          <div>
-            <div className="gh-modal-title">{asset.title}</div>
-            <div className="gh-muted">
-              {asset.type} · {tx('pemilik', 'owner')} {asset.owner} · {tx('izin Anda', 'your permission')}: <b>{asset.permission ?? '—'}</b>
-            </div>
-          </div>
-          <button className="ui-icon-btn" onClick={onClose} aria-label={tx('Tutup', 'Close')}>
-            <X size={18} strokeWidth={1.75} />
-          </button>
-        </div>
-
-        <div className="gh-tabs">
-          <button className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>
-            {tx('Akses & berbagi', 'Access & sharing')}
-          </button>
-          {isDataset && manage && (
-            <button className={tab === 'schema' ? 'active' : ''} onClick={() => setTab('schema')}>
-              {tx('Skema data', 'Data schema')}
-            </button>
-          )}
-          {isDataset && (
-            <button className={tab === 'policies' ? 'active' : ''} onClick={() => setTab('policies')}>
-              {tx('Keamanan data', 'Data security')}
-            </button>
-          )}
-          <button className={tab === 'file' ? 'active' : ''} onClick={() => setTab('file')}>
-            File
-          </button>
-        </div>
-
-        {error && <div className="gh-alert err">{error}</div>}
-        {notice && <div className="gh-alert">{notice}</div>}
-
-        <div className="gh-modal-body">
-          {tab === 'access' && (
-            <AccessTab
-              asset={asset}
-              manage={manage}
-              canPublic={can(user, 'share:public')}
-              canOrg={can(user, 'share:org')}
-              shares={shares}
-              members={members.filter((m) => m.id !== asset.ownerId && m.status === 'active')}
-              teams={teams}
-              nameOf={nameOf}
-              onVisibility={(v) => run(() => updateAsset(asset.id, { access: v }), tx('Visibilitas diperbarui.', 'Visibility updated.'))}
-              onShare={(s) => run(() => putShare(asset.id, s), tx('Akses dibagikan.', 'Access shared.'))}
-              onUnshare={(s) => run(() => deleteShare(asset.id, s.principal_type, s.principal_id), tx('Akses dicabut.', 'Access revoked.'))}
-            />
-          )}
-          {tab === 'schema' && isDataset && manage && <SchemaEditor assetId={asset.id} onSaved={() => void refresh().then(onChanged)} />}
-          {tab === 'policies' && isDataset && (
-            <PoliciesTab
-              asset={asset}
-              manage={manage}
-              policies={policies}
-              members={members}
-              teams={teams}
-              onCreate={(name, rule) => run(() => createPolicy(asset.id, name, rule), tx('Kebijakan ditambahkan.', 'Policy added.'))}
-              onDelete={(p) => run(() => deletePolicy(asset.id, p.id), tx('Kebijakan dihapus.', 'Policy deleted.'))}
-            />
-          )}
-          {tab === 'file' && <FileTab asset={asset} onUploaded={() => run(async () => {}, tx('File tersimpan di object storage.', 'File saved to object storage.'))} />}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AccessTab(props: {
+export function SharingPanel(props: {
   asset: PortalAsset;
   manage: boolean;
   canPublic: boolean;
@@ -274,7 +125,7 @@ function AccessTab(props: {
   );
 }
 
-function PoliciesTab(props: {
+export function PoliciesPanel(props: {
   asset: PortalAsset;
   manage: boolean;
   policies: AssetPolicy[];
@@ -482,7 +333,7 @@ function PoliciesTab(props: {
   );
 }
 
-function FileTab({ asset, onUploaded }: { asset: PortalAsset; onUploaded: () => void }) {
+export function FilePanel({ asset, onUploaded }: { asset: PortalAsset; onUploaded: () => void }) {
   const [pct, setPct] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const canEdit = asset.permission === 'edit' || asset.permission === 'manage';

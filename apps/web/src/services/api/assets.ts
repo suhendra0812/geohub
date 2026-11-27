@@ -96,8 +96,8 @@ export const setFavorite = (id: string, on: boolean) => send(on ? 'POST' : 'DELE
 
 // ---- hosted features
 
-export async function fetchFeatures(id: string): Promise<GeoJSON.FeatureCollection> {
-  return request<GeoJSON.FeatureCollection>(`/api/assets/${id}/features`);
+export async function fetchFeatures(id: string, limit?: number): Promise<GeoJSON.FeatureCollection> {
+  return request<GeoJSON.FeatureCollection>(`/api/assets/${id}/features${limit ? `?limit=${limit}` : ''}`);
 }
 
 export async function replaceFeatures(id: string, fc: GeoJSON.FeatureCollection): Promise<{ count: number }> {

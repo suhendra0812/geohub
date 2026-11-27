@@ -8,6 +8,7 @@ import { BasemapOption, EditorGeomanTool } from '../../types/map';
 import { getGeoJsonBounds } from '../../services/gisUtils';
 import { queryableLayerIds } from '../../lib/mapSync';
 import { tx } from '../../i18n';
+import { alertDialog } from '../../components/dialogs';
 
 export interface MapCoords {
   lng: number;
@@ -547,7 +548,11 @@ export function useMap(basemap: BasemapOption) {
       a.click();
       document.body.removeChild(a);
     } catch (err) {
-      alert('Unable to capture screenshot. Browser security might restrict cross-origin tiles.');
+      void alertDialog({
+        title: tx('Tangkapan layar gagal', 'Screenshot failed'),
+        message: tx('Keamanan browser mungkin membatasi tile dari domain lain.', 'Browser security might restrict cross-origin tiles.'),
+        danger: true
+      });
     }
   }, []);
 

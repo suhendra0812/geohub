@@ -14,6 +14,7 @@ import type { PortalAsset } from '../../types/portal';
 import { db, type CachedFeature, type ConflictRecord, type DatasetMeta, type FieldField } from '../../field/db';
 import { attach, deleteFeature, download, removeDownload, saveFeature, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync';
 import { tx } from '../../i18n';
+import { alertDialog, confirmDialog } from '../../components/dialogs';
 
 type Tab = 'datasets' | 'map' | 'issues';
 type Draft = { id: string | null; geometry: GeoJSON.Geometry | null; props: Record<string, unknown> };
@@ -82,7 +83,7 @@ export function FieldPage() {
 
   const doRemove = async (id: string) => {
     const pending = (await db.all<{ assetId: string }>('queue')).some((q) => q.assetId === id);
-    if (pending && !confirm(tx('Masih ada perubahan yang belum tersinkron. Hapus dari perangkat?', 'There are unsynced changes. Remove from this device?'))) return;
+    if (pending && !(await confirmDialog({ title: tx('Hapus dari perangkat?', 'Remove from this device?'), message: tx('Masih ada perubahan yang belum tersinkron. Perubahan itu akan hilang.', 'There are unsynced changes. They will be lost.'), confirmLabel: tx('Hapus', 'Delete'), danger: true }))) return;
     await removeDownload(id);
     await reload();
   };
@@ -300,7 +301,7 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
 
   const startPoint = (where: 'gps' | 'center') => {
     const c = where === 'gps' ? gpsCoord() : centerCoord();
-    if (!c) return alert(tx('Lokasi GPS belum tersedia.', 'GPS location not available yet.'));
+    if (!c) return void alertDialog(tx('Lokasi GPS belum tersedia.', 'GPS location not available yet.'));
     const props: Record<string, unknown> = {};
     if (where === 'gps' && gps) props._gps_accuracy_m = Math.round(gps.coords.accuracy * 10) / 10;
     setDraft({ id: null, geometry: { type: 'Point', coordinates: c }, props });
@@ -308,14 +309,14 @@ function CollectView({ dataset, onChanged }: { dataset: DatasetMeta; onChanged: 
 
   const addVertex = (where: 'gps' | 'center') => {
     const c = where === 'gps' ? gpsCoord() : centerCoord();
-    if (!c) return alert(tx('Lokasi GPS belum tersedia.', 'GPS location not available yet.'));
+    if (!c) return void alertDialog(tx('Lokasi GPS belum tersedia.', 'GPS location not available yet.'));
     setVertices((v) => [...(v ?? []), c]);
   };
 
   const finishShape = () => {
     const v = vertices ?? [];
-    if (geomKind === 'line' && v.length < 2) return alert(tx('Garis butuh minimal 2 titik.', 'A line needs at least 2 points.'));
-    if (geomKind === 'polygon' && v.length < 3) return alert(tx('Poligon butuh minimal 3 titik.', 'A polygon needs at least 3 points.'));
+    if (geomKind === 'line' && v.length < 2) return void alertDialog(tx('Garis butuh minimal 2 titik.', 'A line needs at least 2 points.'));
+    if (geomKind === 'polygon' && v.length < 3) return void alertDialog(tx('Poligon butuh minimal 3 titik.', 'A polygon needs at least 3 points.'));
     const geometry: GeoJSON.Geometry = geomKind === 'polygon' ? { type: 'Polygon', coordinates: [[...v, v[0]]] } : { type: 'LineString', coordinates: v };
     setVertices(null);
     setDraft({ id: null, geometry, props: {} });
@@ -427,7 +428,7 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
   };
 
   const remove = async () => {
-    if (!draft.id || !confirm(tx('Hapus fitur ini?', 'Delete this feature?'))) return;
+    if (!draft.id || !(await confirmDialog({ title: tx('Hapus fitur ini?', 'Delete this feature?'), confirmLabel: tx('Hapus', 'Delete'), danger: true }))) return;
     await deleteFeature(dataset.id, draft.id);
     onSaved();
   };

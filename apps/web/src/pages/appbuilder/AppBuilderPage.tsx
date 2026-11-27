@@ -14,6 +14,7 @@ import { isAppConfig, type AppConfig, type GridLayout } from '../../appbuilder/t
 import { CATALOG } from '../../appbuilder/widgets/catalog';
 import { useDatasetOptions } from '../../appbuilder/controls';
 import '../../styles/appbuilder.css';
+import { confirmDialog } from '../../components/dialogs';
 
 /** Schematic preview of a layout: one rounded block per widget, shaded by category. */
 export function LayoutThumb({ app }: { app: Pick<AppConfig, 'layouts' | 'widgets'> }) {
@@ -142,7 +143,13 @@ export function AppBuilderPage() {
   }, [q]);
 
   const remove = async (a: PortalAsset) => {
-    if (!window.confirm(tx('Hapus aplikasi “{t}”?', 'Delete app “{t}”?', { t: a.title }))) return;
+    const ok = await confirmDialog({
+      title: tx('Hapus aplikasi “{t}”?', 'Delete app “{t}”?', { t: a.title }),
+      message: tx('Aplikasi dan pengaturannya akan dihapus permanen. Dataset yang dipakai tidak ikut terhapus.', 'The app and its settings are deleted permanently. Datasets it uses are not deleted.'),
+      confirmLabel: tx('Hapus', 'Delete'),
+      danger: true
+    });
+    if (!ok) return;
     await deleteAsset(a.id);
     void load();
   };

@@ -1,0 +1,77 @@
+/* App confirm / alert dialog */
+.gh-dialog-backdrop {
+  z-index: 3000;
+}
+.gh-dialog {
+  position: relative;
+  width: min(420px, 100%);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  padding: 20px 20px 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl, 16px);
+  box-shadow: var(--shadow-lg);
+  animation: gh-pop 160ms var(--ease);
+}
+.gh-dialog-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.gh-dialog-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.gh-dialog.danger .gh-dialog-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.gh-dialog-text {
+  min-width: 0;
+  padding-right: 20px;
+}
+.gh-dialog-text h2 {
+  margin: 2px 0 6px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.gh-dialog-msg {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.gh-dialog-msg strong {
+  color: var(--text);
+}
+.gh-dialog-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.gh-btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.gh-btn.danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+@media (max-width: 480px) {
+  .gh-dialog-actions .gh-btn {
+    flex: 1;
+  }
+}

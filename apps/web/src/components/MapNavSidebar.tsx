@@ -96,7 +96,7 @@ const getNavItems = (t: (key: import('../i18n/translations').TranslationKey) => 
   { to: '/organization', label: t('nav.organization'), icon: <BuildingIcon /> },
 ];
 
-export const MapNavSidebar: React.FC<{ onBeforeNavigate?: () => boolean }> = ({ onBeforeNavigate }) => {
+export const MapNavSidebar: React.FC<{ onBeforeNavigate?: () => boolean | Promise<boolean> }> = ({ onBeforeNavigate }) => {
   const [collapsed, setCollapsed] = useState(true);
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -141,9 +141,10 @@ export const MapNavSidebar: React.FC<{ onBeforeNavigate?: () => boolean }> = ({ 
               `map-nav-link ${isActive ? 'active' : ''}`
             }
             onClick={(e) => {
-              if (onBeforeNavigate && !onBeforeNavigate()) {
-                e.preventDefault();
-              }
+              const r = onBeforeNavigate?.();
+              if (r === undefined || r === true) return;
+              e.preventDefault();
+              if (r !== false) void r.then((ok) => ok && navigate(item.to));
             }}
             title={item.label}
           >

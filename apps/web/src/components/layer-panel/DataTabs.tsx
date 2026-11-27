@@ -6,6 +6,7 @@ import { FN_GROUPS, FUNCS, GEOMETRY_VARIABLES, compileExpression, validateExpres
 import { getGeoJsonBounds } from '../../services/gisUtils';
 import { Row, Section, TemplateInput, Toggle, TypeBadge, TYPE_LABEL } from './controls';
 import { getLocale, tx } from '../../i18n';
+import { confirmDialog } from '../dialogs';
 
 /* ------------------------------------------------------------------ */
 /* Fields                                                              */
@@ -255,8 +256,9 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
     onChange({ expressions: exists ? list.map((x) => (x.name === e.name ? e : x)) : [...list, e] });
     setEdit(null);
   };
-  const remove = (name: string) => {
-    if (!window.confirm(tx('Hapus field ekspresi “{n}”? Simbol, label, atau filter yang memakainya akan kosong.', 'Delete expression field “{n}”? Symbols, labels or filters that use it will be empty.', { n: name }))) return;
+  const remove = async (name: string) => {
+    const ok = await confirmDialog({ title: tx('Hapus field ekspresi “{n}”?', 'Delete expression field “{n}”?', { n: name }), message: tx('Simbol, label, atau filter yang memakainya akan kosong.', 'Symbols, labels or filters that use it will be empty.'), confirmLabel: tx('Hapus', 'Delete'), danger: true });
+    if (!ok) return;
     onChange({ expressions: list.filter((x) => x.name !== name) });
   };
 
@@ -280,7 +282,7 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
                   <button type="button" className="lp-icon" onClick={() => setEdit(e)} title={tx('Ubah', 'Edit')}>
                     <Pencil size={13} strokeWidth={1.75} />
                   </button>
-                  <button type="button" className="lp-icon danger" onClick={() => remove(e.name)} title={tx('Hapus', 'Delete')}>
+                  <button type="button" className="lp-icon danger" onClick={() => void remove(e.name)} title={tx('Hapus', 'Delete')}>
                     <Trash2 size={13} strokeWidth={1.75} />
                   </button>
                 </div>

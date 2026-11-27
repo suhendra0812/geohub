@@ -17,6 +17,7 @@ import { AuthProvider, RequireAuth } from './auth';
 import { LoginPage } from './pages/auth/LoginPage';
 import { registerServiceWorker } from './pwa';
 import { ThemeProvider } from './theme';
+import { DialogHost } from './components/dialogs';
 
 // Heavy or rarely used screens are split into their own chunks.
 const AddVectorAssetPage = lazy(() => import('./pages/workspace/AddVectorAssetPage').then((m) => ({ default: m.AddVectorAssetPage })));
@@ -78,6 +79,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <BrowserRouter>
         <LanguageProvider>
+          <DialogHost />
           <AuthProvider>
             <Suspense fallback={<Loading />}>
               <Routes>

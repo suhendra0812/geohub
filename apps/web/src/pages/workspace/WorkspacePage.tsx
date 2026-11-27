@@ -12,11 +12,9 @@ import {
   LayoutTemplate,
   List,
   Map as MapIcon,
-  MoreHorizontal,
   Plus,
   Share2,
   Star,
-  Trash2,
   Upload,
   Inbox,
   UserRound,
@@ -43,7 +41,9 @@ import { useAuth } from '../../auth';
 import { AssetSettingsDialog } from '../../components/AssetSettingsDialog';
 import { AccessBadge, AssetTypeIcon, EmptyState, PageHeader, SearchInput, Tabs, formatBytes, timeAgo } from '../../components/ui';
 import { DRAG_ITEMS_MIME, FolderSidebar, MoveDialog, type FolderKey } from '../../components/workspace/Folders';
+import { ItemMenu } from '../../components/workspace/ItemMenu';
 import '../../styles/workspace.css';
+import { confirmDialog, errorDialog } from '../../components/dialogs';
 
 type TabId = 'all' | 'mine' | 'shared' | 'favorites';
 const TYPES = ['map', 'dataset', 'service', 'tile', 'file', 'app', 'form'] as const;
@@ -158,12 +158,18 @@ export function WorkspacePage() {
   };
 
   const remove = async (a: PortalAsset) => {
-    if (!window.confirm(`${t('workspace.confirmDelete')}\n\n${a.title}`)) return;
+    const ok = await confirmDialog({
+      title: tx('Hapus “{t}”?', 'Delete “{t}”?', { t: a.title }),
+      message: t('workspace.confirmDelete'),
+      confirmLabel: tx('Hapus', 'Delete'),
+      danger: true
+    });
+    if (!ok) return;
     try {
       await deleteAsset(a.id);
       setItems((list) => list.filter((x) => x.id !== a.id));
     } catch (e) {
-      alert((e as Error).message);
+      void errorDialog(e);
     }
   };
 
@@ -174,7 +180,7 @@ export function WorkspacePage() {
       await uploadAssetFile(a.id, f, (p) => setBusy(tx('Mengunggah {f}… {p}%', 'Uploading {f}… {p}%', { f: f.name, p })));
       await Promise.all([load(), loadFolders()]);
     } catch (e) {
-      alert((e as Error).message);
+      void errorDialog(e);
     } finally {
       setBusy(null);
     }
@@ -204,14 +210,14 @@ export function WorkspacePage() {
     window.setTimeout(() => setBusy(null), 3500);
     await Promise.all([load(), loadFolders()]);
   };
-  const onDropItems = (folder: string | null, ids: string[]) => void doMove(folder, ids).catch((e) => alert((e as Error).message));
+  const onDropItems = (folder: string | null, ids: string[]) => void doMove(folder, ids).catch((e) => void errorDialog(e));
   const onCreateFolder = async (title: string) => {
     try {
       const f = await createFolder(title);
       await loadFolders();
       return f;
     } catch (e) {
-      alert((e as Error).message);
+      void errorDialog(e);
       return undefined;
     }
   };
@@ -220,17 +226,23 @@ export function WorkspacePage() {
       await renameFolder(f.id, title);
       await loadFolders();
     } catch (e) {
-      alert((e as Error).message);
+      void errorDialog(e);
     }
   };
   const onDeleteFolder = async (f: ContentFolder) => {
-    if (!window.confirm(tx('Hapus folder “{f}”? {n} item di dalamnya dipindahkan ke folder utama, tidak dihapus.', 'Delete folder “{f}”? Its {n} items move to your root folder; nothing is deleted.', { f: f.title, n: f.itemCount }))) return;
+    const ok = await confirmDialog({
+      title: tx('Hapus folder “{f}”?', 'Delete folder “{f}”?', { f: f.title }),
+      message: tx('{n} item di dalamnya dipindahkan ke folder utama, tidak dihapus.', 'Its {n} items move to your root folder; nothing is deleted.', { n: f.itemCount }),
+      confirmLabel: tx('Hapus folder', 'Delete folder'),
+      danger: true
+    });
+    if (!ok) return;
     try {
       await deleteFolder(f.id);
       if (folderKey === f.id) selectFolder('all');
       await Promise.all([load(), loadFolders()]);
     } catch (e) {
-      alert((e as Error).message);
+      void errorDialog(e);
     }
   };
   // Drag one item (or the whole selection when the item is part of it) onto a folder.
@@ -450,19 +462,12 @@ export function WorkspacePage() {
                 <span className="meta-dim push">{timeAgo(a.modified, lang)}</span>
               </div>
               <div className="asset-tile-actions" onClick={(e) => e.stopPropagation()}>
-                <button className="gh-btn ghost small" onClick={() => setManage(a)}>
-                  <MoreHorizontal size={14} strokeWidth={1.75} /> {tx('Kelola', 'Manage')}
-                </button>
-                {canCreate && mine(a) && (
-                  <button className="ui-icon-btn sm" title={tx('Pindahkan ke folder', 'Move to folder')} onClick={() => setMoveIds([a.id])}>
-                    <FolderInput size={15} strokeWidth={1.75} />
-                  </button>
-                )}
-                {a.ownerId === user?.id && (
-                  <button className="ui-icon-btn sm" title={t('workspace.delete')} onClick={() => void remove(a)}>
-                    <Trash2 size={15} strokeWidth={1.75} />
-                  </button>
-                )}
+                <ItemMenu
+                  variant="button"
+                  onManage={() => setManage(a)}
+                  onMove={canCreate && mine(a) ? () => setMoveIds([a.id]) : undefined}
+                  onDelete={mine(a) ? () => void remove(a) : undefined}
+                />
               </div>
             </article>
           ))}
@@ -513,19 +518,12 @@ export function WorkspacePage() {
                     {a.sizeBytes ? ` · ${formatBytes(a.sizeBytes)}` : ''}
                   </td>
                   <td onClick={(e) => e.stopPropagation()} className="row-actions">
-                    <button className="ui-icon-btn sm" title={tx('Kelola', 'Manage')} onClick={() => setManage(a)}>
-                      <MoreHorizontal size={15} strokeWidth={1.75} />
-                    </button>
-                    {canCreate && mine(a) && (
-                      <button className="ui-icon-btn sm" title={tx('Pindahkan ke folder', 'Move to folder')} onClick={() => setMoveIds([a.id])}>
-                        <FolderInput size={15} strokeWidth={1.75} />
-                      </button>
-                    )}
-                    {a.ownerId === user?.id && (
-                      <button className="ui-icon-btn sm" title={t('workspace.delete')} onClick={() => void remove(a)}>
-                        <Trash2 size={15} strokeWidth={1.75} />
-                      </button>
-                    )}
+                    <ItemMenu
+                      variant="icon"
+                      onManage={() => setManage(a)}
+                      onMove={canCreate && mine(a) ? () => setMoveIds([a.id]) : undefined}
+                      onDelete={mine(a) ? () => void remove(a) : undefined}
+                    />
                   </td>
                 </tr>
               ))}

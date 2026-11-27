@@ -8,6 +8,7 @@ import { OgcImportPanel } from './OgcImportPanel';
 import { LayerLegend, LayerSymbol } from './LayerLegend';
 import { filterActive, layerFeatures } from '../lib/layerView';
 import type { LayerTab } from './layer-panel/LayerPanel';
+import { alertDialog } from './dialogs';
 
 interface SidebarProps {
   layers: LayerItem[];
@@ -92,7 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const file = files[0];
     // 10 MB guard so a huge import cannot freeze the map
     if (file.size > 10 * 1024 * 1024) {
-      alert(t('sidebar.parseError', { msg: 'File > 10 MB' }));
+      void alertDialog({ title: t('sidebar.parseError', { msg: 'File > 10 MB' }), danger: true });
       e.target.value = '';
       return;
     }
@@ -107,7 +108,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ? parsed
               : { type: 'FeatureCollection', features: [parsed] };
           if (!Array.isArray(fc.features) || fc.features.length === 0) {
-            alert(t('sidebar.invalidGeoJson'));
+            void alertDialog({ title: t('sidebar.invalidGeoJson'), danger: true });
             return;
           }
           const layerName = file.name.replace(/\.(geojson|json)$/i, '') || file.name;
@@ -117,10 +118,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           setActiveTab('layers');
           setIsCollapsed(false);
         } else {
-          alert(t('sidebar.invalidGeoJson'));
+          void alertDialog({ title: t('sidebar.invalidGeoJson'), danger: true });
         }
       } catch (err: any) {
-        alert(t('sidebar.parseError', { msg: err.message }));
+        void alertDialog({ title: t('sidebar.parseError', { msg: err.message }), danger: true });
       }
     };
     reader.readAsText(file);

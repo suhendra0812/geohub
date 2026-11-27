@@ -5,6 +5,7 @@ import { send } from '../../services/api/http';
 import { featureId, formatValue, useAppData, useDataset, useRows, type Feature, type FieldInfo, type Predicate } from '../data';
 import type { WidgetConfig } from '../types';
 import { tx } from '../../i18n';
+import { confirmDialog } from '../../components/dialogs';
 
 const SYSTEM = /^(_|id$|fid$|objectid$|gid$)/i;
 const visibleFields = (fields: FieldInfo[], pick?: string[]) => (pick?.length ? pick : fields.map((f) => f.name).filter((n) => !SYSTEM.test(n)));
@@ -346,7 +347,7 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
 
   const save = async (del = false) => {
     if (!draft) return;
-    if (del && !window.confirm(tx('Hapus fitur ini?', 'Delete this feature?'))) return;
+    if (del && !(await confirmDialog({ title: tx('Hapus fitur ini?', 'Delete this feature?'), message: tx('Fitur dihapus dari dataset untuk semua pengguna.', 'The feature is removed from the dataset for everyone.'), confirmLabel: tx('Hapus', 'Delete'), danger: true }))) return;
     setBusy(true);
     setMsg(null);
     try {

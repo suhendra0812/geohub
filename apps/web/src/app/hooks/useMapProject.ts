@@ -5,6 +5,7 @@ import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map';
 import { BASEMAPS } from '../../services/basemaps';
 import { createAsset, updateAsset, fetchAsset, fetchFeatures } from '../../services/api';
 import { APP_VERSION } from '../../config/version';
+import { confirmDialog } from '../../components/dialogs';
 
 export const AUTOSAVE_KEY = 'mapStudio_autosave_v1';
 
@@ -178,10 +179,14 @@ export function useMapProject(options: {
     return () => window.removeEventListener('beforeunload', handler);
   }, [hasUnsavedChanges]);
 
-  const handleBeforeNavigate = useCallback((): boolean => {
+  const handleBeforeNavigate = useCallback((): boolean | Promise<boolean> => {
     if (!hasUnsavedChanges) return true;
-    const ok = window.confirm(tx('Ada perubahan yang belum disimpan. Tinggalkan Map Studio?', 'You have unsaved changes. Leave Map Studio?'));
-    return ok;
+    return confirmDialog({
+      title: tx('Tinggalkan Map Studio?', 'Leave Map Studio?'),
+      message: tx('Ada perubahan yang belum disimpan.', 'You have unsaved changes.'),
+      confirmLabel: tx('Tinggalkan', 'Leave'),
+      danger: true
+    });
   }, [hasUnsavedChanges]);
 
   const buildMapConfig = useCallback(

@@ -6,6 +6,7 @@ import { can } from '../../types/portal';
 import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
 import { AccessBadge, Avatar, EmptyState, PageHeader, SearchInput, Tabs } from '../../components/ui';
+import { alertDialog, confirmDialog } from '../../components/dialogs';
 
 type Filter = 'all' | 'joined' | 'public';
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error)?.message);
@@ -33,7 +34,7 @@ export function TeamsPage() {
       const r = await toggleTeam(tm.id, tm.joined);
       setTeams((p) => p.map((x) => (x.id === tm.id ? { ...x, joined: r.joined, memberCount: x.memberCount + (r.joined ? 1 : -1) } : x)));
     } catch (e) {
-      alert(errMsg(e));
+      void alertDialog({ title: tx('Gagal', 'Failed'), message: errMsg(e), danger: true });
     }
   };
 
@@ -269,8 +270,9 @@ function TeamDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
             <div className="dialog-actions">
               <button
                 className="gh-btn ghost danger-text"
-                onClick={() => {
-                  if (confirm(tx('Hapus tim ini? Akses yang dibagikan ke tim akan hilang.', 'Delete this team? Access shared with the team will be lost.'))) void deleteTeam(id).then(() => (onChanged(), onClose()));
+                onClick={async () => {
+                  const ok = await confirmDialog({ title: tx('Hapus tim ini?', 'Delete this team?'), message: tx('Akses yang dibagikan ke tim akan hilang.', 'Access shared with the team will be lost.'), confirmLabel: tx('Hapus tim', 'Delete team'), danger: true });
+                  if (ok) void deleteTeam(id).then(() => (onChanged(), onClose()));
                 }}
               >
                 <Trash2 size={15} strokeWidth={1.75} /> {tx('Hapus tim', 'Delete team')}

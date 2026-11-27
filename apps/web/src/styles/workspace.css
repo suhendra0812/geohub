@@ -281,3 +281,21 @@
 .ws-folder-edit .input.sm {
   width: auto;
 }
+
+/* item "Kelola" menu (portal, fixed) */
+.ws-item-menu {
+  z-index: 1500;
+  min-width: 0;
+}
+.menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
+}
+.asset-tile-actions {
+  justify-content: flex-start;
+}
+.cell-title > .ws-in-folder {
+  display: inline-flex;
+  flex-direction: row;
+}

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, ChevronsUpDown, Download, Filter, Pencil, Trash
 import { LayerItem } from '../types/map';
 import { filterActive, formatValue, layerFeatures, layerFields, type ViewFeature } from '../lib/layerView';
 import { getLocale, tx } from '../i18n';
+import { confirmDialog } from './dialogs';
 
 function isLayerEditable(layer: LayerItem | undefined): boolean {
   return !!layer && layer.itemType === 'vector' && !layer.isLive && !!layer.data && Array.isArray(layer.data.features);
@@ -137,9 +138,10 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
     onUpdateFeature(layer.id, editor.index, { ...current, properties: { ...current.properties, ...props } });
     setEditor(null);
   };
-  const remove = (vf: ViewFeature) => {
+  const remove = async (vf: ViewFeature) => {
     const label = String(vf.props[columns[0]?.name] ?? tx('fitur ini', 'this feature'));
-    if (window.confirm(tx('Hapus "{f}" dari {l}?', 'Delete "{f}" from {l}?', { f: label, l: layer.name }))) onDeleteFeature(layer.id, vf.index);
+    const ok = await confirmDialog({ title: tx('Hapus “{f}”?', 'Delete “{f}”?', { f: label }), message: tx('Fitur dihapus dari layer {l}.', 'The feature is removed from layer {l}.', { l: layer.name }), confirmLabel: tx('Hapus', 'Delete'), danger: true });
+    if (ok) onDeleteFeature(layer.id, vf.index);
   };
 
   const startResize = (e: React.PointerEvent) => {
@@ -220,7 +222,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
                         <button className="lp-icon" onClick={() => openEdit(vf)} title={tx('Ubah atribut', 'Edit attributes')}>
                           <Pencil size={13} strokeWidth={1.75} />
                         </button>
-                        <button className="lp-icon danger" onClick={() => remove(vf)} title={tx('Hapus fitur', 'Delete feature')}>
+                        <button className="lp-icon danger" onClick={() => void remove(vf)} title={tx('Hapus fitur', 'Delete feature')}>
                           <Trash2 size={13} strokeWidth={1.75} />
                         </button>
                       </>

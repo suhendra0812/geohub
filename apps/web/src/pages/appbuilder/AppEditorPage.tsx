@@ -12,6 +12,7 @@ import { deriveSmall, newId, reconcileSmall, type AppConfig, type WidgetConfig, 
 import { AppView, normalizeConfig } from '../../appbuilder/AppView';
 import '../../styles/appbuilder.css';
 import { tx, useLanguage } from '../../i18n';
+import { confirmDialog } from '../../components/dialogs';
 
 type Device = 'desktop' | 'tablet' | 'phone';
 const DEVICE_WIDTH: Record<Device, number | null> = { desktop: null, tablet: 900, phone: 390 };
@@ -269,7 +270,10 @@ export function AppEditorPage() {
       <AppDataProvider design={!preview}>
         <div className="ab-editor-shell">
           <header className="ab-topbar">
-            <button className="ui-icon-btn" title={tx('Kembali ke App Builder', 'Back to App Builder')} onClick={() => (!dirty || window.confirm(tx('Ada perubahan yang belum disimpan. Tinggalkan editor?', 'You have unsaved changes. Leave the editor?'))) && navigate('/apps/app-builder')}>
+            <button className="ui-icon-btn" title={tx('Kembali ke App Builder', 'Back to App Builder')} onClick={async () => {
+              if (dirty && !(await confirmDialog({ title: tx('Tinggalkan editor?', 'Leave the editor?'), message: tx('Ada perubahan yang belum disimpan.', 'You have unsaved changes.'), confirmLabel: tx('Tinggalkan', 'Leave'), danger: true }))) return;
+              navigate('/apps/app-builder');
+            }}>
               <ArrowLeft size={17} strokeWidth={1.75} />
             </button>
             <button className={`ui-icon-btn ${palette ? 'on' : ''}`} title={tx('Panel widget', 'Widget panel')} onClick={() => setPalette((v) => !v)}>

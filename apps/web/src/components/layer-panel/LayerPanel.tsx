@@ -1,4 +1,4 @@
-import { Calculator, Database, Filter, ListChecks, MessageSquareText, Palette, Tag, X } from 'lucide-react';
+import { Calculator, Database, Filter, ListChecks, MessageSquareText, Palette, Pencil, Tag, X } from 'lucide-react';
 import type { LayerItem } from '../../types/map';
 import { filterActive } from '../../lib/layerView';
 import { FilterTab } from './FilterTab';
@@ -42,15 +42,31 @@ export function LayerSettingsStrip({
   layer,
   tab,
   open,
-  onPick
+  onPick,
+  editOpen,
+  onEdit
 }: {
   layer: LayerItem | null;
   tab: LayerTab;
   open: boolean;
   onPick: (tab: LayerTab) => void;
+  /** Map-level Edit tool (create / update / delete features). */
+  editOpen: boolean;
+  onEdit: () => void;
 }) {
   return (
     <nav className="lp-strip" aria-label={tx('Pengaturan layer', 'Layer settings')}>
+      <button
+        type="button"
+        className={`lp-strip-btn ${editOpen ? 'on' : ''}`}
+        onClick={onEdit}
+        title={tx('Edit — buat, ubah, dan hapus fitur', 'Edit — create, update and delete features')}
+        aria-pressed={editOpen}
+      >
+        <Pencil size={18} strokeWidth={1.6} />
+        <span>{tx('Edit', 'Edit')}</span>
+      </button>
+      <i className="lp-strip-sep" aria-hidden />
       {LAYER_TABS.map((t) => (
         <button
           key={t.id}

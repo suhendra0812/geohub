@@ -1,0 +1,332 @@
+/* Map Studio Edit panel (shares .lp-panel chrome with the layer panel) */
+.ep .lp-body {
+  gap: 14px;
+}
+.ep-select-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.ep-select-hint svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.ep-error {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.ep-create {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ep-create-head h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.ep-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  color: var(--text-3);
+}
+.ep-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.ep-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.ep-group {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ep-group.focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.ep-group-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.ep-group-head > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ep-group-head em {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.ep-tpls {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 4px;
+  padding: 6px;
+}
+.ep-tpl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ep-tpl span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ep-tpl:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--surface-hover);
+}
+.ep-tpl:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.ep-tpl:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ep-swatch {
+  flex: none;
+}
+
+/* drawing */
+.ep-drawing {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+}
+.ep-drawing div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.ep-drawing strong {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+/* form */
+.ep-context {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 0 14px;
+}
+.ep-layer-pill {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ep-geom-hint {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin: 8px 14px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+.ep-geom-hint svg {
+  flex: none;
+  margin-top: 1px;
+}
+.ep-form {
+  gap: 12px !important;
+}
+.ep-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ep-field label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text-2);
+}
+.ep-field label b {
+  color: var(--danger);
+}
+.ep-field label code {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.ep-field.invalid .lp-input {
+  border-color: var(--danger);
+}
+.ep-err {
+  font-size: 11.5px;
+  color: var(--danger);
+}
+.ep-desc {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.ep-textarea {
+  height: auto;
+  padding: 7px 9px;
+  resize: vertical;
+}
+.ep-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.ep-spacer {
+  flex: 1;
+}
+.lp-btn.ghost.ep-danger {
+  color: var(--danger);
+}
+.lp-btn.ghost.ep-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+.ep-spin {
+  animation: ep-spin 0.9s linear infinite;
+}
+@keyframes ep-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* pick list */
+.ep-picklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ep-picklist li + li {
+  border-top: 1px solid var(--border);
+}
+.ep-picklist button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ep-picklist button:hover {
+  background: var(--surface-hover);
+}
+.ep-picklist button > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ep-picklist strong {
+  font-size: 13px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ep-picklist small {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.ep-picklist svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+/* strip button for the Edit tool */
+.lp-strip-sep {
+  width: 60%;
+  height: 1px;
+  margin: 4px auto;
+  background: var(--border);
+}

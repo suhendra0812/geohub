@@ -36,6 +36,11 @@ export interface DatasetFieldSchema {
   alias?: string;
   dataType?: 'text' | 'integer' | 'decimal' | 'boolean' | 'date' | string;
   nullable?: boolean;
+  description?: string;
+  /** Pre-filled when a feature is created. */
+  defaultValue?: string | number | boolean | null;
+  /** Pick-list or numeric range (hosted dataset schema). */
+  domain?: { type: 'coded'; values: { code: string | number | boolean; label: string }[] } | { type: 'range'; min?: number | null; max?: number | null };
 }
 
 export interface LayerItem extends LayerItemConfig {

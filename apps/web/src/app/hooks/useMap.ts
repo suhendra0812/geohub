@@ -178,7 +178,8 @@ export function useMap(basemap: BasemapOption) {
         hideGeomanControl: true,
         fitBoundsOnLoad: false,
         showFeatureProperties: false,
-        enableAttributeEditing: true,
+        // Attributes are edited in Map Studio's own Edit panel.
+        enableAttributeEditing: false,
         attributePanelPosition: 'right',
         attributePanelTop: 10,
         attributePanelWidth: 320,
@@ -206,7 +207,11 @@ export function useMap(basemap: BasemapOption) {
       // loadGeoJson can be called immediately, then let the editor drive the
       // toolbar (the control toolbar itself is hidden).
       const geoman = new Geoman(mapInstance);
-      geoman.addControls = async () => {};
+      // Hide geoman's own toolbar, but still run its load step: that is where
+      // it registers the point icon and flips `loaded` (edits wait for it).
+      geoman.addControls = async () => {
+        await (geoman as unknown as { onMapLoad: () => Promise<void> }).onMapLoad();
+      };
       geoman.removeControls = async () => {};
       geomanRef.current = geoman;
       editor.setGeoman(geoman);
@@ -217,6 +222,36 @@ export function useMap(basemap: BasemapOption) {
         });
         resizeObserver.observe(mapContainer.current);
       }
+
+      // Geoman draws points with a "default-marker" icon that it registers
+      // once; a basemap/style switch drops it. Re-supply a pin on demand.
+      const map0 = mapInstance;
+      map0.setMissingStyleImageResolver((id) => {
+        if (id !== 'default-marker' || map0.hasImage('default-marker')) return;
+        // Geoman shows it at icon-size 0.18, anchored at the bottom: a pin.
+        const w = 120;
+        const h = 160;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const g = c.getContext('2d');
+        if (!g) return;
+        g.beginPath();
+        g.moveTo(w / 2, h - 4);
+        g.bezierCurveTo(w * 0.14, h * 0.58, w * 0.06, h * 0.42, w * 0.06, h * 0.36);
+        g.arc(w / 2, h * 0.36, w * 0.44, Math.PI, 0);
+        g.bezierCurveTo(w * 0.94, h * 0.42, w * 0.86, h * 0.58, w / 2, h - 4);
+        g.fillStyle = '#2563eb';
+        g.fill();
+        g.lineWidth = 8;
+        g.strokeStyle = '#ffffff';
+        g.stroke();
+        g.beginPath();
+        g.arc(w / 2, h * 0.36, w * 0.16, 0, Math.PI * 2);
+        g.fillStyle = '#ffffff';
+        g.fill();
+        map0.addImage('default-marker', g.getImageData(0, 0, w, h), { pixelRatio: 1 });
+      });
 
       mapInstance.on('error', (e) => {
         const raw = (e as any)?.error;
@@ -342,6 +377,25 @@ export function useMap(basemap: BasemapOption) {
       .catch((err) => {
         console.warn('GeoEditor clear notice:', err);
       });
+  }, []);
+
+  // Edit panel: put the editor in exactly one mode (or none). Draw modes
+  // sketch new features; `change` reshapes vertices, `drag` moves points.
+  const setEditorMode = useCallback(async (mode: 'marker' | 'line' | 'polygon' | 'change' | 'drag' | null) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    try {
+      await editor.disableAllModes();
+      activeToolRef.current = false;
+      setActiveEditorTool(null);
+      if (!mode) return;
+      if (mode === 'marker' || mode === 'line' || mode === 'polygon') editor.enableDrawMode(mode);
+      else editor.enableEditMode(mode);
+      activeToolRef.current = true;
+      setActiveEditorTool(modeToGeomanTool(mode));
+    } catch (err) {
+      console.warn('Editor mode notice:', err);
+    }
   }, []);
 
   // Drive the geo-editor from the toolbox editor panel. Going through the
@@ -567,6 +621,7 @@ export function useMap(basemap: BasemapOption) {
     geomanRef,
     activeEditorTool,
     setEditorTool,
+    setEditorMode,
     isWebGLSupported,
     mapCoords,
     setMapCoords,

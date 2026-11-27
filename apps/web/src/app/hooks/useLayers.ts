@@ -276,7 +276,7 @@ export function useLayers(options: {
   );
 
   const replaceLayerData = useCallback(
-    (layerId: string, data: GeoJSON.FeatureCollection, opts?: { silent?: boolean }) => {
+    (layerId: string, data: GeoJSON.FeatureCollection, opts?: { silent?: boolean; persist?: boolean }) => {
       const layer = layersRef.current.find((l) => l.id === layerId);
       if (!layer) return;
       const safeData = data && Array.isArray(data.features)
@@ -286,6 +286,8 @@ export function useLayers(options: {
       const mergedSchema = mergeSchema(layer.schema, safeData.features);
       const updated: LayerItem = { ...layer, data: safeData, ...(mergedSchema ? { schema: mergedSchema } : {}) };
       setLayers((prev) => prev.map((l) => (l.id === layerId ? updated : l)));
+      // Already saved elsewhere (per-feature edits on hosted datasets).
+      if (opts?.persist === false) return;
       persistLayerDataRef.current(updated).then((ok) => {
         if (!opts?.silent) onPersistNotice(ok);
       });

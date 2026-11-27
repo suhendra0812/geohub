@@ -1027,70 +1027,6 @@
   padding: 2px 6px !important;
 }
 
-/* Floating GIS Map Tools — shifted left while the attribute drawer is open
-   (--attr-drawer-w is set from App.tsx, 0px when closed). */
-.map-floating-toolbox {
-  position: absolute;
-  bottom: 16px;
-  right: calc(16px + var(--attr-drawer-w, 0px));
-  top: auto;
-  left: auto;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  max-width: calc(100% - 32px);
-}
-
-.tools-button-group {
-  display: flex;
-  background: var(--surface-overlay);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 4px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
-  gap: 2px;
-}
-
-.map-tool-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  width: 34px;
-  height: 34px;
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  padding: 0;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.12s ease;
-  flex-shrink: 0;
-}
-
-.map-tool-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.map-tool-btn.active {
-  background: var(--accent);
-  color: white;
-}
-.map-tool-btn .tool-label {
-  display: none;
-}
-
-.bold-icon {
-  font-weight: 800;
-  font-size: 11px;
-}
-
 /* Measurement Card */
 .measurement-readout-card {
   background: var(--surface-overlay);
@@ -1154,8 +1090,6 @@
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale {
   margin: 10px;
 }
-
-
 
 /* =========================================================
    FEATURE INSPECTOR CARD (POPUP)
@@ -1937,7 +1871,6 @@
   background: var(--accent);
 }
 
-
 /* =========================================================
    SAVE MAP AS ASSET MODAL
    ========================================================= */
@@ -2188,7 +2121,6 @@
   transform: translateY(-2px);
 }
 
-
 /* OGC Service Import Panel */
 .ogc-import-section {
   border-color: var(--accent);
@@ -2415,7 +2347,7 @@
   margin: 10px 0 0 10px;
 }
 
-/* The floating geo-editor toolbar is replaced by the toolbox editor window. */
+/* The geo-editor's own toolbar is hidden: Map Studio's Edit panel drives it. */
 .maplibregl-ctrl.geo-editor-control .geo-editor-toolbar,
 .maplibregl-ctrl.geo-editor-control .geo-editor-collapse-btn {
   display: none !important;
@@ -2474,57 +2406,6 @@
 }
 
 /* Toolbox editor window (geoman simple tools) */
-.editor-panel {
-  width: 236px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 220px);
-  overflow-y: auto;
-  background: var(--bg-card, var(--surface-2));
-  border: 1px solid var(--border-color, var(--border));
-  border-radius: 12px;
-  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.5);
-  padding: 10px;
-  color: var(--text-primary, var(--text));
-  animation: fadeIn 0.15s ease-out;
-}
-.editor-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.editor-panel-close {
-  background: none;
-  border: none;
-  color: var(--text-secondary, var(--text-2));
-  cursor: pointer;
-  font-size: 12px;
-  padding: 2px 6px;
-  border-radius: 6px;
-}
-.editor-panel-close:hover {
-  color: var(--danger);
-  background: var(--danger-soft);
-}
-.editor-panel-target {
-  font-size: 11px;
-  color: var(--text-secondary, var(--text-2));
-  background: var(--accent-soft);
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  padding: 5px 8px;
-  margin-bottom: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.editor-panel-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
 .editor-tool-btn {
   display: flex;
   flex-direction: column;
@@ -2553,12 +2434,6 @@
 }
 .editor-tool-btn--done {
   border-style: dashed;
-}
-.editor-panel-hint {
-  font-size: 10.5px;
-  color: var(--text-muted, var(--text-3));
-  margin-top: 8px;
-  line-height: 1.45;
 }
 
 /* =========================================================

@@ -25,8 +25,7 @@ import { useLanguage, tx } from './i18n';
 
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
-import { MapTools } from './components/MapTools';
-import { MapCanvasToolbar } from './components/MapCanvasToolbar';
+import { MapToolbox } from './components/MapToolbox';
 import { AttributeTable } from './components/AttributeTable';
 import { FeaturePopup, type PopupHit } from './components/FeaturePopup';
 import { LayerPanel, LayerSettingsStrip, type LayerTab } from './components/layer-panel/LayerPanel';
@@ -443,27 +442,24 @@ export default function MapStudioApp() {
           <div className="map-view-wrapper">
             <div ref={mapContainer} className="map-canvas" />
 
-            <MapTools
-              measurementMode={measurementMode}
-              onSetMeasurementMode={setMeasurementMode}
-              onClearMeasurement={clearMeasurement}
-              is3d={is3d}
-              onToggle3d={toggle3d}
-              onResetBearing={resetBearing}
-              onResetExtent={resetExtent}
-              measurementValue={measurementValue}
-            />
-
-            <MapCanvasToolbar
+            <MapToolbox
+              onZoomIn={zoomIn}
+              onZoomOut={zoomOut}
+              onLocate={locate}
+              onToggleFullscreen={toggleFullscreen}
+              isFullscreen={isFullscreen}
               currentBasemap={currentBasemap}
               onSelectBasemap={setCurrentBasemap}
               onSelectBookmark={(bm) => selectBookmark(bm.center, bm.zoom, bm.pitch, bm.bearing)}
               onExportScreenshot={exportScreenshot}
-              onZoomIn={zoomIn}
-              onZoomOut={zoomOut}
-              onToggleFullscreen={toggleFullscreen}
-              onLocate={locate}
-              isFullscreen={isFullscreen}
+              measurementMode={measurementMode}
+              onSetMeasurementMode={setMeasurementMode}
+              onClearMeasurement={clearMeasurement}
+              measurementValue={measurementValue}
+              is3d={is3d}
+              onToggle3d={toggle3d}
+              onResetBearing={resetBearing}
+              onResetExtent={resetExtent}
             />
 
             {popupHits && popupHits.length > 0 && (

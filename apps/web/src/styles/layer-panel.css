@@ -1298,21 +1298,6 @@ select.lp-input {
   cursor: pointer;
 }
 
-/* ---------- toolbox on widescreen: always open, with labels ---------- */
-@media (min-width: 1280px) and (min-height: 640px) {
-  .map-floating-toolbox .map-tool-btn {
-    width: auto;
-    padding: 0 10px;
-    gap: 6px;
-  }
-  .map-floating-toolbox .map-tool-btn .tool-label {
-    display: inline;
-  }
-}
-.map-canvas-tools-panel.is-wide {
-  margin-top: 0;
-}
-
 /* ---------- narrow desktop: slimmer panel ---------- */
 @media (min-width: 769px) and (max-width: 1100px) {
   .lp-panel {

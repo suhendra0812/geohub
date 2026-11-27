@@ -8,6 +8,8 @@ export interface AssetCreatePayload {
   type?: PortalAsset['type'];
   access?: PortalAsset['access'];
   config?: Record<string, unknown>;
+  /** Create inside one of my folders. */
+  folder?: string | null;
 }
 
 const LEGACY_TYPES: Record<string, PortalAsset['type']> = { layer: 'service', application: 'app', document: 'file' };
@@ -21,6 +23,7 @@ export function mapAsset(a: Record<string, unknown>): PortalAsset {
     type: (LEGACY_TYPES[t] ?? t) as PortalAsset['type'],
     owner: String(a.owner ?? 'unknown'),
     ownerId: a.owner_id ? String(a.owner_id) : undefined,
+    folderId: a.folder_id ? String(a.folder_id) : null,
     created: String(a.created ?? ''),
     modified: String(a.modified ?? ''),
     access: (a.access as PortalAsset['access']) ?? 'private',
@@ -44,6 +47,8 @@ export interface AssetQuery {
   favorites?: boolean;
   shared_with_me?: boolean;
   team?: string;
+  /** My content in one folder: folder id or 'root'. */
+  folder?: string;
   sort?: 'modified' | 'created' | 'title' | 'views';
   limit?: number;
   offset?: number;
@@ -70,6 +75,7 @@ export async function createAsset(payload: AssetCreatePayload): Promise<PortalAs
     type: payload.type ?? 'dataset',
     access: payload.access ?? 'private',
     config: payload.config,
+    folder: payload.folder ?? undefined,
   });
   return mapAsset(raw);
 }
@@ -147,3 +153,44 @@ export function putWithProgress(url: string, body: Blob, contentType: string, on
 }
 
 export const downloadUrl = (id: string) => `/api/assets/${id}/download`;
+
+// ---- folders (personal, one level — ArcGIS Online "My Content" style)
+
+export interface ContentFolder {
+  id: string;
+  title: string;
+  itemCount: number;
+  created: string;
+  modified: string;
+}
+
+const mapFolder = (f: Record<string, unknown>): ContentFolder => ({
+  id: String(f.id),
+  title: String(f.title),
+  itemCount: Number(f.item_count ?? 0),
+  created: String(f.created ?? ''),
+  modified: String(f.modified ?? ''),
+});
+
+export async function fetchFolders(): Promise<{ rootCount: number; folders: ContentFolder[] }> {
+  const r = await request<{ root_count: number; folders: Record<string, unknown>[] }>('/api/folders');
+  return { rootCount: Number(r.root_count ?? 0), folders: (r.folders ?? []).map(mapFolder) };
+}
+
+export async function createFolder(title: string): Promise<ContentFolder> {
+  return mapFolder(await send<Record<string, unknown>>('POST', '/api/folders', { title }));
+}
+
+export async function renameFolder(id: string, title: string): Promise<ContentFolder> {
+  return mapFolder(await send<Record<string, unknown>>('PATCH', `/api/folders/${id}`, { title }));
+}
+
+export async function deleteFolder(id: string): Promise<{ movedToRoot: number }> {
+  const r = await send<{ moved_to_root: number }>('DELETE', `/api/folders/${id}`);
+  return { movedToRoot: Number(r?.moved_to_root ?? 0) };
+}
+
+/** Move my items to a folder (null = root). Items I don't own are skipped. */
+export async function moveAssets(ids: string[], folder: string | null): Promise<{ moved: string[]; skipped: string[] }> {
+  return send<{ moved: string[]; skipped: string[] }>('POST', '/api/assets/move', { ids, folder });
+}

@@ -232,6 +232,64 @@ async fn end_to_end() {
     let (s, _) = k.get("/api/me/api-keys").await;
     assert_eq!(s, StatusCode::FORBIDDEN, "keys cannot manage keys");
 
+    // ---- folders: personal, one level; moving is not an edit
+    let map_id = uid(&map);
+    let (s, folder) = admin.post("/api/folders", json!({ "title": format!("Projects {run}") })).await;
+    assert_eq!(s, StatusCode::OK, "{folder}");
+    let folder_id = uid(&folder);
+    let (s, _) = admin.post("/api/folders", json!({ "title": format!("PROJECTS {run}") })).await;
+    assert_eq!(s, StatusCode::CONFLICT, "folder titles are unique per owner (case-insensitive)");
+    let (s, _) = admin.post("/api/folders", json!({ "title": "   " })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (_, before) = admin.get(&format!("/api/assets/{ds_id}")).await;
+    let (s, mv) = admin.post("/api/assets/move", json!({ "ids": [ds_id, map_id], "folder": folder_id })).await;
+    assert_eq!(s, StatusCode::OK, "{mv}");
+    assert_eq!(mv["moved"].as_array().unwrap().len(), 2);
+    let (_, after) = admin.get(&format!("/api/assets/{ds_id}")).await;
+    assert_eq!(after["folder_id"], folder_id.as_str());
+    assert_eq!(before["modified"], after["modified"], "moving must not change 'modified'");
+    let (_, in_folder) = admin.get(&format!("/api/assets?folder={folder_id}")).await;
+    let ids: Vec<&str> = in_folder.as_array().unwrap().iter().map(|a| a["id"].as_str().unwrap()).collect();
+    assert!(ids.contains(&ds_id.as_str()) && ids.contains(&map_id.as_str()) && ids.len() == 2, "{ids:?}");
+    let (_, root) = admin.get("/api/assets?folder=root&limit=200").await;
+    assert!(!root.as_array().unwrap().iter().any(|a| a["id"] == ds_id.as_str()), "moved items leave the root folder");
+    let (_, folders) = admin.get("/api/folders").await;
+    let f = folders["folders"].as_array().unwrap().iter().find(|f| f["id"] == folder_id.as_str()).unwrap();
+    assert_eq!(f["item_count"], 2);
+    // folders are private: other users neither see them nor can use them
+    let (_, wf) = worker.get("/api/folders").await;
+    assert!(!wf["folders"].as_array().unwrap().iter().any(|f| f["id"] == folder_id.as_str()));
+    let (s, _) = worker.post("/api/assets/move", json!({ "ids": [ds_id], "folder": folder_id })).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "cannot move into someone else's folder");
+    let (s, wfolder) = worker.post("/api/folders", json!({ "title": "Mine" })).await;
+    assert_eq!(s, StatusCode::OK, "{wfolder}");
+    let (s, mv) = worker.post("/api/assets/move", json!({ "ids": [ds_id], "folder": uid(&wfolder) })).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(mv["moved"].as_array().unwrap().len(), 0, "editors cannot move items they don't own");
+    assert_eq!(mv["skipped"].as_array().unwrap().len(), 1);
+    let (_, wds) = worker.get(&format!("/api/assets/{ds_id}")).await;
+    assert!(wds["folder_id"].is_null(), "folder ids are only shown to the owner");
+    let (s, _) = k.post("/api/folders", json!({ "title": "key folder" })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "read-only keys cannot create folders");
+    let (s, _) = anon.get("/api/folders").await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    // create directly into a folder, rename, delete → items return to root
+    let (s, app) = admin.post("/api/assets", json!({ "title": format!("Folder app {run}"), "type": "app", "folder": folder_id })).await;
+    assert_eq!(s, StatusCode::OK, "{app}");
+    assert_eq!(app["folder_id"], folder_id.as_str());
+    let (s, r) = admin.patch(&format!("/api/folders/{folder_id}"), json!({ "title": format!("Archive {run}") })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["item_count"], 3);
+    let (s, d) = admin.call(reqwest::Method::DELETE, &format!("/api/folders/{folder_id}"), None).await;
+    assert_eq!(s, StatusCode::OK, "{d}");
+    assert_eq!(d["moved_to_root"], 3);
+    let (_, back) = admin.get(&format!("/api/assets/{ds_id}")).await;
+    assert!(back["folder_id"].is_null());
+    let (s, _) = admin.call(reqwest::Method::DELETE, &format!("/api/assets/{}", uid(&app)), None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = worker.call(reqwest::Method::DELETE, &format!("/api/folders/{}", uid(&wfolder)), None).await;
+    assert_eq!(s, StatusCode::OK);
+
     // ---- object storage: presigned upload, verify, presigned download
     let (s, file) = admin.post("/api/assets", json!({ "title": format!("Report {run}"), "type": "file" })).await;
     assert_eq!(s, StatusCode::OK);

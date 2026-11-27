@@ -15,8 +15,13 @@ export {
   changePassword,
 } from './api/auth';
 
-export type { AssetCreatePayload, AssetQuery, EffectiveAccess } from './api/assets';
+export type { AssetCreatePayload, AssetQuery, EffectiveAccess, ContentFolder } from './api/assets';
 export {
+  fetchFolders,
+  createFolder,
+  renameFolder,
+  deleteFolder,
+  moveAssets,
   fetchAssets,
   searchAssets,
   createAsset,

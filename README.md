@@ -27,7 +27,7 @@ GeoHub memakai istilahnya sendiri. Padanan kasar dengan ArcGIS Online:
 | `map` | Web Map | Konfigurasi peta (layer, basemap, view) |
 | `service` | Map/Feature Service (eksternal) | WMS/WFS/WMTS |
 | `tile`, `file`, `app`, `form` | Tile layer, file, app, Survey | |
-| **Workspace** | My Content | |
+| **Workspace** | My Content | Folder pribadi satu tingkat, seperti My Content |
 | **Team** | Group | Peran anggota: `member` / `manager` |
 | **Organization** | Organization | |
 | Peran `viewer` · `member` · `publisher` · `admin` | Viewer · User · Publisher · Administrator | |
@@ -51,6 +51,7 @@ GeoHub memakai istilahnya sendiri. Padanan kasar dengan ArcGIS Online:
 - **GeoHub Field (PWA)**: instalabel, unduh dataset untuk offline (IndexedDB), tangkap titik/garis/poligon dengan GPS, formulir otomatis dari skema dataset, foto, antrean edit, sinkron otomatis, deteksi konflik per fitur.
 - **Map Studio**: editor peta ala ArcGIS Map Viewer — per layer ada Filter, Style (tunggal / kategori / gradasi warna atau ukuran), Pop-up bertemplat, Label, Fields (alias, format, urutan), Ekspresi (field hasil rumus) dan Sumber; tabel atribut dibuka dari layer dan menempel di bawah peta. Data disimpan ke API fitur.
 - **App Builder**: rakit aplikasi web dan dashboard tanpa kode di atas grid drag & drop (react-grid-layout) dengan tata letak desktop dan ponsel terpisah. Template: Blank Canvas, Map Viewer, Showcase Map, KPI Dashboard, Operations Dashboard, Data Editor, Data Explorer, Analytic Report. 21 widget: peta, legenda, daftar layer, galeri basemap, pencarian, penanda, koordinat, tabel, detail, daftar, filter, editor, ekspor, grafik (13 jenis, Apache ECharts), KPI, gauge, teks, gambar, sematan, tombol, pemisah. Filter, seleksi, dan luasan peta saling tertaut antarwidget; semua data tetap melewati izin dan kebijakan baris/kolom dataset. Aplikasi publik bisa dibuka tanpa login di `/apps/view/{id}`.
+- **Workspace & folder**: konten sendiri bisa dikelompokkan ke folder pribadi satu tingkat (ala ArcGIS Online My Content). Pindahkan lewat centang + dialog atau seret ke folder; menghapus folder mengembalikan isinya ke folder utama. Pindah folder tidak mengubah tanggal “diubah”.
 - **OGC**: impor WMS/WFS/WMTS lewat proxy yang dikeraskan terhadap SSRF.
 
 ## Mulai cepat

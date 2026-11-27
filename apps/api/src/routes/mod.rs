@@ -3,6 +3,7 @@ pub mod assets;
 pub mod auth;
 pub mod features;
 pub mod files;
+pub mod folders;
 pub mod health;
 pub mod ogc;
 pub mod teams;
@@ -52,6 +53,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/notifications/read", post(admin::read_notifications))
         // content
         .route("/api/assets", get(assets::list).post(assets::create))
+        .route("/api/assets/move", post(folders::move_items))
+        .route("/api/folders", get(folders::list).post(folders::create))
+        .route("/api/folders/{id}", axum::routing::patch(folders::rename).delete(folders::delete))
         .route("/api/assets/{id}", get(assets::get).put(assets::update).patch(assets::update).delete(assets::delete))
         .route("/api/assets/{id}/favorite", post(assets::favorite).delete(assets::unfavorite))
         .route("/api/assets/{id}/shares", get(assets::list_shares).put(assets::put_share))

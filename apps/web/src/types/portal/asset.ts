@@ -9,6 +9,8 @@ export interface PortalAsset {
   type: AssetType;
   owner: string;
   ownerId?: string;
+  /** Owner's folder (only known to the owner); null/undefined = root folder. */
+  folderId?: string | null;
   created: string;
   modified: string;
   access: Access;

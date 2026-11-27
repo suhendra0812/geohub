@@ -1,0 +1,283 @@
+/* Workspace — My Content folders (ArcGIS Online style) */
+
+.ws-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.ws-main {
+  min-width: 0;
+}
+
+/* ---------- folder sidebar ---------- */
+.ws-folders {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.ws-folders-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+.ws-folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.ws-folder {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  transition: background var(--dur) var(--ease);
+}
+.ws-folder:hover {
+  background: var(--surface-hover);
+}
+.ws-folder.active {
+  background: var(--accent-soft);
+}
+.ws-folder.drop {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent) inset;
+}
+.ws-folder-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-folder.active .ws-folder-main {
+  color: var(--accent-soft-text);
+  font-weight: 600;
+}
+.ws-folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-folder-count {
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.ws-folder-menu {
+  opacity: 0;
+  margin-right: 2px;
+}
+.ws-folder:hover .ws-folder-menu,
+.ws-folder-menu:focus-within {
+  opacity: 1;
+}
+.ws-folder-menu .menu {
+  right: 0;
+  left: auto;
+  min-width: 170px;
+}
+.ws-folder-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 8px;
+  color: var(--text-3);
+}
+.ws-folder-edit .input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+}
+.ws-folders-hint {
+  margin: 8px 8px 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+/* ---------- breadcrumb + selection bar ---------- */
+.ws-crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.ws-crumb-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.ws-crumb-link:disabled {
+  color: var(--text);
+  font-weight: 600;
+  cursor: default;
+}
+.ws-crumb-sep {
+  color: var(--text-3);
+}
+.ws-selbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 40px;
+  margin: -4px 0 12px;
+  padding: 6px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.ws-selbar.on {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ws-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.ws-check input,
+.ws-tile-check,
+.ws-col-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.ws-tile-check {
+  margin-right: 2px;
+}
+.ws-col-check {
+  width: 1%;
+}
+
+/* ---------- items ---------- */
+.asset-tile.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.asset-tile[draggable='true'] {
+  cursor: grab;
+}
+.gh-table tr.selected td {
+  background: var(--accent-soft);
+}
+.ws-in-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cell-title .ws-in-folder {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
+/* ---------- move dialog ---------- */
+.ws-move {
+  width: min(440px, calc(100vw - 32px));
+}
+.ws-move-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+.ws-move-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-move-opt span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-move-opt:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.ws-move-opt.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+  font-weight: 600;
+}
+.ws-move-opt:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ws-move-opt.add {
+  border-style: dashed;
+  color: var(--accent);
+}
+
+@media (max-width: 860px) {
+  .ws-layout {
+    grid-template-columns: 1fr;
+  }
+  .ws-folders {
+    position: static;
+  }
+  .ws-folder-menu {
+    opacity: 1;
+  }
+}
+
+.menu button.danger,
+.menu button.danger svg {
+  color: var(--danger);
+}
+.ws-folder-edit .input.sm {
+  width: auto;
+}

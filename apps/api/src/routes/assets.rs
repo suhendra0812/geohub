@@ -30,6 +30,8 @@ pub struct AssetOut {
     pub tags: Vec<String>,
     pub access: String,
     pub owner_id: Option<Uuid>,
+    /// Owner's folder (only returned to the owner; null = root folder).
+    pub folder_id: Option<Uuid>,
     pub owner: String,
     pub owner_username: Option<String>,
     pub created: DateTime<Utc>,
@@ -47,6 +49,7 @@ pub struct AssetOut {
 
 /// Columns for `AssetOut`. Binds: `$1` = viewer user id (nullable).
 const ASSET_COLUMNS: &str = "a.id, a.asset_type, a.title, a.description, a.tags, a.access, a.owner_id,
+    CASE WHEN a.owner_id = $1 THEN a.folder_id END AS folder_id,
     COALESCE(u.display_name, 'unknown') AS owner, u.username AS owner_username,
     a.created_at AS created, a.updated_at AS modified, a.view_count,
     EXISTS (SELECT 1 FROM favorites f WHERE f.asset_id = a.id AND f.user_id = $1) AS favorited,
@@ -68,6 +71,8 @@ pub struct ListQuery {
     favorites: Option<bool>,
     shared_with_me: Option<bool>,
     team: Option<Uuid>,
+    /// My content in one folder: a folder id, or `root` for items not in a folder.
+    folder: Option<String>,
     tag: Option<String>,
     /// minx,miny,maxx,maxy
     bbox: Option<String>,
@@ -96,6 +101,12 @@ pub async fn list(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Query(
     let asset_type = q.asset_type.filter(|t| ASSET_TYPES.contains(&t.as_str()));
     let only_mine = q.owner.as_deref() == Some("me");
     let bbox = q.bbox.as_deref().map(parse_bbox).transpose()?;
+    // folder filter implies "my content"; (filter on?, folder id or root)
+    let (by_folder, folder_id) = match q.folder.as_deref() {
+        None | Some("") => (false, None),
+        Some("root") => (true, None),
+        Some(f) => (true, Some(f.parse::<Uuid>().map_err(|_| AppError::bad("folder must be a folder id or 'root'"))?)),
+    };
     let order = match q.sort.as_deref() {
         Some("title") => "a.title ASC",
         Some("created") => "a.created_at DESC",
@@ -116,6 +127,7 @@ pub async fn list(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Query(
             AND ($10::uuid IS NULL OR EXISTS (SELECT 1 FROM asset_shares s WHERE s.asset_id = a.id AND s.principal_type = 'team' AND s.principal_id = $10))
             AND ($11::text IS NULL OR $11 = ANY(a.tags))
             AND ($12::float8 IS NULL OR ST_Intersects(a.extent, ST_MakeEnvelope($12, $13, $14, $15, 4326)))
+            AND (NOT $18 OR (a.owner_id = $1 AND a.folder_id IS NOT DISTINCT FROM $19))
           ORDER BY {order}
           LIMIT $16 OFFSET $17"
     );
@@ -143,6 +155,8 @@ pub async fn list(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Query(
         .bind(bbox.map(|b| b[3]))
         .bind(limit)
         .bind(offset)
+        .bind(by_folder)
+        .bind(folder_id)
         .fetch_all(&state.db)
         .await?;
     let total = rows.first().map(|r| r.total).unwrap_or(0);
@@ -186,6 +200,8 @@ pub struct AssetIn {
     asset_type: Option<String>,
     access: Option<String>,
     config: Option<Value>,
+    /// Create inside one of the caller's folders (create only; use /api/assets/move later).
+    folder: Option<Uuid>,
 }
 
 fn validate(b: &AssetIn, creating: bool) -> Result<()> {
@@ -253,11 +269,14 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     let mut config = b.config.take().unwrap_or_else(|| json!({}));
     let inline = if asset_type == "dataset" { split_inline_data(&mut config) } else { None };
     check_config_size(&config)?;
+    if let Some(f) = b.folder {
+        crate::routes::folders::owned_folder(&state, p.user_id, f).await?;
+    }
 
     let mut tx = state.db.begin().await?;
     let (id,): (Uuid,) = sqlx::query_as(
-        "INSERT INTO assets (org_id, owner_id, asset_type, title, description, tags, access, config)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+        "INSERT INTO assets (org_id, owner_id, asset_type, title, description, tags, access, config, folder_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
     )
     .bind(p.org_id)
     .bind(p.user_id)
@@ -267,6 +286,7 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     .bind(clean_tags(b.tags))
     .bind(access.as_str())
     .bind(&config)
+    .bind(b.folder)
     .fetch_one(&mut *tx)
     .await?;
     if let Some(fc) = inline {

@@ -6,6 +6,7 @@ pub mod files;
 pub mod folders;
 pub mod health;
 pub mod ogc;
+pub mod schema;
 pub mod teams;
 pub mod tiles;
 
@@ -63,6 +64,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/assets/{id}/policies", get(assets::list_policies).post(assets::create_policy))
         .route("/api/assets/{id}/policies/{pid}", delete(assets::delete_policy))
         .route("/api/assets/{id}/access", get(assets::effective_access))
+        .route("/api/assets/{id}/schema", get(schema::get).put(schema::put))
         .route("/api/assets/{id}/upload", post(files::upload_url))
         .route("/api/assets/{id}/upload/complete", post(files::upload_complete))
         .route("/api/assets/{id}/download", get(files::download))

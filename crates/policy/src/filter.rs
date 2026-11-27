@@ -8,7 +8,8 @@ use uuid::Uuid;
 
 const MAX_DEPTH: usize = 8;
 const MAX_NODES: usize = 64;
-const MAX_FIELD_LEN: usize = 64;
+/// Longest attribute (field) name accepted anywhere in policies and schemas.
+pub const MAX_FIELD_LEN: usize = 64;
 const MAX_IN_VALUES: usize = 500;
 
 /// A value in a filter: a JSON scalar or a reference to the current viewer.
@@ -290,6 +291,59 @@ fn cmp_num_inner(ctx: &mut SqlCtx<'_>, field: &str, n: f64, op: &str) -> String 
     format!("((CASE WHEN jsonb_typeof({p} -> {f}) = 'number' THEN ({p} ->> {f})::float8 END) {op} {v}::float8)", p = ctx.props)
 }
 
+/// Field-name helpers used when a dataset schema changes.
+impl Filter {
+    /// Does this filter (or any nested filter) compare `field`?
+    pub fn references(&self, field: &str) -> bool {
+        match self {
+            Filter::Eq { field: f, .. }
+            | Filter::Ne { field: f, .. }
+            | Filter::Gt { field: f, .. }
+            | Filter::Gte { field: f, .. }
+            | Filter::Lt { field: f, .. }
+            | Filter::Lte { field: f, .. }
+            | Filter::In { field: f, .. }
+            | Filter::Contains { field: f, .. }
+            | Filter::IsNull { field: f } => f == field,
+            Filter::Bbox { .. } => false,
+            Filter::And { args } | Filter::Or { args } => args.iter().any(|a| a.references(field)),
+            Filter::Not { arg } => arg.references(field),
+        }
+    }
+
+    /// Rename every comparison on `from` to `to`; returns whether anything changed.
+    pub fn rename_field(&mut self, from: &str, to: &str) -> bool {
+        match self {
+            Filter::Eq { field, .. }
+            | Filter::Ne { field, .. }
+            | Filter::Gt { field, .. }
+            | Filter::Gte { field, .. }
+            | Filter::Lt { field, .. }
+            | Filter::Lte { field, .. }
+            | Filter::In { field, .. }
+            | Filter::Contains { field, .. }
+            | Filter::IsNull { field } => {
+                if field == from {
+                    *field = to.to_string();
+                    true
+                } else {
+                    false
+                }
+            }
+            Filter::Bbox { .. } => false,
+            Filter::And { args } | Filter::Or { args } => {
+                // every branch must be renamed, so no short-circuiting `any`
+                let mut changed = false;
+                for a in args.iter_mut() {
+                    changed |= a.rename_field(from, to);
+                }
+                changed
+            }
+            Filter::Not { arg } => arg.rename_field(from, to),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,5 +428,20 @@ mod tests {
         assert!(Filter::Gt { field: "a".into(), value: Operand::Scalar(json!("x")) }.validate().is_err());
         assert!(Filter::Bbox { bbox: [10.0, 0.0, 5.0, 1.0] }.validate().is_err());
         assert!(Filter::Eq { field: "a".into(), value: Operand::Viewer { viewer: ViewerRef::Teams } }.validate().is_err());
+    }
+
+    #[test]
+    fn rename_and_reference_nested_fields() {
+        let mut f: Filter = serde_json::from_value(serde_json::json!({
+            "op": "and", "args": [
+                { "op": "eq", "field": "district", "value": "Cikarang" },
+                { "op": "not", "arg": { "op": "is_null", "field": "pop" } }
+            ]
+        }))
+        .unwrap();
+        assert!(f.references("pop") && f.references("district") && !f.references("name"));
+        assert!(f.rename_field("pop", "population"));
+        assert!(!f.references("pop") && f.references("population"));
+        assert!(!f.rename_field("missing", "x"));
     }
 }

@@ -2,6 +2,7 @@
 // row/field-level policies for datasets, "view as" preview and file storage.
 import { Building2, Globe2, Lock, Paperclip, User, Users, X } from 'lucide-react';
 import { getLocale, tx } from '../i18n';
+import { SchemaEditor } from './SchemaEditor';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ApiError,
@@ -24,7 +25,7 @@ import {
 import { useAuth } from '../auth';
 import { can, type AssetPolicy, type AssetShare, type OrgMember, type PolicyRule, type PortalAsset, type PortalTeam } from '../types/portal';
 
-type Tab = 'access' | 'policies' | 'file';
+export type Tab = 'access' | 'schema' | 'policies' | 'file';
 
 const OPS: { op: string; label: string }[] = [
   { op: 'eq', label: '=' },
@@ -54,10 +55,20 @@ function describeRule(r: PolicyRule): string {
   return `${who} · ${rows} · ${fields}${r.editable ? tx(' · boleh edit', ' · can edit') : ''}`;
 }
 
-export function AssetSettingsDialog({ asset: initial, onClose, onChanged }: { asset: PortalAsset; onClose: () => void; onChanged: () => void }) {
+export function AssetSettingsDialog({
+  asset: initial,
+  onClose,
+  onChanged,
+  initialTab = 'access'
+}: {
+  asset: PortalAsset;
+  onClose: () => void;
+  onChanged: () => void;
+  initialTab?: Tab;
+}) {
   const { user } = useAuth();
   const [asset, setAsset] = useState(initial);
-  const [tab, setTab] = useState<Tab>('access');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [shares, setShares] = useState<AssetShare[]>([]);
   const [policies, setPolicies] = useState<AssetPolicy[]>([]);
   const [members, setMembers] = useState<OrgMember[]>([]);
@@ -120,6 +131,11 @@ export function AssetSettingsDialog({ asset: initial, onClose, onChanged }: { as
           <button className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>
             {tx('Akses & berbagi', 'Access & sharing')}
           </button>
+          {isDataset && manage && (
+            <button className={tab === 'schema' ? 'active' : ''} onClick={() => setTab('schema')}>
+              {tx('Skema data', 'Data schema')}
+            </button>
+          )}
           {isDataset && (
             <button className={tab === 'policies' ? 'active' : ''} onClick={() => setTab('policies')}>
               {tx('Keamanan data', 'Data security')}
@@ -149,6 +165,7 @@ export function AssetSettingsDialog({ asset: initial, onClose, onChanged }: { as
               onUnshare={(s) => run(() => deleteShare(asset.id, s.principal_type, s.principal_id), tx('Akses dicabut.', 'Access revoked.'))}
             />
           )}
+          {tab === 'schema' && isDataset && manage && <SchemaEditor assetId={asset.id} onSaved={() => void refresh().then(onChanged)} />}
           {tab === 'policies' && isDataset && (
             <PoliciesTab
               asset={asset}

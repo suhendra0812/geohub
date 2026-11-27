@@ -38,7 +38,7 @@ import type { PortalAsset } from '../../types/portal';
 import { can } from '../../types/portal';
 import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
-import { AssetSettingsDialog } from '../../components/AssetSettingsDialog';
+import { AssetSettingsDialog, type Tab as SettingsTab } from '../../components/AssetSettingsDialog';
 import { AccessBadge, AssetTypeIcon, EmptyState, PageHeader, SearchInput, Tabs, formatBytes, timeAgo } from '../../components/ui';
 import { DRAG_ITEMS_MIME, FolderSidebar, MoveDialog, type FolderKey } from '../../components/workspace/Folders';
 import { ItemMenu } from '../../components/workspace/ItemMenu';
@@ -68,6 +68,11 @@ export function WorkspacePage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [manage, setManage] = useState<PortalAsset | null>(null);
+  const [manageTab, setManageTab] = useState<SettingsTab>('access');
+  const openSettings = (a: PortalAsset, tabName: SettingsTab = 'access') => {
+    setManageTab(tabName);
+    setManage(a);
+  };
   const [createOpen, setCreateOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -464,7 +469,8 @@ export function WorkspacePage() {
               <div className="asset-tile-actions" onClick={(e) => e.stopPropagation()}>
                 <ItemMenu
                   variant="button"
-                  onManage={() => setManage(a)}
+                  onManage={() => openSettings(a)}
+                  onSchema={(a.type === 'dataset' || a.type === 'form') && (a.permission === 'manage' || mine(a)) ? () => openSettings(a, 'schema') : undefined}
                   onMove={canCreate && mine(a) ? () => setMoveIds([a.id]) : undefined}
                   onDelete={mine(a) ? () => void remove(a) : undefined}
                 />
@@ -520,7 +526,8 @@ export function WorkspacePage() {
                   <td onClick={(e) => e.stopPropagation()} className="row-actions">
                     <ItemMenu
                       variant="icon"
-                      onManage={() => setManage(a)}
+                      onManage={() => openSettings(a)}
+                  onSchema={(a.type === 'dataset' || a.type === 'form') && (a.permission === 'manage' || mine(a)) ? () => openSettings(a, 'schema') : undefined}
                       onMove={canCreate && mine(a) ? () => setMoveIds([a.id]) : undefined}
                       onDelete={mine(a) ? () => void remove(a) : undefined}
                     />
@@ -553,6 +560,7 @@ export function WorkspacePage() {
       {manage && (
         <AssetSettingsDialog
           asset={manage}
+          initialTab={manageTab}
           onClose={() => {
             setManage(null);
             if (params.get('asset')) setParams({}, { replace: true });

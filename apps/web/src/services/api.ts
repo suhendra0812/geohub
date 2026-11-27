@@ -15,8 +15,10 @@ export {
   changePassword,
 } from './api/auth';
 
-export type { AssetCreatePayload, AssetQuery, EffectiveAccess, ContentFolder } from './api/assets';
+export type { AssetCreatePayload, AssetQuery, EffectiveAccess, ContentFolder, DatasetSchema, SchemaField, SchemaFieldStats, FieldDataType, FieldDomain } from './api/assets';
 export {
+  fetchSchema,
+  saveSchema,
   fetchFolders,
   createFolder,
   renameFolder,

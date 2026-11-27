@@ -169,6 +169,38 @@ pub fn data_access(principal: Option<&Principal>, permission: Permission, rules:
     DataAccess { permission, read_rows, fields, write_rows, restricted: true }
 }
 
+/// Schema maintenance: keep rules consistent when dataset fields are renamed or dropped.
+impl PolicyRule {
+    /// Rename `from` → `to` in the row filter and the visible-field list.
+    pub fn rename_field(&mut self, from: &str, to: &str) -> bool {
+        let mut changed = self.row_filter.as_mut().is_some_and(|f| f.rename_field(from, to));
+        if let Some(fields) = self.fields.as_mut() {
+            for f in fields.iter_mut().filter(|f| f.as_str() == from) {
+                *f = to.to_string();
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Does the row filter depend on `field`? (Dropping it would widen access.)
+    pub fn filters_on(&self, field: &str) -> bool {
+        self.row_filter.as_ref().is_some_and(|f| f.references(field))
+    }
+
+    /// Remove `field` from the visible-field list; returns whether anything changed.
+    pub fn drop_field(&mut self, field: &str) -> bool {
+        match self.fields.as_mut() {
+            Some(fields) => {
+                let n = fields.len();
+                fields.retain(|f| f != field);
+                fields.len() != n
+            }
+            None => false,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

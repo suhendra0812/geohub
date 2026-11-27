@@ -394,7 +394,10 @@ function inputType(f: FieldField) {
 }
 
 function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: DatasetMeta; features: CachedFeature[]; draft: Draft; onClose: () => void; onSaved: () => void }) {
-  const [values, setValues] = useState<Record<string, unknown>>(draft.props);
+  // New features start with the schema's default values.
+  const [values, setValues] = useState<Record<string, unknown>>(() =>
+    draft.id ? draft.props : { ...Object.fromEntries((dataset.schema ?? []).filter((f) => f.defaultValue !== undefined && f.defaultValue !== null).map((f) => [f.name, f.defaultValue])), ...draft.props }
+  );
   const [photos, setPhotos] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -414,6 +417,14 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
   const save = async () => {
     const missing = fields.filter((f) => f.nullable === false && (values[f.name] === undefined || values[f.name] === ''));
     if (missing.length) return setError(tx('Wajib diisi: {f}', 'Required: {f}', { f: missing.map((m) => m.alias || m.name).join(', ') }));
+    const outOfRange = fields.filter((f) => {
+      if (f.domain?.type !== 'range') return false;
+      const v = values[f.name];
+      if (v === undefined || v === null || v === '') return false;
+      const n = Number(v);
+      return (f.domain.min != null && n < f.domain.min) || (f.domain.max != null && n > f.domain.max);
+    });
+    if (outOfRange.length) return setError(tx('Di luar rentang: {f}', 'Out of range: {f}', { f: outOfRange.map((m) => m.alias || m.name).join(', ') }));
     const props: Record<string, unknown> = {};
     for (const f of fields) {
       const v = values[f.name];
@@ -451,17 +462,36 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
                 {f.alias || f.name}
                 {f.nullable === false && ' *'}
               </span>
-              {t === 'checkbox' ? (
+              {f.domain?.type === 'coded' ? (
+                <select
+                  disabled={!dataset.canWrite}
+                  value={values[f.name] === undefined || values[f.name] === null ? '' : String(values[f.name])}
+                  onChange={(e) => {
+                    const hit = f.domain?.type === 'coded' ? f.domain.values.find((v) => String(v.code) === e.target.value) : undefined;
+                    set(f.name, hit ? hit.code : e.target.value === '' ? null : e.target.value);
+                  }}
+                >
+                  <option value="">{tx('— pilih —', '— choose —')}</option>
+                  {f.domain.values.map((v) => (
+                    <option key={String(v.code)} value={String(v.code)}>
+                      {v.label || String(v.code)}
+                    </option>
+                  ))}
+                </select>
+              ) : t === 'checkbox' ? (
                 <input type="checkbox" disabled={!dataset.canWrite} checked={Boolean(values[f.name])} onChange={(e) => set(f.name, e.target.checked)} />
               ) : (
                 <input
                   type={t}
                   step={f.dataType === 'decimal' ? 'any' : undefined}
+                  min={f.domain?.type === 'range' ? f.domain.min ?? undefined : undefined}
+                  max={f.domain?.type === 'range' ? f.domain.max ?? undefined : undefined}
                   disabled={!dataset.canWrite}
                   value={values[f.name] === undefined || values[f.name] === null ? '' : String(values[f.name])}
                   onChange={(e) => set(f.name, e.target.value)}
                 />
               )}
+              {f.description && <small className="muted small">{f.description}</small>}
             </label>
           );
         })}

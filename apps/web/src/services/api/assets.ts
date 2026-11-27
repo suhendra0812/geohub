@@ -194,3 +194,42 @@ export async function deleteFolder(id: string): Promise<{ movedToRoot: number }>
 export async function moveAssets(ids: string[], folder: string | null): Promise<{ moved: string[]; skipped: string[] }> {
   return send<{ moved: string[]; skipped: string[] }>('POST', '/api/assets/move', { ids, folder });
 }
+
+// ---- dataset schema (fields)
+
+export type FieldDataType = 'text' | 'integer' | 'decimal' | 'boolean' | 'date';
+
+export type FieldDomain =
+  | { type: 'coded'; values: { code: string | number | boolean; label: string }[] }
+  | { type: 'range'; min?: number | null; max?: number | null };
+
+export interface SchemaField {
+  name: string;
+  alias?: string;
+  dataType: FieldDataType;
+  nullable?: boolean;
+  description?: string;
+  defaultValue?: string | number | boolean | null;
+  domain?: FieldDomain;
+}
+
+export interface SchemaFieldStats {
+  non_null: number;
+  distinct: number;
+  types: Record<string, number>;
+  sample: unknown[];
+}
+
+export interface DatasetSchema {
+  fields: SchemaField[];
+  feature_count: number;
+  stats: Record<string, SchemaFieldStats>;
+  unregistered: string[];
+  filtered_by: Record<string, string[]>;
+  geometry_type: string | null;
+}
+
+export const fetchSchema = (id: string) => request<DatasetSchema>(`/api/assets/${id}/schema`);
+
+export const saveSchema = (id: string, body: { fields: SchemaField[]; renames: { from: string; to: string }[]; drops: string[] }) =>
+  send<DatasetSchema>('PUT', `/api/assets/${id}/schema`, body);

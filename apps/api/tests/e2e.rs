@@ -362,6 +362,70 @@ async fn end_to_end() {
     let (s, _) = worker.post("/api/auth/refresh", json!({})).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
 
+    // ---- schema management: register, rename (data + policies), domains, guarded drops/retypes
+    let (s, sc) = admin.get(&format!("/api/assets/{ds_id}/schema")).await;
+    assert_eq!(s, StatusCode::OK, "{sc}");
+    let unreg: Vec<&str> = sc["unregistered"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    for k in ["name", "district", "pop", "secret"] {
+        assert!(unreg.contains(&k), "unregistered {k}: {unreg:?}");
+    }
+    assert!(sc["stats"]["pop"]["types"]["number"].as_i64().unwrap() >= 1);
+    let (s, _) = viewer.get(&format!("/api/assets/{ds_id}/schema")).await;
+    assert!(s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND, "schema needs manage: {s}");
+    let fields = |pop_name: &str, extra: Value| {
+        let mut v = vec![
+            json!({ "name": "name", "alias": "Name", "dataType": "text", "nullable": true }),
+            json!({ "name": "district", "alias": "District", "dataType": "text" }),
+            json!({ "name": pop_name, "alias": "Population", "dataType": "integer", "domain": { "type": "range", "min": 0, "max": 1000000 } }),
+            json!({ "name": "secret", "dataType": "text" }),
+        ];
+        if let Value::Array(a) = extra {
+            v.extend(a);
+        }
+        Value::Array(v)
+    };
+    let status = json!([{ "name": "status", "alias": "Status", "dataType": "text", "defaultValue": "ok",
+        "domain": { "type": "coded", "values": [{ "code": "ok", "label": "Baik" }, { "code": "rusak", "label": "Rusak" }] } }]);
+    let (s, sc) = admin
+        .put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": fields("population", status.clone()), "renames": [{ "from": "pop", "to": "population" }] }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{sc}");
+    assert!(sc["unregistered"].as_array().unwrap().is_empty(), "{sc}");
+    let (_, f) = admin.get(&format!("/api/assets/{ds_id}/features")).await;
+    for feat in f["features"].as_array().unwrap() {
+        assert!(feat["properties"].get("pop").is_none() && feat["properties"].get("population").is_some(), "renamed in data: {feat}");
+    }
+    let (_, pols) = admin.get(&format!("/api/assets/{ds_id}/policies")).await;
+    let pfields: Vec<&str> = pols[0]["rule"]["fields"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert!(pfields.contains(&"population") && !pfields.contains(&"pop"), "policy fields follow the rename: {pfields:?}");
+    let (_, det) = admin.get(&format!("/api/assets/{ds_id}")).await;
+    assert_eq!(det["config"]["schema"][4]["domain"]["values"][1]["code"], "rusak");
+    // guarded changes
+    let (s, e) = admin
+        .put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": [fields("population", status.clone())[0], fields("population", status.clone())[2], fields("population", status.clone())[3], status[0]], "drops": ["district"] }))
+        .await;
+    assert_eq!(s, StatusCode::CONFLICT, "drop used by a row filter: {e}");
+    let mut bad = fields("population", status.clone());
+    bad[0]["dataType"] = json!("integer");
+    let (s, e) = admin.put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": bad })).await;
+    assert_eq!(s, StatusCode::CONFLICT, "text → integer with non-numeric values: {e}");
+    let mut req = fields("population", status.clone());
+    req[4]["nullable"] = json!(false);
+    let (s, e) = admin.put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": req })).await;
+    assert_eq!(s, StatusCode::CONFLICT, "required while features lack a value: {e}");
+    let (s, _) = admin
+        .put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": fields("population", json!([{ "name": "2bad", "dataType": "text" }])) }))
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "invalid new field name");
+    // drop a field that only a field list uses
+    let kept = json!([fields("population", status.clone())[0], fields("population", status.clone())[1], fields("population", status.clone())[2], status[0]]);
+    let (s, e) = admin.put(&format!("/api/assets/{ds_id}/schema"), json!({ "fields": kept, "drops": ["secret"] })).await;
+    assert_eq!(s, StatusCode::OK, "{e}");
+    let (_, f) = admin.get(&format!("/api/assets/{ds_id}/features")).await;
+    assert!(f["features"].as_array().unwrap().iter().all(|x| x["properties"].get("secret").is_none()));
+    let (_, log) = admin.get(&format!("/api/organization/audit?target={ds_id}")).await;
+    assert!(log.as_array().unwrap().iter().any(|e| e["action"] == "dataset.schema_changed"));
+
     // ---- cleanup
     let (s, _) = admin.call(reqwest::Method::DELETE, &format!("/api/assets/{ds_id}"), None).await;
     assert_eq!(s, StatusCode::OK);

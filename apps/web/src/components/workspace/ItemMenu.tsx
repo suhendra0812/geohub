@@ -3,20 +3,22 @@
 // clipped by scrolling tables or cards.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, FolderInput, MoreHorizontal, Settings2, Trash2 } from 'lucide-react';
+import { ChevronDown, FolderInput, ListTree, MoreHorizontal, Settings2, Trash2 } from 'lucide-react';
 import { tx } from '../../i18n';
 
 export interface ItemMenuProps {
   /** `button` = labelled "Kelola" button (cards), `icon` = ⋯ icon button (table rows). */
   variant: 'button' | 'icon';
   onManage: () => void;
+  /** Datasets you manage: open the schema editor. */
+  onSchema?: () => void;
   onMove?: () => void;
   onDelete?: () => void;
 }
 
 const MENU_W = 220;
 
-export function ItemMenu({ variant, onManage, onMove, onDelete }: ItemMenuProps) {
+export function ItemMenu({ variant, onManage, onSchema, onMove, onDelete }: ItemMenuProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -102,6 +104,7 @@ export function ItemMenu({ variant, onManage, onMove, onDelete }: ItemMenuProps)
             onClick={(e) => e.stopPropagation()}
           >
             {item(<Settings2 size={16} strokeWidth={1.75} />, tx('Pengaturan & akses', 'Settings & access'), onManage)}
+            {item(<ListTree size={16} strokeWidth={1.75} />, tx('Skema data', 'Data schema'), onSchema)}
             {item(<FolderInput size={16} strokeWidth={1.75} />, tx('Pindahkan ke folder…', 'Move to folder…'), onMove)}
             {onDelete && <div className="menu-sep" role="separator" />}
             {item(<Trash2 size={16} strokeWidth={1.75} />, tx('Hapus', 'Delete'), onDelete, true)}

@@ -10,6 +10,11 @@ export interface FieldField {
   alias?: string;
   dataType?: string;
   nullable?: boolean;
+  description?: string;
+  /** Pre-filled for new features. */
+  defaultValue?: string | number | boolean | null;
+  /** Pick-list or numeric range from the dataset schema. */
+  domain?: { type: 'coded'; values: { code: string | number | boolean; label: string }[] } | { type: 'range'; min?: number | null; max?: number | null };
 }
 
 export interface DatasetMeta {

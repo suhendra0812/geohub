@@ -1237,6 +1237,74 @@ async fn asset_relations() {
     delete_asset(admin, &pt3).await;
     delete_asset(admin, &pt2).await;
 
+    // ======== Final review fixes
+    // review #1: include_related on an unchanged access value still needs the visibility privilege
+    let fp = new_dataset(admin, &format!("FixParent {run}"), vec![point("f1", "Cikarang", json!(1))]).await;
+    let (s, v) = admin.patch(&format!("/api/assets/{fp}"), json!({ "access": "public" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ft = new_table(worker, &format!("FixTable {run}")).await;
+    private(worker, ft.clone()).await;
+    let (s, r) = admin.post(&format!("/api/assets/{fp}/relations"), json!({ "child_id": ft, "name": "Fix", "child_key": "k" })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (s, v) = admin
+        .put(&format!("/api/assets/{fp}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, r) = worker.patch(&format!("/api/assets/{fp}"), json!({ "access": "public", "include_related": true })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "member without share:public cannot publish related tables: {r}");
+    let (_, a) = worker.get(&format!("/api/assets/{ft}")).await;
+    assert_eq!(a["access"], "private", "table stays private: {a}");
+
+    // review #2: a UUID key not in canonical form is refused (it would never link)
+    let (f1, _) = feature_id(admin, &fp, "f1").await;
+    let r = push(admin, &ft, json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "properties": { "k": f1.to_uppercase() } }])).await;
+    assert_eq!(r["results"][0]["status"], "denied", "uppercase key: {r}");
+    let r = push(admin, &ft, json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "properties": { "k": f1 } }])).await;
+    assert_eq!(r["results"][0]["status"], "ok", "canonical key: {r}");
+
+    // review #3: another dataset's history never counts as "unchanged"
+    let elsewhere = new_dataset(admin, &format!("Elsewhere2 {run}"), vec![]).await;
+    let foreign = uuid::Uuid::new_v4().to_string();
+    let bogus = uuid::Uuid::new_v4().to_string();
+    let r = push(
+        admin,
+        &elsewhere,
+        json!([{ "op": "upsert", "id": foreign, "geometry": { "type": "Point", "coordinates": [107.0, -6.0] }, "properties": { "k": bogus } }]),
+    )
+    .await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    let (_, before) = admin.get(&format!("/api/assets/{ft}/features")).await;
+    let mut fc = before.clone();
+    fc["features"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "type": "Feature", "id": foreign, "geometry": null, "properties": { "k": bogus } }));
+    let n_rows = fc["features"].as_array().unwrap().len();
+    let (s, r) = admin.put(&format!("/api/assets/{ft}/features"), fc).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "foreign history must not skip the check: {r}");
+    // review #4: the layer-save error names the failing row
+    assert!(r.to_string().contains(&format!("row {n_rows}")), "names the row: {r}");
+
+    // review #5: the denial does not reveal the title of a parent the writer cannot see
+    let hidden = new_dataset(admin, &format!("SecretParent {run}"), vec![]).await;
+    private(admin, hidden.clone()).await;
+    let ht = new_table(admin, &format!("HiddenChild {run}")).await;
+    let (s, r) = admin.post(&format!("/api/assets/{hidden}/relations"), json!({ "child_id": ht, "name": "H", "child_key": "k" })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ht}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let r =
+        push(worker, &ht, json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "properties": { "k": uuid::Uuid::new_v4().to_string() } }]))
+            .await;
+    assert_eq!(r["results"][0]["status"], "denied", "{r}");
+    assert!(!r.to_string().contains("SecretParent"), "parent title not leaked: {r}");
+
+    for id in [&fp, &ft, &elsewhere, &hidden, &ht] {
+        delete_asset(admin, id).await;
+    }
+
     // @@NEXT_BLOCKS@@
 
     for id in [&t, &h, &h2, &map, &hy, &ti, &other, &rh, &rt] {

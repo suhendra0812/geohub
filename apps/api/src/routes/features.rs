@@ -220,7 +220,7 @@ pub async fn replace_all(state: &AppState, tx: &mut Transaction<'_, Postgres>, a
         })
         .collect();
     if let Some(msg) = relations::check_keys(state, tx, Some(p), asset_id, &rows).await? {
-        return Err(AppError::bad(msg));
+        return Err(AppError::bad(format!("row {}: {}", msg.row + 1, msg.message)));
     }
     // Only rows that actually change are written, so unchanged features keep
     // their version (no needless re-download by sync clients) and feature
@@ -455,8 +455,11 @@ async fn check_child_upsert(
     // A key hidden by the writer's column policy may not be written at all.
     for r in &rels {
         if !access.fields.allows(&r.child_key) && properties.contains_key(&r.child_key) {
-            let (title,): (String,) =
-                sqlx::query_as("SELECT title FROM assets WHERE id = $1").bind(r.parent_id).fetch_one(&mut **tx).await?;
+            // The parent's title is named only to writers who can see the parent.
+            let title = match acl::asset_with_permission(state, Some(p), r.parent_id).await {
+                Ok((head, _)) => head.title,
+                Err(_) => "parent".to_string(),
+            };
             return Ok(Some(OpResult { message: Some(relations::key_message(&r.child_key, &title)), ..OpResult::new(fid, "denied") }));
         }
     }
@@ -471,7 +474,7 @@ async fn check_child_upsert(
     };
     effective.extend(filter_fields(properties.clone(), &access.fields));
     if let Some(msg) = relations::check_keys(state, tx, Some(p), asset_id, &[(fid, &effective)]).await? {
-        return Ok(Some(OpResult { message: Some(msg), ..OpResult::new(fid, "denied") }));
+        return Ok(Some(OpResult { message: Some(msg.message), ..OpResult::new(fid, "denied") }));
     }
     Ok(None)
 }

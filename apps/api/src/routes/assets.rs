@@ -353,7 +353,9 @@ pub async fn update(
     }
     if let Some(a) = &b.access {
         let v: Visibility = a.parse().map_err(|_| AppError::bad("invalid access"))?;
-        if a != &head.access && (perm < Permission::Manage || !may_set_visibility(&p, v)) {
+        // With include_related the related tables may change even when the
+        // parent's access does not, so the privilege check always applies then.
+        if (a != &head.access || b.include_related) && (perm < Permission::Manage || !may_set_visibility(&p, v)) {
             return Err(AppError::Forbidden("not allowed to change access level"));
         }
     }

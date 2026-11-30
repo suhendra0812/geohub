@@ -101,19 +101,27 @@ pub(crate) fn key_message(key: &str, parent_title: &str) -> String {
     format!("{key} does not point to a {parent_title} feature you can see")
 }
 
+/// A row whose relation key may not be written.
+pub(crate) struct KeyFailure {
+    /// 0-based index into the rows passed to [`check_keys`].
+    pub row: usize,
+    pub message: String,
+}
+
 /// Checks the relation keys of child rows about to be written. `rows` holds
 /// each row's id and its **effective** properties after the write. A key equal
-/// to the row's latest history snapshot is unchanged and not re-checked (so
-/// inspections of a deleted hydrant stay editable). Otherwise the key must be
-/// null (only when the field is nullable) or the id of a live parent feature
-/// the writer can read. Returns the message for the first failing row.
+/// to the row's latest history snapshot (in this child dataset) is unchanged
+/// and not re-checked, so inspections of a deleted hydrant stay editable.
+/// Otherwise the key must be null (only when the field is nullable) or the
+/// canonical (lowercase, hyphenated) id of a live parent feature the writer
+/// can read. Returns the first failing row.
 pub(crate) async fn check_keys(
     state: &AppState,
     tx: &mut Transaction<'_, Postgres>,
     p: Option<&Principal>,
     child_id: Uuid,
     rows: &[(Uuid, &Map<String, Value>)],
-) -> Result<Option<String>> {
+) -> Result<Option<KeyFailure>> {
     let rels = child_relations(&mut **tx, child_id).await?;
     if rels.is_empty() || rows.is_empty() {
         return Ok(None);
@@ -121,9 +129,13 @@ pub(crate) async fn check_keys(
     let (config,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(child_id).fetch_one(&mut **tx).await?;
     let ids: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
     for r in rels {
-        let (parent_title,): (String,) =
-            sqlx::query_as("SELECT title FROM assets WHERE id = $1").bind(r.parent_id).fetch_one(&mut **tx).await?;
+        // The parent's title is named only to writers who can see the parent.
+        let parent_title = match acl::asset_with_permission(state, p, r.parent_id).await {
+            Ok((head, _)) => head.title,
+            Err(_) => "parent".to_string(),
+        };
         let msg = key_message(&r.child_key, &parent_title);
+        let fail = |row: usize| Ok(Some(KeyFailure { row, message: msg.clone() }));
         let nullable = config
             .get("schema")
             .and_then(Value::as_array)
@@ -131,10 +143,11 @@ pub(crate) async fn check_keys(
             .is_none_or(|f| f.get("nullable").and_then(Value::as_bool).unwrap_or(true));
         let stored: Vec<(Uuid, Option<String>)> = sqlx::query_as(
             "SELECT DISTINCT ON (feature_id) feature_id, props ->> $2 FROM feature_history
-              WHERE feature_id = ANY($1) ORDER BY feature_id, version DESC",
+              WHERE feature_id = ANY($1) AND asset_id = $3 ORDER BY feature_id, version DESC",
         )
         .bind(&ids)
         .bind(&r.child_key)
+        .bind(child_id)
         .fetch_all(&mut **tx)
         .await?;
         let stored: std::collections::HashMap<Uuid, Option<String>> = stored.into_iter().collect();
@@ -148,10 +161,11 @@ pub(crate) async fn check_keys(
             }
             match new {
                 None if nullable => {}
-                None => return Ok(Some(msg)),
-                Some(v) => match v.as_str().and_then(|s| Uuid::parse_str(s).ok()) {
+                None => return fail(i),
+                // Only the canonical form links (reads compare text), so other UUID spellings are refused.
+                Some(v) => match v.as_str().and_then(|s| Uuid::parse_str(s).ok().filter(|u| u.hyphenated().to_string() == s)) {
                     Some(u) => wanted.push((i, u)),
-                    None => return Ok(Some(msg)),
+                    None => return fail(i),
                 },
             }
         }
@@ -159,10 +173,10 @@ pub(crate) async fn check_keys(
             continue;
         }
         let Ok((_, access)) = acl::dataset_access(state, p, r.parent_id).await else {
-            return Ok(Some(msg));
+            return fail(wanted[0].0);
         };
         if !access.can_read() {
-            return Ok(Some(msg));
+            return fail(wanted[0].0);
         }
         let pred = acl::row_predicate(&access.read_rows, p, "f.props", "f.geom", 3);
         let sql = format!("SELECT f.id FROM features f WHERE f.asset_id = $1 AND f.id = ANY($2) AND NOT f.deleted AND {}", pred.sql);
@@ -170,8 +184,8 @@ pub(crate) async fn check_keys(
         let q = sqlx::query_as::<_, (Uuid,)>(sqlx::AssertSqlSafe(sql)).bind(r.parent_id).bind(&want);
         let found: std::collections::HashSet<Uuid> =
             acl::bind_all_as(q, &pred.binds).fetch_all(&mut **tx).await?.into_iter().map(|x| x.0).collect();
-        if wanted.iter().any(|(_, u)| !found.contains(u)) {
-            return Ok(Some(msg));
+        if let Some((i, _)) = wanted.iter().find(|(_, u)| !found.contains(u)) {
+            return fail(*i);
         }
     }
     Ok(None)

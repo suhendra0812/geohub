@@ -177,6 +177,59 @@ pub(crate) async fn check_keys(
     Ok(None)
 }
 
+/// `GET /api/assets/{id}/relations/{rid}/counts` — `{ "<parent fid>": n }`
+/// over child rows the caller can read, for parents the caller can read.
+pub async fn counts(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path((id, rid)): Path<(Uuid, Uuid)>) -> Result<Json<Value>> {
+    let r = parent_relations(&state.db, id).await?.into_iter().find(|r| r.id == rid).ok_or(AppError::NotFound)?;
+    if !relation_visible(&state, p.as_ref(), &r).await {
+        return Err(AppError::NotFound);
+    }
+    let (_, child) = acl::dataset_access(&state, p.as_ref(), r.child_id).await?;
+    let (_, parent) = acl::dataset_access(&state, p.as_ref(), r.parent_id).await?;
+    if !parent.can_read() {
+        return Ok(Json(json!({})));
+    }
+    // $1 child, $2 parent, $3 key, then child policy binds, then parent policy binds.
+    let cp = acl::row_predicate(&child.read_rows, p.as_ref(), "c.props", "c.geom", 4);
+    let pp = acl::row_predicate(&parent.read_rows, p.as_ref(), "f.props", "f.geom", 4 + cp.binds.len());
+    let sql = format!(
+        "SELECT COALESCE(jsonb_object_agg(k, n), '{{}}'::jsonb) FROM (
+           SELECT c.props ->> $3 AS k, count(*) AS n FROM features c
+            WHERE c.asset_id = $1 AND NOT c.deleted AND {}
+              AND c.props ->> $3 IN (SELECT f.id::text FROM features f WHERE f.asset_id = $2 AND NOT f.deleted AND {})
+            GROUP BY 1) x",
+        cp.sql, pp.sql
+    );
+    let q = sqlx::query_as::<_, (Value,)>(sqlx::AssertSqlSafe(sql)).bind(r.child_id).bind(r.parent_id).bind(&r.child_key);
+    let q = acl::bind_all_as(q, &cp.binds);
+    let (v,) = acl::bind_all_as(q, &pp.binds).fetch_one(&state.db).await?;
+    Ok(Json(v))
+}
+
+/// Parents (visible to the caller) of each table in `ids`.
+pub(crate) async fn visible_parents(
+    state: &AppState,
+    p: Option<&Principal>,
+    ids: &[Uuid],
+) -> Result<std::collections::HashMap<Uuid, Vec<Uuid>>> {
+    let mut out: std::collections::HashMap<Uuid, Vec<Uuid>> = std::collections::HashMap::new();
+    if ids.is_empty() {
+        return Ok(out);
+    }
+    let (uid, org, admin, teams) = acl::visible_binds(p);
+    let sql = format!(
+        "SELECT r.child_id, r.parent_id FROM asset_relations r JOIN assets a ON a.id = r.parent_id
+          WHERE r.child_id = ANY($5) AND {} ORDER BY r.created_at",
+        acl::VISIBLE_SQL
+    );
+    let rows: Vec<(Uuid, Uuid)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(sql)).bind(uid).bind(org).bind(admin).bind(&teams).bind(ids).fetch_all(&state.db).await?;
+    for (child, parent) in rows {
+        out.entry(child).or_default().push(parent);
+    }
+    Ok(out)
+}
+
 /// `<parent title slug>_id`: lowercase ASCII, other characters collapsed to `_`.
 fn default_key(title: &str) -> String {
     let mut s = String::new();

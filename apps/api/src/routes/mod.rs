@@ -42,6 +42,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/assets/{id}/features/{fid}/restore", post(history::restore))
         .route("/api/assets/{id}/relations", get(relations::list).post(relations::create))
         .route("/api/assets/{id}/relations/{rid}", delete(relations::delete))
+        .route("/api/assets/{id}/relations/{rid}/counts", get(relations::counts))
         .route("/api/assets/{id}/conflicts", get(conflicts::list))
         .route("/api/assets/{id}/conflicts/{cid}/apply", post(conflicts::apply))
         .route("/api/assets/{id}/conflicts/{cid}/dismiss", post(conflicts::dismiss))

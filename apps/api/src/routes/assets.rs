@@ -45,6 +45,9 @@ pub struct AssetOut {
     pub config: Value,
     /// Total rows; omitted when row policies restrict the caller (would leak hidden row counts).
     pub feature_count: Option<i64>,
+    /// For a table: the parent datasets (of its relations) the caller can view.
+    #[sqlx(skip)]
+    pub related_parents: Vec<Uuid>,
 }
 
 /// Columns for `AssetOut`. Binds: `$1` = viewer user id (nullable).
@@ -160,11 +163,21 @@ pub async fn list(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Query(
         .fetch_all(&state.db)
         .await?;
     let total = rows.first().map(|r| r.total).unwrap_or(0);
-    let items: Vec<AssetOut> = rows.into_iter().map(|r| r.asset).collect();
+    let mut items: Vec<AssetOut> = rows.into_iter().map(|r| r.asset).collect();
+    fill_related_parents(&state, p.as_ref(), &mut items).await?;
     let mut res = Json(items).into_response();
     res.headers_mut().insert("x-total-count", HeaderValue::from(total));
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
     Ok(res)
+}
+
+async fn fill_related_parents(state: &AppState, p: Option<&Principal>, items: &mut [AssetOut]) -> Result<()> {
+    let tables: Vec<Uuid> = items.iter().filter(|a| a.asset_type == "dataset" && relations::is_table(&a.config)).map(|a| a.id).collect();
+    let mut parents = relations::visible_parents(state, p, &tables).await?;
+    for a in items.iter_mut() {
+        a.related_parents = parents.remove(&a.id).unwrap_or_default();
+    }
+    Ok(())
 }
 
 pub async fn fetch_out(state: &AppState, viewer: Option<Uuid>, id: Uuid) -> Result<AssetOut> {
@@ -188,6 +201,7 @@ pub async fn get(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path(id
             sqlx::query_as("SELECT count(*) FROM features WHERE asset_id = $1 AND NOT deleted").bind(id).fetch_one(&state.db).await?;
         asset.feature_count = Some(n);
     }
+    fill_related_parents(&state, p.as_ref(), std::slice::from_mut(&mut asset)).await?;
     Ok(Json(AssetDetail { asset, permission: perm }))
 }
 

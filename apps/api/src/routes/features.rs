@@ -53,6 +53,9 @@ pub struct ReadQuery {
     bbox: Option<String>,
     limit: Option<i64>,
     as_of: Option<String>,
+    /// With `parent_fid`: only child rows of that parent feature (relation id).
+    related: Option<Uuid>,
+    parent_fid: Option<Uuid>,
 }
 
 pub async fn read(
@@ -73,6 +76,21 @@ pub async fn read(
         .transpose()
         .map_err(|_| AppError::bad("invalid bbox"))?
         .filter(|v| v.len() == 4);
+    // Related records: rows of this child table that point to one parent feature.
+    let related_key: Option<String> = match (q.related, q.parent_fid) {
+        (None, None) => None,
+        (Some(rid), Some(_)) => {
+            if q.as_of.is_some() {
+                return Err(AppError::bad("related cannot be combined with as_of"));
+            }
+            let r = relations::child_relations(&state.db, id).await?.into_iter().find(|r| r.id == rid).ok_or(AppError::NotFound)?;
+            if !access.fields.allows(&r.child_key) {
+                return Err(AppError::NotFound);
+            }
+            Some(r.child_key)
+        }
+        _ => return Err(AppError::bad("related and parent_fid go together")),
+    };
     if let Some(t) = q.as_of.as_deref() {
         let at = chrono::DateTime::parse_from_rfc3339(t)
             .map_err(|_| AppError::bad("as_of must be an RFC 3339 timestamp"))?
@@ -80,8 +98,8 @@ pub async fn read(
         return read_as_of(&state, p.as_ref(), id, &access, at, limit, bbox.as_ref()).await;
     }
 
-    // $1 asset, $2 fields, $3 limit, $4..$7 bbox, then policy binds.
-    let pred = row_predicate(&access.read_rows, p.as_ref(), "f.props", "f.geom", 8);
+    // $1 asset, $2 fields, $3 limit, $4..$7 bbox, $8 key, $9 parent fid, then policy binds.
+    let pred = row_predicate(&access.read_rows, p.as_ref(), "f.props", "f.geom", 10);
     let sql = format!(
         "SELECT jsonb_build_object('type', 'FeatureCollection', 'features', COALESCE(jsonb_agg(x.feat), '[]'::jsonb))::text
            FROM (SELECT jsonb_build_object('type', 'Feature', 'id', f.id, 'version', f.version,
@@ -89,12 +107,14 @@ pub async fn read(
                    FROM features f
                   WHERE f.asset_id = $1 AND NOT f.deleted
                     AND ($4::float8 IS NULL OR f.geom && ST_MakeEnvelope($4, $5, $6, $7, 4326))
+                    AND ($8::text IS NULL OR f.props ->> $8 = $9::text)
                     AND {pred}
                   ORDER BY f.seq LIMIT $3) x",
         props = masked_props(2),
         pred = pred.sql
     );
     let b = bbox.as_ref();
+    let q_parent = q.parent_fid;
     let q = sqlx::query_as::<_, (String,)>(sqlx::AssertSqlSafe(sql))
         .bind(id)
         .bind(access.fields.as_list())
@@ -102,7 +122,9 @@ pub async fn read(
         .bind(b.map(|v| v[0]))
         .bind(b.map(|v| v[1]))
         .bind(b.map(|v| v[2]))
-        .bind(b.map(|v| v[3]));
+        .bind(b.map(|v| v[3]))
+        .bind(&related_key)
+        .bind(q_parent.map(|u| u.to_string()));
     let (body,) = bind_all_as(q, &pred.binds).fetch_one(&state.db).await?;
     Ok(geojson_response(body))
 }

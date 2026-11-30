@@ -295,7 +295,7 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     .fetch_one(&mut *tx)
     .await?;
     if let Some(fc) = inline {
-        features::replace_all(&mut tx, id, &fc, p.user_id).await?;
+        features::replace_all(&state, &mut tx, id, &fc, &p).await?;
     }
     tx.commit().await?;
 
@@ -381,7 +381,7 @@ pub async fn update(
             if access.restricted || !access.can_write() {
                 return Err(AppError::Forbidden("row/field policies apply; use the features API"));
             }
-            features::replace_all(&mut tx, id, &fc, p.user_id).await?;
+            features::replace_all(&state, &mut tx, id, &fc, &p).await?;
         }
     }
     tx.commit().await?;

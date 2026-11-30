@@ -927,9 +927,151 @@ async fn asset_relations() {
     let (_, hr) = admin.get(&format!("/api/assets/{h}/relations")).await;
     assert!(hr.as_array().unwrap().is_empty(), "relation gone with the child: {hr}");
 
+    // ======== Task 2: child key validation
+    let hy = new_dataset(admin, &format!("Hydrants {run}"), vec![point("h1", "Cikarang", json!(1)), point("h2", "Bekasi", json!(2))]).await;
+    let ti = new_table(admin, &format!("Inspections {run}")).await;
+    let (s, rel) =
+        admin.post(&format!("/api/assets/{hy}/relations"), json!({ "child_id": ti, "name": "Inspeksi", "child_key": "k" })).await;
+    assert_eq!(s, StatusCode::OK, "{rel}");
+    let (h1, _) = feature_id(admin, &hy, "h1").await;
+    let (h2, _) = feature_id(admin, &hy, "h2").await;
+    let up = |id: &str, props: Value| json!([{ "op": "upsert", "id": id, "properties": props }]);
+    let status = |r: &Value| r["results"][0]["status"].as_str().unwrap().to_string();
+    let message = |r: &Value| r["results"][0]["message"].as_str().unwrap_or_default().to_string();
+
+    // ---- good_key_ok
+    let i1 = uuid::Uuid::new_v4().to_string();
+    let r = push(admin, &ti, up(&i1, json!({ "k": h1, "kondisi": "baik" }))).await;
+    assert_eq!(status(&r), "ok", "{r}");
+    let r = push(
+        admin,
+        &ti,
+        json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "geometry": { "type": "Point", "coordinates": [107.0, -6.0] }, "properties": { "k": h1 } }]),
+    )
+    .await;
+    assert_eq!(status(&r), "error", "{r}");
+    assert!(message(&r).contains("table"), "{r}");
+
+    // ---- bad_keys_denied
+    let other = new_dataset(admin, &format!("Elsewhere {run}"), vec![point("x", "Cikarang", json!(0))]).await;
+    let (x_id, _) = feature_id(admin, &other, "x").await;
+    let gone = uuid::Uuid::new_v4().to_string();
+    push(admin, &hy, json!([{ "op": "upsert", "id": gone, "geometry": { "type": "Point", "coordinates": [107.0, -6.0] }, "properties": { "name": "gone" } }])).await;
+    push(admin, &hy, json!([{ "op": "delete", "id": gone }])).await;
+    let mut messages = Vec::new();
+    for bad in [json!("HYD-001"), json!(123), json!(""), json!(uuid::Uuid::new_v4().to_string()), json!(x_id), json!(gone)] {
+        let r = push(admin, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "k": bad, "kondisi": "x" }))).await;
+        assert_eq!(status(&r), "denied", "key {bad}: {r}");
+        messages.push(message(&r));
+    }
+    assert!(messages[0].contains("k does not point to"), "{messages:?}");
+    assert!(messages.iter().all(|m| *m == messages[0]), "same message for every bad key: {messages:?}");
+
+    // ---- scope_on_parent (worker: edit on the table, Cikarang only on the hydrants)
+    for (asset, perm) in [(&hy, "view"), (&ti, "edit")] {
+        let (s, v) = admin
+            .put(&format!("/api/assets/{asset}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": perm }))
+            .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    let (s, pol) = admin
+        .post(
+            &format!("/api/assets/{hy}/policies"),
+            json!({ "name": "Cikarang", "rule": { "principal": { "kind": "team", "id": team_id },
+                    "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" }, "editable": false } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol}");
+    let r = push(worker, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "k": h2 }))).await;
+    assert_eq!(status(&r), "denied", "parent outside the writer's scope: {r}");
+    assert_eq!(message(&r), messages[0]);
+    let r = push(worker, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "k": h1 }))).await;
+    assert_eq!(status(&r), "ok", "{r}");
+
+    // ---- parent_first (the Field ordering case)
+    let hn = uuid::Uuid::new_v4().to_string();
+    let child_op = up(&uuid::Uuid::new_v4().to_string(), json!({ "k": hn, "kondisi": "baru" }));
+    let r = push(admin, &ti, child_op.clone()).await;
+    assert_eq!(status(&r), "denied", "parent not there yet: {r}");
+    push(admin, &hy, json!([{ "op": "upsert", "id": hn, "geometry": { "type": "Point", "coordinates": [107.0, -6.0] }, "properties": { "name": "hn" } }])).await;
+    let r = push(admin, &ti, child_op).await;
+    assert_eq!(status(&r), "ok", "after the parent: {r}");
+
+    // ---- kept_on_parent_delete
+    push(admin, &hy, json!([{ "op": "delete", "id": h1 }])).await;
+    let (_, rows) = admin.get(&format!("/api/assets/{ti}/features")).await;
+    assert!(rows["features"].as_array().unwrap().iter().any(|f| f["id"] == i1.as_str()), "inspection kept: {rows}");
+    let r = push(admin, &ti, up(&i1, json!({ "kondisi": "rusak" }))).await;
+    assert_eq!(status(&r), "ok", "edit with the key unchanged: {r}");
+    let r = push(admin, &ti, up(&i1, json!({ "k": h1, "kondisi": "rusak lagi" }))).await;
+    assert_eq!(status(&r), "ok", "same key sent again is unchanged: {r}");
+    push(admin, &ti, json!([{ "op": "delete", "id": i1 }])).await;
+    let (s, r) = admin.post(&format!("/api/assets/{ti}/features/{i1}/restore"), json!({ "version": 1 })).await;
+    assert_eq!(s, StatusCode::OK, "restore an inspection of a deleted hydrant: {r}");
+
+    // ---- nullable_key
+    let (_, schema) = admin.get(&format!("/api/assets/{ti}/schema")).await;
+    let set_nullable = |on: bool| -> Vec<Value> {
+        schema["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| {
+                let mut f = f.clone();
+                if f["name"] == "k" {
+                    f["nullable"] = json!(on);
+                }
+                f
+            })
+            .collect()
+    };
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/schema"), json!({ "fields": set_nullable(false) })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let r = push(admin, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "kondisi": "tanpa hidran" }))).await;
+    assert_eq!(status(&r), "denied", "required key missing: {r}");
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/schema"), json!({ "fields": set_nullable(true) })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+
+    // ---- hidden_key (worker's column policy on the table hides k)
+    let (s, pol) = admin
+        .post(
+            &format!("/api/assets/{ti}/policies"),
+            json!({ "name": "kondisi only", "rule": { "principal": { "kind": "team", "id": team_id }, "fields": ["kondisi"], "editable": true } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol}");
+    let i2 = uuid::Uuid::new_v4().to_string();
+    push(admin, &ti, up(&i2, json!({ "k": hn, "kondisi": "awal" }))).await;
+    let r = push(worker, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "k": hn, "kondisi": "x" }))).await;
+    assert_eq!(status(&r), "denied", "hidden key sent: {r}");
+    let r = push(worker, &ti, up(&i2, json!({ "kondisi": "diubah" }))).await;
+    assert_eq!(status(&r), "ok", "{r}");
+    let (_, rows) = admin.get(&format!("/api/assets/{ti}/features")).await;
+    let row = rows["features"].as_array().unwrap().iter().find(|f| f["id"] == i2.as_str()).unwrap().clone();
+    assert_eq!(row["properties"]["k"], hn.as_str(), "hidden key kept: {row}");
+
+    // ---- layer_save_checks_keys
+    let (_, before) = admin.get(&format!("/api/assets/{ti}/features")).await;
+    let mut fc = before.clone();
+    fc["features"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "type": "Feature", "geometry": null, "properties": { "k": uuid::Uuid::new_v4().to_string() } }));
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/features"), fc).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+    assert!(r.to_string().contains("k does not point to"), "{r}");
+    let (_, after) = admin.get(&format!("/api/assets/{ti}/features")).await;
+    assert_eq!(before["features"], after["features"], "nothing written");
+    let mut fc = before.clone();
+    fc["features"][0]["geometry"] = json!({ "type": "Point", "coordinates": [107.0, -6.0] });
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/features"), fc).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "geometry on a table: {r}");
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/features"), before.clone()).await;
+    assert_eq!(s, StatusCode::OK, "unchanged save passes: {r}");
+
     // @@NEXT_BLOCKS@@
 
-    for id in [&t, &h, &h2, &map] {
+    for id in [&t, &h, &h2, &map, &hy, &ti, &other] {
         delete_asset(admin, id).await;
     }
     eprintln!("asset_relations OK");

@@ -26,6 +26,7 @@ use crate::acl::{self, bind_all_as, row_predicate};
 use crate::audit::{self, Event};
 use crate::auth::{Auth, MaybeAuth, ReqMeta};
 use crate::error::{AppError, Result};
+use crate::routes::relations;
 use crate::state::AppState;
 
 const MAX_FEATURES_READ: i64 = 50_000;
@@ -165,7 +166,7 @@ pub async fn replace(
         return Err(AppError::Forbidden("row/field policies apply; use the sync API for edits"));
     }
     let mut tx = state.db.begin().await?;
-    let n = replace_all(&mut tx, id, &fc, p.user_id).await?;
+    let n = replace_all(&state, &mut tx, id, &fc, &p).await?;
     tx.commit().await?;
     audit::record(
         &state,
@@ -177,9 +178,27 @@ pub async fn replace(
     Ok(Json(json!({ "ok": true, "count": n })))
 }
 
-pub async fn replace_all(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc: &Value, user: Uuid) -> Result<u64> {
+pub async fn replace_all(state: &AppState, tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc: &Value, p: &Principal) -> Result<u64> {
     if fc.get("type").and_then(Value::as_str) != Some("FeatureCollection") || !fc.get("features").is_some_and(Value::is_array) {
         return Err(AppError::bad("body must be a GeoJSON FeatureCollection"));
+    }
+    let user = p.user_id;
+    let empty = Map::new();
+    let features: Vec<&Value> = fc["features"].as_array().map(|a| a.iter().filter(|f| f.is_object()).collect()).unwrap_or_default();
+    let (config,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(asset_id).fetch_one(&mut **tx).await?;
+    if relations::is_table(&config) && features.iter().any(|f| f.get("geometry").is_some_and(Value::is_object)) {
+        return Err(AppError::bad(TABLE_GEOMETRY));
+    }
+    // Relation keys: the whole save is refused when any row's key is invalid.
+    let rows: Vec<(Uuid, &Map<String, Value>)> = features
+        .iter()
+        .map(|f| {
+            let id = f.get("id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).unwrap_or(Uuid::nil());
+            (id, f.get("properties").and_then(Value::as_object).unwrap_or(&empty))
+        })
+        .collect();
+    if let Some(msg) = relations::check_keys(state, tx, Some(p), asset_id, &rows).await? {
+        return Err(AppError::bad(msg));
     }
     // Only rows that actually change are written, so unchanged features keep
     // their version (no needless re-download by sync clients) and feature
@@ -387,6 +406,54 @@ async fn row_allowed(tx: &mut Transaction<'_, Postgres>, id: Uuid, access: &Data
     Ok(allowed)
 }
 
+const TABLE_GEOMETRY: &str = "this dataset is a table and has no geometry";
+
+/// Table and relation checks for an upsert (see `routes::relations`).
+/// `Some(result)` rejects the op.
+#[allow(clippy::too_many_arguments)]
+async fn check_child_upsert(
+    state: &AppState,
+    tx: &mut Transaction<'_, Postgres>,
+    p: &Principal,
+    asset_id: Uuid,
+    access: &DataAccess,
+    fid: Uuid,
+    existing: Option<(Uuid, i32, bool)>,
+    geometry: &Option<Value>,
+    properties: &Map<String, Value>,
+) -> Result<Option<OpResult>> {
+    let (config,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(asset_id).fetch_one(&mut **tx).await?;
+    if relations::is_table(&config) && geometry.as_ref().is_some_and(Value::is_object) {
+        return Ok(Some(OpResult { message: Some(TABLE_GEOMETRY.into()), ..OpResult::new(fid, "error") }));
+    }
+    let rels = relations::child_relations(&mut **tx, asset_id).await?;
+    if rels.is_empty() {
+        return Ok(None);
+    }
+    // A key hidden by the writer's column policy may not be written at all.
+    for r in &rels {
+        if !access.fields.allows(&r.child_key) && properties.contains_key(&r.child_key) {
+            let (title,): (String,) =
+                sqlx::query_as("SELECT title FROM assets WHERE id = $1").bind(r.parent_id).fetch_one(&mut **tx).await?;
+            return Ok(Some(OpResult { message: Some(relations::key_message(&r.child_key, &title)), ..OpResult::new(fid, "denied") }));
+        }
+    }
+    // Effective properties after the write: a live row merges the allowed keys
+    // over its stored ones; a new or revived row has only what was sent.
+    let mut effective = match existing {
+        Some((_, _, false)) => {
+            let (cur,): (Value,) = sqlx::query_as("SELECT props FROM features WHERE id = $1").bind(fid).fetch_one(&mut **tx).await?;
+            cur.as_object().cloned().unwrap_or_default()
+        }
+        _ => Map::new(),
+    };
+    effective.extend(filter_fields(properties.clone(), &access.fields));
+    if let Some(msg) = relations::check_keys(state, tx, Some(p), asset_id, &[(fid, &effective)]).await? {
+        return Ok(Some(OpResult { message: Some(msg), ..OpResult::new(fid, "denied") }));
+    }
+    Ok(None)
+}
+
 pub(crate) async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, access: &DataAccess, op: Op) -> Result<OpResult> {
     let mut tx = state.db.begin().await?;
     let (fid, base_version) = match &op {
@@ -396,7 +463,7 @@ pub(crate) async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, ac
         .bind(fid)
         .fetch_optional(&mut *tx)
         .await?;
-    if let Some((owner_asset, version, deleted)) = existing {
+    if let Some((owner_asset, _, deleted)) = existing {
         if owner_asset != asset_id {
             return Ok(OpResult { message: Some("id belongs to another dataset".into()), ..OpResult::new(fid, "error") });
         }
@@ -405,6 +472,13 @@ pub(crate) async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, ac
         if !deleted && !row_allowed(&mut tx, fid, access, p).await? {
             return Ok(OpResult::new(fid, "denied"));
         }
+    }
+    if let Op::Upsert { geometry, properties, .. } = &op {
+        if let Some(r) = check_child_upsert(state, &mut tx, p, asset_id, access, fid, existing, geometry, properties).await? {
+            return Ok(r);
+        }
+    }
+    if let Some((_, version, _)) = existing {
         if base_version.is_some_and(|b| b != version) {
             let server = server_copy(&mut tx, fid, access).await?;
             // Keep the losing edit for review by the dataset's managers.

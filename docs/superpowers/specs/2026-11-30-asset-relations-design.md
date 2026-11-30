@@ -198,6 +198,41 @@ Audit events: `relation.created`, `relation.deleted`.
 - **Map Studio / App Builder:** table datasets are left out of the "add layer"
   pickers so a geometry-less dataset never becomes a broken map layer.
 
+### Shown as one package
+
+The data stays in separate assets, but the UI presents a parent and its child
+tables as one package (user decision, 2026-11-30). Each table keeps its own
+permissions and policies, so access can still differ (e.g. a contractor sees
+hydrants but not inspection results).
+
+- **Workspace.** A child table is listed folded under its parent with a
+  "Tabel terkait" (Related table) label, not as its own top-level row.
+  - The asset listing returns `related_parents: [asset id]` for each table,
+    limited to parents the caller can view; the client does the grouping.
+  - A table whose parents the caller cannot view is listed top-level as
+    usual *(my call: never hide an asset the user may open)*.
+  - A table with several parents appears under each of them.
+  - Search results and type filters list tables directly, with a
+    "Terkait dengan <parent>" (Related to …) hint.
+  - Grouping is display only: folders, moving and the "modified" date of the
+    table are unchanged *(my call)*.
+- **Sharing.** The parent's share dialog and visibility control get an
+  "Also apply to related tables (n)" checkbox, ticked by default.
+  - Server side: `include_related: true` on the existing share / visibility
+    endpoints applies the same share or visibility to every child table in one
+    transaction *(my call: atomic and audited, rather than n client calls)*.
+  - Children the caller does not `manage` are skipped; the response lists
+    them and the dialog says which were skipped.
+  - Removing a share with the box ticked removes the matching share from the
+    children too.
+  - The same rules as any share apply (same org, `share:*` privileges).
+- **Asset details.** The parent gets a "Tabel terkait" (Related tables) tab
+  listing each child table (name, record count, link to its Data tab). A
+  child's Overview shows "Bagian dari <parent>" (Part of …) with a link.
+- **Deleting a parent dataset.** The confirm dialog offers "Also delete
+  related tables (n)", **unticked** by default *(my call: deleting data stays
+  opt-in, matching the keep-on-delete decision for features)*.
+
 UI text uses `tx(id, en)`.
 
 ### Testing
@@ -220,8 +255,13 @@ UI text uses `tx(id, en)`.
     unchanged key;
   - related read and counts follow the child's row/column policy; a user with
     parent view but no child view gets no relation listed and 404 on counts;
-  - deleting the child dataset removes the relation and unmarks nothing left
-    dangling.
+  - deleting the child dataset removes the relation and leaves nothing
+    dangling;
+  - the asset listing returns `related_parents` only for parents the caller
+    can view;
+  - a share with `include_related` reaches every child the caller manages,
+    skips and reports the rest, and removing it removes the child shares;
+    visibility with `include_related` likewise.
 - **Web:** typecheck and build as in CI; browser check of the Field flow
   (offline hydrant + inspection, then sync) and the office side panel.
 

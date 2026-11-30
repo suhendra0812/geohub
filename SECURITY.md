@@ -1,94 +1,95 @@
-# Model keamanan GeoHub
+# GeoHub security model
 
-Semua keputusan akses dibuat oleh satu modul murni, [`crates/policy`](crates/policy),
-yang diuji unit secara menyeluruh dan dipakai oleh setiap jalur data (REST,
-vector tile, sinkron offline, unduhan file). Tidak ada jalur yang membaca data
-tanpa melewati modul ini.
+Every access decision is made by one pure module, [`crates/policy`](crates/policy),
+which is thoroughly unit-tested and used by every data path (REST, vector tiles,
+offline sync, file downloads). No path reads data without going through this
+module.
 
-## 1. Identitas & sesi
+## 1. Identity & sessions
 
-| Mekanisme | Detail |
+| Mechanism | Detail |
 |---|---|
-| Kata sandi | Argon2id (default `argon2` crate). Hash bcrypt lama dari geohub-cms diverifikasi sekali lalu di-upgrade otomatis. Minimal 10 karakter. |
-| Access token | JWT HS256, umur default 15 menit, hanya berisi `sub` + `sid` (id sesi). Peran, tim, dan hak akses dibaca ulang dari DB **setiap request**, sehingga perubahan peran/penonaktifan berlaku seketika. |
-| Sesi | Satu baris `sessions` per perangkat. JWT ditolak jika sesinya dicabut/kedaluwarsa → logout & "cabut perangkat" langsung efektif. |
-| Refresh token | 256-bit acak, dirotasi setiap dipakai, hanya SHA-256 yang disimpan. Dikirim sebagai cookie `HttpOnly; SameSite=Strict; Path=/api/auth` (+`Secure` di produksi). Access token disimpan **di memori** web app, bukan `localStorage`. |
-| API key | `ghk_` + 256-bit, ditampilkan sekali, hanya hash disimpan, wajib kedaluwarsa (1–365 hari), bisa **hanya-baca**. Key tidak bisa membuat/mencabut key, mengubah kata sandi, atau mengelola sesi. Menonaktifkan akun mencabut semua key. |
-| Brute force | Rate limit login per IP dan per username; akun terkunci 15 menit setelah 10 kegagalan; verifikasi dummy untuk username tak dikenal (anti user-enumeration lewat timing). |
-| Bootstrap | Admin pertama dibuat dari env hanya bila DB kosong. Tidak ada kredensial bawaan. |
+| Passwords | Argon2id (`argon2` crate defaults). Legacy bcrypt hashes from geohub-cms are verified once and upgraded automatically. Minimum 10 characters. |
+| Access token | JWT HS256, 15-minute default lifetime, carrying only `sub` + `sid` (session id). Role, teams and privileges are re-read from the DB on **every request**, so role changes and deactivation take effect immediately. |
+| Sessions | One `sessions` row per device. A JWT is rejected if its session is revoked or expired → logout and "revoke device" take effect at once. |
+| Refresh token | 256-bit random, rotated on every use, only its SHA-256 is stored. Sent as an `HttpOnly; SameSite=Strict; Path=/api/auth` cookie (+`Secure` in production). The web app keeps the access token **in memory**, not in `localStorage`. |
+| API keys | `ghk_` + 256 bits, shown once, only the hash is stored, expiry required (1–365 days), can be **read-only**. A key cannot create or revoke keys, change the password, or manage sessions. Deactivating an account revokes all its keys. |
+| Brute force | Login rate limit per IP and per username; account locked for 15 minutes after 10 failures; dummy verification for unknown usernames (no user enumeration through timing). |
+| Bootstrap | The first admin is created from env only when the DB is empty. There are no built-in credentials. |
 
-## 2. Peran & hak akses
+## 2. Roles & privileges
 
-Peran organisasi memberi hak akses default; admin dapat **menambah atau mencabut**
-hak akses individual per pengguna.
+An organization role grants default privileges; an admin can **add or revoke**
+individual privileges per user.
 
-| Hak akses | viewer | member | publisher | admin |
+| Privilege | viewer | member | publisher | admin |
 |---|:-:|:-:|:-:|:-:|
 | `apikeys:manage` | ✓ | ✓ | ✓ | ✓ |
 | `content:create`, `data:edit`, `field:collect`, `team:create`, `share:team`, `share:org` | | ✓ | ✓ | ✓ |
 | `share:public`, `content:publish` | | | ✓ | ✓ |
 | `users:admin`, `org:admin`, `audit:read`, `content:admin` | | | | ✓ |
 
-API key hanya-baca kehilangan semua hak tulis secara otomatis.
+A read-only API key automatically loses every write privilege.
 
-## 3. Izin per aset
+## 3. Per-asset permissions
 
-Izin: `none < view < edit < manage`.
+Permissions: `none < view < edit < manage`.
 
-1. Anonim: `view` hanya untuk aset `public`.
-2. `public` → `view`; `org` → `view` untuk anggota organisasi yang sama.
-3. Pemilik dan admin konten organisasi → `manage`.
-4. Share ke **pengguna** atau **tim** (`view`/`edit`/`manage`), opsional **kedaluwarsa**. Share tidak pernah melintasi organisasi (divalidasi server + trigger FK kondisional).
-5. API key hanya-baca dibatasi maksimal `view`.
+1. Anonymous: `view` only for `public` assets.
+2. `public` → `view`; `org` → `view` for members of the same organization.
+3. The owner and organization content admins → `manage`.
+4. Shares to a **user** or **team** (`view`/`edit`/`manage`), with optional **expiry**. Shares never cross organizations (validated by the server + a conditional FK trigger).
+5. Read-only API keys are capped at `view`.
 
-Aset yang tidak boleh dilihat dilaporkan sebagai **404**, bukan 403, agar keberadaannya tidak bocor.
-Mengubah visibilitas butuh `manage` + hak `share:org`/`share:public` yang sesuai.
+An asset the caller may not see is reported as **404**, not 403, so its existence does not leak.
+Changing visibility requires `manage` plus the matching `share:org`/`share:public` privilege.
 
-## 4. Kebijakan baris & kolom (dataset)
+## 4. Row & column policies (datasets)
 
-Setiap aturan: `principal` (any / authenticated / user / team / role≥), `row_filter`
-(AST: `eq ne gt gte lt lte in contains is_null bbox and or not`, nilai bisa
-`{"$viewer":"id"|"username"|"org_id"|"teams"}`), `fields` (kolom terlihat), `editable`.
+Each rule has a `principal` (any / authenticated / user / team / role≥), a `row_filter`
+(AST: `eq ne gt gte lt lte in contains is_null bbox and or not`; values may be
+`{"$viewer":"id"|"username"|"org_id"|"teams"}`), `fields` (visible columns) and `editable`.
 
-- Begitu dataset punya ≥1 aturan, **deny by default**: pengguna tanpa aturan yang cocok tidak melihat baris apa pun.
-- Aturan yang cocok digabung: filter baris di-OR, kolom di-union.
-- Edit hanya lewat aturan `editable` **dan** izin `edit` **dan** hak `data:edit`/`field:collect`.
-- Hasil edit diverifikasi ulang di dalam transaksi: Anda tidak bisa memindahkan baris keluar/masuk cakupan yang boleh Anda ubah.
-- Kolom tersembunyi tidak dapat dibaca maupun ditimpa (nilai lama dipertahankan).
-- Pemilik/`manage` tidak dibatasi.
-- Filter dikompilasi menjadi SQL **berparameter** — nama kolom dan nilai selalu di-bind, tidak pernah disisipkan. Batas kedalaman 8 dan 64 node.
-- Diterapkan identik pada: `GET features`, vector tile (`ST_AsMVT`), sync pull/push, dan lampiran.
+- Once a dataset has ≥1 rule it is **deny by default**: a user with no matching rule sees no rows.
+- Matching rules are combined: row filters are OR-ed, columns are unioned.
+- Editing requires an `editable` rule **and** `edit` permission **and** the `data:edit`/`field:collect` privilege.
+- The result of an edit is re-checked inside the transaction: you cannot move a row into or out of the scope you may edit.
+- Hidden columns can be neither read nor overwritten (the old value is kept).
+- Owners and `manage` holders are not restricted.
+- Filters compile to **parameterized** SQL — column names and values are always bound, never interpolated. Limits: depth 8 and 64 nodes.
+- Applied identically to `GET features`, vector tiles (`ST_AsMVT`), sync pull/push, attachments, and feature history (each snapshot is evaluated on its own).
 
 ## 5. Object storage
 
-- Byte file tidak melewati API. Klien meminta presigned URL (PUT 15 menit / GET 5 menit) setelah otorisasi.
-- Key objek dibentuk server (`org/{org}/assets/{id}/{uuid}.{ext}`); `complete` menolak key yang bukan milik aset tersebut, lalu memverifikasi ukuran sebenarnya via `HEAD`.
-- Allowlist content-type, batas ukuran (`MAX_UPLOAD_BYTES`), kuota per organisasi.
-- Lampiran tertunda yang tidak diselesaikan dibersihkan otomatis setelah 24 jam.
+- File bytes never pass through the API. After authorization, the client requests a presigned URL (PUT 15 minutes / GET 5 minutes).
+- Object keys are built by the server (`org/{org}/assets/{id}/{uuid}.{ext}`); `complete` rejects keys that do not belong to the asset, then verifies the real size via `HEAD`.
+- Content-type allowlist, size limit (`MAX_UPLOAD_BYTES`), per-organization quota.
+- Pending attachments that are never completed are cleaned up automatically after 24 hours.
 
-## 6. Proxy OGC (anti-SSRF)
+## 6. OGC proxy (anti-SSRF)
 
-Hanya untuk pengguna terautentikasi; http(s) saja; tanpa kredensial di URL;
-allowlist host opsional; semua alamat hasil DNS harus publik (IPv4/IPv6, termasuk
-CGNAT, link-local, ULA, IPv4-mapped); koneksi **dipin** ke IP yang sudah divetting
-(tanpa celah DNS rebinding); redirect tidak diikuti; respons maks 20 MB dan disajikan
-dengan `CSP: sandbox`.
+Authenticated users only; http(s) only; no credentials in the URL; optional host
+allowlist; every resolved DNS address must be public (IPv4/IPv6, including CGNAT,
+link-local, ULA, IPv4-mapped); the connection is **pinned** to the vetted IP (no
+DNS-rebinding gap); redirects are not followed; responses are capped at 20 MB and
+served with `CSP: sandbox`.
 
 ## 7. Audit
 
-Tabel `audit_log` append-only (trigger menolak UPDATE/DELETE). Mencatat login
-(berhasil/gagal), perubahan aset/visibilitas, share, kebijakan, edit/sinkron fitur,
-unggah/unduh file, API key, sesi, tim, dan administrasi pengguna — beserta pelaku,
-jenis kredensial (sesi/API key), IP, dan detail.
+The `audit_log` table is append-only (a trigger rejects UPDATE/DELETE). It records
+logins (success/failure), asset and visibility changes, shares, policies, feature
+edits/sync/restore, sync conflict resolution, file upload/download, API keys,
+sessions, teams and user administration — with the actor, credential type
+(session/API key), IP and details.
 
-## 8. Hardening deployment
+## 8. Deployment hardening
 
-- API: image distroless non-root, `read_only: true`, `cap_drop: ALL`, `no-new-privileges`.
+- API: distroless non-root image, `read_only: true`, `cap_drop: ALL`, `no-new-privileges`.
 - Web: nginx-unprivileged; CSP, `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy`.
-- API: CSP `default-src 'none'`, CORS same-origin secara default (`*` ditolak di produksi), batas body 2 MB (64 MB untuk endpoint data), timeout 60 detik.
-- `X-Forwarded-For` hanya dipercaya bila `TRUST_PROXY=true`.
-- Service worker tidak pernah meng-cache respons `/api/*`.
+- API: CSP `default-src 'none'`, same-origin CORS by default (`*` rejected in production), 2 MB body limit (64 MB for data endpoints), 60-second timeout.
+- `X-Forwarded-For` is trusted only when `TRUST_PROXY=true`.
+- The service worker never caches `/api/*` responses.
 
-## Pelaporan kerentanan
+## Reporting vulnerabilities
 
-Repositori ini privat. Laporkan temuan langsung ke pemelihara; jangan membuka issue publik.
+This repository is private. Report findings directly to the maintainer; do not open a public issue.

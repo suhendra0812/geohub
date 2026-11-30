@@ -1,68 +1,63 @@
-# Riwayat fitur dataset — desain
+# Dataset feature history — design
 
-Status: draf, menunggu persetujuan.
+Status: approved (2026-11-30).
 
-## Maksud
+## Intent
 
-GeoHub sekarang hanya menyimpan keadaan terakhir setiap fitur, ditambah
-`version`, `seq`, dan tanda `deleted`. Begitu atribut atau geometri diubah,
-nilai lamanya hilang. Akibatnya tiga pertanyaan tidak bisa dijawab:
-- siapa mengubah apa, dan kapan;
-- seperti apa data ini pada tanggal tertentu;
-- edit siapa yang kalah saat terjadi konflik sinkron.
+GeoHub currently stores only the latest state of each feature, plus
+`version`, `seq` and a `deleted` flag. As soon as an attribute or geometry
+changes, the old value is gone. As a result, three questions cannot be answered:
+- who changed what, and when;
+- what this data looked like on a given date;
+- whose edit lost when a sync conflict happened.
 
-Konsepnya diambil dari gratis-gis, yang mencatat setiap perubahan sebagai
-log append-only. Penerapannya ditulis ulang sendiri: gratis-gis berlisensi
-AGPL, jadi kodenya tidak disalin.
+The concept comes from gratis-gis, which records every change in an
+append-only log. The implementation is written from scratch: gratis-gis is
+AGPL-licensed, so none of its code is copied.
 
-## Tujuan
-1. **Riwayat per fitur.** Setiap create, update, dan delete tercatat
-   sebagai snapshot lengkap (geometri dan atribut), beserta pelaku, waktu,
-   dan versi.
-2. **Baca per tanggal.** Fitur sebuah dataset bisa dibaca seperti pada
-   waktu T.
-3. **Kembalikan versi lama.** Sebuah versi lama bisa dipulihkan sebagai
-   edit baru, jadi versi yang sekarang tidak hilang.
-4. **Konflik sinkron disimpan di server.** Edit yang kalah bisa ditinjau,
-   diterapkan, atau diabaikan oleh pengelola dataset.
-5. **Kebijakan baris dan kolom tetap berlaku** di semua jalur baca baru
-   ini, sama seperti jalur baca yang sudah ada.
+## Goals
+1. **Per-feature history.** Every create, update and delete is recorded as a
+   full snapshot (geometry and attributes), with actor, time and version.
+2. **Read as of a date.** A dataset's features can be read as they were at
+   time T.
+3. **Restore an old version.** An old version can be restored as a new edit,
+   so the current version is not lost.
+4. **Sync conflicts kept on the server.** A losing edit can be reviewed,
+   applied or dismissed by the dataset manager.
+5. **Row and column policies still apply** on all these new read paths,
+   exactly as on the existing read paths.
 
-## Bukan tujuan (sekarang)
-- Mengganti tabel `features` dengan model log. Tile, sync, ekspor,
-  kebijakan, dan Field tetap membaca `features`.
-- Vector tile per tanggal, dan tampilan per tanggal di Map Studio atau
-  App Builder. Untuk sekarang, baca per tanggal hanya tersedia lewat API
-  dan tab Data.
-- Retensi atau pemangkasan riwayat otomatis. Semua riwayat disimpan;
-  pengaturan retensi bisa menyusul.
-- Riwayat untuk aset non-dataset.
+## Non-goals (for now)
+- Replacing the `features` table with a log model. Tiles, sync, export,
+  policies and Field keep reading `features`.
+- As-of vector tiles, and an as-of view in Map Studio or App Builder. For now,
+  as-of reads are only available through the API and the Data tab.
+- Automatic history retention or pruning. All history is kept; retention
+  settings can come later.
+- History for non-dataset assets.
 
-## Anti-tujuan
-- **Riwayat tidak boleh membocorkan data.** Kolom yang disembunyikan
-  kebijakan, atau baris di luar cakupan baca pengguna, tidak boleh
-  terlihat lewat riwayat atau baca per tanggal.
-- **Jalur tulis yang ada tidak boleh melambat secara berarti.** Jalur
-  tulis yang dimaksud: sync, simpan layer di Map Studio, dan migrasi
-  skema.
+## Anti-goals
+- **History must not leak data.** Columns hidden by a policy, or rows outside
+  the user's read scope, must not be visible through history or as-of reads.
+- **Existing write paths must not slow down noticeably.** The write paths in
+  question: sync, layer save in Map Studio, and schema migration.
 
-## Pendekatan yang dipertimbangkan
-| | Pendekatan | Kelebihan | Kekurangan |
+## Approaches considered
+| | Approach | Pros | Cons |
 |---|---|---|---|
-| **A (dipilih)** | Trigger PostgreSQL `AFTER INSERT OR UPDATE ON features` menulis snapshot ke tabel `feature_history`. | Semua jalur tulis tercatat otomatis, termasuk jalur yang ditambah nanti. Tidak ada kode tulis yang bisa "lupa". Satu transaksi dengan edit. | Logika sebagian ada di SQL. Pelaku diambil dari `updated_by`. |
-| B | Kode Rust di setiap jalur tulis mencatat riwayat secara eksplisit. | Semua logika di Rust. | Ada 4+ jalur tulis (sync, replace, migrasi skema, impor); jalur baru mudah terlewat. |
-| C | Model log append-only seperti gratis-gis (`features` jadi proyeksi). | Riwayat jadi sumber kebenaran. | Menulis ulang tile, sync, kebijakan, ekspor, dan Field. Risikonya besar untuk hasil yang hampir sama. |
+| **A (chosen)** | A PostgreSQL trigger `AFTER INSERT OR UPDATE ON features` writes snapshots to a `feature_history` table. | Every write path is recorded automatically, including paths added later. No write code can "forget". Same transaction as the edit. | Part of the logic lives in SQL. The actor is taken from `updated_by`. |
+| B | Rust code in every write path records history explicitly. | All logic in Rust. | There are 4+ write paths (sync, replace, schema migration, import); a new path is easy to miss. |
+| C | An append-only log model like gratis-gis (`features` becomes a projection). | History becomes the source of truth. | Rewrites tiles, sync, policies, export and Field. Large risk for nearly the same result. |
 
-Pengguna sudah menyetujui "riwayat dulu" dengan model yang tidak mengganti
-`features`. Pilihan A dibanding B adalah keputusan saya: trigger menjamin
-kelengkapan.
+The user already approved "history first" with a model that does not replace
+`features`. A over B is my call: the trigger guarantees completeness.
 
-## Desain
+## Design
 
-### Data (migrasi `0003_feature_history.sql`)
+### Data (migration `0003_feature_history.sql`)
 
-**Tabel `feature_history`:**
-- Kolom:
+**Table `feature_history`:**
+- Columns:
   - `id BIGSERIAL PK`
   - `feature_id UUID`
   - `asset_id UUID REFERENCES assets ON DELETE CASCADE`
@@ -72,202 +67,198 @@ kelengkapan.
   - `props JSONB`
   - `actor UUID REFERENCES users ON DELETE SET NULL`
   - `at TIMESTAMPTZ`
-- Unik pada `(feature_id, version)`.
-- Indeks:
+- Unique on `(feature_id, version)`.
+- Indexes:
   - `(feature_id, version DESC)`
   - `(asset_id, at)`
 
 **Trigger `features_history`** (AFTER INSERT OR UPDATE, FOR EACH ROW):
 - INSERT → `create`.
-- UPDATE dengan `deleted` false→true → `delete`. Snapshot memakai nilai
-  OLD, supaya baris delete menyimpan isi terakhir sebelum dihapus.
-- UPDATE lainnya, termasuk menghidupkan kembali fitur yang terhapus →
-  `update`, dengan nilai NEW.
-- UPDATE yang tidak mengubah `geom`, `props`, maupun `deleted` → tidak
-  dicatat.
-- Pelaku = `NEW.updated_by`, waktu = `NEW.updated_at`.
-  - Trigger `features_bump` yang sudah ada menyetel `updated_at = now()`
-    dan menaikkan `version` di setiap UPDATE. Beberapa edit dalam satu
-    transaksi tetap mendapat versi berbeda, walaupun waktunya sama.
-  - Semua jalur tulis menyetel `updated_by`. Migrasi skema ikut
-    menyetelnya.
+- UPDATE with `deleted` false→true → `delete`. The snapshot uses the OLD
+  values, so the delete row keeps the last content before deletion.
+- Any other UPDATE, including reviving a deleted feature → `update`, with the
+  NEW values.
+- An UPDATE that changes none of `geom`, `props` or `deleted` → not recorded.
+- Actor = `NEW.updated_by`, time = `NEW.updated_at`.
+  - The existing `features_bump` trigger sets `updated_at = now()` and bumps
+    `version` on every UPDATE. Several edits in one transaction still get
+    distinct versions, even though their time is the same.
+  - Every write path sets `updated_by`. The schema migration sets it too.
 
-**Backfill.** Satu baris `create` untuk setiap fitur hidup yang sudah ada:
-- pelaku = `created_by`;
-- waktu = `updated_at`;
-- versi = versi sekarang.
+**Backfill.** One `create` row for every existing live feature:
+- actor = `created_by`;
+- time = `updated_at`;
+- version = the current version.
 
-Jadi baca per tanggal benar mulai sekarang. Sebelum migrasi tidak ada
-riwayat, dan UI menyebutkan itu.
+So as-of reads are correct from now on. There is no history before the
+migration, and the UI says so.
 
-**Tabel `sync_conflicts`:**
-- Kolom:
+**Table `sync_conflicts`:**
+- Columns:
   - `id UUID PK`
   - `asset_id`
   - `feature_id`
   - `op ('upsert'|'delete')`
   - `base_version`
   - `server_version`
-  - `submitted JSONB` (geometri dan atribut yang dikirim, hanya field
-    yang boleh ditulis pengirim)
+  - `submitted JSONB` (the submitted geometry and attributes, only fields the
+    sender may write)
   - `user_id`
   - `created_at`
   - `resolved_at`, `resolved_by`, `resolution ('applied'|'dismissed')`
-- Indeks `(asset_id) WHERE resolved_at IS NULL`.
+- Index `(asset_id) WHERE resolved_at IS NULL`.
 
-### Jalur tulis yang disesuaikan
-- **`replace_all` (simpan layer di Map Studio).** Sekarang semua baris
-  ditandai terhapus dulu, lalu di-upsert ulang. Dengan trigger, setiap
-  simpan akan menghasilkan delete+update palsu untuk setiap fitur. Ubah
-  menjadi:
-  - hanya baris yang tidak ada di koleksi masuk yang ditandai terhapus;
-  - baris yang tidak berubah tidak di-UPDATE (`WHERE` geom/props berbeda).
+### Adjusted write paths
+- **`replace_all` (layer save in Map Studio).** Today every row is first
+  marked deleted, then upserted again. With the trigger, every save would
+  produce a spurious delete+update for every feature. Change it to:
+  - only rows missing from the incoming collection are marked deleted;
+  - unchanged rows are not UPDATEd (`WHERE` geom/props differ).
 
-  Perbandingannya:
-  - atribut dengan kesamaan `jsonb`, yang tidak peduli urutan kunci;
-  - geometri dengan `ST_Equals`, ditambah pemeriksaan tipe yang sama.
+  The comparison:
+  - attributes by `jsonb` equality, which ignores key order;
+  - geometry with `ST_Equals` plus a same-type check. *(Changed to
+    `ST_OrderingEquals` during review: `ST_Equals` missed reversed and
+    densified lines.)*
 
-  Simpan pertama bisa masih mencatat perubahan karena pembulatan 7
-  desimal, setelah itu stabil *(keputusan saya)*.
+  The first save may still record changes because of 7-decimal rounding;
+  after that it is stable *(my call)*.
 
-  Hasil sampingan yang baik: `version`/`seq` tidak naik tanpa alasan, jadi
-  klien Field tidak mengunduh ulang semuanya.
-- **Migrasi skema (`schema.rs`).**
-  - Ganti nama field juga mengganti kunci di `feature_history.props`.
-  - Hapus field juga menghapus kunci itu dari riwayat *(diputuskan
-    pengguna, 2026-11-30)*. Alasannya: hapus
-    field berarti datanya dibuang, dan kebijakan kolom bekerja per nama
-    field. Nilai lama dengan nama yang dipakai ulang tidak boleh muncul
-    kembali.
-  - Untuk ganti nama dan hapus, migrasi menyetel
-    `SET LOCAL geohub.skip_history = 'on'` dan trigger melewatinya.
-    Riwayat sudah diubah dengan cara yang sama, jadi snapshot terakhir
-    tetap sama dengan baris `features`.
-  - **Konversi tipe tidak melewati riwayat** *(keputusan saya)*: setiap
-    fitur yang nilainya berubah mendapat satu versi `update`. Pelakunya
-    pengguna yang mengubah skema; `UPDATE` di `schema.rs` ikut menyetel
-    `updated_by`. Dengan begitu snapshot terakhir selalu sama dengan
-    `features`, dan pembandingan versi maupun restore tidak menampilkan
-    perbedaan palsu. Versi lama menyimpan nilai lama apa adanya.
-  - Ganti nama ke nama yang sudah ada sudah ditolak oleh validasi skema
-    yang ada. Validasi yang sama berlaku juga untuk riwayat.
-- **Sync push (`apply_op`).** Saat konflik terjadi, sisipkan baris ke
-  `sync_conflicts`, lalu kembalikan respons `conflict` seperti sekarang.
-  Protokolnya tidak berubah.
+  A good side effect: `version`/`seq` no longer bump for no reason, so Field
+  clients do not re-download everything.
+- **Schema migration (`schema.rs`).**
+  - Renaming a field also renames the key in `feature_history.props`.
+  - Dropping a field also removes that key from history *(decided by the
+    user, 2026-11-30)*. Reason: dropping a field means discarding its data,
+    and column policies work by field name. Old values under a reused name
+    must not reappear.
+  - For rename and drop, the migration sets
+    `SET LOCAL geohub.skip_history = 'on'` and the trigger skips it. History
+    has already been changed the same way, so the latest snapshot still
+    matches the `features` row.
+  - **Type conversion does not skip history** *(my call)*: every feature
+    whose value changes gets one `update` version. The actor is the user who
+    changed the schema; the `UPDATE` in `schema.rs` sets `updated_by` too.
+    That way the latest snapshot always matches `features`, and version
+    diffs and restore show no spurious differences. Old versions keep their
+    old values as they were.
+  - Renaming to an existing name is already rejected by the existing schema
+    validation. The same validation covers history.
+- **Sync push (`apply_op`).** On a conflict, insert a row into
+  `sync_conflicts`, then return the `conflict` response as today. The
+  protocol does not change.
 
-### API baru
+### New API
 
-Semua endpoint di bawah lewat `acl::dataset_access` dan memakai predikat
-baris serta masker kolom yang sudah ada.
+Every endpoint below goes through `acl::dataset_access` and uses the existing
+row predicate and column mask.
 
-| Endpoint | Izin | Isi |
+| Endpoint | Permission | Content |
 |---|---|---|
-| `GET /api/assets/{id}/features/{fid}/history` | view | Daftar versi, terbaru dulu: `version`, `op`, `at`, pelaku (`id`, `username`), `geometry`, `properties`. |
-| `GET /api/assets/{id}/features?as_of=<RFC3339>` | view | FeatureCollection seperti pada waktu T, dengan parameter `bbox`/`limit` yang sama. |
-| `POST /api/assets/{id}/features/{fid}/restore` `{version}` | edit | Memulihkan versi itu sebagai edit baru lewat jalur `apply_op` yang sama. |
-| `GET /api/assets/{id}/conflicts?status=open\|all` | manage | Daftar konflik: versi yang dikirim, versi server sekarang, pengirim. |
-| `POST /api/assets/{id}/conflicts/{cid}/apply` | manage | Menerapkan versi yang kalah sebagai edit baru; `resolution='applied'`. |
+| `GET /api/assets/{id}/features/{fid}/history` | view | List of versions, newest first: `version`, `op`, `at`, actor (`id`, `username`), `geometry`, `properties`. |
+| `GET /api/assets/{id}/features?as_of=<RFC3339>` | view | FeatureCollection as it was at time T, with the same `bbox`/`limit` parameters. |
+| `POST /api/assets/{id}/features/{fid}/restore` `{version}` | edit | Restores that version as a new edit through the same `apply_op` path. |
+| `GET /api/assets/{id}/conflicts?status=open\|all` | manage | List of conflicts: submitted version, current server version, sender. |
+| `POST /api/assets/{id}/conflicts/{cid}/apply` | manage | Applies the losing version as a new edit; `resolution='applied'`. |
 | `POST /api/assets/{id}/conflicts/{cid}/dismiss` | manage | `resolution='dismissed'`. |
 
-**Aturan kebijakan pada riwayat dan baca per tanggal:**
-- **Masker kolom.** `properties` disaring dengan cara yang sama seperti
-  `masked_props`.
-- **Predikat baris.** Predikat baca dievaluasi terhadap **setiap
-  snapshot** (`props`/`geom` riwayat). Versi yang tidak lolos tidak
-  ditampilkan. Untuk baris `delete`, predikat dievaluasi terhadap isi
-  terakhirnya. Prinsipnya: pengguna hanya melihat versi yang memang boleh
-  ia lihat.
-- **Kenapa per snapshot.** Baris sekarang tidak harus lolos predikat.
-  - Fitur yang dipindah **ke dalam** cakupan pengguna: versi lamanya di luar
-    cakupan tetap tersembunyi, karena snapshot itu tidak lolos.
-  - Fitur yang dipindah **ke luar** cakupan: versi lama yang dulu boleh
-    ia lihat tetap tampil, tapi versi sesudah pemindahan tidak.
-  - Pembandingan nilai lama → baru hanya dihitung antar-versi yang
-    terlihat, jadi isi versi yang tersembunyi tidak bocor lewat diff.
-  - Predikat yang dipakai selalu kebijakan saat ini.
-- **Baca per tanggal (`as_of`).** Untuk setiap fitur diambil snapshot
-  terakhir dengan `at <= T`.
-  - Jika snapshot itu `delete`, fitur dianggap **tidak ada** pada T.
-  - Predikat baris dan masker kolom dievaluasi terhadap snapshot itu.
-  - Respons membawa `history_start`, yaitu waktu migrasi riwayat. Untuk T
-    sebelum waktu itu hasilnya hanya perkiraan: fitur yang terakhir
-    diubah sebelum T benar, sedangkan yang diubah sesudah T tidak muncul.
-    UI menampilkan peringatan itu.
-  - `limit`/`bbox` sama seperti baca biasa.
-- **Fitur tidak ditemukan.** Jika tidak ada versi yang lolos, respons 404,
-  sama seperti fitur yang tidak ada.
-- **Restore dan apply** memakai pemeriksaan tulis `apply_op`, termasuk
-  aturan hasil tetap dalam baris yang boleh ditulis. Jika ditolak, respons
-  `denied` dengan pesan.
-- **Isi restore** *(keputusan saya)*:
-  - Yang dipulihkan adalah atribut dan geometri versi yang dipilih.
-  - Kunci yang tidak ada di skema sekarang dibuang. Nilai lain dipakai apa
-    adanya.
-  - Versi `delete` tidak bisa dipilih.
-  - Restore fitur yang sedang terhapus berarti menghidupkannya kembali
-    dengan isi versi itu.
-  - Pemeriksaan versi dasar tidak dilakukan: restore selalu menjadi versi
-    baru di atas versi terakhir.
-- **Apply konflik** *(keputusan saya)*:
-  - Edit yang kalah diterapkan sebagai versi baru di atas keadaan server
-    sekarang, tanpa pemeriksaan versi.
-  - Pemeriksaan tulis yang berlaku adalah milik **pengelola yang
-    menerapkan**, karena dialah yang bertindak.
-  - Konflik `delete` pada fitur yang sudah terhapus dianggap sudah
-    diterapkan.
-  - Daftar konflik maksimal 200 per halaman.
-- **Riwayat masuk audit.** Restore dan resolusi konflik dicatat ke audit
-  log (`features.restored`, `conflict.applied`, `conflict.dismissed`).
+**Policy rules for history and as-of reads:**
+- **Column mask.** `properties` are filtered the same way as `masked_props`.
+- **Row predicate.** The read predicate is evaluated against **each
+  snapshot** (the history `props`/`geom`). Versions that do not pass are not
+  shown. For `delete` rows the predicate is evaluated against their last
+  content. Principle: a user only sees versions they are actually allowed to
+  see.
+- **Why per snapshot.** The current row need not pass the predicate.
+  - A feature moved **into** the user's scope: its older out-of-scope
+    versions stay hidden, because those snapshots do not pass.
+  - A feature moved **out of** scope: older versions the user was allowed to
+    see stay visible, but versions after the move do not.
+  - Old → new diffs are computed only between visible versions, so the
+    content of hidden versions does not leak through a diff.
+  - The predicate used is always the current policy.
+- **As-of reads (`as_of`).** For each feature, take the latest snapshot with
+  `at <= T`.
+  - If that snapshot is a `delete`, the feature is treated as **absent** at T.
+  - The row predicate and column mask are evaluated against that snapshot.
+  - The response carries `history_start`, the time of the history migration.
+    For T before that time the result is only approximate: features last
+    changed before T are correct, while those changed after T do not appear.
+    The UI shows that warning.
+  - `limit`/`bbox` behave as in a normal read.
+- **Feature not found.** If no version passes, the response is 404, the same
+  as a feature that does not exist.
+- **Restore and apply** use the `apply_op` write checks, including the rule
+  that the result must stay within rows the caller may write. If rejected,
+  the response is `denied` with a message.
+- **Restore content** *(my call)*:
+  - What is restored is the selected version's attributes and geometry.
+  - Keys not in the current schema are dropped. Other values are used as-is.
+  - A `delete` version cannot be selected.
+  - Restoring a feature that is currently deleted revives it with that
+    version's content.
+  - No base-version check: a restore always becomes a new version on top of
+    the latest one.
+- **Conflict apply** *(my call)*:
+  - The losing edit is applied as a new version on top of the current server
+    state, without a version check.
+  - The write checks that apply are those of the **manager applying it**,
+    since they are the one acting.
+  - A `delete` conflict on a feature that is already deleted counts as
+    applied.
+  - The conflict list holds at most 200 per page.
+- **History goes into the audit log.** Restores and conflict resolutions are
+  written to the audit log (`features.restored`, `conflict.applied`,
+  `conflict.dismissed`).
 
-### UI web
+### Web UI
 
-**Detail aset → Data (tabel):**
-- Menu baris "Riwayat" membuka panel samping:
-  - linimasa versi (waktu, pengguna, jenis);
-  - field yang berubah dibanding versi sebelumnya, nilai lama → baru;
-  - catatan "geometri berubah" jika geometrinya berubah;
-  - tombol "Kembalikan versi ini" bagi yang punya izin edit.
-- Kontrol "Lihat per tanggal" (pemilih tanggal-waktu):
-  - tabel menampilkan data `as_of`, hanya baca;
-  - ada pita "Menampilkan data per …" dengan tombol kembali ke sekarang;
-  - jika tanggal yang dipilih sebelum riwayat dimulai, muncul catatan
-    "Riwayat tersedia sejak <tanggal migrasi>".
+**Asset details → Data (table):**
+- A "History" row menu opens a side panel:
+  - a timeline of versions (time, user, kind);
+  - the fields changed compared with the previous version, old → new value;
+  - a "geometry changed" note when the geometry changed;
+  - a "Restore this version" button for those with edit permission.
+- A "View as of" control (date-time picker):
+  - the table shows `as_of` data, read-only;
+  - a "Showing data as of …" banner with a back-to-now button;
+  - if the chosen date is before history began, a note
+    "History available since <migration date>" appears.
 
-**Detail aset → Pengaturan → "Konflik sinkron"** (hanya pengelola, dan
-hanya untuk dataset):
-- daftar konflik terbuka;
-- perbandingan versi kiriman dengan versi server;
-- tombol Terapkan atau Abaikan;
-- penanda jumlah konflik terbuka pada sub-navigasi.
+**Asset details → Settings → "Sync conflicts"** (managers only, and only for
+datasets):
+- list of open conflicts;
+- a comparison of the submitted version with the server version;
+- Apply or Dismiss buttons;
+- an open-conflict count badge in the sub-navigation.
 
-Teks UI memakai `tx(id, en)`.
+UI text uses `tx(id, en)`.
 
-### Pengujian
+### Testing
 - **e2e** (`apps/api/tests/e2e.rs`):
-  - create → update → delete menghasilkan 3 versi dengan isi yang benar;
-  - `as_of` di antara langkah mengembalikan isi yang sesuai;
-  - restore membuat versi baru;
-  - simpan layer tanpa perubahan tidak menambah riwayat;
-  - ganti nama dan hapus field ikut memperbarui riwayat;
-  - konflik sync tercatat dan bisa diterapkan atau diabaikan.
-- **e2e kebijakan:**
-  - pengguna dengan kebijakan kolom tidak melihat field tersembunyi di
-    riwayat maupun `as_of`;
-  - pengguna dengan kebijakan baris tidak melihat versi di luar
-    cakupannya, termasuk versi lama sebelum fitur dipindah keluar dari
-    cakupan.
-- Typecheck dan build web berjalan seperti di CI sekarang.
+  - create → update → delete produces 3 versions with the right content;
+  - `as_of` between the steps returns the matching content;
+  - restore creates a new version;
+  - a layer save without changes adds no history;
+  - renaming and dropping a field also updates history;
+  - a sync conflict is recorded and can be applied or dismissed.
+- **Policy e2e:**
+  - a user with a column policy does not see hidden fields in history or
+    `as_of`;
+  - a user with a row policy does not see versions outside their scope,
+    including old versions from before the feature was moved out of scope.
+- Web typecheck and build run as in CI today.
 
-## Batasan
-- Tidak commit `.env`/`.certs`. Repo tetap privat.
-- Pekerjaan dilakukan di branch terpisah, bukan langsung di `main`.
-- Migrasi hanya menambah objek baru dan tidak mengubah kolom `features`.
-  Rollback = drop trigger dan tabel baru.
+## Constraints
+- Do not commit `.env`/`.certs`. The repo stays private.
+- Work happens on a separate branch, not directly on `main`.
+- The migration only adds new objects and does not change `features`
+  columns. Rollback = drop the trigger and the new tables.
 
-## Diserahkan ke pembuat
-- Bentuk JSON tepat dari respons history dan conflicts, mengikuti gaya
-  respons yang sudah ada.
-- Detail tampilan panel riwayat dan perbandingan konflik, mengikuti gaya
-  `asset-details.css`.
-- Batas `limit` untuk riwayat per fitur. Usulan: 200 versi terbaru, dengan
-  paging `before_version`.
+## Left to the builder
+- The exact JSON shape of the history and conflicts responses, following the
+  style of existing responses.
+- Display details of the history panel and the conflict comparison,
+  following the `asset-details.css` style.
+- The `limit` for per-feature history. Suggestion: the 200 newest versions,
+  with `before_version` paging.

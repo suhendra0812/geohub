@@ -495,7 +495,7 @@ Using two sessions (admin, plus a worker in the Field app or the API):
 - Modify: `README.md` (feature list: mention Riwayat, Lihat per tanggal, Konflik sinkron)
 - Modify: `docs/ARCHITECTURE.md` (one paragraph on `feature_history` and the trigger, if the file has a data section)
 
-- [ ] **Step 1: Update the docs** in the existing Indonesian style. One bullet each.
+- [ ] **Step 1: Update the docs** in the existing style. One bullet each. (The docs were later translated to English.)
 
 - [ ] **Step 2: Full local CI**
 

@@ -1,69 +1,72 @@
-# Arsitektur
+# Architecture
 
 ```
  Browser / PWA (React, MapLibre, Workbox, IndexedDB)
-   │  same-origin /api/*                     │ presigned PUT/GET (langsung)
+   │  same-origin /api/*                     │ presigned PUT/GET (direct)
    ▼                                         ▼
- web (nginx-unprivileged) ──/api──▶ api (Rust/axum) ──S3 SigV4──▶ storage (RustFS / S3 apa pun)
+ web (nginx-unprivileged) ──/api──▶ api (Rust/axum) ──S3 SigV4──▶ storage (RustFS / any S3)
                                         │
                                         ▼
                                db (PostgreSQL 17 + PostGIS 3.5)
 ```
 
-## Prinsip
+## Principles
 
-1. **Ringan**: 4 kontainer, satu binary Rust (image ~50 MB), tidak ada tile server/queue/cache terpisah. Data GeoJSON dan MVT dirakit di PostgreSQL (`jsonb_build_object`, `ST_AsMVT`) dan dialirkan apa adanya — API tidak mem-parse ulang.
-2. **Satu jalur otorisasi**: setiap pembacaan data melewati `acl::dataset_access` → `geohub_policy::data_access`, lalu predikat SQL dari `Filter::to_sql`.
-3. **Byte besar tidak lewat API**: file & lampiran via presigned URL.
-4. **Offline-first di lapangan**: perubahan ditulis lokal dulu, sinkron per-op dengan versi optimistis.
+1. **Lightweight**: 4 containers, one Rust binary (~50 MB image), no separate tile server, queue or cache. GeoJSON and MVT are assembled in PostgreSQL (`jsonb_build_object`, `ST_AsMVT`) and streamed as-is — the API does not re-parse them.
+2. **One authorization path**: every data read goes through `acl::dataset_access` → `geohub_policy::data_access`, then the SQL predicate from `Filter::to_sql`.
+3. **Large bytes bypass the API**: files and attachments use presigned URLs.
+4. **Offline-first in the field**: changes are written locally first, then synced per op with optimistic versions.
 
 ## API (`apps/api`)
 
-| Modul | Tanggung jawab |
+| Module | Responsibility |
 |---|---|
-| `config` | Konfigurasi dari env; menolak konfigurasi tidak aman di produksi |
-| `auth` | Argon2id, JWT, refresh/API key, extractor `Auth`/`MaybeAuth`, `ReqMeta` |
-| `acl` | Jembatan DB ↔ `geohub-policy` (izin aset, kebijakan, predikat SQL) |
-| `routes::assets` | Konten, pencarian, share, kebijakan, favorit, pratinjau akses |
-| `routes::features` | Baca/replace GeoJSON, protokol sinkron pull/push |
-| `routes::tiles` | MVT per aset |
-| `routes::files` | Presigned upload/download, lampiran fitur |
-| `routes::teams`, `routes::admin` | Tim, organisasi, pengguna, audit, aktivitas, notifikasi |
-| `routes::ogc` | Proxy OGC anti-SSRF |
-| `storage` | Klien S3 sans-IO (`rusty-s3`) — signing saja, HTTP lewat `reqwest` |
+| `config` | Configuration from env; rejects unsafe configuration in production |
+| `auth` | Argon2id, JWT, refresh/API keys, `Auth`/`MaybeAuth` extractors, `ReqMeta` |
+| `acl` | Bridge between the DB and `geohub-policy` (asset permissions, policies, SQL predicates) |
+| `routes::assets` | Content, search, sharing, policies, favorites, access preview |
+| `routes::features` | GeoJSON read/replace (including `as_of`), pull/push sync protocol |
+| `routes::history` | Per-feature history and restore |
+| `routes::conflicts` | Stored sync conflicts: list, apply, dismiss |
+| `routes::schema` | Dataset field edits (rename, drop, retype) |
+| `routes::tiles` | MVT per asset |
+| `routes::files` | Presigned upload/download, feature attachments |
+| `routes::teams`, `routes::admin` | Teams, organizations, users, audit, activity, notifications |
+| `routes::ogc` | Anti-SSRF OGC proxy |
+| `storage` | Sans-IO S3 client (`rusty-s3`) — signing only, HTTP via `reqwest` |
 
-Migrasi: `apps/api/migrations/*.sql` dijalankan otomatis saat start (`sqlx::migrate!`).
+Migrations: `apps/api/migrations/*.sql` run automatically on start (`sqlx::migrate!`).
 
-## Model data
+## Data model
 
-- `assets` — satu tabel untuk semua tipe konten; `config` JSONB untuk definisi (skema dataset, konfigurasi peta, OGC), `extent`, `storage_key`, `search` (tsvector via trigger).
-- `features` — `(id, asset_id, geom 4326, props jsonb, version, seq, deleted)`. `seq` adalah sequence global yang naik setiap perubahan (trigger), dipakai sebagai kursor sinkron. Penghapusan = tombstone agar klien offline ikut menghapus.
-- `feature_history` — snapshot lengkap setiap create/update/delete fitur, ditulis oleh trigger `features_history` (AFTER INSERT/UPDATE pada `features`), jadi semua jalur tulis tercatat. Snapshot `delete` menyimpan isi terakhir sebelum dihapus. Riwayat per fitur dan baca `as_of` memakai predikat baris dan masker kolom yang sama, dievaluasi terhadap setiap snapshot. Ganti nama/hapus field ikut mengubah riwayat (`SET LOCAL geohub.skip_history`), ubah tipe dicatat sebagai versi baru. `history_meta.started_at` menandai awal pencatatan.
-- `sync_conflicts` — edit sinkron yang kalah (versi dasar usang), disimpan untuk ditinjau pengelola: terapkan sebagai versi baru atau abaikan.
-- `asset_shares`, `asset_policies` — otorisasi granular.
-- `sessions`, `api_keys` — kredensial (hash saja).
+- `assets` — one table for every content type; `config` JSONB for definitions (dataset schema, map configuration, OGC), `extent`, `storage_key`, `search` (tsvector via trigger).
+- `features` — `(id, asset_id, geom 4326, props jsonb, version, seq, deleted)`. `seq` is a global sequence bumped on every change (trigger) and used as the sync cursor. Deletion is a tombstone so offline clients delete too.
+- `feature_history` — a full snapshot of every feature create/update/delete, written by the `features_history` trigger (AFTER INSERT/UPDATE on `features`), so every write path is recorded. A `delete` snapshot keeps the last content before deletion. Per-feature history and `as_of` reads use the same row predicate and column mask, evaluated against each snapshot. Field renames/drops rewrite history too (`SET LOCAL geohub.skip_history`); a type change is recorded as a new version. `history_meta.started_at` marks when recording began.
+- `sync_conflicts` — sync edits that lost (stale base version), kept for the dataset manager to review: apply as a new version, or dismiss.
+- `asset_shares`, `asset_policies` — fine-grained authorization.
+- `sessions`, `api_keys` — credentials (hashes only).
 - `audit_log` — append-only.
-- `attachments` — metadata file di object storage per fitur.
+- `attachments` — metadata for per-feature files in object storage.
 
-## Protokol sinkron (GeoHub Field)
+## Sync protocol (GeoHub Field)
 
-1. **Unduh**: `GET /api/assets/{id}` (skema) lalu `GET /api/assets/{id}/sync?since=0` (berhalaman, `has_more`).
-2. **Edit lokal**: ditulis ke IndexedDB + antrean; edit beruntun pada fitur yang sama digabung.
-3. **Push**: `POST /api/assets/{id}/sync {ops:[{op, id, base_version, geometry, properties}]}` — tiap op transaksi sendiri → `ok | conflict(+server) | denied | error`.
-4. **Pull**: `GET …/sync?since={cursor}` — perubahan termasuk tombstone; kursor disimpan per dataset.
-5. **Lampiran**: diunggah setelah fiturnya ada di server (presigned PUT → `complete`).
+1. **Download**: `GET /api/assets/{id}` (schema), then `GET /api/assets/{id}/sync?since=0` (paged, `has_more`).
+2. **Local edit**: written to IndexedDB + a queue; consecutive edits to the same feature are merged.
+3. **Push**: `POST /api/assets/{id}/sync {ops:[{op, id, base_version, geometry, properties}]}` — each op in its own transaction → `ok | conflict(+server) | denied | error`.
+4. **Pull**: `GET …/sync?since={cursor}` — changes including tombstones; the cursor is stored per dataset.
+5. **Attachments**: uploaded once their feature exists on the server (presigned PUT → `complete`).
 
-Konflik tidak pernah ditimpa diam-diam: salinan server dipertahankan dan ditampilkan di tab *Masalah*. Server juga menyimpan edit yang kalah di `sync_conflicts`, sehingga pengelola dataset bisa menerapkannya nanti dari *Detail aset → Pengaturan → Konflik sinkron*.
+Conflicts are never silently overwritten: the server copy is kept and shown in the *Masalah* (Issues) tab. The server also stores the losing edit in `sync_conflicts`, so the dataset manager can apply it later from *Detail aset → Pengaturan → Konflik sinkron* (Asset details → Settings → Sync conflicts).
 
 ## Web (`apps/web`)
 
-- Shell portal (~95 KB JS) dimuat duluan; Map Studio, Field, Admin, dll. di-*lazy load*. MapLibre & editor (≈590 KB gzip) hanya diunduh di rute peta.
-- Access token di memori; refresh otomatis single-flight saat 401.
-- Service worker (Workbox): precache app shell, cache basemap (CacheFirst, 30 hari) agar peta tetap tampil offline di area yang pernah dibuka; **tidak** meng-cache `/api`.
+- The portal shell (~95 KB JS) loads first; Map Studio, Field, Admin, etc. are lazy-loaded. MapLibre and the editor (≈590 KB gzip) are downloaded only on map routes.
+- Access token in memory; automatic single-flight refresh on 401.
+- Service worker (Workbox): precaches the app shell and caches basemaps (CacheFirst, 30 days) so the map still shows offline in areas visited before; it does **not** cache `/api`.
 
-## Kinerja — catatan
+## Performance — notes
 
-- Listing aset: satu query dengan `count(*) OVER ()`, indeks GIN full-text.
-- Baca fitur: satu query, JSON dirakit di DB, batas 50k/req (gunakan tile untuk data besar).
-- Tile: indeks GIST parsial (`WHERE NOT deleted`), batas 100k fitur/tile, `Cache-Control: public` hanya untuk data publik tanpa kebijakan.
-- Rilis Rust: LTO thin, `codegen-units=1`, `panic=abort`, strip.
+- Asset listing: one query with `count(*) OVER ()`, GIN full-text index.
+- Feature reads: one query, JSON assembled in the DB, 50k per request limit (use tiles for large data).
+- Tiles: partial GIST index (`WHERE NOT deleted`), 100k features per tile limit, `Cache-Control: public` only for public data without policies.
+- Rust release: thin LTO, `codegen-units=1`, `panic=abort`, strip.

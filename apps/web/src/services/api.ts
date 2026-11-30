@@ -58,3 +58,17 @@ export { PORTAL_APPS } from './api/apps';
 
 export type { FeatureVersion, FeatureHistory, SyncConflict } from './api/history';
 export { fetchFeatureHistory, fetchFeaturesAsOf, restoreFeature, diffVersions, listConflicts, applyConflict, dismissConflict } from './api/history';
+
+export type { AssetRelation, RelatedResult } from './api/relations';
+export {
+  listRelations,
+  createRelation,
+  deleteRelation,
+  relationCounts,
+  fetchRelated,
+  isTable,
+  putShareWithRelated,
+  deleteShareWithRelated,
+  setAccessWithRelated,
+  deleteAssetWithRelated,
+} from './api/relations';

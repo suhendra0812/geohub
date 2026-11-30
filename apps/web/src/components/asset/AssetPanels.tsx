@@ -138,6 +138,13 @@ export function PoliciesPanel(props: {
     () => ((Array.isArray(props.asset.config?.schema) ? props.asset.config!.schema : []) as { name: string; alias?: string }[]).map((s) => s.name),
     [props.asset.config],
   );
+  const relationKeys = useMemo(
+    () =>
+      ((Array.isArray(props.asset.config?.schema) ? props.asset.config!.schema : []) as { name: string; relation?: string }[])
+        .filter((s) => s.relation)
+        .map((s) => s.name),
+    [props.asset.config],
+  );
   const [name, setName] = useState('');
   const [kind, setKind] = useState<PolicyRule['principal']['kind']>('team');
   const [pid, setPid] = useState('');
@@ -294,6 +301,14 @@ export function PoliciesPanel(props: {
             ))
           )}
         </div>
+      )}
+      {fields !== null && relationKeys.some((k) => !fields.includes(k)) && (
+        <p className="gh-alert small">
+          {tx(
+            'Aturan ini menyembunyikan field kunci relasi; pengguna yang cocok tidak akan melihat relasi ini.',
+            'This rule hides a relation key; matching users will not see this relation.'
+          )}
+        </p>
       )}
       <label className="gh-check">
         <input type="checkbox" checked={editable} onChange={(e) => setEditable(e.target.checked)} /> {tx('Boleh mengedit baris ini (tetap butuh izin edit)', 'May edit these rows (edit permission still required)')}

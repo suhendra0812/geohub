@@ -25,6 +25,8 @@ export interface PortalAsset {
   permission?: Permission;
   featureCount?: number | null;
   config?: Record<string, unknown>;
+  /** For a table: parent datasets (of its relations) the caller can view. */
+  relatedParents?: string[];
 }
 
 export interface AssetShare {

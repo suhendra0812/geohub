@@ -17,6 +17,7 @@ import {
   FileText,
   Folder as FolderIcon,
   GitMerge,
+  Link2,
   History,
   Info,
   Layers,
@@ -60,6 +61,7 @@ import { SchemaEditor } from '../../components/SchemaEditor';
 import { FilePanel, PoliciesPanel, SharingPanel, errMsg } from '../../components/asset/AssetPanels';
 import { FeatureHistoryPanel } from '../../components/asset/FeatureHistoryPanel';
 import { ConflictsPanel } from '../../components/asset/ConflictsPanel';
+import { RelationsPanel } from '../../components/asset/RelationsPanel';
 import { confirmDialog, errorDialog } from '../../components/dialogs';
 import '../../styles/asset-details.css';
 
@@ -666,7 +668,7 @@ function FieldList({ asset }: { asset: PortalAsset }) {
 
 // ---------------------------------------------------------------- settings
 
-type Section = 'general' | 'sharing' | 'security' | 'conflicts' | 'file' | 'danger';
+type Section = 'general' | 'sharing' | 'security' | 'relations' | 'conflicts' | 'file' | 'danger';
 
 function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boolean; canOrg: boolean; onChanged: () => Promise<void>; onDeleted: () => void }) {
   const { asset, mine } = props;
@@ -704,6 +706,7 @@ function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boo
     { id: 'general', label: tx('Umum', 'General'), icon: FileText, show: true },
     { id: 'sharing', label: tx('Berbagi', 'Sharing'), icon: Share2, show: manage },
     { id: 'security', label: tx('Keamanan data', 'Data security'), icon: ShieldCheck, show: manage && isData(asset) },
+    { id: 'relations', label: tx('Relasi', 'Relations'), icon: Link2, show: manage && asset.type === 'dataset' },
     { id: 'conflicts', label: tx('Konflik sinkron', 'Sync conflicts'), icon: GitMerge, show: manage && isData(asset) },
     { id: 'file', label: 'File', icon: Download, show: true },
     { id: 'danger', label: tx('Hapus aset', 'Delete item'), icon: Trash2, show: mine }
@@ -768,6 +771,7 @@ function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boo
               />
             </>
           )}
+          {active === 'relations' && <RelationsPanel asset={asset} />}
           {active === 'conflicts' && <ConflictsPanel asset={asset} onCount={setOpenConflicts} />}
           {active === 'security' && (
             <>

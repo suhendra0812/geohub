@@ -15,6 +15,7 @@ import {
   Plus,
   Share2,
   Star,
+  Table2,
   Upload,
   Inbox,
   UserRound,
@@ -169,6 +170,24 @@ export function WorkspacePage() {
     }
   };
 
+  const createTable = async () => {
+    setCreateOpen(false);
+    const title = window.prompt(tx('Nama tabel (data tanpa geometri, misalnya catatan inspeksi)', 'Table name (data without geometry, e.g. inspection records)'))?.trim();
+    if (!title) return;
+    try {
+      const a = await createAsset({
+        title,
+        type: 'dataset',
+        access: 'private',
+        config: { kind: 'table', geometry_type: 'none', schema: [] },
+        folder: tab === 'mine' && folderKey !== 'all' && folderKey !== 'root' ? folderKey : undefined,
+      });
+      navigate(`/workspace/item/${a.id}?tab=data`);
+    } catch (e) {
+      void errorDialog(e);
+    }
+  };
+
   const uploadFile = async (f: File) => {
     setBusy(tx('Mengunggah {f}…', 'Uploading {f}…', { f: f.name }));
     try {
@@ -273,6 +292,9 @@ export function WorkspacePage() {
                   </button>
                   <button onClick={() => navigate('/workspace/asset/add-vector')}>
                     <Database size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
+                  </button>
+                  <button onClick={() => void createTable()} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
+                    <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
                   </button>
                   <button onClick={() => navigate('/workspace/asset/add-ogc')}>
                     <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC (WMS/WFS/WMTS)', 'OGC service (WMS/WFS/WMTS)')}

@@ -761,7 +761,37 @@ async fn feature_history() {
     let (_, live) = admin.get(&format!("/api/assets/{ds4}/features")).await;
     assert_eq!(live["features"][0]["properties"]["pop"], 43, "{live}");
 
-    for id in [&ds, &other_ds, &ds2, &ds3, &ds4] {
+    // ---- review fix: layer save keeps real geometry edits (vertex order, extra vertex)
+    let line = json!({ "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[107.0, -6.0], [107.2, -6.0]] }, "properties": { "name": "L" } });
+    let ds5 = new_dataset(admin, &format!("History geometry {run}"), vec![line]).await;
+    let save_coords = |coords: Value| {
+        let ds5 = ds5.clone();
+        async move {
+            let (_, mut fc) = admin.get(&format!("/api/assets/{ds5}/features")).await;
+            fc["features"][0]["geometry"]["coordinates"] = coords;
+            let (s, r) = admin.put(&format!("/api/assets/{ds5}/features"), fc).await;
+            assert_eq!(s, StatusCode::OK, "{r}");
+            let (_, after) = admin.get(&format!("/api/assets/{ds5}/features")).await;
+            after["features"][0]["geometry"]["coordinates"].clone()
+        }
+    };
+    let nums = |v: &Value| -> Vec<Vec<f64>> {
+        v.as_array().unwrap().iter().map(|p| p.as_array().unwrap().iter().map(|n| n.as_f64().unwrap()).collect()).collect()
+    };
+    let reversed = json!([[107.2, -6.0], [107.0, -6.0]]);
+    assert_eq!(nums(&save_coords(reversed.clone()).await), nums(&reversed), "reversed line is saved");
+    let densified = json!([[107.2, -6.0], [107.1, -6.0], [107.0, -6.0]]);
+    assert_eq!(nums(&save_coords(densified.clone()).await), nums(&densified), "vertex added on an edge is saved");
+
+    // ---- review fix: out-of-scope writers get `denied`, not a stored conflict (nor a server copy)
+    let (f_id, _) = feature_id(admin, &ds3, "F").await; // Bekasi; worker's policy on ds3 is Cikarang only
+    let r = push(worker, &ds3, json!([{ "op": "upsert", "id": f_id, "base_version": 999, "properties": { "name": "hijack" } }])).await;
+    assert_eq!(r["results"][0]["status"], "denied", "{r}");
+    assert!(r["results"][0].get("server").is_none(), "no server copy of an unreadable row: {r}");
+    let (_, c3) = admin.get(&format!("/api/assets/{ds3}/conflicts?status=all")).await;
+    assert!(c3.as_array().unwrap().is_empty(), "no conflict stored for an out-of-scope row: {c3}");
+
+    for id in [&ds, &other_ds, &ds2, &ds3, &ds4, &ds5] {
         admin.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;
     }
     eprintln!("feature_history OK");

@@ -204,10 +204,9 @@ pub async fn replace_all(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc:
             WHERE features.asset_id = EXCLUDED.asset_id
               AND (features.deleted
                    OR features.props <> EXCLUDED.props
-                   OR NOT (features.geom IS NOT DISTINCT FROM EXCLUDED.geom
-                           OR (features.geom IS NOT NULL AND EXCLUDED.geom IS NOT NULL
-                               AND GeometryType(features.geom) = GeometryType(EXCLUDED.geom)
-                               AND ST_Equals(features.geom, EXCLUDED.geom))))",
+                   -- exact comparison: vertex order and every vertex count as an edit
+                   OR (features.geom IS NULL) <> (EXCLUDED.geom IS NULL)
+                   OR (features.geom IS NOT NULL AND NOT ST_OrderingEquals(features.geom, EXCLUDED.geom)))",
     )
     .bind(asset_id)
     .bind(fc)
@@ -401,6 +400,11 @@ pub(crate) async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, ac
         if owner_asset != asset_id {
             return Ok(OpResult { message: Some("id belongs to another dataset".into()), ..OpResult::new(fid, "error") });
         }
+        // Write scope first: an out-of-scope row is `denied` whatever its
+        // version, so no conflict is stored for it and no server copy leaks.
+        if !deleted && !row_allowed(&mut tx, fid, access, p).await? {
+            return Ok(OpResult::new(fid, "denied"));
+        }
         if base_version.is_some_and(|b| b != version) {
             let server = server_copy(&mut tx, fid, access).await?;
             // Keep the losing edit for review by the dataset's managers.
@@ -428,9 +432,6 @@ pub(crate) async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, ac
             .await?;
             tx.commit().await?;
             return Ok(OpResult { version: Some(version), server: Some(server), ..OpResult::new(fid, "conflict") });
-        }
-        if !deleted && !row_allowed(&mut tx, fid, access, p).await? {
-            return Ok(OpResult::new(fid, "denied"));
         }
     }
 

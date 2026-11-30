@@ -50,7 +50,15 @@ import {
   setFavorite,
   updateAsset,
   withToken,
-  type ContentFolder
+  type ContentFolder,
+  listRelations,
+  relationCounts,
+  putShareWithRelated,
+  deleteShareWithRelated,
+  setAccessWithRelated,
+  deleteAssetWithRelated,
+  type AssetRelation,
+  type RelatedResult,
 } from '../../services/api';
 import { useAuth } from '../../auth';
 import { getLocale, tx, useLanguage } from '../../i18n';
@@ -62,12 +70,13 @@ import { FilePanel, PoliciesPanel, SharingPanel, errMsg } from '../../components
 import { FeatureHistoryPanel } from '../../components/asset/FeatureHistoryPanel';
 import { ConflictsPanel } from '../../components/asset/ConflictsPanel';
 import { RelationsPanel } from '../../components/asset/RelationsPanel';
+import { RelatedRecordsPanel } from '../../components/asset/RelatedRecordsPanel';
 import { confirmDialog, errorDialog } from '../../components/dialogs';
 import '../../styles/asset-details.css';
 
 const AssetPreviewMap = lazy(() => import('../../components/asset/AssetPreviewMap'));
 
-type TabId = 'overview' | 'data' | 'settings';
+type TabId = 'overview' | 'data' | 'related' | 'settings';
 
 const isData = (a: PortalAsset) => a.type === 'dataset' || a.type === 'form';
 const cfg = (a: PortalAsset) => (a.config ?? {}) as Record<string, unknown>;
@@ -100,7 +109,11 @@ export function AssetDetailsPage() {
   const [error, setError] = useState<string | null>(null);
   const [folders, setFolders] = useState<ContentFolder[]>([]);
 
+  const [relations, setRelations] = useState<AssetRelation[]>([]);
   const load = useCallback(async () => {
+    listRelations(id)
+      .then(setRelations)
+      .catch(() => setRelations([]));
     try {
       setAsset(await fetchAsset(id));
       setError(null);
@@ -121,9 +134,10 @@ export function AssetDetailsPage() {
     if (!asset) return [];
     const list: { id: TabId; label: string; icon: typeof Info }[] = [{ id: 'overview', label: tx('Ringkasan', 'Overview'), icon: Info }];
     if (isData(asset)) list.push({ id: 'data', label: 'Data', icon: Table2 });
+    if (relations.some((r) => r.role === 'parent')) list.push({ id: 'related', label: tx('Tabel terkait', 'Related tables'), icon: Link2 });
     if (canEdit) list.push({ id: 'settings', label: tx('Pengaturan', 'Settings'), icon: Settings2 });
     return list;
-  }, [asset, canEdit]);
+  }, [asset, canEdit, relations]);
   const wanted = params.get('tab') as TabId | null;
   const tab: TabId = tabs.some((x) => x.id === wanted) ? (wanted as TabId) : 'overview';
   const setTab = (next: TabId) => {
@@ -184,6 +198,19 @@ export function AssetDetailsPage() {
             )}
           </div>
           <h1>{asset.title}</h1>
+          {relations.some((r) => r.role === 'child') && (
+            <p className="ad-part-of">
+              {tx('Bagian dari', 'Part of')}{' '}
+              {relations
+                .filter((r) => r.role === 'child')
+                .map((r, i) => (
+                  <span key={r.id}>
+                    {i > 0 && ', '}
+                    <Link to={`/workspace/item/${r.other.id}`}>{r.other.title}</Link>
+                  </span>
+                ))}
+            </p>
+          )}
           <p>
             {tx('Oleh {o} · diperbarui {t}', 'By {o} · updated {t}', { o: asset.owner, t: timeAgo(asset.modified, lang) })}
           </p>
@@ -199,10 +226,12 @@ export function AssetDetailsPage() {
       <Tabs value={tab} onChange={setTab} items={tabs} />
 
       {tab === 'overview' && <Overview asset={asset} folderTitle={folderTitle} canEdit={canEdit} onEdit={() => setTab('settings')} />}
-      {tab === 'data' && isData(asset) && <DataView asset={asset} onSchemaSaved={() => void load()} />}
+      {tab === 'data' && isData(asset) && <DataView asset={asset} relations={relations} onSchemaSaved={() => void load()} />}
+      {tab === 'related' && <RelatedTablesView asset={asset} relations={relations} />}
       {tab === 'settings' && canEdit && (
         <SettingsView
           asset={asset}
+          relations={relations}
           mine={mine}
           canPublic={can(user, 'share:public')}
           canOrg={can(user, 'share:org')}
@@ -420,7 +449,41 @@ const permLabel = (p?: string) =>
 
 // ---------------------------------------------------------------- data
 
-function DataView({ asset, onSchemaSaved }: { asset: PortalAsset; onSchemaSaved: () => void }) {
+/** Parent dataset: its related tables, each with the number of records the caller can read. */
+function RelatedTablesView({ asset, relations }: { asset: PortalAsset; relations: AssetRelation[] }) {
+  const parents = relations.filter((r) => r.role === 'parent');
+  const [counts, setCounts] = useState<Record<string, number | null>>({});
+  useEffect(() => {
+    for (const r of parents)
+      relationCounts(asset.id, r.id)
+        .then((c) => setCounts((cur) => ({ ...cur, [r.id]: Object.values(c).reduce((a, b) => a + b, 0) })))
+        .catch(() => setCounts((cur) => ({ ...cur, [r.id]: null })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asset.id, relations]);
+  return (
+    <section className="ad-card ad-pad">
+      <h2 className="ad-h">{tx('Tabel terkait', 'Related tables')}</h2>
+      <ul className="ad-rel-list">
+        {parents.map((r) => (
+          <li key={r.id}>
+            <Table2 size={15} strokeWidth={1.75} />
+            <div>
+              <strong>{r.name}</strong>
+              <span className="gh-muted small">
+                {r.other.title} · {counts[r.id] == null ? '—' : tx('{n} catatan', '{n} records', { n: fmtNum(counts[r.id] ?? 0) })}
+              </span>
+            </div>
+            <Link className="gh-btn ghost small" to={`/workspace/item/${r.other.id}?tab=data`}>
+              {tx('Buka', 'Open')}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DataView({ asset, relations, onSchemaSaved }: { asset: PortalAsset; relations: AssetRelation[]; onSchemaSaved: () => void }) {
   const [view, setView] = useState<'table' | 'fields'>('table');
   const manage = asset.permission === 'manage';
   return (
@@ -436,7 +499,7 @@ function DataView({ asset, onSchemaSaved }: { asset: PortalAsset; onSchemaSaved:
         </div>
       </div>
       {view === 'table' ? (
-        <FeatureTable asset={asset} canEdit={asset.permission === 'edit' || manage} />
+        <FeatureTable asset={asset} relations={relations} canEdit={asset.permission === 'edit' || manage} />
       ) : manage ? (
         <section className="ad-card ad-pad">
           <SchemaEditor assetId={asset.id} onSaved={onSchemaSaved} />
@@ -457,7 +520,18 @@ function cellText(v: unknown): string {
   return String(v);
 }
 
-function FeatureTable({ asset, canEdit }: { asset: PortalAsset; canEdit: boolean }) {
+function FeatureTable({ asset, relations, canEdit }: { asset: PortalAsset; relations: AssetRelation[]; canEdit: boolean }) {
+  const parentRels = relations.filter((r) => r.role === 'parent');
+  const childKeys = new Map(relations.filter((r) => r.role === 'child').map((r) => [r.child_key, r]));
+  const [relCounts, setRelCounts] = useState<Record<string, Record<string, number>>>({});
+  const [relatedFor, setRelatedFor] = useState<{ rel: AssetRelation; fid: string } | null>(null);
+  useEffect(() => {
+    for (const r of parentRels)
+      relationCounts(asset.id, r.id)
+        .then((c) => setRelCounts((cur) => ({ ...cur, [r.id]: c })))
+        .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asset.id, relations]);
   const [rows, setRows] = useState<GeoJSON.Feature[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -562,7 +636,7 @@ function FeatureTable({ asset, canEdit }: { asset: PortalAsset; canEdit: boolean
     );
 
   return (
-    <div className={`ad-table-wrap${historyFor ? ' with-history' : ''}`}>
+    <div className={`ad-table-wrap${historyFor || relatedFor ? ' with-history' : ''}`}>
     <section className="ad-card ad-table-card">
       {asOfBanner}
       <div className="ad-table-tools">
@@ -587,6 +661,7 @@ function FeatureTable({ asset, canEdit }: { asset: PortalAsset; canEdit: boolean
                   </button>
                 </th>
               ))}
+              {!asOfIso && parentRels.map((r) => <th key={r.id}>{r.name}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -595,19 +670,38 @@ function FeatureTable({ asset, canEdit }: { asset: PortalAsset; canEdit: boolean
                 <td className="ad-rownum">{page * PAGE + i + 1}</td>
                 <td className="ad-rowact">
                   {f.id != null && (
-                    <button className="ui-icon-btn sm" onClick={() => setHistoryFor(String(f.id))} title={tx('Riwayat', 'History')} aria-label={tx('Riwayat', 'History')}>
+                    <button className="ui-icon-btn sm" onClick={() => (setRelatedFor(null), setHistoryFor(String(f.id)))} title={tx('Riwayat', 'History')} aria-label={tx('Riwayat', 'History')}>
                       <History size={14} strokeWidth={1.75} />
                     </button>
                   )}
                 </td>
                 {cols.map((c) => {
                   const v = f.properties?.[c];
+                  const rel = childKeys.get(c);
+                  if (rel && typeof v === 'string' && v)
+                    return (
+                      <td key={c}>
+                        <Link to={`/workspace/item/${rel.other.id}?tab=data`} title={`${rel.other.title} · ${v}`}>
+                          <code>{v.slice(0, 8)}</code>
+                        </Link>
+                      </td>
+                    );
                   return (
                     <td key={c} className={typeof v === 'number' ? 'num' : v == null ? 'nil' : undefined}>
                       {v == null ? '—' : typeof v === 'boolean' ? (v ? tx('Ya', 'Yes') : tx('Tidak', 'No')) : cellText(v)}
                     </td>
                   );
                 })}
+                {!asOfIso &&
+                  parentRels.map((r) => (
+                    <td key={r.id}>
+                      {f.id != null && (
+                        <button className="gh-btn ghost small" onClick={() => (setHistoryFor(null), setRelatedFor({ rel: r, fid: String(f.id) }))}>
+                          {r.name} ({relCounts[r.id]?.[String(f.id)] ?? 0})
+                        </button>
+                      )}
+                    </td>
+                  ))}
               </tr>
             ))}
           </tbody>
@@ -626,6 +720,7 @@ function FeatureTable({ asset, canEdit }: { asset: PortalAsset; canEdit: boolean
       )}
     </section>
     {historyPanel}
+    {relatedFor && <RelatedRecordsPanel child={relatedFor.rel.other.id} relation={relatedFor.rel} parentFid={relatedFor.fid} onClose={() => setRelatedFor(null)} />}
     </div>
   );
 }
@@ -670,8 +765,24 @@ function FieldList({ asset }: { asset: PortalAsset }) {
 
 type Section = 'general' | 'sharing' | 'security' | 'relations' | 'conflicts' | 'file' | 'danger';
 
-function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boolean; canOrg: boolean; onChanged: () => Promise<void>; onDeleted: () => void }) {
+function SettingsView(props: {
+  asset: PortalAsset;
+  relations: AssetRelation[];
+  mine: boolean;
+  canPublic: boolean;
+  canOrg: boolean;
+  onChanged: () => Promise<void>;
+  onDeleted: () => void;
+}) {
   const { asset, mine } = props;
+  const childTables = props.relations.filter((r) => r.role === 'parent');
+  // Package actions: also apply sharing to related tables (ticked by default).
+  const [withRelated, setWithRelated] = useState(true);
+  const packaged = childTables.length > 0 && withRelated;
+  const skippedText = (r?: RelatedResult) =>
+    r && r.skipped.length > 0
+      ? ` ${tx('Dilewati (tidak punya akses kelola):', 'Skipped (no manage access):')} ${r.skipped.map((x) => x.title ?? x.id.slice(0, 8)).join(', ')}`
+      : '';
   const manage = asset.permission === 'manage';
   const [shares, setShares] = useState<AssetShare[]>([]);
   const [policies, setPolicies] = useState<AssetPolicy[]>([]);
@@ -694,9 +805,9 @@ function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boo
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setNotice(null);
     try {
-      await fn();
+      const res = (await fn()) as { related?: RelatedResult } | undefined;
       await Promise.all([reload(), props.onChanged()]);
-      setNotice({ ok: true, text: ok });
+      setNotice({ ok: true, text: ok + skippedText(res?.related) });
     } catch (e) {
       setNotice({ ok: false, text: errMsg(e) });
     }
@@ -731,8 +842,19 @@ function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boo
       danger: true
     });
     if (!ok) return;
+    // Related tables are kept unless the user opts in (default: keep).
+    const alsoTables =
+      childTables.length > 0 &&
+      (await confirmDialog({
+        title: tx('Hapus juga tabel terkait ({n})?', 'Also delete related tables ({n})?', { n: childTables.length }),
+        message: `${childTables.map((r) => r.other.title).join(', ')}. ${tx('Pilih “Simpan tabel” untuk menyimpan datanya.', 'Choose “Keep tables” to keep their data.')}`,
+        confirmLabel: tx('Hapus juga', 'Delete them too'),
+        cancelLabel: tx('Simpan tabel', 'Keep tables'),
+        danger: true,
+      }));
     try {
-      await deleteAsset(asset.id);
+      if (alsoTables) await deleteAssetWithRelated(asset.id);
+      else await deleteAsset(asset.id);
       props.onDeleted();
     } catch (e) {
       void errorDialog(e);
@@ -756,6 +878,12 @@ function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boo
           {active === 'sharing' && (
             <>
               <h2 className="ad-h">{tx('Berbagi', 'Sharing')}</h2>
+              {childTables.length > 0 && (
+                <label className="gh-check ad-package-check">
+                  <input type="checkbox" checked={withRelated} onChange={(e) => setWithRelated(e.target.checked)} />{' '}
+                  {tx('Terapkan juga ke tabel terkait', 'Also apply to related tables')} ({childTables.length})
+                </label>
+              )}
               <SharingPanel
                 asset={asset}
                 manage={manage}
@@ -765,9 +893,16 @@ function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boo
                 members={members.filter((m) => m.id !== asset.ownerId && m.status === 'active')}
                 teams={teams}
                 nameOf={(s) => s.principal_name ?? s.principal_id.slice(0, 8)}
-                onVisibility={(v) => run(() => updateAsset(asset.id, { access: v }), tx('Visibilitas diperbarui.', 'Visibility updated.'))}
-                onShare={(s) => run(() => putShare(asset.id, s), tx('Akses dibagikan.', 'Access shared.'))}
-                onUnshare={(s) => run(() => deleteShare(asset.id, s.principal_type, s.principal_id), tx('Akses dicabut.', 'Access revoked.'))}
+                onVisibility={(v) =>
+                  run(() => (packaged ? setAccessWithRelated(asset.id, v) : updateAsset(asset.id, { access: v })), tx('Visibilitas diperbarui.', 'Visibility updated.'))
+                }
+                onShare={(s) => run(() => (packaged ? putShareWithRelated(asset.id, s) : putShare(asset.id, s)), tx('Akses dibagikan.', 'Access shared.'))}
+                onUnshare={(s) =>
+                  run(
+                    () => (packaged ? deleteShareWithRelated(asset.id, s.principal_type, s.principal_id) : deleteShare(asset.id, s.principal_type, s.principal_id)),
+                    tx('Akses dicabut.', 'Access revoked.')
+                  )
+                }
               />
             </>
           )}

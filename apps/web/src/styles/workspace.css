@@ -299,3 +299,10 @@
   display: inline-flex;
   flex-direction: row;
 }
+
+/* ---- package view: related tables folded under their parent */
+.ws-related-toggle { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.ws-related-toggle:hover { color: var(--text); background: var(--bg-subtle); }
+.ws-related-chip, .ws-related-hint { display: inline-block; margin-top: 4px; padding: 1px 6px; border-radius: 999px; background: var(--bg-subtle); color: var(--text-2); font-size: 11px; }
+.asset-tile.ws-related { border-style: dashed; margin-left: 12px; }
+tr.ws-related > td:first-child, tr.ws-related .cell-title { padding-left: 24px; }

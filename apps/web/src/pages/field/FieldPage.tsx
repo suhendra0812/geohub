@@ -1,18 +1,18 @@
 // GeoHub Field — offline-first data collection (installable PWA).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Eye, X, GitMerge, Ban, AlertCircle, Library, AlertTriangle, LocateFixed, Plus, PenLine, Crosshair, Satellite, Navigation, RefreshCw, Map as MapIcon } from 'lucide-react';
+import { Pencil, Eye, X, GitMerge, Ban, AlertCircle, Library, AlertTriangle, LocateFixed, Plus, PenLine, Crosshair, Satellite, Navigation, RefreshCw, Hourglass, Map as MapIcon } from 'lucide-react';
 import { maplibregl, transformRequest } from '../../lib/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { BASEMAPS, DEFAULT_BASEMAP } from '../../services/basemaps';
 import { ThemeCycleButton, useTheme } from '../../theme';
 import { Logo } from '../../components/ui';
-import { searchAssets } from '../../services/api';
+import { isTable, searchAssets } from '../../services/api';
 import { useAuth } from '../../auth';
 import type { PortalAsset } from '../../types/portal';
-import { db, type CachedFeature, type ConflictRecord, type DatasetMeta, type FieldField } from '../../field/db';
-import { attach, deleteFeature, download, removeDownload, saveFeature, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync';
+import { db, type CachedFeature, type ConflictRecord, type DatasetMeta, type FieldField, type FieldRelation } from '../../field/db';
+import { attach, deleteFeature, discardWaiting, download, removeDownload, saveFeature, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync';
 import { tx } from '../../i18n';
 import { alertDialog, confirmDialog } from '../../components/dialogs';
 
@@ -120,8 +120,10 @@ export function FieldPage() {
         {tab === 'datasets' && (
           <section className="field-list">
             <h3>{tx('Di perangkat', 'On this device')}</h3>
-            {downloaded.length === 0 && <p className="muted">{tx('Belum ada dataset offline. Unduh dari daftar di bawah.', 'No offline datasets yet. Download one from the list below.')}</p>}
-            {downloaded.map((d) => (
+            {downloaded.filter((d) => !d.isTable).length === 0 && <p className="muted">{tx('Belum ada dataset offline. Unduh dari daftar di bawah.', 'No offline datasets yet. Download one from the list below.')}</p>}
+            {downloaded
+              .filter((d) => !d.isTable)
+              .map((d) => (
               <div key={d.id} className="field-card">
                 <div className="grow" onClick={() => (setActive(d), setTab('map'))}>
                   <div className="title">{d.title}</div>
@@ -140,7 +142,7 @@ export function FieldPage() {
 
             <h3>Tersedia {online ? '' : tx('(butuh koneksi)', '(needs a connection)')}</h3>
             {available
-              .filter((a) => !downloadedIds.has(a.id))
+              .filter((a) => !downloadedIds.has(a.id) && !isTable(a))
               .map((a) => (
                 <div key={a.id} className="field-card">
                   <div className="grow">
@@ -169,7 +171,16 @@ export function FieldPage() {
             {issues.map((c) => (
               <div key={c.key} className="field-card column">
                 <div className="title">
-                  {c.status === 'conflict' ? <><GitMerge size={14} strokeWidth={1.75} /> {tx('Konflik', 'Conflict')}</> : c.status === 'denied' ? <><Ban size={14} strokeWidth={1.75} /> {tx('Ditolak', 'Rejected')}</> : <><AlertCircle size={14} strokeWidth={1.75} /> {tx('Galat', 'Error')}</>} · {c.id.slice(0, 8)}
+                  {c.status === 'waiting' ? (
+                    <><Hourglass size={14} strokeWidth={1.75} /> {tx('Menunggu induk', 'Waiting for parent')}</>
+                  ) : c.status === 'conflict' ? (
+                    <><GitMerge size={14} strokeWidth={1.75} /> {tx('Konflik', 'Conflict')}</>
+                  ) : c.status === 'denied' ? (
+                    <><Ban size={14} strokeWidth={1.75} /> {tx('Ditolak', 'Rejected')}</>
+                  ) : (
+                    <><AlertCircle size={14} strokeWidth={1.75} /> {tx('Galat', 'Error')}</>
+                  )}{' '}
+                  · {c.id.slice(0, 8)}
                 </div>
                 <div className="muted small">
                   {c.status === 'conflict'
@@ -177,9 +188,26 @@ export function FieldPage() {
                     : c.message ?? tx('Di luar baris yang boleh Anda ubah.', 'Outside the rows you may edit.')}
                 </div>
                 {c.local && <pre className="field-pre">Lokal: {JSON.stringify(c.local)}</pre>}
-                <button className="field-btn ghost small" onClick={() => void db.del('conflicts', c.key).then(reload)}>
-                  {tx('Tutup', 'Close')}
-                </button>
+                {c.status === 'waiting' ? (
+                  <button
+                    className="field-btn ghost small"
+                    onClick={async () => {
+                      const ok = await confirmDialog({
+                        title: tx('Buang catatan ini?', 'Discard this record?'),
+                        message: tx('Catatan ini belum terkirim dan akan dihapus dari perangkat.', 'This record has not been sent and will be removed from the device.'),
+                        confirmLabel: tx('Buang', 'Discard'),
+                        danger: true,
+                      });
+                      if (ok) await discardWaiting(c).then(reload);
+                    }}
+                  >
+                    {tx('Buang', 'Discard')}
+                  </button>
+                ) : (
+                  <button className="field-btn ghost small" onClick={() => void db.del('conflicts', c.key).then(reload)}>
+                    {tx('Tutup', 'Close')}
+                  </button>
+                )}
               </div>
             ))}
           </section>
@@ -406,7 +434,7 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
     let list: FieldField[] = dataset.schema?.length
       ? dataset.schema
       : Array.from(new Set(features.flatMap((f) => Object.keys(f.feature.properties ?? {})))).map((name) => ({ name }));
-    list = list.filter((f) => !f.name.startsWith('_'));
+    list = list.filter((f) => !f.name.startsWith('_') && !f.relation);
     // Hidden fields (field-level policy) are not editable.
     if (dataset.fields) list = list.filter((f) => dataset.fields!.includes(f.name));
     return list;
@@ -432,6 +460,8 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
       props[f.name] = (f.dataType === 'integer' || f.dataType === 'decimal') && v !== '' ? Number(v) : v;
     }
     for (const [k, v] of Object.entries(values)) if (k.startsWith('_gps')) props[k] = v;
+    // Relation keys are filled by the parent form (hidden); sent only when creating.
+    if (!draft.id) for (const f of dataset.schema ?? []) if (f.relation && values[f.name] != null) props[f.name] = values[f.name];
     if (!draft.id) props._collected_at = new Date().toISOString();
     const id = await saveFeature(dataset.id, draft.id, draft.geometry, props);
     for (const p of photos) await attach(dataset.id, id, p, p.name || `foto-${Date.now()}.jpg`);
@@ -503,6 +533,15 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
           </label>
         )}
         {error && <div className="field-note err">{error}</div>}
+        {(dataset.relations ?? []).map((r) =>
+          draft.id ? (
+            <RelatedSection key={r.id} relation={r} parentId={draft.id} />
+          ) : (
+            <p key={r.id} className="muted small">
+              {tx('Simpan fitur ini dulu untuk menambah {n}.', 'Save this feature first to add {n}.', { n: r.name })}
+            </p>
+          )
+        )}
       </div>
       {dataset.canWrite && (
         <div className="field-sheet-foot">
@@ -515,6 +554,58 @@ function FeatureForm({ dataset, features, draft, onClose, onSaved }: { dataset: 
             {tx('Simpan', 'Save')}
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- related records (child tables)
+
+/** "Inspeksi (3)": the parent's latest child records and "+ new", all offline. */
+function RelatedSection({ relation, parentId }: { relation: FieldRelation; parentId: string }) {
+  const [child, setChild] = useState<DatasetMeta | null>(null);
+  const [rows, setRows] = useState<CachedFeature[]>([]);
+  const [open, setOpen] = useState<Draft | null>(null);
+  const load = useCallback(async () => {
+    setChild((await db.get<DatasetMeta>('datasets', relation.childId)) ?? null);
+    const all = await db.byIndex<CachedFeature>('features', 'assetId', relation.childId);
+    const mine = all.filter((f) => f.feature.properties?.[relation.childKey] === parentId);
+    const at = (f: CachedFeature) => String(f.feature.properties?._collected_at ?? '');
+    setRows(mine.sort((a, b) => at(b).localeCompare(at(a))));
+  }, [relation.childId, relation.childKey, parentId]);
+  useEffect(() => void load(), [load]);
+  if (!child) return null;
+  const shown = (child.schema ?? []).filter((f) => !f.relation && !f.name.startsWith('_')).slice(0, 2);
+  return (
+    <div className="field-related">
+      <div className="field-related-head">
+        <strong>
+          {relation.name} ({rows.length})
+        </strong>
+        {child.canWrite && (
+          <button className="field-btn small" onClick={() => setOpen({ id: null, geometry: null, props: { [relation.childKey]: parentId } })}>
+            <Plus size={14} strokeWidth={1.75} /> {relation.name} {tx('baru', 'new')}
+          </button>
+        )}
+      </div>
+      {rows.slice(0, 5).map((f) => (
+        <button key={f.id} className="field-related-row" onClick={() => setOpen({ id: f.id, geometry: null, props: { ...(f.feature.properties ?? {}) } })}>
+          {shown.map((s) => String(f.feature.properties?.[s.name] ?? '—')).join(' · ') || f.id.slice(0, 8)}
+          {f.dirty && <span className="ui-badge warning">{tx('belum sinkron', 'not synced')}</span>}
+        </button>
+      ))}
+      {open && (
+        <FeatureForm
+          dataset={child}
+          features={rows}
+          draft={open}
+          onClose={() => setOpen(null)}
+          onSaved={async () => {
+            setOpen(null);
+            await load();
+            void syncAll();
+          }}
+        />
       )}
     </div>
   );

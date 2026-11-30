@@ -51,6 +51,7 @@ fn geojson_response(body: String) -> Response {
 pub struct ReadQuery {
     bbox: Option<String>,
     limit: Option<i64>,
+    as_of: Option<String>,
 }
 
 pub async fn read(
@@ -71,6 +72,12 @@ pub async fn read(
         .transpose()
         .map_err(|_| AppError::bad("invalid bbox"))?
         .filter(|v| v.len() == 4);
+    if let Some(t) = q.as_of.as_deref() {
+        let at = chrono::DateTime::parse_from_rfc3339(t)
+            .map_err(|_| AppError::bad("as_of must be an RFC 3339 timestamp"))?
+            .with_timezone(&chrono::Utc);
+        return read_as_of(&state, p.as_ref(), id, &access, at, limit, bbox.as_ref()).await;
+    }
 
     // $1 asset, $2 fields, $3 limit, $4..$7 bbox, then policy binds.
     let pred = row_predicate(&access.read_rows, p.as_ref(), "f.props", "f.geom", 8);
@@ -97,6 +104,49 @@ pub async fn read(
         .bind(b.map(|v| v[3]));
     let (body,) = bind_all_as(q, &pred.binds).fetch_one(&state.db).await?;
     Ok(geojson_response(body))
+}
+
+/// Features as they were at `at`: for each feature the latest history
+/// snapshot at or before `at`; a `delete` snapshot means absent. Policies
+/// are evaluated against that snapshot, like history reads.
+async fn read_as_of(
+    state: &AppState,
+    p: Option<&Principal>,
+    id: Uuid,
+    access: &DataAccess,
+    at: chrono::DateTime<chrono::Utc>,
+    limit: i64,
+    bbox: Option<&Vec<f64>>,
+) -> Result<Response> {
+    // $1 asset, $2 fields, $3 limit, $4..$7 bbox, $8 as_of, then policy binds.
+    let pred = row_predicate(&access.read_rows, p, "f.props", "f.geom", 9);
+    let sql = format!(
+        "SELECT jsonb_build_object('type', 'FeatureCollection', 'features', COALESCE(jsonb_agg(x.feat), '[]'::jsonb))
+           FROM (SELECT jsonb_build_object('type', 'Feature', 'id', f.id, 'version', f.version,
+                                           'geometry', ST_AsGeoJSON(f.geom, 7)::jsonb, 'properties', {props}) AS feat
+                   FROM (SELECT DISTINCT ON (h.feature_id) h.feature_id AS id, h.version, h.op, h.geom, h.props
+                           FROM feature_history h
+                          WHERE h.asset_id = $1 AND h.at <= $8
+                          ORDER BY h.feature_id, h.version DESC) f
+                  WHERE f.op <> 'delete'
+                    AND ($4::float8 IS NULL OR f.geom && ST_MakeEnvelope($4, $5, $6, $7, 4326))
+                    AND {pred}
+                  ORDER BY f.id LIMIT $3) x",
+        props = masked_props(2),
+        pred = pred.sql
+    );
+    let q = sqlx::query_as::<_, (Value,)>(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .bind(access.fields.as_list())
+        .bind(limit)
+        .bind(bbox.map(|v| v[0]))
+        .bind(bbox.map(|v| v[1]))
+        .bind(bbox.map(|v| v[2]))
+        .bind(bbox.map(|v| v[3]))
+        .bind(at);
+    let (mut fc,) = bind_all_as(q, &pred.binds).fetch_one(&state.db).await?;
+    fc["history_start"] = json!(crate::routes::history::history_start(state).await?);
+    Ok(geojson_response(fc.to_string()))
 }
 
 /// Replace every feature of an asset (Map Studio "save layer" path).

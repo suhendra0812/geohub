@@ -643,7 +643,57 @@ async fn feature_history() {
     assert_eq!(hc4["versions"][0]["actor"]["username"], admin_user.as_str());
     assert_eq!(hc4["versions"][0]["properties"]["population"], 7);
 
-    for id in [&ds, &other_ds, &ds2] {
+    // ---- as_of_reads_past_state
+    let stamp = || chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let pause = || tokio::time::sleep(std::time::Duration::from_millis(1100));
+    let ds3 =
+        new_dataset(admin, &format!("History as-of {run}"), vec![point("E", "Cikarang", json!(1)), point("F", "Bekasi", json!(9))]).await;
+    let (e_id, e_ver) = feature_id(admin, &ds3, "E").await;
+    pause().await;
+    let t1 = stamp();
+    pause().await;
+    push(admin, &ds3, json!([{ "op": "upsert", "id": e_id, "base_version": e_ver, "properties": { "pop": 2 } }])).await;
+    pause().await;
+    let t2 = stamp();
+    pause().await;
+    push(admin, &ds3, json!([{ "op": "delete", "id": e_id }])).await;
+    async fn as_of_get(api: &Api, ds: &str, t: String) -> (StatusCode, Value) {
+        api.get(&format!("/api/assets/{ds}/features?as_of={t}")).await
+    }
+    let find = |fc: &Value, name: &str| fc["features"].as_array().unwrap().iter().find(|f| f["properties"]["name"] == name).cloned();
+    let (s, f1) = as_of_get(admin, &ds3, t1.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{f1}");
+    assert_eq!(find(&f1, "E").expect("E at t1")["properties"]["pop"], 1);
+    assert!(f1["history_start"].is_string(), "{f1}");
+    let (_, f2) = as_of_get(admin, &ds3, t2.clone()).await;
+    assert_eq!(find(&f2, "E").expect("E at t2")["properties"]["pop"], 2);
+    let (_, fnow) = as_of_get(admin, &ds3, stamp()).await;
+    assert!(find(&fnow, "E").is_none(), "deleted at now");
+    let (_, future) = as_of_get(admin, &ds3, "2999-01-01T00:00:00Z".into()).await;
+    let (_, live) = admin.get(&format!("/api/assets/{ds3}/features")).await;
+    assert_eq!(future["features"].as_array().unwrap().len(), live["features"].as_array().unwrap().len(), "future = now");
+    let (s, _) = as_of_get(admin, &ds3, "not-a-date".into()).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ds3}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = admin
+        .post(
+            &format!("/api/assets/{ds3}/policies"),
+            json!({ "name": "Cikarang only", "rule": {
+            "principal": { "kind": "team", "id": team_id },
+            "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" },
+            "fields": ["name", "district"], "editable": true } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, w1) = as_of_get(worker, &ds3, t1.clone()).await;
+    let we = find(&w1, "E").expect("worker sees E at t1");
+    assert!(we["properties"].get("pop").is_none(), "hidden column masked in as_of");
+    assert!(find(&w1, "F").is_none(), "row outside scope hidden in as_of");
+
+    for id in [&ds, &other_ds, &ds2, &ds3] {
         admin.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;
     }
     eprintln!("feature_history OK");

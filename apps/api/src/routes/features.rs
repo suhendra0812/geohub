@@ -33,7 +33,7 @@ const MAX_SYNC_OPS: usize = 1_000;
 
 /// SQL expression returning `props` restricted to the bound field list
 /// (`NULL` list → all fields).
-fn masked_props(fields_param: usize) -> String {
+pub(crate) fn masked_props(fields_param: usize) -> String {
     format!(
         "CASE WHEN ${fields_param}::text[] IS NULL THEN f.props
               ELSE COALESCE((SELECT jsonb_object_agg(k, v) FROM jsonb_each(f.props) e(k, v) WHERE k = ANY(${fields_param}::text[])), '{{}}'::jsonb) END"

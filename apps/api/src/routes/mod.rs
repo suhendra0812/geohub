@@ -5,6 +5,7 @@ pub mod features;
 pub mod files;
 pub mod folders;
 pub mod health;
+pub mod history;
 pub mod ogc;
 pub mod schema;
 pub mod teams;
@@ -35,6 +36,7 @@ pub fn router(state: AppState) -> Router {
     let data_routes = Router::new()
         .route("/api/assets/{id}/features", get(features::read).put(features::replace))
         .route("/api/assets/{id}/sync", get(features::pull).post(features::push))
+        .route("/api/assets/{id}/features/{fid}/history", get(history::feature_history))
         .layer(DefaultBodyLimit::max(BIG_BODY));
 
     let api = Router::new()

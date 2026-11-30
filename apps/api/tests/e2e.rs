@@ -442,3 +442,153 @@ async fn end_to_end() {
     assert_eq!(s, StatusCode::OK);
     eprintln!("e2e OK");
 }
+
+// ======================================================================== feature history
+
+struct HistoryCtx {
+    admin: Api,
+    admin_user: String,
+    worker: Api,
+    worker_name: String,
+    team_id: String,
+    viewer: Api,
+    run: String,
+}
+
+async fn history_ctx() -> Option<HistoryCtx> {
+    let base = std::env::var("GEOHUB_E2E_URL").ok()?;
+    let admin_user = std::env::var("GEOHUB_E2E_ADMIN").unwrap_or_else(|_| "admin".into());
+    let admin_pw = std::env::var("GEOHUB_E2E_PASSWORD").expect("GEOHUB_E2E_PASSWORD");
+    let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
+    let mut admin = Api::new(&base);
+    admin.login(&admin_user, &admin_pw).await;
+    let worker_name = format!("hworker{run}");
+    let viewer_name = format!("hviewer{run}");
+    let (s, w) = admin.post("/api/organization/members", json!({ "username": worker_name, "email": format!("{worker_name}@test.local"), "display_name": "History Worker", "password": "worker-password-1", "role": "member" })).await;
+    assert_eq!(s, StatusCode::OK, "{w}");
+    let (s, v) = admin.post("/api/organization/members", json!({ "username": viewer_name, "email": format!("{viewer_name}@test.local"), "display_name": "History Viewer", "password": "viewer-password-1", "role": "viewer" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, team) = admin.post("/api/teams", json!({ "name": format!("History Team {run}"), "access": "org", "open": false })).await;
+    assert_eq!(s, StatusCode::OK, "{team}");
+    let team_id = uid(&team);
+    let (s, _) = admin.put(&format!("/api/teams/{team_id}/members"), json!({ "user_id": uid(&w) })).await;
+    assert_eq!(s, StatusCode::OK);
+    let mut worker = Api::new(&base);
+    worker.login(&worker_name, "worker-password-1").await;
+    let mut viewer = Api::new(&base);
+    viewer.login(&viewer_name, "viewer-password-1").await;
+    Some(HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, run })
+}
+
+fn point(name: &str, district: &str, pop: Value) -> Value {
+    json!({ "type": "Feature", "geometry": { "type": "Point", "coordinates": [107.15, -6.30] }, "properties": { "name": name, "district": district, "pop": pop } })
+}
+
+async fn new_dataset(api: &Api, title: &str, features: Vec<Value>) -> String {
+    let (s, ds) = api.post("/api/assets", json!({ "title": title, "type": "dataset", "access": "org", "config": { "kind": "vector", "data": { "type": "FeatureCollection", "features": features } } })).await;
+    assert_eq!(s, StatusCode::OK, "{ds}");
+    uid(&ds)
+}
+
+async fn feature_id(api: &Api, ds: &str, name: &str) -> (String, i64) {
+    let (_, f) = api.get(&format!("/api/assets/{ds}/features")).await;
+    let feat = f["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["properties"]["name"] == name)
+        .unwrap_or_else(|| panic!("{name} missing: {f}"))
+        .clone();
+    (feat["id"].as_str().unwrap().to_string(), feat["version"].as_i64().unwrap())
+}
+
+async fn push(api: &Api, ds: &str, ops: Value) -> Value {
+    let (s, r) = api.post(&format!("/api/assets/{ds}/sync"), json!({ "ops": ops })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    r
+}
+
+async fn history(api: &Api, ds: &str, fid: &str) -> (StatusCode, Value) {
+    api.get(&format!("/api/assets/{ds}/features/{fid}/history")).await
+}
+
+fn ops_of(h: &Value) -> Vec<String> {
+    h["versions"].as_array().unwrap().iter().map(|x| x["op"].as_str().unwrap().to_string()).collect()
+}
+
+#[tokio::test]
+async fn feature_history() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, run } = &c;
+    let _ = (worker_name, viewer);
+
+    // ---- history_records_versions
+    let ds = new_dataset(admin, &format!("History {run}"), vec![point("A", "Cikarang", json!(1))]).await;
+    let other_ds = new_dataset(admin, &format!("History other {run}"), vec![]).await;
+    let (fid, v1) = feature_id(admin, &ds, "A").await;
+    let r = push(admin, &ds, json!([{ "op": "upsert", "id": fid, "base_version": v1, "properties": { "pop": 2 } }])).await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    let r = push(admin, &ds, json!([{ "op": "delete", "id": fid, "base_version": v1 + 1 }])).await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    let (s, h) = history(admin, &ds, &fid).await;
+    assert_eq!(s, StatusCode::OK, "{h}");
+    assert_eq!(ops_of(&h), ["delete", "update", "create"]);
+    let v = h["versions"].as_array().unwrap();
+    assert_eq!(v[0]["properties"]["pop"], 2, "delete snapshot keeps last content");
+    assert_eq!(v[1]["properties"]["pop"], 2);
+    assert_eq!(v[2]["properties"]["pop"], 1);
+    assert_eq!(v[0]["actor"]["username"], admin_user.as_str());
+    assert!(h["history_start"].is_string(), "{h}");
+    let (s, _) = history(admin, &other_ds, &fid).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "feature of another dataset");
+
+    // ---- history_hides_versions_outside_scope
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ds}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, pol) = admin
+        .post(
+            &format!("/api/assets/{ds}/policies"),
+            json!({ "name": "Cikarang only", "rule": {
+            "principal": { "kind": "team", "id": team_id },
+            "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" },
+            "fields": ["name", "district"], "editable": true } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol}");
+    let new_b = uuid::Uuid::new_v4().to_string();
+    push(admin, &ds, json!([{ "op": "upsert", "id": new_b, "geometry": { "type": "Point", "coordinates": [107.1, -6.3] }, "properties": { "name": "B", "district": "Bekasi", "pop": 5 } }])).await;
+    push(admin, &ds, json!([{ "op": "upsert", "id": new_b, "properties": { "district": "Cikarang", "pop": 6 } }])).await;
+    let (s, h) = history(worker, &ds, &new_b).await;
+    assert_eq!(s, StatusCode::OK, "{h}");
+    let v = h["versions"].as_array().unwrap();
+    assert_eq!(v.len(), 1, "pre-move Bekasi version hidden: {h}");
+    assert_eq!(v[0]["properties"]["district"], "Cikarang");
+    assert!(v[0]["properties"].get("pop").is_none(), "hidden column masked");
+    push(admin, &ds, json!([{ "op": "upsert", "id": new_b, "properties": { "district": "Bekasi" } }])).await;
+    let (_, h) = history(worker, &ds, &new_b).await;
+    assert_eq!(h["versions"].as_array().map(Vec::len), Some(1), "only the Cikarang version stays visible: {h}");
+    let (s, _) = admin.call(reqwest::Method::DELETE, &format!("/api/assets/{ds}/policies/{}", uid(&pol)), None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, pol2) = admin
+        .post(
+            &format!("/api/assets/{ds}/policies"),
+            json!({ "name": "Nowhere", "rule": {
+            "principal": { "kind": "team", "id": team_id },
+            "row_filter": { "op": "eq", "field": "district", "value": "Nowhere" },
+            "fields": ["name", "district"], "editable": true } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol2}");
+    let (s, _) = history(worker, &ds, &new_b).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "no visible version after policy change");
+
+    for id in [&ds, &other_ds] {
+        admin.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;
+    }
+    eprintln!("feature_history OK");
+}

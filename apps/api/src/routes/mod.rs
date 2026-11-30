@@ -1,6 +1,7 @@
 pub mod admin;
 pub mod assets;
 pub mod auth;
+pub mod conflicts;
 pub mod features;
 pub mod files;
 pub mod folders;
@@ -38,6 +39,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/assets/{id}/sync", get(features::pull).post(features::push))
         .route("/api/assets/{id}/features/{fid}/history", get(history::feature_history))
         .route("/api/assets/{id}/features/{fid}/restore", post(history::restore))
+        .route("/api/assets/{id}/conflicts", get(conflicts::list))
+        .route("/api/assets/{id}/conflicts/{cid}/apply", post(conflicts::apply))
+        .route("/api/assets/{id}/conflicts/{cid}/dismiss", post(conflicts::dismiss))
         .layer(DefaultBodyLimit::max(BIG_BODY));
 
     let api = Router::new()

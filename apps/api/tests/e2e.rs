@@ -713,7 +713,55 @@ async fn feature_history() {
     let (s, _) = viewer.post(&format!("/api/assets/{ds}/features/{fid}/restore"), restore(first)).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "view-only cannot restore");
 
-    for id in [&ds, &other_ds, &ds2, &ds3] {
+    // ---- sync_conflicts_are_kept
+    let ds4 = new_dataset(admin, &format!("History conflicts {run}"), vec![point("G", "Cikarang", json!(1))]).await;
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ds4}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (g_id, _) = feature_id(admin, &ds4, "G").await;
+    let stale = |pop: i64| json!([{ "op": "upsert", "id": g_id, "base_version": 999, "properties": { "pop": pop } }]);
+    let r = push(worker, &ds4, stale(41)).await;
+    assert_eq!(r["results"][0]["status"], "conflict", "{r}");
+    let (s, list) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    assert_eq!(s, StatusCode::OK, "{list}");
+    let list = list.as_array().unwrap().clone();
+    assert_eq!(list.len(), 1, "{list:?}");
+    assert_eq!(list[0]["user"]["username"], worker_name.as_str());
+    assert_eq!(list[0]["submitted"]["properties"]["pop"], 41);
+    assert_eq!(list[0]["current"]["properties"]["pop"], 1);
+    let (s, _) = worker.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    assert!(s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND, "conflicts need manage: {s}");
+    let cid = uid(&list[0]);
+    let (s, r) = admin.post(&format!("/api/assets/{ds4}/conflicts/{cid}/apply"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, live) = admin.get(&format!("/api/assets/{ds4}/features")).await;
+    assert_eq!(live["features"][0]["properties"]["pop"], 41);
+    let (_, open) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    assert!(open.as_array().unwrap().is_empty(), "{open}");
+    let (s, _) = admin.post(&format!("/api/assets/{ds4}/conflicts/{cid}/apply"), json!({})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "already resolved");
+    push(worker, &ds4, stale(42)).await;
+    let (_, open) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    let cid2 = uid(&open[0]);
+    let (s, r) = admin.post(&format!("/api/assets/{ds4}/conflicts/{cid2}/dismiss"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, open) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    assert!(open.as_array().unwrap().is_empty());
+    let (_, all) = admin.get(&format!("/api/assets/{ds4}/conflicts?status=all")).await;
+    let dismissed = all.as_array().unwrap().iter().find(|c| c["id"] == cid2.as_str()).cloned().expect("dismissed listed");
+    assert_eq!(dismissed["resolution"], "dismissed");
+    // a conflict applied after the feature was deleted revives it with the submitted content
+    push(worker, &ds4, stale(43)).await;
+    let (_, open) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    let cid3 = uid(&open[0]);
+    push(admin, &ds4, json!([{ "op": "delete", "id": g_id }])).await;
+    let (s, r) = admin.post(&format!("/api/assets/{ds4}/conflicts/{cid3}/apply"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, live) = admin.get(&format!("/api/assets/{ds4}/features")).await;
+    assert_eq!(live["features"][0]["properties"]["pop"], 43, "{live}");
+
+    for id in [&ds, &other_ds, &ds2, &ds3, &ds4] {
         admin.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;
     }
     eprintln!("feature_history OK");

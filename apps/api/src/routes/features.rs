@@ -403,6 +403,30 @@ pub(crate) async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, ac
         }
         if base_version.is_some_and(|b| b != version) {
             let server = server_copy(&mut tx, fid, access).await?;
+            // Keep the losing edit for review by the dataset's managers.
+            let (kind, submitted) = match &op {
+                Op::Upsert { geometry, properties, .. } => (
+                    "upsert",
+                    Some(
+                        json!({ "geometry": geometry.clone().filter(|g| g.is_object()), "properties": filter_fields(properties.clone(), &access.fields) }),
+                    ),
+                ),
+                Op::Delete { .. } => ("delete", None),
+            };
+            sqlx::query(
+                "INSERT INTO sync_conflicts (asset_id, feature_id, op, base_version, server_version, submitted, user_id)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            )
+            .bind(asset_id)
+            .bind(fid)
+            .bind(kind)
+            .bind(base_version)
+            .bind(version)
+            .bind(submitted)
+            .bind(p.user_id)
+            .execute(&mut *tx)
+            .await?;
+            tx.commit().await?;
             return Ok(OpResult { version: Some(version), server: Some(server), ..OpResult::new(fid, "conflict") });
         }
         if !deleted && !row_allowed(&mut tx, fid, access, p).await? {

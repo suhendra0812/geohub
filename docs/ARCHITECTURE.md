@@ -38,6 +38,8 @@ Migrasi: `apps/api/migrations/*.sql` dijalankan otomatis saat start (`sqlx::migr
 
 - `assets` — satu tabel untuk semua tipe konten; `config` JSONB untuk definisi (skema dataset, konfigurasi peta, OGC), `extent`, `storage_key`, `search` (tsvector via trigger).
 - `features` — `(id, asset_id, geom 4326, props jsonb, version, seq, deleted)`. `seq` adalah sequence global yang naik setiap perubahan (trigger), dipakai sebagai kursor sinkron. Penghapusan = tombstone agar klien offline ikut menghapus.
+- `feature_history` — snapshot lengkap setiap create/update/delete fitur, ditulis oleh trigger `features_history` (AFTER INSERT/UPDATE pada `features`), jadi semua jalur tulis tercatat. Snapshot `delete` menyimpan isi terakhir sebelum dihapus. Riwayat per fitur dan baca `as_of` memakai predikat baris dan masker kolom yang sama, dievaluasi terhadap setiap snapshot. Ganti nama/hapus field ikut mengubah riwayat (`SET LOCAL geohub.skip_history`), ubah tipe dicatat sebagai versi baru. `history_meta.started_at` menandai awal pencatatan.
+- `sync_conflicts` — edit sinkron yang kalah (versi dasar usang), disimpan untuk ditinjau pengelola: terapkan sebagai versi baru atau abaikan.
 - `asset_shares`, `asset_policies` — otorisasi granular.
 - `sessions`, `api_keys` — kredensial (hash saja).
 - `audit_log` — append-only.
@@ -51,7 +53,7 @@ Migrasi: `apps/api/migrations/*.sql` dijalankan otomatis saat start (`sqlx::migr
 4. **Pull**: `GET …/sync?since={cursor}` — perubahan termasuk tombstone; kursor disimpan per dataset.
 5. **Lampiran**: diunggah setelah fiturnya ada di server (presigned PUT → `complete`).
 
-Konflik tidak pernah ditimpa diam-diam: salinan server dipertahankan dan ditampilkan di tab *Masalah*.
+Konflik tidak pernah ditimpa diam-diam: salinan server dipertahankan dan ditampilkan di tab *Masalah*. Server juga menyimpan edit yang kalah di `sync_conflicts`, sehingga pengelola dataset bisa menerapkannya nanti dari *Detail aset → Pengaturan → Konflik sinkron*.
 
 ## Web (`apps/web`)
 

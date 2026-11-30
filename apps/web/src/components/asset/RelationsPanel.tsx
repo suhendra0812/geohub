@@ -26,7 +26,8 @@ export function RelationsPanel({ asset }: { asset: PortalAsset }) {
   useEffect(() => {
     if (!adding) return;
     searchAssets({ type: 'dataset', limit: 200, sort: 'title' })
-      .then((r) => setTables(r.items.filter((a) => isTable(a) && a.permission === 'manage' && a.id !== asset.id)))
+      // The listing carries no permission; the server refuses tables the caller does not manage.
+      .then((r) => setTables(r.items.filter((a) => isTable(a) && a.id !== asset.id)))
       .catch(() => setTables([]));
   }, [adding, asset.id]);
 
@@ -117,7 +118,7 @@ export function RelationsPanel({ asset }: { asset: PortalAsset }) {
           </label>
           {tables.length === 0 && (
             <p className="gh-muted small">
-              {tx('Tidak ada tabel yang Anda kelola. Buat lewat Workspace → Buat → Tabel.', 'No tables you manage. Create one via Workspace → Create → Table.')}
+              {tx('Belum ada tabel. Buat lewat Workspace → Buat → Tabel.', 'No tables yet. Create one via Workspace → Create → Table.')}
             </p>
           )}
           <label>

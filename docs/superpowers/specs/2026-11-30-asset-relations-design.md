@@ -1,6 +1,6 @@
 # Asset relations (parent → child tables) — design
 
-Status: draft, awaiting approval.
+Status: approved (2026-11-30).
 
 ## Intent
 

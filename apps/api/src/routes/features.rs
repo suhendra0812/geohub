@@ -131,15 +131,11 @@ pub async fn replace_all(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc:
     if fc.get("type").and_then(Value::as_str) != Some("FeatureCollection") || !fc.get("features").is_some_and(Value::is_array) {
         return Err(AppError::bad("body must be a GeoJSON FeatureCollection"));
     }
-    // Tombstone the current rows (sync clients receive the deletions).
+    // Only rows that actually change are written, so unchanged features keep
+    // their version (no needless re-download by sync clients) and feature
+    // history records real edits only. Rows missing from the input are
+    // tombstoned (sync clients receive the deletions).
     sqlx::query(
-        "UPDATE features SET deleted = TRUE, geom = NULL, props = '{}'::jsonb, updated_by = $2 WHERE asset_id = $1 AND NOT deleted",
-    )
-    .bind(asset_id)
-    .bind(user)
-    .execute(&mut **tx)
-    .await?;
-    let r = sqlx::query(
         "WITH input AS (SELECT f FROM jsonb_array_elements($2::jsonb -> 'features') AS f WHERE jsonb_typeof(f) = 'object'),
               prepared AS (
                 SELECT CASE WHEN (f ->> 'id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -147,11 +143,21 @@ pub async fn replace_all(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc:
                             THEN (f ->> 'id')::uuid ELSE gen_random_uuid() END AS id,
                        CASE WHEN jsonb_typeof(f -> 'geometry') = 'object' THEN ST_SetSRID(ST_GeomFromGeoJSON(f -> 'geometry'), 4326) END AS geom,
                        CASE WHEN jsonb_typeof(f -> 'properties') = 'object' THEN f -> 'properties' ELSE '{}'::jsonb END AS props
-                  FROM input)
+                  FROM input),
+              gone AS (
+                UPDATE features SET deleted = TRUE, geom = NULL, props = '{}'::jsonb, updated_by = $3
+                 WHERE asset_id = $1 AND NOT deleted AND id NOT IN (SELECT id FROM prepared)
+                RETURNING 1)
          INSERT INTO features (id, asset_id, geom, props, created_by, updated_by)
          SELECT DISTINCT ON (id) id, $1, geom, props, $3, $3 FROM prepared
          ON CONFLICT (id) DO UPDATE SET geom = EXCLUDED.geom, props = EXCLUDED.props, deleted = FALSE, updated_by = EXCLUDED.updated_by
-            WHERE features.asset_id = EXCLUDED.asset_id",
+            WHERE features.asset_id = EXCLUDED.asset_id
+              AND (features.deleted
+                   OR features.props <> EXCLUDED.props
+                   OR NOT (features.geom IS NOT DISTINCT FROM EXCLUDED.geom
+                           OR (features.geom IS NOT NULL AND EXCLUDED.geom IS NOT NULL
+                               AND GeometryType(features.geom) = GeometryType(EXCLUDED.geom)
+                               AND ST_Equals(features.geom, EXCLUDED.geom))))",
     )
     .bind(asset_id)
     .bind(fc)
@@ -159,7 +165,8 @@ pub async fn replace_all(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc:
     .execute(&mut **tx)
     .await?;
     refresh_extent(tx, asset_id).await?;
-    Ok(r.rows_affected())
+    let count = fc["features"].as_array().map_or(0, |a| a.iter().filter(|f| f.is_object()).count());
+    Ok(count as u64)
 }
 
 pub async fn refresh_extent(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid) -> Result<()> {

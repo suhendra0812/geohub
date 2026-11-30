@@ -587,7 +587,63 @@ async fn feature_history() {
     let (s, _) = history(worker, &ds, &new_b).await;
     assert_eq!(s, StatusCode::NOT_FOUND, "no visible version after policy change");
 
-    for id in [&ds, &other_ds] {
+    // ---- replace_and_schema_keep_history_consistent
+    let ds2 =
+        new_dataset(admin, &format!("History replace {run}"), vec![point("C", "Cikarang", json!("7")), point("D", "Bekasi", json!(3))])
+            .await;
+    let (c_id, c_ver) = feature_id(admin, &ds2, "C").await;
+    let (d_id, _) = feature_id(admin, &ds2, "D").await;
+    let hlen = |h: &Value| h["versions"].as_array().map(Vec::len).unwrap_or(0);
+    let (_, hc0) = history(admin, &ds2, &c_id).await;
+    let (_, hd0) = history(admin, &ds2, &d_id).await;
+    let (_, fc) = admin.get(&format!("/api/assets/{ds2}/features")).await;
+    let (s, r) = admin.put(&format!("/api/assets/{ds2}/features"), fc.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, hc1) = history(admin, &ds2, &c_id).await;
+    let (_, hd1) = history(admin, &ds2, &d_id).await;
+    assert_eq!((hlen(&hc1), hlen(&hd1)), (hlen(&hc0), hlen(&hd0)), "unchanged save adds no history");
+    assert_eq!(feature_id(admin, &ds2, "C").await.1, c_ver, "unchanged save keeps version");
+    let mut only_c = fc.clone();
+    only_c["features"].as_array_mut().unwrap().retain(|f| f["properties"]["name"] == "C");
+    let (s, r) = admin.put(&format!("/api/assets/{ds2}/features"), only_c).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, hd2) = history(admin, &ds2, &d_id).await;
+    assert_eq!(ops_of(&hd2)[0], "delete", "{hd2}");
+    assert_eq!(hlen(&hd2), hlen(&hd0) + 1);
+    let (_, hc2) = history(admin, &ds2, &c_id).await;
+    assert_eq!(hlen(&hc2), hlen(&hc0), "C untouched by removing D");
+    // rename pop → population, drop district: history keys follow, no new versions
+    let (s, sc) = admin
+        .put(
+            &format!("/api/assets/{ds2}/schema"),
+            json!({
+            "fields": [{ "name": "name", "dataType": "text" }, { "name": "population", "dataType": "text" }],
+            "renames": [{ "from": "pop", "to": "population" }], "drops": ["district"] }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{sc}");
+    let (_, hc3) = history(admin, &ds2, &c_id).await;
+    assert_eq!(hlen(&hc3), hlen(&hc0), "rename/drop adds no versions: {hc3}");
+    for v in hc3["versions"].as_array().unwrap() {
+        let p = &v["properties"];
+        assert!(p.get("population").is_some() && p.get("pop").is_none() && p.get("district").is_none(), "history follows schema: {v}");
+    }
+    // retype population text → decimal: one new version per changed feature, by the schema editor
+    let (s, sc) = admin
+        .put(
+            &format!("/api/assets/{ds2}/schema"),
+            json!({
+            "fields": [{ "name": "name", "dataType": "text" }, { "name": "population", "dataType": "decimal" }] }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{sc}");
+    let (_, hc4) = history(admin, &ds2, &c_id).await;
+    assert_eq!(hlen(&hc4), hlen(&hc0) + 1, "retype records a version: {hc4}");
+    assert_eq!(hc4["versions"][0]["op"], "update");
+    assert_eq!(hc4["versions"][0]["actor"]["username"], admin_user.as_str());
+    assert_eq!(hc4["versions"][0]["properties"]["population"], 7);
+
+    for id in [&ds, &other_ds, &ds2] {
         admin.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;
     }
     eprintln!("feature_history OK");

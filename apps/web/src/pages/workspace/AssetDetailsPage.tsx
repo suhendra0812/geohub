@@ -16,6 +16,8 @@ import {
   ExternalLink,
   FileText,
   Folder as FolderIcon,
+  GitMerge,
+  History,
   Info,
   Layers,
   ListTree,
@@ -36,9 +38,11 @@ import {
   downloadUrl,
   fetchAsset,
   fetchFeatures,
+  fetchFeaturesAsOf,
   fetchFolders,
   fetchMembers,
   fetchTeams,
+  listConflicts,
   listPolicies,
   listShares,
   putShare,
@@ -54,6 +58,8 @@ import { AccessBadge, AssetTypeIcon, EmptyState, SearchInput, Tabs, formatBytes,
 import { Markdown } from '../../components/Markdown';
 import { SchemaEditor } from '../../components/SchemaEditor';
 import { FilePanel, PoliciesPanel, SharingPanel, errMsg } from '../../components/asset/AssetPanels';
+import { FeatureHistoryPanel } from '../../components/asset/FeatureHistoryPanel';
+import { ConflictsPanel } from '../../components/asset/ConflictsPanel';
 import { confirmDialog, errorDialog } from '../../components/dialogs';
 import '../../styles/asset-details.css';
 
@@ -428,7 +434,7 @@ function DataView({ asset, onSchemaSaved }: { asset: PortalAsset; onSchemaSaved:
         </div>
       </div>
       {view === 'table' ? (
-        <FeatureTable asset={asset} />
+        <FeatureTable asset={asset} canEdit={asset.permission === 'edit' || manage} />
       ) : manage ? (
         <section className="ad-card ad-pad">
           <SchemaEditor assetId={asset.id} onSaved={onSchemaSaved} />
@@ -449,19 +455,30 @@ function cellText(v: unknown): string {
   return String(v);
 }
 
-function FeatureTable({ asset }: { asset: PortalAsset }) {
+function FeatureTable({ asset, canEdit }: { asset: PortalAsset; canEdit: boolean }) {
   const [rows, setRows] = useState<GeoJSON.Feature[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<{ col: string; dir: 1 | -1 } | null>(null);
   const [page, setPage] = useState(0);
+  // "View as of": a datetime-local value; empty = live data.
+  const [asOf, setAsOf] = useState('');
+  const [historyStart, setHistoryStart] = useState<string | null>(null);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const asOfIso = asOf ? new Date(asOf).toISOString() : '';
 
   useEffect(() => {
     setRows(null);
-    fetchFeatures(asset.id, TABLE_LIMIT)
-      .then((fc) => setRows(fc.features))
-      .catch((e) => setErr(errMsg(e)));
-  }, [asset.id]);
+    setErr(null);
+    const load = asOfIso
+      ? fetchFeaturesAsOf(asset.id, asOfIso, TABLE_LIMIT).then((fc) => {
+          setHistoryStart(fc.history_start ?? null);
+          return fc;
+        })
+      : fetchFeatures(asset.id, TABLE_LIMIT);
+    load.then((fc) => setRows(fc.features)).catch((e) => setErr(errMsg(e)));
+  }, [asset.id, asOfIso, reload]);
 
   const schema = schemaOf(asset);
   const cols = useMemo(() => {
@@ -493,19 +510,62 @@ function FeatureTable({ asset }: { asset: PortalAsset }) {
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
   const slice = shown.slice(page * PAGE, page * PAGE + PAGE);
 
+  const asOfBar = (
+    <label className="ad-asof">
+      <History size={14} strokeWidth={1.75} />
+      <span>{tx('Lihat per tanggal', 'View as of')}</span>
+      <input type="datetime-local" value={asOf} max={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={(e) => setAsOf(e.target.value)} />
+    </label>
+  );
+  const asOfBanner = asOfIso && (
+    <div className="ad-asof-banner">
+      <span>
+        {tx('Menampilkan data per', 'Showing data as of')} <strong>{new Date(asOfIso).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</strong>
+        {historyStart && asOfIso < historyStart && (
+          <> · {tx('Perkiraan: riwayat baru dicatat sejak', 'Approximate: history recorded only since')} {new Date(historyStart).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</>
+        )}
+      </span>
+      <button className="gh-btn ghost small" onClick={() => setAsOf('')}>
+        {tx('Kembali ke sekarang', 'Back to now')}
+      </button>
+    </div>
+  );
+  const historyPanel = historyFor && (
+    <FeatureHistoryPanel
+      asset={asset}
+      featureId={historyFor}
+      canEdit={canEdit && !asOfIso}
+      alias={(c) => schemaOf(asset).find((f) => f.name === c)?.alias || c}
+      onClose={() => setHistoryFor(null)}
+      onRestored={() => setReload((n) => n + 1)}
+    />
+  );
+
   if (err) return <div className="gh-alert err">{err}</div>;
   if (!rows) return <div className="ad-card ad-pad gh-muted">{tx('Memuat data…', 'Loading data…')}</div>;
   if (rows.length === 0)
     return (
-      <EmptyState icon={Table2} title={tx('Belum ada fitur', 'No features yet')}>
-        <span className="gh-muted small">{tx('Tambah data lewat Map Studio atau aplikasi Field.', 'Add data from Map Studio or the Field app.')}</span>
-      </EmptyState>
+      <>
+        {asOfBanner}
+        {asOfIso ? (
+          <EmptyState icon={History} title={tx('Tidak ada fitur pada waktu itu', 'No features at that time')}>
+            {asOfBar}
+          </EmptyState>
+        ) : (
+          <EmptyState icon={Table2} title={tx('Belum ada fitur', 'No features yet')}>
+            <span className="gh-muted small">{tx('Tambah data lewat Map Studio atau aplikasi Field.', 'Add data from Map Studio or the Field app.')}</span>
+          </EmptyState>
+        )}
+      </>
     );
 
   return (
+    <div className={`ad-table-wrap${historyFor ? ' with-history' : ''}`}>
     <section className="ad-card ad-table-card">
+      {asOfBanner}
       <div className="ad-table-tools">
         <SearchInput value={q} onChange={setQ} placeholder={tx('Cari nilai…', 'Search values…')} />
+        {asOfBar}
         <span className="toolbar-count">
           {q ? tx('{a} dari {b} fitur', '{a} of {b} features', { a: fmtNum(shown.length), b: fmtNum(rows.length) }) : tx('{n} fitur', '{n} features', { n: fmtNum(rows.length) })}
           {rows.length >= TABLE_LIMIT && ` · ${tx('menampilkan {n} pertama', 'showing first {n}', { n: fmtNum(TABLE_LIMIT) })}`}
@@ -516,6 +576,7 @@ function FeatureTable({ asset }: { asset: PortalAsset }) {
           <thead>
             <tr>
               <th className="ad-rownum">#</th>
+              <th className="ad-rowact" aria-label={tx('Riwayat', 'History')} />
               {cols.map((c) => (
                 <th key={c}>
                   <button onClick={() => setSort((s) => (s?.col === c ? (s.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 }))} title={c}>
@@ -528,8 +589,15 @@ function FeatureTable({ asset }: { asset: PortalAsset }) {
           </thead>
           <tbody>
             {slice.map((f, i) => (
-              <tr key={String(f.id ?? i)}>
+              <tr key={String(f.id ?? i)} className={historyFor && historyFor === f.id ? 'selected' : undefined}>
                 <td className="ad-rownum">{page * PAGE + i + 1}</td>
+                <td className="ad-rowact">
+                  {f.id != null && (
+                    <button className="ui-icon-btn sm" onClick={() => setHistoryFor(String(f.id))} title={tx('Riwayat', 'History')} aria-label={tx('Riwayat', 'History')}>
+                      <History size={14} strokeWidth={1.75} />
+                    </button>
+                  )}
+                </td>
                 {cols.map((c) => {
                   const v = f.properties?.[c];
                   return (
@@ -555,6 +623,8 @@ function FeatureTable({ asset }: { asset: PortalAsset }) {
         </div>
       )}
     </section>
+    {historyPanel}
+    </div>
   );
 }
 
@@ -596,7 +666,7 @@ function FieldList({ asset }: { asset: PortalAsset }) {
 
 // ---------------------------------------------------------------- settings
 
-type Section = 'general' | 'sharing' | 'security' | 'file' | 'danger';
+type Section = 'general' | 'sharing' | 'security' | 'conflicts' | 'file' | 'danger';
 
 function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boolean; canOrg: boolean; onChanged: () => Promise<void>; onDeleted: () => void }) {
   const { asset, mine } = props;
@@ -634,11 +704,20 @@ function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boo
     { id: 'general', label: tx('Umum', 'General'), icon: FileText, show: true },
     { id: 'sharing', label: tx('Berbagi', 'Sharing'), icon: Share2, show: manage },
     { id: 'security', label: tx('Keamanan data', 'Data security'), icon: ShieldCheck, show: manage && isData(asset) },
+    { id: 'conflicts', label: tx('Konflik sinkron', 'Sync conflicts'), icon: GitMerge, show: manage && isData(asset) },
     { id: 'file', label: 'File', icon: Download, show: true },
     { id: 'danger', label: tx('Hapus aset', 'Delete item'), icon: Trash2, show: mine }
   ];
   const visible = sections.filter((s) => s.show);
   const [current, setCurrent] = useState<Section>('general');
+  const [openConflicts, setOpenConflicts] = useState(0);
+  useEffect(() => {
+    if (!manage || !isData(asset)) return;
+    listConflicts(asset.id)
+      .then((l) => setOpenConflicts(l.length))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asset.id, manage]);
   const active = visible.some((s) => s.id === current) ? current : 'general';
 
   const remove = async () => {
@@ -663,6 +742,7 @@ function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boo
         {visible.map(({ id, label, icon: I }) => (
           <button key={id} className={`${active === id ? 'active' : ''} ${id === 'danger' ? 'danger' : ''}`} onClick={() => (setCurrent(id), setNotice(null))}>
             <I size={15} strokeWidth={1.75} /> {label}
+            {id === 'conflicts' && openConflicts > 0 && <span className="ad-count-badge">{openConflicts}</span>}
           </button>
         ))}
       </nav>
@@ -688,6 +768,7 @@ function SettingsView(props: { asset: PortalAsset; mine: boolean; canPublic: boo
               />
             </>
           )}
+          {active === 'conflicts' && <ConflictsPanel asset={asset} onCount={setOpenConflicts} />}
           {active === 'security' && (
             <>
               <h2 className="ad-h">{tx('Keamanan data', 'Data security')}</h2>

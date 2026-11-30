@@ -55,3 +55,6 @@ export { fetchActivity, fetchNotifications, markNotificationsRead } from './api/
 export type { NotificationsPayload, NotificationItem } from './api/activity';
 
 export { PORTAL_APPS } from './api/apps';
+
+export type { FeatureVersion, FeatureHistory, SyncConflict } from './api/history';
+export { fetchFeatureHistory, fetchFeaturesAsOf, restoreFeature, diffVersions, listConflicts, applyConflict, dismissConflict } from './api/history';

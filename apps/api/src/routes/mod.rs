@@ -37,6 +37,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/assets/{id}/features", get(features::read).put(features::replace))
         .route("/api/assets/{id}/sync", get(features::pull).post(features::push))
         .route("/api/assets/{id}/features/{fid}/history", get(history::feature_history))
+        .route("/api/assets/{id}/features/{fid}/restore", post(history::restore))
         .layer(DefaultBodyLimit::max(BIG_BODY));
 
     let api = Router::new()

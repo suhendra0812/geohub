@@ -296,9 +296,9 @@ pub struct PushReq {
 }
 
 #[derive(Serialize)]
-pub struct OpResult {
+pub(crate) struct OpResult {
     id: Uuid,
-    status: &'static str,
+    pub(crate) status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     version: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -388,7 +388,7 @@ async fn row_allowed(tx: &mut Transaction<'_, Postgres>, id: Uuid, access: &Data
     Ok(allowed)
 }
 
-async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, access: &DataAccess, op: Op) -> Result<OpResult> {
+pub(crate) async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, access: &DataAccess, op: Op) -> Result<OpResult> {
     let mut tx = state.db.begin().await?;
     let (fid, base_version) = match &op {
         Op::Upsert { id, base_version, .. } | Op::Delete { id, base_version } => (*id, *base_version),

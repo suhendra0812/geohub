@@ -523,7 +523,7 @@ async fn feature_history() {
         return;
     };
     let HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, run } = &c;
-    let _ = (worker_name, viewer);
+    let _ = worker_name;
 
     // ---- history_records_versions
     let ds = new_dataset(admin, &format!("History {run}"), vec![point("A", "Cikarang", json!(1))]).await;
@@ -692,6 +692,26 @@ async fn feature_history() {
     let we = find(&w1, "E").expect("worker sees E at t1");
     assert!(we["properties"].get("pop").is_none(), "hidden column masked in as_of");
     assert!(find(&w1, "F").is_none(), "row outside scope hidden in as_of");
+
+    // ---- restore_creates_new_version (A in `ds`: pop 1 → 2 → deleted)
+    let restore = |v: i64| json!({ "version": v });
+    let (_, h) = history(admin, &ds, &fid).await;
+    let first = h["versions"].as_array().unwrap().last().unwrap()["version"].as_i64().unwrap();
+    let del = h["versions"][0]["version"].as_i64().unwrap();
+    let (s, r) = admin.post(&format!("/api/assets/{ds}/features/{fid}/restore"), restore(first)).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["status"], "ok", "{r}");
+    let (_, h) = history(admin, &ds, &fid).await;
+    assert_eq!(h["versions"][0]["op"], "update", "{h}");
+    assert_eq!(h["versions"][0]["properties"]["pop"], 1);
+    let (_, live) = admin.get(&format!("/api/assets/{ds}/features")).await;
+    assert!(live["features"].as_array().unwrap().iter().any(|f| f["id"] == fid.as_str() && f["properties"]["pop"] == 1), "revived: {live}");
+    let (s, _) = admin.post(&format!("/api/assets/{ds}/features/{fid}/restore"), restore(del)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "a delete version cannot be restored");
+    let (s, _) = admin.post(&format!("/api/assets/{other_ds}/features/{fid}/restore"), restore(first)).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "feature of another dataset");
+    let (s, _) = viewer.post(&format!("/api/assets/{ds}/features/{fid}/restore"), restore(first)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "view-only cannot restore");
 
     for id in [&ds, &other_ds, &ds2, &ds3] {
         admin.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;

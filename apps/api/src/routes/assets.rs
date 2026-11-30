@@ -14,7 +14,7 @@ use crate::acl::{self, VISIBLE_SQL};
 use crate::audit::{self, Event};
 use crate::auth::{self, Auth, MaybeAuth, ReqMeta};
 use crate::error::{AppError, Result};
-use crate::routes::features;
+use crate::routes::{features, relations};
 use crate::state::AppState;
 
 pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form"];
@@ -230,6 +230,11 @@ fn validate(b: &AssetIn, creating: bool) -> Result<()> {
         if !c.is_object() {
             return Err(AppError::bad("config must be an object"));
         }
+        if let Some(g) = c.get("geometry_type").filter(|g| !g.is_null()) {
+            if !g.as_str().is_some_and(|g| relations::GEOMETRY_TYPES.contains(&g)) {
+                return Err(AppError::bad(format!("invalid geometry_type (allowed: {})", relations::GEOMETRY_TYPES.join(", "))));
+            }
+        }
     }
     Ok(())
 }
@@ -333,6 +338,25 @@ pub async fn update(
         check_config_size(c)?;
     }
 
+    // A dataset in a relation keeps its kind (spatial parent / table child).
+    let related = head.asset_type == "dataset"
+        && b.config.is_some()
+        && sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM asset_relations WHERE parent_id = $1 OR child_id = $1)")
+            .bind(id)
+            .fetch_one(&state.db)
+            .await?;
+    if related {
+        let (cur,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+        let cur_geom = cur.get("geometry_type").cloned().unwrap_or(Value::Null);
+        if let Some(c) = b.config.as_mut().and_then(Value::as_object_mut) {
+            // A client that leaves geometry_type out keeps the current one.
+            let new_geom = c.entry("geometry_type").or_insert_with(|| cur_geom.clone());
+            if *new_geom != cur_geom {
+                return Err(AppError::bad("geometry_type cannot change while the dataset is in a relation"));
+            }
+        }
+    }
+
     let mut tx = state.db.begin().await?;
     sqlx::query(
         "UPDATE assets SET title = COALESCE($2, title), description = COALESCE($3, description),
@@ -347,6 +371,9 @@ pub async fn update(
     .bind(b.config.as_ref())
     .execute(&mut *tx)
     .await?;
+    if related {
+        relations::remark(&mut tx, id).await?;
+    }
     if let Some(fc) = inline {
         if head.asset_type == "dataset" {
             // Full replacement bypasses row policies → only for unrestricted editors.

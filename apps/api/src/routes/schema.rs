@@ -67,6 +67,10 @@ pub struct FieldDef {
     pub default_value: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub domain: Option<Domain>,
+    /// Set on the key field of a relation (see `routes::relations`); locked
+    /// against rename, retype and drop while the relation exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relation: Option<Uuid>,
 }
 
 fn default_type() -> String {
@@ -219,7 +223,7 @@ pub struct SchemaIn {
 }
 
 /// Names of new/renamed fields: letters, digits and underscore, not starting with a digit.
-fn valid_new_name(n: &str) -> bool {
+pub(crate) fn valid_new_name(n: &str) -> bool {
     let mut c = n.chars();
     matches!(c.next(), Some(ch) if ch.is_ascii_alphabetic() || ch == '_')
         && c.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
@@ -302,11 +306,28 @@ pub async fn put(
     Auth(p): Auth,
     meta: ReqMeta,
     Path(id): Path<Uuid>,
-    Json(b): Json<SchemaIn>,
+    Json(mut b): Json<SchemaIn>,
 ) -> Result<Json<SchemaOut>> {
     let config = require_dataset(&state, &p, id).await?;
     let old = read_schema(&config);
     let old_by_name: HashMap<&str, &FieldDef> = old.iter().map(|f| (f.name.as_str(), f)).collect();
+
+    // Relation keys: clients do not send the marker, so it is carried over from
+    // the stored field (and a client-sent one is ignored). A marked field may
+    // not be renamed, retyped, dropped or left out.
+    let relations = crate::routes::relations::child_relations(&state.db, id).await?;
+    for f in b.fields.iter_mut() {
+        f.relation = old_by_name.get(f.name.as_str()).and_then(|o| o.relation);
+    }
+    for o in old.iter().filter(|o| o.relation.is_some()) {
+        let Some(r) = relations.iter().find(|r| Some(r.id) == o.relation) else { continue };
+        let locked = || AppError::bad(format!("{:?} is the key of relation {:?}; remove the relation first", o.name, r.name));
+        let renamed = b.renames.iter().any(|x| x.from == o.name && x.to != o.name);
+        let kept = b.fields.iter().find(|f| f.name == o.name);
+        if renamed || b.drops.contains(&o.name) || kept.is_none_or(|f| f.data_type != o.data_type) {
+            return Err(locked());
+        }
+    }
 
     // ---- validate the request as a whole
     if b.fields.len() > MAX_FIELDS {

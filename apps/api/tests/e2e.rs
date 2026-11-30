@@ -796,3 +796,141 @@ async fn feature_history() {
     }
     eprintln!("feature_history OK");
 }
+
+// ======================================================================== asset relations
+
+async fn new_table(api: &Api, title: &str) -> String {
+    let (s, t) = api
+        .post(
+            "/api/assets",
+            json!({ "title": title, "type": "dataset", "access": "org",
+                    "config": { "kind": "table", "geometry_type": "none", "schema": [{ "name": "kondisi", "dataType": "text" }] } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{t}");
+    uid(&t)
+}
+
+async fn schema_field(api: &Api, ds: &str, name: &str) -> Option<Value> {
+    let (_, schema) = api.get(&format!("/api/assets/{ds}/schema")).await;
+    schema["fields"].as_array().unwrap().iter().find(|f| f["name"] == name).cloned()
+}
+
+async fn delete_asset(api: &Api, id: &str) {
+    api.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;
+}
+
+#[tokio::test]
+async fn asset_relations() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let HistoryCtx { admin, worker, team_id, run, .. } = &c;
+
+    // ---- table_datasets
+    let t = new_table(admin, &format!("Inspeksi {run}")).await;
+    let (s, r) = admin
+        .post(
+            "/api/assets",
+            json!({ "title": format!("Bad {run}"), "type": "dataset", "config": { "kind": "table", "geometry_type": "banana" } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+
+    // ---- relation_rules
+    let h = new_dataset(admin, &format!("Hidran {run}"), vec![point("h1", "Cikarang", json!(1))]).await;
+    let (s, rel) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t, "name": "Inspeksi" })).await;
+    assert_eq!(s, StatusCode::OK, "{rel}");
+    let key = rel["child_key"].as_str().unwrap().to_string();
+    assert_eq!(key, format!("hidran_{run}_id"));
+    let field = schema_field(admin, &t, &key).await.expect("key field added");
+    assert_eq!(field["relation"], rel["id"]);
+    assert_eq!(field["dataType"], "text");
+    let (_, hr) = admin.get(&format!("/api/assets/{h}/relations")).await;
+    assert_eq!(hr.as_array().unwrap().len(), 1, "{hr}");
+    assert_eq!(hr[0]["role"], "parent");
+    let (_, tr) = admin.get(&format!("/api/assets/{t}/relations")).await;
+    assert_eq!(tr[0]["role"], "child", "{tr}");
+    assert_eq!(tr[0]["other"]["id"], h.as_str());
+
+    let t2 = new_table(admin, &format!("Temuan {run}")).await;
+    let (s, r) = admin.post(&format!("/api/assets/{t}/relations"), json!({ "child_id": t2, "name": "x" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "table parent: {r}");
+    let h2 = new_dataset(admin, &format!("Pipa {run}"), vec![]).await;
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": h2, "name": "x" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "spatial child: {r}");
+    let (s, map) = admin.post("/api/assets", json!({ "title": format!("Peta {run}"), "type": "map", "config": {} })).await;
+    assert_eq!(s, StatusCode::OK, "{map}");
+    let map = uid(&map);
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": map, "name": "x" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "map child: {r}");
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": h, "name": "x" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "self: {r}");
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t, "name": "again", "child_key": key })).await;
+    assert_eq!(s, StatusCode::CONFLICT, "duplicate key: {r}");
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t2, "name": "x", "child_key": "1bad" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "invalid key name: {r}");
+    // manage is required on both sides
+    for (asset, perm) in [(&h, "manage"), (&t2, "edit")] {
+        let (s, v) = admin
+            .put(&format!("/api/assets/{asset}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": perm }))
+            .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    let (s, r) = worker.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t2, "name": "x" })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "edit on child is not enough: {r}");
+
+    // the key field is locked while the relation exists
+    let (_, schema) = admin.get(&format!("/api/assets/{t}/schema")).await;
+    let fields: Vec<Value> = schema["fields"].as_array().unwrap().clone();
+    let with = |f: &Value, repl: Value| if f["name"] == key.as_str() { repl } else { f.clone() };
+    let renamed: Vec<Value> = fields.iter().map(|f| with(f, json!({ "name": "kunci", "dataType": "text" }))).collect();
+    let (s, r) =
+        admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": renamed, "renames": [{ "from": key, "to": "kunci" }] })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "rename locked: {r}");
+    assert!(r.to_string().contains("relation"), "{r}");
+    let kept: Vec<Value> = fields.iter().filter(|f| f["name"] != key.as_str()).cloned().collect();
+    let (s, r) = admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": kept, "drops": [key] })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "drop locked: {r}");
+    let (s, r) = admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": kept })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "leaving the key out is a drop: {r}");
+    let retyped: Vec<Value> = fields.iter().map(|f| with(f, json!({ "name": key, "dataType": "integer" }))).collect();
+    let (s, r) = admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": retyped })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "retype locked: {r}");
+    // a schema save from a client that does not send the marker keeps it
+    let plain: Vec<Value> = fields
+        .iter()
+        .map(|f| {
+            let mut f = f.clone();
+            f.as_object_mut().unwrap().remove("relation");
+            f
+        })
+        .collect();
+    let (s, r) = admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": plain })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(schema_field(admin, &t, &key).await.unwrap()["relation"], rel["id"], "marker kept");
+
+    // removing the relation keeps the field as an ordinary one
+    let rid = rel["id"].as_str().unwrap();
+    let (s, r) = admin.call(reqwest::Method::DELETE, &format!("/api/assets/{h}/relations/{rid}"), None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{r}");
+    let f = schema_field(admin, &t, &key).await.expect("field kept");
+    assert!(f.get("relation").is_none(), "marker removed: {f}");
+    let (_, hr) = admin.get(&format!("/api/assets/{h}/relations")).await;
+    assert!(hr.as_array().unwrap().is_empty(), "{hr}");
+
+    // deleting the child asset removes its relation
+    let (s, rel2) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t2, "name": "Temuan" })).await;
+    assert_eq!(s, StatusCode::OK, "{rel2}");
+    delete_asset(admin, &t2).await;
+    let (_, hr) = admin.get(&format!("/api/assets/{h}/relations")).await;
+    assert!(hr.as_array().unwrap().is_empty(), "relation gone with the child: {hr}");
+
+    // @@NEXT_BLOCKS@@
+
+    for id in [&t, &h, &h2, &map] {
+        delete_asset(admin, id).await;
+    }
+    eprintln!("asset_relations OK");
+}

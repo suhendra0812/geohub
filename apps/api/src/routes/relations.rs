@@ -230,6 +230,31 @@ pub(crate) async fn visible_parents(
     Ok(out)
 }
 
+/// Child tables of `parent` that a package action (`include_related`) may
+/// touch: those the caller manages. The others are reported as skipped, with
+/// their title only when the caller can see them.
+pub(crate) async fn package_targets(state: &AppState, p: &Principal, parent: Uuid) -> Result<(Vec<acl::AssetHead>, Vec<Value>)> {
+    let mut targets = Vec::new();
+    let mut skipped = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for r in parent_relations(&state.db, parent).await? {
+        if !seen.insert(r.child_id) {
+            continue;
+        }
+        match acl::asset_with_permission(state, Some(p), r.child_id).await {
+            Ok((head, Permission::Manage)) => targets.push(head),
+            Ok((head, _)) => skipped.push(json!({ "id": head.id, "title": head.title })),
+            Err(_) => skipped.push(json!({ "id": r.child_id, "title": null })),
+        }
+    }
+    Ok((targets, skipped))
+}
+
+/// The `related` member of a package action's response.
+pub(crate) fn package_json(targets: &[acl::AssetHead], skipped: Vec<Value>) -> Value {
+    json!({ "applied": targets.iter().map(|t| t.id).collect::<Vec<_>>(), "skipped": skipped })
+}
+
 /// `<parent title slug>_id`: lowercase ASCII, other characters collapsed to `_`.
 fn default_key(title: &str) -> String {
     let mut s = String::new();

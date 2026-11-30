@@ -1154,6 +1154,89 @@ async fn asset_relations() {
     let (_, a) = worker.get(&format!("/api/assets/{rt}")).await;
     assert_eq!(a["related_parents"], json!([]), "parent hidden: {a}");
 
+    // ======== Task 4: package_cascade
+    // The worker (a member) owns PH and PT1; PT2 is the admin's and the worker
+    // does not manage it, so package actions skip it. (The admin is a content
+    // admin and manages everything, so it cannot be the actor here; no extra
+    // login either: the suite is at the 10 logins/minute limit.)
+    async fn private(api: &Api, id: String) {
+        let (s, v) = api.patch(&format!("/api/assets/{id}"), json!({ "access": "private" })).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    let ph = new_dataset(worker, &format!("PHydrants {run}"), vec![point("p1", "Cikarang", json!(1))]).await;
+    private(worker, ph.clone()).await;
+    let pt1 = new_table(worker, &format!("PT1 {run}")).await;
+    private(worker, pt1.clone()).await;
+    let pt2 = new_table(admin, &format!("PT2 {run}")).await;
+    private(admin, pt2.clone()).await;
+    let worker_id = {
+        let (_, me) = worker.get("/api/me").await;
+        uid(&me)
+    };
+    // manage on PT2 just long enough to relate it
+    let (s, v) = admin
+        .put(&format!("/api/assets/{pt2}/shares"), json!({ "principal_type": "user", "principal_id": worker_id, "permission": "manage" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    for (child, key) in [(&pt1, "k1"), (&pt2, "k2")] {
+        let (s, r) = worker.post(&format!("/api/assets/{ph}/relations"), json!({ "child_id": child, "name": key, "child_key": key })).await;
+        assert_eq!(s, StatusCode::OK, "{r}");
+    }
+    let (s, v) = admin
+        .put(&format!("/api/assets/{pt2}/shares"), json!({ "principal_type": "user", "principal_id": worker_id, "permission": "view" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // share with include_related reaches PT1, skips PT2
+    let (s, r) = worker
+        .put(
+            &format!("/api/assets/{ph}/shares"),
+            json!({ "principal_type": "user", "principal_id": viewer_id, "permission": "view", "include_related": true }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["related"]["applied"], json!([pt1]), "{r}");
+    assert_eq!(r["related"]["skipped"][0]["id"], pt2.as_str(), "{r}");
+    assert_eq!(r["related"]["skipped"][0]["title"], format!("PT2 {run}"), "{r}");
+    let (s, _) = viewer.get(&format!("/api/assets/{pt1}")).await;
+    assert_eq!(s, StatusCode::OK, "the shared user sees the related table");
+    let (s, _) = viewer.get(&format!("/api/assets/{pt2}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "skipped table not shared");
+    // removing it with include_related removes the child share too
+    let (s, r) =
+        worker.call(reqwest::Method::DELETE, &format!("/api/assets/{ph}/shares/user/{viewer_id}?include_related=true"), None).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["related"]["applied"], json!([pt1]), "{r}");
+    let (s, _) = viewer.get(&format!("/api/assets/{pt1}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "child share removed");
+    // visibility with include_related
+    let (s, r) = worker.patch(&format!("/api/assets/{ph}"), json!({ "access": "org", "include_related": true })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["related"]["applied"], json!([pt1]), "{r}");
+    let (_, a) = admin.get(&format!("/api/assets/{pt1}")).await;
+    assert_eq!(a["access"], "org", "{a}");
+    let (_, a) = admin.get(&format!("/api/assets/{pt2}")).await;
+    assert_eq!(a["access"], "private", "skipped child unchanged: {a}");
+    // delete with include_related removes PT1, keeps PT2 (its relation goes with the parent)
+    let (s, r) = worker.call(reqwest::Method::DELETE, &format!("/api/assets/{ph}?include_related=true"), None).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (s, _) = admin.get(&format!("/api/assets/{pt1}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "related table deleted");
+    let (s, _) = admin.get(&format!("/api/assets/{pt2}")).await;
+    assert_eq!(s, StatusCode::OK, "table without manage kept");
+    let (_, rels) = admin.get(&format!("/api/assets/{pt2}/relations")).await;
+    assert!(rels.as_array().unwrap().is_empty(), "{rels}");
+    // delete without the flag keeps the tables
+    let ph2 = new_dataset(admin, &format!("PHydrants2 {run}"), vec![]).await;
+    let pt3 = new_table(admin, &format!("PT3 {run}")).await;
+    let (s, r) = admin.post(&format!("/api/assets/{ph2}/relations"), json!({ "child_id": pt3, "name": "k3" })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    delete_asset(admin, &ph2).await;
+    let (s, _) = admin.get(&format!("/api/assets/{pt3}")).await;
+    assert_eq!(s, StatusCode::OK, "table kept without include_related");
+    delete_asset(admin, &pt3).await;
+    delete_asset(admin, &pt2).await;
+
     // @@NEXT_BLOCKS@@
 
     for id in [&t, &h, &h2, &map, &hy, &ti, &other, &rh, &rt] {

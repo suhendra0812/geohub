@@ -442,3 +442,357 @@ async fn end_to_end() {
     assert_eq!(s, StatusCode::OK);
     eprintln!("e2e OK");
 }
+
+// ======================================================================== feature history
+
+struct HistoryCtx {
+    admin: Api,
+    admin_user: String,
+    worker: Api,
+    worker_name: String,
+    team_id: String,
+    viewer: Api,
+    run: String,
+}
+
+async fn history_ctx() -> Option<HistoryCtx> {
+    let base = std::env::var("GEOHUB_E2E_URL").ok()?;
+    let admin_user = std::env::var("GEOHUB_E2E_ADMIN").unwrap_or_else(|_| "admin".into());
+    let admin_pw = std::env::var("GEOHUB_E2E_PASSWORD").expect("GEOHUB_E2E_PASSWORD");
+    let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
+    let mut admin = Api::new(&base);
+    admin.login(&admin_user, &admin_pw).await;
+    let worker_name = format!("hworker{run}");
+    let viewer_name = format!("hviewer{run}");
+    let (s, w) = admin.post("/api/organization/members", json!({ "username": worker_name, "email": format!("{worker_name}@test.local"), "display_name": "History Worker", "password": "worker-password-1", "role": "member" })).await;
+    assert_eq!(s, StatusCode::OK, "{w}");
+    let (s, v) = admin.post("/api/organization/members", json!({ "username": viewer_name, "email": format!("{viewer_name}@test.local"), "display_name": "History Viewer", "password": "viewer-password-1", "role": "viewer" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, team) = admin.post("/api/teams", json!({ "name": format!("History Team {run}"), "access": "org", "open": false })).await;
+    assert_eq!(s, StatusCode::OK, "{team}");
+    let team_id = uid(&team);
+    let (s, _) = admin.put(&format!("/api/teams/{team_id}/members"), json!({ "user_id": uid(&w) })).await;
+    assert_eq!(s, StatusCode::OK);
+    let mut worker = Api::new(&base);
+    worker.login(&worker_name, "worker-password-1").await;
+    let mut viewer = Api::new(&base);
+    viewer.login(&viewer_name, "viewer-password-1").await;
+    Some(HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, run })
+}
+
+fn point(name: &str, district: &str, pop: Value) -> Value {
+    json!({ "type": "Feature", "geometry": { "type": "Point", "coordinates": [107.15, -6.30] }, "properties": { "name": name, "district": district, "pop": pop } })
+}
+
+async fn new_dataset(api: &Api, title: &str, features: Vec<Value>) -> String {
+    let (s, ds) = api.post("/api/assets", json!({ "title": title, "type": "dataset", "access": "org", "config": { "kind": "vector", "data": { "type": "FeatureCollection", "features": features } } })).await;
+    assert_eq!(s, StatusCode::OK, "{ds}");
+    uid(&ds)
+}
+
+async fn feature_id(api: &Api, ds: &str, name: &str) -> (String, i64) {
+    let (_, f) = api.get(&format!("/api/assets/{ds}/features")).await;
+    let feat = f["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["properties"]["name"] == name)
+        .unwrap_or_else(|| panic!("{name} missing: {f}"))
+        .clone();
+    (feat["id"].as_str().unwrap().to_string(), feat["version"].as_i64().unwrap())
+}
+
+async fn push(api: &Api, ds: &str, ops: Value) -> Value {
+    let (s, r) = api.post(&format!("/api/assets/{ds}/sync"), json!({ "ops": ops })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    r
+}
+
+async fn history(api: &Api, ds: &str, fid: &str) -> (StatusCode, Value) {
+    api.get(&format!("/api/assets/{ds}/features/{fid}/history")).await
+}
+
+fn ops_of(h: &Value) -> Vec<String> {
+    h["versions"].as_array().unwrap().iter().map(|x| x["op"].as_str().unwrap().to_string()).collect()
+}
+
+#[tokio::test]
+async fn feature_history() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, run } = &c;
+    let _ = worker_name;
+
+    // ---- history_records_versions
+    let ds = new_dataset(admin, &format!("History {run}"), vec![point("A", "Cikarang", json!(1))]).await;
+    let other_ds = new_dataset(admin, &format!("History other {run}"), vec![]).await;
+    let (fid, v1) = feature_id(admin, &ds, "A").await;
+    let r = push(admin, &ds, json!([{ "op": "upsert", "id": fid, "base_version": v1, "properties": { "pop": 2 } }])).await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    let r = push(admin, &ds, json!([{ "op": "delete", "id": fid, "base_version": v1 + 1 }])).await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    let (s, h) = history(admin, &ds, &fid).await;
+    assert_eq!(s, StatusCode::OK, "{h}");
+    assert_eq!(ops_of(&h), ["delete", "update", "create"]);
+    let v = h["versions"].as_array().unwrap();
+    assert_eq!(v[0]["properties"]["pop"], 2, "delete snapshot keeps last content");
+    assert_eq!(v[1]["properties"]["pop"], 2);
+    assert_eq!(v[2]["properties"]["pop"], 1);
+    assert_eq!(v[0]["actor"]["username"], admin_user.as_str());
+    assert!(h["history_start"].is_string(), "{h}");
+    let (s, _) = history(admin, &other_ds, &fid).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "feature of another dataset");
+
+    // ---- history_hides_versions_outside_scope
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ds}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, pol) = admin
+        .post(
+            &format!("/api/assets/{ds}/policies"),
+            json!({ "name": "Cikarang only", "rule": {
+            "principal": { "kind": "team", "id": team_id },
+            "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" },
+            "fields": ["name", "district"], "editable": true } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol}");
+    let new_b = uuid::Uuid::new_v4().to_string();
+    push(admin, &ds, json!([{ "op": "upsert", "id": new_b, "geometry": { "type": "Point", "coordinates": [107.1, -6.3] }, "properties": { "name": "B", "district": "Bekasi", "pop": 5 } }])).await;
+    push(admin, &ds, json!([{ "op": "upsert", "id": new_b, "properties": { "district": "Cikarang", "pop": 6 } }])).await;
+    let (s, h) = history(worker, &ds, &new_b).await;
+    assert_eq!(s, StatusCode::OK, "{h}");
+    let v = h["versions"].as_array().unwrap();
+    assert_eq!(v.len(), 1, "pre-move Bekasi version hidden: {h}");
+    assert_eq!(v[0]["properties"]["district"], "Cikarang");
+    assert!(v[0]["properties"].get("pop").is_none(), "hidden column masked");
+    push(admin, &ds, json!([{ "op": "upsert", "id": new_b, "properties": { "district": "Bekasi" } }])).await;
+    let (_, h) = history(worker, &ds, &new_b).await;
+    assert_eq!(h["versions"].as_array().map(Vec::len), Some(1), "only the Cikarang version stays visible: {h}");
+    let (s, _) = admin.call(reqwest::Method::DELETE, &format!("/api/assets/{ds}/policies/{}", uid(&pol)), None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, pol2) = admin
+        .post(
+            &format!("/api/assets/{ds}/policies"),
+            json!({ "name": "Nowhere", "rule": {
+            "principal": { "kind": "team", "id": team_id },
+            "row_filter": { "op": "eq", "field": "district", "value": "Nowhere" },
+            "fields": ["name", "district"], "editable": true } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol2}");
+    let (s, _) = history(worker, &ds, &new_b).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "no visible version after policy change");
+
+    // ---- replace_and_schema_keep_history_consistent
+    let ds2 =
+        new_dataset(admin, &format!("History replace {run}"), vec![point("C", "Cikarang", json!("7")), point("D", "Bekasi", json!(3))])
+            .await;
+    let (c_id, c_ver) = feature_id(admin, &ds2, "C").await;
+    let (d_id, _) = feature_id(admin, &ds2, "D").await;
+    let hlen = |h: &Value| h["versions"].as_array().map(Vec::len).unwrap_or(0);
+    let (_, hc0) = history(admin, &ds2, &c_id).await;
+    let (_, hd0) = history(admin, &ds2, &d_id).await;
+    let (_, fc) = admin.get(&format!("/api/assets/{ds2}/features")).await;
+    let (s, r) = admin.put(&format!("/api/assets/{ds2}/features"), fc.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, hc1) = history(admin, &ds2, &c_id).await;
+    let (_, hd1) = history(admin, &ds2, &d_id).await;
+    assert_eq!((hlen(&hc1), hlen(&hd1)), (hlen(&hc0), hlen(&hd0)), "unchanged save adds no history");
+    assert_eq!(feature_id(admin, &ds2, "C").await.1, c_ver, "unchanged save keeps version");
+    let mut only_c = fc.clone();
+    only_c["features"].as_array_mut().unwrap().retain(|f| f["properties"]["name"] == "C");
+    let (s, r) = admin.put(&format!("/api/assets/{ds2}/features"), only_c).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, hd2) = history(admin, &ds2, &d_id).await;
+    assert_eq!(ops_of(&hd2)[0], "delete", "{hd2}");
+    assert_eq!(hlen(&hd2), hlen(&hd0) + 1);
+    let (_, hc2) = history(admin, &ds2, &c_id).await;
+    assert_eq!(hlen(&hc2), hlen(&hc0), "C untouched by removing D");
+    // rename pop → population, drop district: history keys follow, no new versions
+    let (s, sc) = admin
+        .put(
+            &format!("/api/assets/{ds2}/schema"),
+            json!({
+            "fields": [{ "name": "name", "dataType": "text" }, { "name": "population", "dataType": "text" }],
+            "renames": [{ "from": "pop", "to": "population" }], "drops": ["district"] }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{sc}");
+    let (_, hc3) = history(admin, &ds2, &c_id).await;
+    assert_eq!(hlen(&hc3), hlen(&hc0), "rename/drop adds no versions: {hc3}");
+    for v in hc3["versions"].as_array().unwrap() {
+        let p = &v["properties"];
+        assert!(p.get("population").is_some() && p.get("pop").is_none() && p.get("district").is_none(), "history follows schema: {v}");
+    }
+    // retype population text → decimal: one new version per changed feature, by the schema editor
+    let (s, sc) = admin
+        .put(
+            &format!("/api/assets/{ds2}/schema"),
+            json!({
+            "fields": [{ "name": "name", "dataType": "text" }, { "name": "population", "dataType": "decimal" }] }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{sc}");
+    let (_, hc4) = history(admin, &ds2, &c_id).await;
+    assert_eq!(hlen(&hc4), hlen(&hc0) + 1, "retype records a version: {hc4}");
+    assert_eq!(hc4["versions"][0]["op"], "update");
+    assert_eq!(hc4["versions"][0]["actor"]["username"], admin_user.as_str());
+    assert_eq!(hc4["versions"][0]["properties"]["population"], 7);
+
+    // ---- as_of_reads_past_state
+    let stamp = || chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let pause = || tokio::time::sleep(std::time::Duration::from_millis(1100));
+    let ds3 =
+        new_dataset(admin, &format!("History as-of {run}"), vec![point("E", "Cikarang", json!(1)), point("F", "Bekasi", json!(9))]).await;
+    let (e_id, e_ver) = feature_id(admin, &ds3, "E").await;
+    pause().await;
+    let t1 = stamp();
+    pause().await;
+    push(admin, &ds3, json!([{ "op": "upsert", "id": e_id, "base_version": e_ver, "properties": { "pop": 2 } }])).await;
+    pause().await;
+    let t2 = stamp();
+    pause().await;
+    push(admin, &ds3, json!([{ "op": "delete", "id": e_id }])).await;
+    async fn as_of_get(api: &Api, ds: &str, t: String) -> (StatusCode, Value) {
+        api.get(&format!("/api/assets/{ds}/features?as_of={t}")).await
+    }
+    let find = |fc: &Value, name: &str| fc["features"].as_array().unwrap().iter().find(|f| f["properties"]["name"] == name).cloned();
+    let (s, f1) = as_of_get(admin, &ds3, t1.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{f1}");
+    assert_eq!(find(&f1, "E").expect("E at t1")["properties"]["pop"], 1);
+    assert!(f1["history_start"].is_string(), "{f1}");
+    let (_, f2) = as_of_get(admin, &ds3, t2.clone()).await;
+    assert_eq!(find(&f2, "E").expect("E at t2")["properties"]["pop"], 2);
+    let (_, fnow) = as_of_get(admin, &ds3, stamp()).await;
+    assert!(find(&fnow, "E").is_none(), "deleted at now");
+    let (_, future) = as_of_get(admin, &ds3, "2999-01-01T00:00:00Z".into()).await;
+    let (_, live) = admin.get(&format!("/api/assets/{ds3}/features")).await;
+    assert_eq!(future["features"].as_array().unwrap().len(), live["features"].as_array().unwrap().len(), "future = now");
+    let (s, _) = as_of_get(admin, &ds3, "not-a-date".into()).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ds3}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = admin
+        .post(
+            &format!("/api/assets/{ds3}/policies"),
+            json!({ "name": "Cikarang only", "rule": {
+            "principal": { "kind": "team", "id": team_id },
+            "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" },
+            "fields": ["name", "district"], "editable": true } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, w1) = as_of_get(worker, &ds3, t1.clone()).await;
+    let we = find(&w1, "E").expect("worker sees E at t1");
+    assert!(we["properties"].get("pop").is_none(), "hidden column masked in as_of");
+    assert!(find(&w1, "F").is_none(), "row outside scope hidden in as_of");
+
+    // ---- restore_creates_new_version (A in `ds`: pop 1 → 2 → deleted)
+    let restore = |v: i64| json!({ "version": v });
+    let (_, h) = history(admin, &ds, &fid).await;
+    let first = h["versions"].as_array().unwrap().last().unwrap()["version"].as_i64().unwrap();
+    let del = h["versions"][0]["version"].as_i64().unwrap();
+    let (s, r) = admin.post(&format!("/api/assets/{ds}/features/{fid}/restore"), restore(first)).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["status"], "ok", "{r}");
+    let (_, h) = history(admin, &ds, &fid).await;
+    assert_eq!(h["versions"][0]["op"], "update", "{h}");
+    assert_eq!(h["versions"][0]["properties"]["pop"], 1);
+    let (_, live) = admin.get(&format!("/api/assets/{ds}/features")).await;
+    assert!(live["features"].as_array().unwrap().iter().any(|f| f["id"] == fid.as_str() && f["properties"]["pop"] == 1), "revived: {live}");
+    let (s, _) = admin.post(&format!("/api/assets/{ds}/features/{fid}/restore"), restore(del)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "a delete version cannot be restored");
+    let (s, _) = admin.post(&format!("/api/assets/{other_ds}/features/{fid}/restore"), restore(first)).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "feature of another dataset");
+    let (s, _) = viewer.post(&format!("/api/assets/{ds}/features/{fid}/restore"), restore(first)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "view-only cannot restore");
+
+    // ---- sync_conflicts_are_kept
+    let ds4 = new_dataset(admin, &format!("History conflicts {run}"), vec![point("G", "Cikarang", json!(1))]).await;
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ds4}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (g_id, _) = feature_id(admin, &ds4, "G").await;
+    let stale = |pop: i64| json!([{ "op": "upsert", "id": g_id, "base_version": 999, "properties": { "pop": pop } }]);
+    let r = push(worker, &ds4, stale(41)).await;
+    assert_eq!(r["results"][0]["status"], "conflict", "{r}");
+    let (s, list) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    assert_eq!(s, StatusCode::OK, "{list}");
+    let list = list.as_array().unwrap().clone();
+    assert_eq!(list.len(), 1, "{list:?}");
+    assert_eq!(list[0]["user"]["username"], worker_name.as_str());
+    assert_eq!(list[0]["submitted"]["properties"]["pop"], 41);
+    assert_eq!(list[0]["current"]["properties"]["pop"], 1);
+    let (s, _) = worker.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    assert!(s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND, "conflicts need manage: {s}");
+    let cid = uid(&list[0]);
+    let (s, r) = admin.post(&format!("/api/assets/{ds4}/conflicts/{cid}/apply"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, live) = admin.get(&format!("/api/assets/{ds4}/features")).await;
+    assert_eq!(live["features"][0]["properties"]["pop"], 41);
+    let (_, open) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    assert!(open.as_array().unwrap().is_empty(), "{open}");
+    let (s, _) = admin.post(&format!("/api/assets/{ds4}/conflicts/{cid}/apply"), json!({})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "already resolved");
+    push(worker, &ds4, stale(42)).await;
+    let (_, open) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    let cid2 = uid(&open[0]);
+    let (s, r) = admin.post(&format!("/api/assets/{ds4}/conflicts/{cid2}/dismiss"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, open) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    assert!(open.as_array().unwrap().is_empty());
+    let (_, all) = admin.get(&format!("/api/assets/{ds4}/conflicts?status=all")).await;
+    let dismissed = all.as_array().unwrap().iter().find(|c| c["id"] == cid2.as_str()).cloned().expect("dismissed listed");
+    assert_eq!(dismissed["resolution"], "dismissed");
+    // a conflict applied after the feature was deleted revives it with the submitted content
+    push(worker, &ds4, stale(43)).await;
+    let (_, open) = admin.get(&format!("/api/assets/{ds4}/conflicts")).await;
+    let cid3 = uid(&open[0]);
+    push(admin, &ds4, json!([{ "op": "delete", "id": g_id }])).await;
+    let (s, r) = admin.post(&format!("/api/assets/{ds4}/conflicts/{cid3}/apply"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, live) = admin.get(&format!("/api/assets/{ds4}/features")).await;
+    assert_eq!(live["features"][0]["properties"]["pop"], 43, "{live}");
+
+    // ---- review fix: layer save keeps real geometry edits (vertex order, extra vertex)
+    let line = json!({ "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[107.0, -6.0], [107.2, -6.0]] }, "properties": { "name": "L" } });
+    let ds5 = new_dataset(admin, &format!("History geometry {run}"), vec![line]).await;
+    let save_coords = |coords: Value| {
+        let ds5 = ds5.clone();
+        async move {
+            let (_, mut fc) = admin.get(&format!("/api/assets/{ds5}/features")).await;
+            fc["features"][0]["geometry"]["coordinates"] = coords;
+            let (s, r) = admin.put(&format!("/api/assets/{ds5}/features"), fc).await;
+            assert_eq!(s, StatusCode::OK, "{r}");
+            let (_, after) = admin.get(&format!("/api/assets/{ds5}/features")).await;
+            after["features"][0]["geometry"]["coordinates"].clone()
+        }
+    };
+    let nums = |v: &Value| -> Vec<Vec<f64>> {
+        v.as_array().unwrap().iter().map(|p| p.as_array().unwrap().iter().map(|n| n.as_f64().unwrap()).collect()).collect()
+    };
+    let reversed = json!([[107.2, -6.0], [107.0, -6.0]]);
+    assert_eq!(nums(&save_coords(reversed.clone()).await), nums(&reversed), "reversed line is saved");
+    let densified = json!([[107.2, -6.0], [107.1, -6.0], [107.0, -6.0]]);
+    assert_eq!(nums(&save_coords(densified.clone()).await), nums(&densified), "vertex added on an edge is saved");
+
+    // ---- review fix: out-of-scope writers get `denied`, not a stored conflict (nor a server copy)
+    let (f_id, _) = feature_id(admin, &ds3, "F").await; // Bekasi; worker's policy on ds3 is Cikarang only
+    let r = push(worker, &ds3, json!([{ "op": "upsert", "id": f_id, "base_version": 999, "properties": { "name": "hijack" } }])).await;
+    assert_eq!(r["results"][0]["status"], "denied", "{r}");
+    assert!(r["results"][0].get("server").is_none(), "no server copy of an unreadable row: {r}");
+    let (_, c3) = admin.get(&format!("/api/assets/{ds3}/conflicts?status=all")).await;
+    assert!(c3.as_array().unwrap().is_empty(), "no conflict stored for an out-of-scope row: {c3}");
+
+    for id in [&ds, &other_ds, &ds2, &ds3, &ds4, &ds5] {
+        admin.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;
+    }
+    eprintln!("feature_history OK");
+}

@@ -374,37 +374,52 @@ pub async fn put(
     let mut tx = state.db.begin().await?;
     let mut touched: u64 = 0;
 
+    // Renames and drops are applied to feature history too, so old snapshots
+    // follow the current schema (a dropped field's values are gone everywhere).
+    // They add no history versions of their own.
+    sqlx::query("SET LOCAL geohub.skip_history = 'on'").execute(&mut *tx).await?;
+    const KEYED_TABLES: [&str; 2] = ["features", "feature_history"];
+
     for d in &b.drops {
-        touched += sqlx::query("UPDATE features SET props = props - $2 WHERE asset_id = $1 AND props ? $2")
-            .bind(id)
-            .bind(d)
-            .execute(&mut *tx)
-            .await?
-            .rows_affected();
+        for table in KEYED_TABLES {
+            let n = sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE {table} SET props = props - $2 WHERE asset_id = $1 AND props ? $2")))
+                .bind(id)
+                .bind(d)
+                .execute(&mut *tx)
+                .await?
+                .rows_affected();
+            if table == "features" {
+                touched += n;
+            }
+        }
     }
     // Two-phase rename so swaps (a→b, b→a) work: first move to temporary keys.
     let tmp = |i: usize| format!("__rename_tmp_{i}");
+    let rename_sql = |table: &str| {
+        format!("UPDATE {table} SET props = (props - $2) || jsonb_build_object($3::text, props -> $2) WHERE asset_id = $1 AND props ? $2")
+    };
     for (i, r) in b.renames.iter().enumerate().filter(|(_, r)| r.from != r.to) {
-        touched += sqlx::query(
-            "UPDATE features SET props = (props - $2) || jsonb_build_object($3::text, props -> $2) WHERE asset_id = $1 AND props ? $2",
-        )
-        .bind(id)
-        .bind(&r.from)
-        .bind(tmp(i))
-        .execute(&mut *tx)
-        .await?
-        .rows_affected();
+        for table in KEYED_TABLES {
+            let n = sqlx::query(sqlx::AssertSqlSafe(rename_sql(table)))
+                .bind(id)
+                .bind(&r.from)
+                .bind(tmp(i))
+                .execute(&mut *tx)
+                .await?
+                .rows_affected();
+            if table == "features" {
+                touched += n;
+            }
+        }
     }
     for (i, r) in b.renames.iter().enumerate().filter(|(_, r)| r.from != r.to) {
-        sqlx::query(
-            "UPDATE features SET props = (props - $2) || jsonb_build_object($3::text, props -> $2) WHERE asset_id = $1 AND props ? $2",
-        )
-        .bind(id)
-        .bind(tmp(i))
-        .bind(&r.to)
-        .execute(&mut *tx)
-        .await?;
+        for table in KEYED_TABLES {
+            sqlx::query(sqlx::AssertSqlSafe(rename_sql(table))).bind(id).bind(tmp(i)).bind(&r.to).execute(&mut *tx).await?;
+        }
     }
+    // Type conversions change stored values: they are recorded as new versions
+    // (by the schema editor) so the latest snapshot always matches `features`.
+    sqlx::query("SET LOCAL geohub.skip_history = 'off'").execute(&mut *tx).await?;
 
     // type changes (compare against the field's previous definition, following renames)
     let previous = |name: &str| -> Option<&FieldDef> {
@@ -432,10 +447,11 @@ pub async fn put(
         }
         let conv = convert_sql(&f.data_type);
         let upd = format!(
-            "UPDATE features SET props = jsonb_set(props, ARRAY[$2::text], (SELECT {conv} FROM (SELECT props -> $2 AS j, props ->> $2 AS v) s))
+            "UPDATE features SET props = jsonb_set(props, ARRAY[$2::text], (SELECT {conv} FROM (SELECT props -> $2 AS j, props ->> $2 AS v) s)),
+                    updated_by = $3
               WHERE asset_id = $1 AND props ? $2 AND jsonb_typeof(props -> $2) <> 'null'"
         );
-        touched += sqlx::query(sqlx::AssertSqlSafe(upd)).bind(id).bind(&f.name).execute(&mut *tx).await?.rows_affected();
+        touched += sqlx::query(sqlx::AssertSqlSafe(upd)).bind(id).bind(&f.name).bind(p.user_id).execute(&mut *tx).await?.rows_affected();
         if was.is_some() {
             retyped.push(json!({ "field": f.name, "from": was, "to": f.data_type }));
         }

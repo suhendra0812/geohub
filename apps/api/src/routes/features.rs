@@ -33,7 +33,7 @@ const MAX_SYNC_OPS: usize = 1_000;
 
 /// SQL expression returning `props` restricted to the bound field list
 /// (`NULL` list → all fields).
-fn masked_props(fields_param: usize) -> String {
+pub(crate) fn masked_props(fields_param: usize) -> String {
     format!(
         "CASE WHEN ${fields_param}::text[] IS NULL THEN f.props
               ELSE COALESCE((SELECT jsonb_object_agg(k, v) FROM jsonb_each(f.props) e(k, v) WHERE k = ANY(${fields_param}::text[])), '{{}}'::jsonb) END"
@@ -51,6 +51,7 @@ fn geojson_response(body: String) -> Response {
 pub struct ReadQuery {
     bbox: Option<String>,
     limit: Option<i64>,
+    as_of: Option<String>,
 }
 
 pub async fn read(
@@ -71,6 +72,12 @@ pub async fn read(
         .transpose()
         .map_err(|_| AppError::bad("invalid bbox"))?
         .filter(|v| v.len() == 4);
+    if let Some(t) = q.as_of.as_deref() {
+        let at = chrono::DateTime::parse_from_rfc3339(t)
+            .map_err(|_| AppError::bad("as_of must be an RFC 3339 timestamp"))?
+            .with_timezone(&chrono::Utc);
+        return read_as_of(&state, p.as_ref(), id, &access, at, limit, bbox.as_ref()).await;
+    }
 
     // $1 asset, $2 fields, $3 limit, $4..$7 bbox, then policy binds.
     let pred = row_predicate(&access.read_rows, p.as_ref(), "f.props", "f.geom", 8);
@@ -97,6 +104,49 @@ pub async fn read(
         .bind(b.map(|v| v[3]));
     let (body,) = bind_all_as(q, &pred.binds).fetch_one(&state.db).await?;
     Ok(geojson_response(body))
+}
+
+/// Features as they were at `at`: for each feature the latest history
+/// snapshot at or before `at`; a `delete` snapshot means absent. Policies
+/// are evaluated against that snapshot, like history reads.
+async fn read_as_of(
+    state: &AppState,
+    p: Option<&Principal>,
+    id: Uuid,
+    access: &DataAccess,
+    at: chrono::DateTime<chrono::Utc>,
+    limit: i64,
+    bbox: Option<&Vec<f64>>,
+) -> Result<Response> {
+    // $1 asset, $2 fields, $3 limit, $4..$7 bbox, $8 as_of, then policy binds.
+    let pred = row_predicate(&access.read_rows, p, "f.props", "f.geom", 9);
+    let sql = format!(
+        "SELECT jsonb_build_object('type', 'FeatureCollection', 'features', COALESCE(jsonb_agg(x.feat), '[]'::jsonb))
+           FROM (SELECT jsonb_build_object('type', 'Feature', 'id', f.id, 'version', f.version,
+                                           'geometry', ST_AsGeoJSON(f.geom, 7)::jsonb, 'properties', {props}) AS feat
+                   FROM (SELECT DISTINCT ON (h.feature_id) h.feature_id AS id, h.version, h.op, h.geom, h.props
+                           FROM feature_history h
+                          WHERE h.asset_id = $1 AND h.at <= $8
+                          ORDER BY h.feature_id, h.version DESC) f
+                  WHERE f.op <> 'delete'
+                    AND ($4::float8 IS NULL OR f.geom && ST_MakeEnvelope($4, $5, $6, $7, 4326))
+                    AND {pred}
+                  ORDER BY f.id LIMIT $3) x",
+        props = masked_props(2),
+        pred = pred.sql
+    );
+    let q = sqlx::query_as::<_, (Value,)>(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .bind(access.fields.as_list())
+        .bind(limit)
+        .bind(bbox.map(|v| v[0]))
+        .bind(bbox.map(|v| v[1]))
+        .bind(bbox.map(|v| v[2]))
+        .bind(bbox.map(|v| v[3]))
+        .bind(at);
+    let (mut fc,) = bind_all_as(q, &pred.binds).fetch_one(&state.db).await?;
+    fc["history_start"] = json!(crate::routes::history::history_start(state).await?);
+    Ok(geojson_response(fc.to_string()))
 }
 
 /// Replace every feature of an asset (Map Studio "save layer" path).
@@ -131,15 +181,11 @@ pub async fn replace_all(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc:
     if fc.get("type").and_then(Value::as_str) != Some("FeatureCollection") || !fc.get("features").is_some_and(Value::is_array) {
         return Err(AppError::bad("body must be a GeoJSON FeatureCollection"));
     }
-    // Tombstone the current rows (sync clients receive the deletions).
+    // Only rows that actually change are written, so unchanged features keep
+    // their version (no needless re-download by sync clients) and feature
+    // history records real edits only. Rows missing from the input are
+    // tombstoned (sync clients receive the deletions).
     sqlx::query(
-        "UPDATE features SET deleted = TRUE, geom = NULL, props = '{}'::jsonb, updated_by = $2 WHERE asset_id = $1 AND NOT deleted",
-    )
-    .bind(asset_id)
-    .bind(user)
-    .execute(&mut **tx)
-    .await?;
-    let r = sqlx::query(
         "WITH input AS (SELECT f FROM jsonb_array_elements($2::jsonb -> 'features') AS f WHERE jsonb_typeof(f) = 'object'),
               prepared AS (
                 SELECT CASE WHEN (f ->> 'id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -147,11 +193,20 @@ pub async fn replace_all(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc:
                             THEN (f ->> 'id')::uuid ELSE gen_random_uuid() END AS id,
                        CASE WHEN jsonb_typeof(f -> 'geometry') = 'object' THEN ST_SetSRID(ST_GeomFromGeoJSON(f -> 'geometry'), 4326) END AS geom,
                        CASE WHEN jsonb_typeof(f -> 'properties') = 'object' THEN f -> 'properties' ELSE '{}'::jsonb END AS props
-                  FROM input)
+                  FROM input),
+              gone AS (
+                UPDATE features SET deleted = TRUE, geom = NULL, props = '{}'::jsonb, updated_by = $3
+                 WHERE asset_id = $1 AND NOT deleted AND id NOT IN (SELECT id FROM prepared)
+                RETURNING 1)
          INSERT INTO features (id, asset_id, geom, props, created_by, updated_by)
          SELECT DISTINCT ON (id) id, $1, geom, props, $3, $3 FROM prepared
          ON CONFLICT (id) DO UPDATE SET geom = EXCLUDED.geom, props = EXCLUDED.props, deleted = FALSE, updated_by = EXCLUDED.updated_by
-            WHERE features.asset_id = EXCLUDED.asset_id",
+            WHERE features.asset_id = EXCLUDED.asset_id
+              AND (features.deleted
+                   OR features.props <> EXCLUDED.props
+                   -- exact comparison: vertex order and every vertex count as an edit
+                   OR (features.geom IS NULL) <> (EXCLUDED.geom IS NULL)
+                   OR (features.geom IS NOT NULL AND NOT ST_OrderingEquals(features.geom, EXCLUDED.geom)))",
     )
     .bind(asset_id)
     .bind(fc)
@@ -159,7 +214,8 @@ pub async fn replace_all(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid, fc:
     .execute(&mut **tx)
     .await?;
     refresh_extent(tx, asset_id).await?;
-    Ok(r.rows_affected())
+    let count = fc["features"].as_array().map_or(0, |a| a.iter().filter(|f| f.is_object()).count());
+    Ok(count as u64)
 }
 
 pub async fn refresh_extent(tx: &mut Transaction<'_, Postgres>, asset_id: Uuid) -> Result<()> {
@@ -239,9 +295,9 @@ pub struct PushReq {
 }
 
 #[derive(Serialize)]
-pub struct OpResult {
+pub(crate) struct OpResult {
     id: Uuid,
-    status: &'static str,
+    pub(crate) status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     version: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -331,7 +387,7 @@ async fn row_allowed(tx: &mut Transaction<'_, Postgres>, id: Uuid, access: &Data
     Ok(allowed)
 }
 
-async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, access: &DataAccess, op: Op) -> Result<OpResult> {
+pub(crate) async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, access: &DataAccess, op: Op) -> Result<OpResult> {
     let mut tx = state.db.begin().await?;
     let (fid, base_version) = match &op {
         Op::Upsert { id, base_version, .. } | Op::Delete { id, base_version } => (*id, *base_version),
@@ -344,12 +400,38 @@ async fn apply_op(state: &AppState, p: &Principal, asset_id: Uuid, access: &Data
         if owner_asset != asset_id {
             return Ok(OpResult { message: Some("id belongs to another dataset".into()), ..OpResult::new(fid, "error") });
         }
-        if base_version.is_some_and(|b| b != version) {
-            let server = server_copy(&mut tx, fid, access).await?;
-            return Ok(OpResult { version: Some(version), server: Some(server), ..OpResult::new(fid, "conflict") });
-        }
+        // Write scope first: an out-of-scope row is `denied` whatever its
+        // version, so no conflict is stored for it and no server copy leaks.
         if !deleted && !row_allowed(&mut tx, fid, access, p).await? {
             return Ok(OpResult::new(fid, "denied"));
+        }
+        if base_version.is_some_and(|b| b != version) {
+            let server = server_copy(&mut tx, fid, access).await?;
+            // Keep the losing edit for review by the dataset's managers.
+            let (kind, submitted) = match &op {
+                Op::Upsert { geometry, properties, .. } => (
+                    "upsert",
+                    Some(
+                        json!({ "geometry": geometry.clone().filter(|g| g.is_object()), "properties": filter_fields(properties.clone(), &access.fields) }),
+                    ),
+                ),
+                Op::Delete { .. } => ("delete", None),
+            };
+            sqlx::query(
+                "INSERT INTO sync_conflicts (asset_id, feature_id, op, base_version, server_version, submitted, user_id)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            )
+            .bind(asset_id)
+            .bind(fid)
+            .bind(kind)
+            .bind(base_version)
+            .bind(version)
+            .bind(submitted)
+            .bind(p.user_id)
+            .execute(&mut *tx)
+            .await?;
+            tx.commit().await?;
+            return Ok(OpResult { version: Some(version), server: Some(server), ..OpResult::new(fid, "conflict") });
         }
     }
 

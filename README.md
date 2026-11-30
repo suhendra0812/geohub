@@ -1,117 +1,122 @@
 # GeoHub
 
-Platform GIS web yang ringan dan cepat — terinspirasi ArcGIS Online, dengan
-model keamanan granular, object storage, dan aplikasi lapangan PWA yang bisa
-bekerja offline.
+A lightweight, fast web GIS platform — inspired by ArcGIS Online, with a
+fine-grained security model, object storage, and an offline-capable PWA field
+app.
 
-| Komponen | Teknologi | Lokasi |
+| Component | Technology | Location |
 |---|---|---|
 | API | Rust 1.98 · axum 0.8 · sqlx 0.9 (Tokio) | [`apps/api`](apps/api) |
-| Mesin kebijakan akses | Rust murni, tanpa I/O, 23 unit test | [`crates/policy`](crates/policy) |
+| Access policy engine | Pure Rust, no I/O, 23 unit tests | [`crates/policy`](crates/policy) |
 | Web + PWA | React 18 · Vite 6 · MapLibre GL · Workbox | [`apps/web`](apps/web) |
 | Database | PostgreSQL 17 + PostGIS 3.5 | `docker-compose.yml` |
 | Object storage | S3-compatible (default: RustFS 1.0, Rust) | `docker-compose.yml` |
 
-Hanya **4 kontainer** (db, storage, api, web). Image API ~50 MB (distroless,
-non-root, read-only filesystem). Vector tile dibuat langsung oleh PostGIS lewat
-API, jadi tidak perlu tile server terpisah.
+Only **4 containers** (db, storage, api, web). The API image is ~50 MB (distroless,
+non-root, read-only filesystem). Vector tiles are built directly by PostGIS through
+the API, so no separate tile server is needed.
 
-## Nomenklatur
+## Nomenclature
 
-GeoHub memakai istilahnya sendiri. Padanan kasar dengan ArcGIS Online:
+GeoHub uses its own terms. Rough ArcGIS Online equivalents:
 
-| GeoHub | ArcGIS Online | Keterangan |
+| GeoHub | ArcGIS Online | Notes |
 |---|---|---|
-| **Asset** | Item | Satu model untuk semua konten |
-| `dataset` | Hosted Feature Layer | Data vektor di tabel `features` |
-| `map` | Web Map | Konfigurasi peta (layer, basemap, view) |
-| `service` | Map/Feature Service (eksternal) | WMS/WFS/WMTS |
+| **Asset** | Item | One model for all content |
+| `dataset` | Hosted Feature Layer | Vector data in the `features` table |
+| `map` | Web Map | Map configuration (layers, basemap, view) |
+| `service` | Map/Feature Service (external) | WMS/WFS/WMTS |
 | `tile`, `file`, `app`, `form` | Tile layer, file, app, Survey | |
-| **Workspace** | My Content | Folder pribadi satu tingkat, seperti My Content |
-| **Team** | Group | Peran anggota: `member` / `manager` |
+| **Workspace** | My Content | Single-level personal folders, like My Content |
+| **Team** | Group | Member roles: `member` / `manager` |
 | **Organization** | Organization | |
-| Peran `viewer` · `member` · `publisher` · `admin` | Viewer · User · Publisher · Administrator | |
+| Roles `viewer` · `member` · `publisher` · `admin` | Viewer · User · Publisher · Administrator | |
 | **Map Studio** | Map Viewer | |
-| **GeoHub Field** | Field Maps / Survey123 | PWA offline |
-| **App Builder** | Experience Builder / Dashboards | Aplikasi web dari widget, aset tipe `app` |
+| **GeoHub Field** | Field Maps / Survey123 | Offline PWA |
+| **App Builder** | Experience Builder / Dashboards | Web apps built from widgets, assets of type `app` |
 
-## Fitur
+The web UI is in Indonesian; UI labels below are quoted as they appear, with an English gloss.
 
-- **Konten**: CRUD aset, pencarian full-text (`websearch_to_tsquery`), filter tipe/tag/bbox, favorit, jumlah view.
-- **Data terhosting**: semua fitur vektor di satu tabel PostGIS (indeks GIST), berversi, dengan kursor perubahan global untuk sinkron.
-- **Keamanan granular** (lihat [SECURITY.md](SECURITY.md)):
-  - peran + hak akses per pengguna (grant/revoke individual);
-  - berbagi per aset ke pengguna/tim dengan izin `view`/`edit`/`manage` dan **tanggal kedaluwarsa**;
-  - **kebijakan baris & kolom** pada dataset (deny-by-default), ditegakkan di REST, vector tile, ekspor dan sinkron;
-  - Argon2id, access token 15 menit + refresh token berotasi per perangkat (cookie HttpOnly), pencabutan sesi seketika;
-  - API key pribadi (bisa hanya-baca, berkedaluwarsa, hanya hash yang disimpan);
-  - penguncian akun setelah gagal login berulang, rate limit, audit log append-only.
-- **Object storage**: unggah/unduh langsung dari browser ke S3 via presigned URL; API hanya mengotorisasi dan memverifikasi. Kuota penyimpanan per organisasi. Lampiran foto/audio per fitur.
-- **Vector tiles**: `GET /api/tiles/{asset}/{z}/{x}/{y}.pbf` (ST_AsMVT) dengan kebijakan yang sama.
-- **GeoHub Field (PWA)**: instalabel, unduh dataset untuk offline (IndexedDB), tangkap titik/garis/poligon dengan GPS, formulir otomatis dari skema dataset, foto, antrean edit, sinkron otomatis, deteksi konflik per fitur.
-- **Map Studio**: editor peta ala ArcGIS Map Viewer — per layer ada Filter, Style (tunggal / kategori / gradasi warna atau ukuran), Pop-up bertemplat, Label, Fields (alias, format, urutan), Ekspresi (field hasil rumus) dan Sumber; tabel atribut dibuka dari layer dan menempel di bawah peta. Panel **Edit** (bilah kanan): buat fitur dari templat (satu per kategori style), gambar di peta lalu isi formulir atribut (alias, wajib, daftar pilihan, rentang, nilai bawaan dari skema dataset); klik fitur di peta untuk mengubah atribut dan geometri atau menghapusnya. Dataset hosted disimpan per fitur lewat API sync berversi (kebijakan baris/kolom berlaku, perubahan orang lain tidak tertimpa).
-- **App Builder**: rakit aplikasi web dan dashboard tanpa kode di atas grid drag & drop (react-grid-layout) dengan tata letak desktop dan ponsel terpisah. Template: Blank Canvas, Map Viewer, Showcase Map, KPI Dashboard, Operations Dashboard, Data Editor, Data Explorer, Analytic Report. 21 widget: peta, legenda, daftar layer, galeri basemap, pencarian, penanda, koordinat, tabel, detail, daftar, filter, editor, ekspor, grafik (13 jenis, Apache ECharts), KPI, gauge, teks, gambar, sematan, tombol, pemisah. Filter, seleksi, dan luasan peta saling tertaut antarwidget; semua data tetap melewati izin dan kebijakan baris/kolom dataset. Aplikasi publik bisa dibuka tanpa login di `/apps/view/{id}`.
-- **Detail aset** (`/workspace/item/:id`, menu Kelola → *Detail aset*): *Ringkasan* (pratinjau peta, deskripsi, daftar layer, metadata), *Data* untuk dataset/formulir (tabel atribut dengan cari, urut, dan halaman; daftar field), dan *Pengaturan* (info umum, berbagi, keamanan data, file, hapus).
-- **Skema dataset**: *Detail aset → Data → Field* untuk menambah, mengganti nama, mengubah tipe, mewajibkan, mendeskripsikan, memberi nilai bawaan, dan membatasi nilai (daftar pilihan / rentang) setiap field. Ganti nama dan hapus ikut mengubah data tersimpan dan kebijakan baris/kolom dalam satu transaksi; perubahan yang berisiko (hapus field yang dipakai filter kebijakan, ubah tipe yang tidak bisa dikonversi, wajib saat masih ada data kosong) ditolak dengan penjelasan. GeoHub Field memakai daftar pilihan, rentang, dan nilai bawaan ini di formulirnya.
-- **Workspace & folder**: konten sendiri bisa dikelompokkan ke folder pribadi satu tingkat (ala ArcGIS Online My Content). Pindahkan lewat centang + dialog atau seret ke folder; menghapus folder mengembalikan isinya ke folder utama. Pindah folder tidak mengubah tanggal “diubah”.
-- **OGC**: impor WMS/WFS/WMTS lewat proxy yang dikeraskan terhadap SSRF.
+## Features
 
-## Mulai cepat
+- **Content**: asset CRUD, full-text search (`websearch_to_tsquery`), type/tag/bbox filters, favorites, view counts.
+- **Hosted data**: all vector features in one PostGIS table (GIST index), versioned, with a global change cursor for sync.
+- **Fine-grained security** (see [SECURITY.md](SECURITY.md)):
+  - roles + per-user privileges (individual grant/revoke);
+  - per-asset sharing to users/teams with `view`/`edit`/`manage` permission and an **expiry date**;
+  - **row & column policies** on datasets (deny-by-default), enforced in REST, vector tiles, export and sync;
+  - Argon2id, 15-minute access token + per-device rotating refresh token (HttpOnly cookie), instant session revocation;
+  - personal API keys (optionally read-only, expiring, only the hash stored);
+  - account lockout after repeated failed logins, rate limiting, append-only audit log.
+- **Object storage**: upload/download directly between the browser and S3 via presigned URLs; the API only authorizes and verifies. Per-organization storage quota. Photo/audio attachments per feature.
+- **Vector tiles**: `GET /api/tiles/{asset}/{z}/{x}/{y}.pbf` (ST_AsMVT) under the same policies.
+- **GeoHub Field (PWA)**: installable, download datasets for offline use (IndexedDB), capture points/lines/polygons with GPS, forms generated from the dataset schema, photos, edit queue, automatic sync, per-feature conflict detection.
+- **Map Studio**: an ArcGIS Map Viewer–style map editor — each layer has Filter, Style (single / category / color or size ramp), templated Pop-ups, Labels, Fields (alias, format, order), Expressions (computed fields) and Source; the attribute table opens from a layer and docks below the map. **Edit** panel (right bar): create features from templates (one per style category), draw on the map and fill in the attribute form (alias, required, choice list, range, default values from the dataset schema); click a feature on the map to change its attributes and geometry or delete it. Hosted datasets are saved per feature through the versioned sync API (row/column policies apply, other people's changes are not overwritten).
+- **App Builder**: build web apps and dashboards without code on a drag & drop grid (react-grid-layout) with separate desktop and phone layouts. Templates: Blank Canvas, Map Viewer, Showcase Map, KPI Dashboard, Operations Dashboard, Data Editor, Data Explorer, Analytic Report. 21 widgets: map, legend, layer list, basemap gallery, search, bookmarks, coordinates, table, details, list, filter, editor, export, chart (13 kinds, Apache ECharts), KPI, gauge, text, image, embed, button, divider. Filters, selection and map extent are linked across widgets; all data still goes through the dataset's permissions and row/column policies. Public apps open without login at `/apps/view/{id}`.
+- **Asset details** (`/workspace/item/:id`, *Kelola → Detail aset* / Manage → Asset details): *Ringkasan* (Overview: map preview, description, layer list, metadata), *Data* for datasets/forms (attribute table with search, sort and paging; field list), and *Pengaturan* (Settings: general info, sharing, data security, files, delete).
+- **Dataset schema**: *Detail aset → Data → Field* to add, rename, retype, require, describe, set defaults for, and constrain (choice list / range) each field. Renames and drops also update stored data and row/column policies in one transaction; risky changes (dropping a field used by a policy filter, a type change that cannot convert, requiring a field that still has empty values) are rejected with an explanation. GeoHub Field uses these choice lists, ranges and defaults in its forms.
+- **Feature history**: every create/update/delete of a dataset feature is recorded in full (actor, time, version). *Detail aset → Data*: a per-row history button shows the timeline with the changed fields and a *Kembalikan versi ini* (Restore this version) button (saved as a new version); *Lihat per tanggal* (View as of) shows the table as it was at a given time (`GET /api/assets/{id}/features?as_of=…`). Row/column policies apply to every version.
+- **Sync conflicts**: GeoHub Field edits that lost because the server data had already changed are kept on the server; the dataset manager reviews them in *Pengaturan → Konflik sinkron* (Settings → Sync conflicts; submitted vs. on server) and then *Terapkan* (Apply) or *Abaikan* (Dismiss).
+- **Workspace & folders**: your own content can be grouped into single-level personal folders (like ArcGIS Online My Content). Move items with checkboxes + a dialog or by dragging onto a folder; deleting a folder returns its contents to the root folder. Moving folders does not change the "modified" date.
+- **OGC**: import WMS/WFS/WMTS through a proxy hardened against SSRF.
+
+## Quick start
 
 ```sh
-cp .env.example .env      # ganti semua secret; isi GEOHUB_ADMIN_PASSWORD (≥12 karakter)
+cp .env.example .env      # change every secret; set GEOHUB_ADMIN_PASSWORD (≥12 characters)
 docker compose up -d --build
 ```
 
-- Web: <http://localhost:5173> (login dengan `GEOHUB_ADMIN_USERNAME` / `GEOHUB_ADMIN_PASSWORD`)
-- Field app: <http://localhost:5173/field> → "Install app" di browser ponsel
+- Web: <http://localhost:5173> (log in with `GEOHUB_ADMIN_USERNAME` / `GEOHUB_ADMIN_PASSWORD`)
+- Field app: <http://localhost:5173/field> → "Install app" in the phone browser
 - API health: <http://localhost:5173/health>
 
-Admin pertama dan organisasi dibuat otomatis **hanya** saat database belum berisi
-pengguna. Tidak ada kredensial bawaan di dalam image. Hapus
-`GEOHUB_ADMIN_PASSWORD` dari `.env` setelah start pertama.
+The first admin and organization are created automatically **only** when the
+database has no users yet. There are no built-in credentials in the image. Remove
+`GEOHUB_ADMIN_PASSWORD` from `.env` after the first start.
 
-### Pengembangan lokal
+### Local development
 
 ```sh
 docker compose up -d db storage                       # PostGIS + RustFS
-cd apps/api && cargo run                              # API di :8080 (baca .env / env vars)
-cd apps/web && npm ci && npm run dev                  # Vite di :5173, proxy /api → :8080
+cd apps/api && cargo run                              # API on :8080 (reads .env / env vars)
+cd apps/web && npm ci && npm run dev                  # Vite on :5173, proxies /api → :8080
 ```
 
-Variabel API untuk run lokal: `DATABASE_URL`, `JWT_SECRET`, `S3_ENDPOINT`,
-`S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `GEOHUB_ADMIN_*` (lihat
+API variables for a local run: `DATABASE_URL`, `JWT_SECRET`, `S3_ENDPOINT`,
+`S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `GEOHUB_ADMIN_*` (see
 [`apps/api/src/config.rs`](apps/api/src/config.rs)).
 
-### Pengujian
+### Testing
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace                                 # unit test (policy, auth, SSRF, rate limit)
+cargo test --workspace                                 # unit tests (policy, auth, SSRF, rate limit)
 
-# end-to-end terhadap stack yang berjalan
+# end-to-end against a running stack
 GEOHUB_E2E_URL=http://127.0.0.1:8080 GEOHUB_E2E_PASSWORD=... cargo test -p geohub-api --test e2e
 
 cd apps/web && npm run typecheck && npm run build
 ```
 
-Tes E2E memverifikasi: login/refresh/logout, berbagi ke tim, kebijakan baris+kolom
-(REST **dan** isi vector tile), sinkron offline (create/update/konflik/penolakan),
-akses anonim, API key hanya-baca, unggah/unduh presigned ke object storage, guard
-SSRF, dan audit log.
+The E2E tests verify: login/refresh/logout, sharing to teams, row+column policies
+(REST **and** vector tile content), offline sync (create/update/conflict/denial),
+feature history (per-snapshot policies, `as_of`, restore, stored conflicts),
+anonymous access, read-only API keys, presigned upload/download to object storage,
+the SSRF guard, and the audit log.
 
-## Struktur repositori
+## Repository layout
 
 ```
-apps/api        Rust API (axum) + migrasi SQL + tes E2E
+apps/api        Rust API (axum) + SQL migrations + E2E tests
 apps/web        React + Vite + PWA (Map Studio, Workspace, Field, Admin)
-crates/policy   Model otorisasi murni (peran, berbagi, kebijakan baris/kolom → SQL berparameter)
-docs/           Arsitektur & catatan desain
+crates/policy   Pure authorization model (roles, sharing, row/column policies → parameterized SQL)
+docs/           Architecture & design notes
 ```
 
-Riwayat git dari `geohub-cms-backend` dan `geohub-cms-frontend` dipertahankan
-(diimpor dengan `git subtree` ke `apps/api` dan `apps/web`).
+The git history of `geohub-cms-backend` and `geohub-cms-frontend` is preserved
+(imported with `git subtree` into `apps/api` and `apps/web`).
 
-Dokumentasi lebih lanjut: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
+Further documentation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 [SECURITY.md](SECURITY.md) · [docs/MIGRATION.md](docs/MIGRATION.md).

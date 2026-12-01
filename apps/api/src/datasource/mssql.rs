@@ -348,12 +348,7 @@ mod tests {
 
     #[test]
     fn mssql_refuses_trust_server_certificate_setting() {
-        let ctx = crate::datasource::ConnectorCtx {
-            net: crate::net::NetPolicy::default(),
-            sqlite_dir: None,
-            http: reqwest::Client::new(),
-            max_page_bytes: 1 << 20,
-        };
+        let ctx = crate::datasource::ConnectorCtx { net: crate::net::NetPolicy::default(), sqlite_dir: None, max_page_bytes: 1 << 20 };
         let secrets = serde_json::Map::new();
         let ok = json!({ "host": "sql.example.org", "database": "gis" });
         assert!(Mssql::new(&ok, &secrets, &ctx).is_ok());

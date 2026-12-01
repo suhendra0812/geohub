@@ -215,7 +215,6 @@ pub trait Connector: Send + Sync {
 pub struct ConnectorCtx {
     pub net: NetPolicy,
     pub sqlite_dir: Option<PathBuf>,
-    pub http: reqwest::Client,
     pub max_page_bytes: usize,
 }
 
@@ -224,7 +223,6 @@ impl ConnectorCtx {
         Ok(Self {
             net: NetPolicy::parse(&state.config.datasource_private_hosts).map_err(AppError::internal)?,
             sqlite_dir: state.config.datasource_sqlite_dir.clone(),
-            http: state.http.clone(),
             max_page_bytes: 50 * 1024 * 1024,
         })
     }

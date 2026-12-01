@@ -232,7 +232,6 @@ mod tests {
         crate::datasource::ConnectorCtx {
             net: crate::net::NetPolicy::default(),
             sqlite_dir: Some(dir.to_path_buf()),
-            http: reqwest::Client::new(),
             max_page_bytes: 1 << 20,
         }
     }

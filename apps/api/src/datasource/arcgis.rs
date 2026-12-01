@@ -418,7 +418,7 @@ impl super::Connector for ArcGis {
             ("resultOffset".into(), offset.to_string()),
             ("resultRecordCount".into(), count.to_string()),
         ];
-        let url = self.url(&format!("{resource}/query").trim_start_matches('/').to_string())?;
+        let url = self.url(format!("{resource}/query").trim_start_matches('/'))?;
         params.push(("f".into(), "geojson".into()));
         let (feats, exceeded, esri) = match self.call(&url, &params).await {
             Ok(v) if v.get("features").is_some() => {

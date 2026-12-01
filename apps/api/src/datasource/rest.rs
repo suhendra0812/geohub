@@ -346,20 +346,8 @@ pub(crate) mod tests {
     use serde_json::json;
     use std::collections::HashMap;
 
-    pub(crate) async fn serve(app: Router) -> String {
-        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let base = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
-        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
-        base
-    }
-
     pub(crate) fn ctx(rule: &str) -> ConnectorCtx {
-        ConnectorCtx {
-            net: crate::net::NetPolicy::parse(rule).unwrap(),
-            sqlite_dir: None,
-            http: reqwest::Client::new(),
-            max_page_bytes: 1 << 20,
-        }
+        ConnectorCtx { net: crate::net::NetPolicy::parse(rule).unwrap(), sqlite_dir: None, max_page_bytes: 1 << 20 }
     }
 
     async fn stub() -> String {

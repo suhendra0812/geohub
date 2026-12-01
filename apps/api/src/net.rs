@@ -178,6 +178,7 @@ fn normalise(host: &str) -> Result<String, NetError> {
 }
 
 /// Same as [`resolve_checked`] with an injectable resolver (tests).
+#[cfg(test)]
 pub fn resolve_checked_with(
     policy: &NetPolicy,
     host: &str,

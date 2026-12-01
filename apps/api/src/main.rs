@@ -5,6 +5,7 @@ mod audit;
 mod auth;
 mod config;
 mod error;
+mod net;
 mod ratelimit;
 mod routes;
 mod secrets;

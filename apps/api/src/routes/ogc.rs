@@ -6,7 +6,7 @@
 //! pinned to the vetted address (no DNS-rebinding window). Redirects are not
 //! followed and responses are size-capped.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::{
@@ -28,31 +28,7 @@ pub struct ProxyQuery {
     url: String,
 }
 
-pub fn is_public_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => {
-            let o = v4.octets();
-            !(v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-                || v4.is_unspecified()
-                || v4.is_multicast()
-                || o[0] == 0
-                || (o[0] == 100 && (o[1] & 0xC0) == 64) // CGNAT
-                || (o[0] == 198 && (o[1] == 18 || o[1] == 19)) // benchmarking
-                || o[0] >= 240)
-        }
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return is_public_ip(IpAddr::V4(v4));
-            }
-            let s = v6.segments();
-            !(v6.is_loopback() || v6.is_unspecified() || v6.is_multicast() || (s[0] & 0xfe00) == 0xfc00 || (s[0] & 0xffc0) == 0xfe80)
-        }
-    }
-}
+pub use crate::net::is_public_ip;
 
 async fn vet(state: &AppState, raw: &str) -> Result<(url::Url, String, SocketAddr)> {
     let url = url::Url::parse(raw).map_err(|_| AppError::bad("invalid url"))?;
@@ -114,30 +90,4 @@ pub async fn proxy(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, 
     out.headers_mut().insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'none'; sandbox"));
     out.headers_mut().insert(header::CONTENT_DISPOSITION, HeaderValue::from_static("inline"));
     Ok(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn blocks_private_addresses() {
-        for ip in [
-            "127.0.0.1",
-            "10.0.0.5",
-            "192.168.1.1",
-            "169.254.169.254",
-            "100.64.0.1",
-            "0.0.0.0",
-            "::1",
-            "fd00::1",
-            "fe80::1",
-            "::ffff:10.0.0.1",
-        ] {
-            assert!(!is_public_ip(ip.parse().unwrap()), "{ip} should be blocked");
-        }
-        for ip in ["8.8.8.8", "2606:4700::1111"] {
-            assert!(is_public_ip(ip.parse().unwrap()), "{ip} should be allowed");
-        }
-    }
 }

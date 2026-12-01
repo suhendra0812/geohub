@@ -18,6 +18,8 @@ pub struct Inner {
     pub started_at: std::time::Instant,
     /// `None` when data sources are disabled (production without a secrets key).
     pub secrets: Option<SecretBox>,
+    /// Wakes the import scheduler when a run is queued.
+    pub import_notify: tokio::sync::Notify,
 }
 
 impl Inner {
@@ -40,6 +42,7 @@ impl Inner {
             datasource_limiter: RateLimiter::new(20, Duration::from_secs(60)),
             started_at: std::time::Instant::now(),
             secrets,
+            import_notify: tokio::sync::Notify::new(),
         })
     }
 }

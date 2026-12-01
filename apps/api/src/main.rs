@@ -72,6 +72,7 @@ async fn run() -> Result<(), String> {
         s.ensure_bucket(&state.http).await;
     }
     spawn_housekeeping(state.clone());
+    datasource::scheduler::spawn(state.clone());
 
     let app = routes::router(state.clone());
     let listener = tokio::net::TcpListener::bind(config.bind).await.map_err(|e| format!("bind {}: {e}", config.bind))?;

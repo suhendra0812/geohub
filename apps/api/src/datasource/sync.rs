@@ -338,18 +338,7 @@ pub async fn execute(state: &AppState, dataset_id: Uuid, run_id: Uuid) -> Result
                 .await?;
         }
     }
-    after_run(state, dataset_id, &res).await;
     res
-}
-
-/// Schedule bookkeeping after a run: a deleted source pauses the schedule.
-/// (The scheduler adds failure counting and notifications.)
-pub async fn after_run(state: &AppState, dataset_id: Uuid, res: &Result<RunSummary, AppError>) {
-    if let Err(e) = res {
-        if run_message(e).contains("data source was deleted") {
-            sqlx::query("UPDATE import_schedule SET paused = TRUE WHERE dataset_id = $1").bind(dataset_id).execute(&state.db).await.ok();
-        }
-    }
 }
 
 /// Queues a run; `None` when one is already queued or running.
@@ -365,11 +354,9 @@ pub async fn queue(state: &AppState, dataset_id: Uuid, by: Option<Uuid>) -> Resu
     Ok(r.map(|(id,)| id))
 }
 
-/// Runs a queued run in the background.
-pub fn spawn_run(state: AppState, dataset_id: Uuid, run_id: Uuid) {
-    tokio::spawn(async move {
-        let _ = execute(&state, dataset_id, run_id).await;
-    });
+/// Wakes the scheduler so a queued run starts now.
+pub fn wake(state: &AppState) {
+    state.import_notify.notify_one();
 }
 
 #[cfg(test)]

@@ -20,6 +20,7 @@ pub mod mssql;
 pub mod mysql;
 pub mod postgres;
 pub mod rest;
+pub mod scheduler;
 pub mod sqlite;
 pub mod sync;
 

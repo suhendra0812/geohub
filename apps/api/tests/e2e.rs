@@ -1344,7 +1344,7 @@ fn enc(s: &str) -> String {
 }
 
 async fn data_sources(c: &HistoryCtx) {
-    let HistoryCtx { admin, worker, viewer, viewer_id, run, .. } = c;
+    let HistoryCtx { admin, worker, viewer, viewer_id, team_id, run, .. } = c;
 
     // ---- datasource_item
     let (s, kinds) = admin.get("/api/datasources/kinds").await;
@@ -1689,6 +1689,66 @@ async fn data_sources(c: &HistoryCtx) {
     for id in [&d, &d3, &tt, &hp] {
         delete_asset(admin, id).await;
     }
+
+    // ---- scheduler: due imports run on their own; never two runs of one dataset
+    let (_, imp) = admin
+        .post(
+            &format!("/api/assets/{pg}/datasource/import"),
+            json!({ "title": format!("Terjadwal {run}"), "resource": rid, "key_field": "id", "geometry_field": "geom", "schedule": "15m" }),
+        )
+        .await;
+    let ds = imp["dataset_id"].as_str().unwrap_or_else(|| panic!("{imp}")).to_string();
+    assert_eq!(wait_run(admin, &ds).await["status"], "ok");
+    exec(format!("UPDATE import_schedule SET next_run_at = now() - interval '1 minute' WHERE dataset_id = '{ds}'")).await;
+    let mut second = false;
+    for _ in 0..75 {
+        let (_, r) = admin.get(&format!("/api/assets/{ds}/import-runs")).await;
+        if r["runs"].as_array().is_some_and(|v| v.len() >= 2 && v[0]["status"] == "ok") {
+            second = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    assert!(second, "the scheduler ran the due import");
+    let (_, sched) = admin.get(&format!("/api/assets/{ds}/import-runs")).await;
+    assert_eq!(sched["schedule"]["schedule"], "15m", "{sched}");
+    exec(format!("INSERT INTO import_runs (dataset_id, status, started_at) VALUES ('{ds}', 'running', now())")).await;
+    let (s, r) = admin.post(&format!("/api/assets/{ds}/refresh"), json!({})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "a refresh while one runs: {r}");
+    exec(format!("DELETE FROM import_runs WHERE dataset_id = '{ds}' AND status = 'running'")).await;
+    delete_asset(admin, &ds).await;
+
+    // The person who set up an import loses access → the run fails, the schedule pauses, the owner is told.
+    let (s, v) = admin
+        .put(&format!("/api/assets/{pg}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "manage" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, wimp) = worker
+        .post(
+            &format!("/api/assets/{pg}/datasource/import"),
+            json!({ "title": format!("Milik pekerja {run}"), "resource": rid, "key_field": "id", "geometry_field": "geom", "schedule": "1h" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{wimp}");
+    let wd = wimp["dataset_id"].as_str().unwrap().to_string();
+    assert_eq!(wait_run(worker, &wd).await["status"], "ok");
+    let (s, r) = admin.call(reqwest::Method::DELETE, &format!("/api/assets/{pg}/shares/team/{team_id}"), None).await;
+    assert!(s.is_success(), "{r}");
+    exec(format!("UPDATE import_schedule SET next_run_at = now() - interval '1 minute' WHERE dataset_id = '{wd}'")).await;
+    let mut failed = Value::Null;
+    for _ in 0..75 {
+        let (_, r) = worker.get(&format!("/api/assets/{wd}/import-runs")).await;
+        if r["runs"][0]["status"] == "error" {
+            failed = r;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    assert!(failed["runs"][0]["message"].as_str().unwrap_or_default().contains("no longer has access"), "{failed}");
+    assert_eq!(failed["schedule"]["paused"], true, "{failed}");
+    let (_, notes) = worker.get("/api/notifications").await;
+    assert!(notes.to_string().contains(&wd), "owner notified: {notes}");
+    delete_asset(admin, &wd).await;
 
     // @@DS_BLOCKS@@
 

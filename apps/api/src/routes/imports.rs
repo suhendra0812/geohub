@@ -139,7 +139,7 @@ pub async fn create(
     .await?;
     reschedule(&state, id, &b.schedule, true).await?;
     let run_id = sync::queue(&state, id, Some(p.user_id)).await?.ok_or_else(|| AppError::internal("run not queued"))?;
-    sync::spawn_run(state.clone(), id, run_id);
+    sync::wake(&state);
     audit::record(
         &state,
         Some(&p),
@@ -163,7 +163,7 @@ pub async fn refresh(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta
     let (head, _) = imported(&state, &p, id).await?;
     let run_id =
         sync::queue(&state, id, Some(p.user_id)).await?.ok_or_else(|| AppError::Conflict("a refresh is already running".into()))?;
-    sync::spawn_run(state.clone(), id, run_id);
+    sync::wake(&state);
     audit::record(&state, Some(&p), Some(&meta), Event::new("import.refresh").target("asset", id, Some(&head.title))).await;
     Ok(Json(json!({ "run_id": run_id })))
 }

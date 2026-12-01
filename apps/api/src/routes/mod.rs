@@ -102,6 +102,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ogc/proxy", get(ogc::proxy))
         .route("/api/datasources/kinds", get(datasources::kinds))
         .route("/api/assets/{id}/secrets", put(datasources::put_secrets))
+        .route("/api/assets/{id}/datasource/test", post(datasources::test))
+        .route("/api/assets/{id}/datasource/resources", get(datasources::resources))
+        .route("/api/assets/{id}/datasource/describe", get(datasources::describe))
+        .route("/api/assets/{id}/datasource/preview", get(datasources::preview))
         .merge(data_routes)
         .fallback(|| async {
             (StatusCode::NOT_FOUND, axum::Json(serde_json::json!({ "error": { "code": "not_found", "message": "no such endpoint" } })))

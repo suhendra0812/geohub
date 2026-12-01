@@ -1324,6 +1324,10 @@ async fn asset_relations() {
     data_sources(&c).await;
 }
 
+fn enc(s: &str) -> String {
+    url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
+}
+
 async fn data_sources(c: &HistoryCtx) {
     let HistoryCtx { admin, worker, viewer, viewer_id, run, .. } = c;
 
@@ -1387,8 +1391,95 @@ async fn data_sources(c: &HistoryCtx) {
     let (s, r) = admin.patch(&format!("/api/assets/{src}"), json!({ "access": "public" })).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "data source cannot become public: {r}");
 
+    // ---- postgres_source: a schema in the stack's own database, reached as host "db"
+    // (allowlisted via GEOHUB_DATASOURCE_PRIVATE_HOSTS).
+    let db_url = std::env::var("GEOHUB_E2E_DB_URL").expect("GEOHUB_E2E_DB_URL");
+    let src_db = sqlx::PgPool::connect(&db_url).await.expect("connect fixture db");
+    let schema = format!("e2e_src_{run}");
+    for sql in [
+        format!("CREATE SCHEMA {schema}"),
+        format!("CREATE TABLE {schema}.hidran (id int PRIMARY KEY, nama text NOT NULL, tekanan numeric, aktif boolean, geom geometry(Point, 4326))"),
+        format!(
+            "INSERT INTO {schema}.hidran VALUES (1, 'H-1', 2.5, true, ST_SetSRID(ST_MakePoint(107.1, -6.3), 4326)),
+             (2, 'H-2', 3.0, false, ST_SetSRID(ST_MakePoint(107.2, -6.3), 4326)), (3, 'H-3', NULL, true, NULL)"
+        ),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&src_db).await.expect("fixture");
+    }
+    let u = url::Url::parse(&db_url).unwrap();
+    let pg_cfg = |host: &str, tls: &str| json!({ "kind": "postgres", "settings": { "host": host, "port": 5432, "database": u.path().trim_start_matches('/'), "tls": tls } });
+    let pg_secrets = json!({ "username": u.username(), "password": u.password().unwrap_or_default() });
+    let (s, pg) = admin
+        .post(
+            "/api/assets",
+            json!({ "title": format!("PG {run}"), "type": "datasource", "config": pg_cfg("db", "off"), "secrets": pg_secrets }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pg}");
+    let pg = uid(&pg);
+    let (s, r) = admin.post(&format!("/api/assets/{pg}/datasource/test"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["ok"], true, "{r}");
+    let (s, roots) = admin.get(&format!("/api/assets/{pg}/datasource/resources")).await;
+    assert_eq!(s, StatusCode::OK, "{roots}");
+    let sch = roots.as_array().unwrap().iter().find(|x| x["name"] == schema.as_str()).unwrap_or_else(|| panic!("{roots}")).clone();
+    assert_eq!(sch["has_children"], true);
+    let (_, tables) = admin.get(&format!("/api/assets/{pg}/datasource/resources?parent={}", enc(sch["id"].as_str().unwrap()))).await;
+    let table = tables.as_array().unwrap().iter().find(|x| x["name"] == "hidran").unwrap_or_else(|| panic!("{tables}")).clone();
+    assert_eq!(table["selectable"], true);
+    assert_eq!(table["geometry_type"], "Point", "{table}");
+    let rid = table["id"].as_str().unwrap().to_string();
+    let (s, info) = admin.get(&format!("/api/assets/{pg}/datasource/describe?resource={}", enc(&rid))).await;
+    assert_eq!(s, StatusCode::OK, "{info}");
+    assert_eq!(info["key_candidates"][0], "id", "{info}");
+    assert_eq!(info["geometry"]["geometry_type"], "Point", "{info}");
+    let types: Vec<(String, String)> = info["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["name"].as_str().unwrap().to_string(), f["data_type"].as_str().unwrap().to_string()))
+        .collect();
+    for want in [("id", "integer"), ("nama", "text"), ("tekanan", "decimal"), ("aktif", "boolean")] {
+        assert!(types.contains(&(want.0.to_string(), want.1.to_string())), "{want:?} in {types:?}");
+    }
+    assert!(!types.iter().any(|(n, _)| n == "geom"), "geometry is not a property: {types:?}");
+    let (s, pv) = admin.get(&format!("/api/assets/{pg}/datasource/preview?resource={}&limit=10", enc(&rid))).await;
+    assert_eq!(s, StatusCode::OK, "{pv}");
+    let rows = pv["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 3, "{pv}");
+    assert_eq!(rows[0]["key"], "1");
+    assert_eq!(rows[0]["geometry"]["type"], "Point", "{pv}");
+    assert_eq!(rows[0]["properties"]["nama"], "H-1");
+    assert!(rows[2]["geometry"].is_null());
+
+    // Hosts outside the allowlist, and TLS off for a public host, are refused.
+    let (s, far) = admin
+        .post(
+            "/api/assets",
+            json!({ "title": "far", "type": "datasource", "config": pg_cfg("10.255.255.1", "verify-full"), "secrets": pg_secrets }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{far}");
+    let far = uid(&far);
+    let (s, r) = admin.post(&format!("/api/assets/{far}/datasource/test"), json!({})).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "private host not allowlisted: {r}");
+    assert!(r.to_string().contains("not allowed"), "{r}");
+    let (s, r) = admin
+        .post("/api/assets", json!({ "title": "x", "type": "datasource", "config": pg_cfg("example.org", "off"), "secrets": pg_secrets }))
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "tls off for a public host: {r}");
+    let (s, v) = admin
+        .put(&format!("/api/assets/{pg}/shares"), json!({ "principal_type": "user", "principal_id": viewer_id, "permission": "view" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, r) = viewer.get(&format!("/api/assets/{pg}/datasource/resources")).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "viewer cannot browse: {r}");
+    delete_asset(admin, &far).await;
+
     // @@DS_BLOCKS@@
 
+    delete_asset(admin, &pg).await;
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE"))).execute(&src_db).await.ok();
     delete_asset(admin, &src).await;
     eprintln!("data_sources OK");
 }

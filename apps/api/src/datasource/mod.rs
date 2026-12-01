@@ -13,6 +13,9 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
+pub mod geom;
+pub mod postgres;
+
 use crate::config::Config;
 use crate::error::AppError;
 use crate::net::NetPolicy;
@@ -348,6 +351,13 @@ pub fn validate_config(cfg: &Config, config: &Value) -> Result<String, AppError>
             return Err(AppError::bad(format!("settings.{} is required", f.name)));
         }
     }
+    if settings.get("tls").and_then(Value::as_str) == Some("off") {
+        let host = settings.get("host").and_then(Value::as_str).unwrap_or_default();
+        let policy = NetPolicy::parse(&cfg.datasource_private_hosts).map_err(AppError::internal)?;
+        if !policy.is_listed_private(host) {
+            return Err(AppError::bad("TLS can only be off for an allowlisted private host"));
+        }
+    }
     Ok(kind.to_string())
 }
 
@@ -438,16 +448,10 @@ pub async fn load(state: &AppState, asset_id: Uuid) -> Result<(String, Value, Ma
 }
 
 /// Builds the connector for a kind.
-pub fn build(
-    kind: &str,
-    _settings: &Value,
-    _secrets: &Map<String, Value>,
-    _ctx: &ConnectorCtx,
-) -> Result<Box<dyn Connector>, ConnectorError> {
+pub fn build(kind: &str, settings: &Value, secrets: &Map<String, Value>, ctx: &ConnectorCtx) -> Result<Box<dyn Connector>, ConnectorError> {
     match kind {
-        "postgres" | "mysql" | "sqlite" | "mssql" | "rest" | "arcgis" => {
-            Err(ConnectorError::Config(format!("{kind} is not available yet")))
-        }
+        "postgres" => Ok(Box::new(postgres::Postgres::new(settings, secrets, ctx)?)),
+        "mysql" | "sqlite" | "mssql" | "rest" | "arcgis" => Err(ConnectorError::Config(format!("{kind} is not available yet"))),
         other => Err(ConnectorError::Config(format!("unknown data source kind {other:?}"))),
     }
 }

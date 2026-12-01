@@ -61,12 +61,15 @@ jobs:
           S3_ACCESS_KEY=geohubci
           S3_SECRET_KEY=geohubci-secret-123
           S3_PUBLIC_ENDPOINT=http://localhost:9000
+          GEOHUB_DATASOURCE_PRIVATE_HOSTS=db
+          GEOHUB_IMPORT_TICK_SECS=2
           ENV
           docker compose up -d --build --wait db storage api
       - name: End-to-end tests
         env:
           GEOHUB_E2E_URL: http://127.0.0.1:8080
           GEOHUB_E2E_PASSWORD: ci-admin-password-1
+          GEOHUB_E2E_DB_URL: postgres://geohub:ci-db-password@127.0.0.1:5432/geohub
         run: cargo test -p geohub-api --test e2e -- --nocapture
       - if: failure()
         run: docker compose logs api

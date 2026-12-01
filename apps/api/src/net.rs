@@ -77,6 +77,23 @@ impl NetPolicy {
             HostRule::Cidr(net, bits) => in_cidr(ip, *net, *bits),
         })
     }
+
+    /// True when `host` itself is on the private allowlist (a name rule, or an
+    /// IP literal inside a CIDR rule). Used where a setting is only acceptable
+    /// for allowlisted private hosts (e.g. a database without TLS).
+    pub fn is_listed_private(&self, host: &str) -> bool {
+        let h = host.trim().trim_matches(['[', ']']).to_ascii_lowercase();
+        match h.parse::<IpAddr>() {
+            Ok(ip) => !is_public_ip(ip) && self.allows_private(&h, ip),
+            Err(_) => self.private.iter().any(|r| match r {
+                HostRule::Name(n) => match n.strip_prefix('.') {
+                    Some(suffix) => h == suffix || h.ends_with(n.as_str()),
+                    None => h == *n,
+                },
+                HostRule::Cidr(..) => false,
+            }),
+        }
+    }
 }
 
 fn in_cidr(ip: IpAddr, net: IpAddr, bits: u8) -> bool {
@@ -243,6 +260,17 @@ mod tests {
         assert!(resolve_checked_with(&p, "meta", 80, fake(&[("meta", "169.254.169.254")])).is_err());
         assert!(resolve_checked_with(&p, "fd00:ec2::254", 80, fake(&[])).is_err());
         assert!(resolve_checked_with(&p, "0.0.0.0", 80, fake(&[])).is_err());
+    }
+
+    #[test]
+    fn listed_private_hosts() {
+        let p = NetPolicy::parse("db, .corp.example, 10.20.0.0/16").unwrap();
+        assert!(p.is_listed_private("db"));
+        assert!(p.is_listed_private("sql.corp.example"));
+        assert!(p.is_listed_private("10.20.1.1"));
+        assert!(!p.is_listed_private("example.org"));
+        assert!(!p.is_listed_private("10.21.1.1"));
+        assert!(!NetPolicy::parse("0.0.0.0/0").unwrap().is_listed_private("8.8.8.8"), "public IPs are never 'private'");
     }
 
     #[test]

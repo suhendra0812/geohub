@@ -1,4 +1,4 @@
-export type AssetType = 'map' | 'dataset' | 'service' | 'tile' | 'file' | 'app' | 'form';
+export type AssetType = 'map' | 'dataset' | 'service' | 'tile' | 'file' | 'app' | 'form' | 'datasource';
 export type Access = 'private' | 'org' | 'public';
 export type Permission = 'none' | 'view' | 'edit' | 'manage';
 
@@ -27,6 +27,8 @@ export interface PortalAsset {
   config?: Record<string, unknown>;
   /** For a table: parent datasets (of its relations) the caller can view. */
   relatedParents?: string[];
+  /** Data source, to managers: names of the stored secrets (never values). */
+  secretsSet?: string[];
 }
 
 export interface AssetShare {

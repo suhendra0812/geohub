@@ -72,3 +72,34 @@ export {
   setAccessWithRelated,
   deleteAssetWithRelated,
 } from './api/relations';
+
+export type {
+  DsConfigField,
+  DataSourceKind,
+  DsResource,
+  DsField,
+  DsInfo,
+  DsPreview,
+  ImportSchedule,
+  ImportConfig,
+  ImportRun,
+  ImportRuns,
+} from './api/datasources';
+export {
+  SCHEDULES,
+  listDataSourceKinds,
+  createDataSource,
+  updateDataSourceSettings,
+  putDataSourceSecrets,
+  testDataSource,
+  listDsResources,
+  describeDsResource,
+  previewDsResource,
+  importDsResource,
+  refreshImport,
+  listImportRuns,
+  updateImport,
+  detachImport,
+  importConfig,
+  isImported,
+} from './api/datasources';

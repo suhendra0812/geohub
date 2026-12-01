@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Plug,
   ChevronDown,
   ChevronRight,
   Database,
@@ -47,7 +48,7 @@ import '../../styles/workspace.css';
 import { confirmDialog, errorDialog } from '../../components/dialogs';
 
 type TabId = 'all' | 'mine' | 'shared' | 'favorites';
-const TYPES = ['map', 'dataset', 'service', 'tile', 'file', 'app', 'form'] as const;
+const TYPES = ['map', 'dataset', 'service', 'tile', 'file', 'app', 'form', 'datasource'] as const;
 
 export function WorkspacePage() {
   const { t, lang } = useLanguage();
@@ -346,6 +347,14 @@ export function WorkspacePage() {
                   <button onClick={() => void createTable()} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
                     <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
                   </button>
+                  {can(user, 'content:publish') && (
+                    <button
+                      onClick={() => navigate('/workspace/asset/add-datasource')}
+                      title={tx('Koneksi ke database, REST API atau ArcGIS; datanya bisa diimpor dan diperbarui berkala', 'A connection to a database, REST API or ArcGIS; its data can be imported and refreshed on a schedule')}
+                    >
+                      <Plug size={16} strokeWidth={1.75} /> {tx('Sumber data', 'Data source')}
+                    </button>
+                  )}
                   <button onClick={() => navigate('/workspace/asset/add-ogc')}>
                     <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC (WMS/WFS/WMTS)', 'OGC service (WMS/WFS/WMTS)')}
                   </button>

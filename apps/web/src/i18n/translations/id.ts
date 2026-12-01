@@ -42,6 +42,7 @@ const idDict = {
   'typeLabel.service': 'Layanan (OGC)',
   'typeLabel.file': 'File',
   'typeLabel.app': 'Aplikasi',
+  'typeLabel.datasource': 'Sumber data',
   'typeLabel.form': 'Formulir',
   'access.private': 'Privat',
   'access.org': 'Organisasi',

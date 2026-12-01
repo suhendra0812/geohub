@@ -14,6 +14,7 @@ use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
 pub mod geom;
+pub mod mssql;
 pub mod mysql;
 pub mod postgres;
 pub mod sqlite;
@@ -250,17 +251,7 @@ pub fn kinds(cfg: &Config) -> Vec<KindInfo> {
             config_schema: db_fields(5432),
         },
         KindInfo { kind: "mysql", label: "MySQL / MariaDB", category: "database", supports_geometry: true, config_schema: db_fields(3306) },
-        KindInfo {
-            kind: "mssql",
-            label: "SQL Server",
-            category: "database",
-            supports_geometry: true,
-            config_schema: {
-                let mut f = db_fields(1433);
-                f.insert(3, field("instance", "Instance (opsional)", "Instance (optional)", "text"));
-                f
-            },
-        },
+        KindInfo { kind: "mssql", label: "SQL Server", category: "database", supports_geometry: true, config_schema: db_fields(1433) },
         KindInfo {
             kind: "rest",
             label: "REST API",
@@ -455,7 +446,8 @@ pub fn build(kind: &str, settings: &Value, secrets: &Map<String, Value>, ctx: &C
         "postgres" => Ok(Box::new(postgres::Postgres::new(settings, secrets, ctx)?)),
         "mysql" => Ok(Box::new(mysql::MySql::new(settings, secrets, ctx)?)),
         "sqlite" => Ok(Box::new(sqlite::Sqlite::new(settings, ctx)?)),
-        "mssql" | "rest" | "arcgis" => Err(ConnectorError::Config(format!("{kind} is not available yet"))),
+        "mssql" => Ok(Box::new(mssql::Mssql::new(settings, secrets, ctx)?)),
+        "rest" | "arcgis" => Err(ConnectorError::Config(format!("{kind} is not available yet"))),
         other => Err(ConnectorError::Config(format!("unknown data source kind {other:?}"))),
     }
 }

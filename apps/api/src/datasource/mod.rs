@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
+pub mod arcgis;
 pub mod geom;
 pub mod http;
 pub mod mssql;
@@ -450,7 +451,7 @@ pub fn build(kind: &str, settings: &Value, secrets: &Map<String, Value>, ctx: &C
         "sqlite" => Ok(Box::new(sqlite::Sqlite::new(settings, ctx)?)),
         "mssql" => Ok(Box::new(mssql::Mssql::new(settings, secrets, ctx)?)),
         "rest" => Ok(Box::new(rest::Rest::new(settings, secrets, ctx)?)),
-        "arcgis" => Err(ConnectorError::Config(format!("{kind} is not available yet"))),
+        "arcgis" => Ok(Box::new(arcgis::ArcGis::new(settings, secrets, ctx)?)),
         other => Err(ConnectorError::Config(format!("unknown data source kind {other:?}"))),
     }
 }

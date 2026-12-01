@@ -21,6 +21,7 @@ pub mod mysql;
 pub mod postgres;
 pub mod rest;
 pub mod sqlite;
+pub mod sync;
 
 use crate::config::Config;
 use crate::error::AppError;

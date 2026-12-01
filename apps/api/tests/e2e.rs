@@ -1324,6 +1324,21 @@ async fn asset_relations() {
     data_sources(&c).await;
 }
 
+/// Waits (≤ 30 s) until the newest import run of `ds` has finished; returns it.
+async fn wait_run(api: &Api, ds: &str) -> Value {
+    for _ in 0..150 {
+        let (s, r) = api.get(&format!("/api/assets/{ds}/import-runs?limit=1")).await;
+        assert_eq!(s, StatusCode::OK, "{r}");
+        if let Some(run) = r["runs"].get(0) {
+            if run["status"] == "ok" || run["status"] == "error" {
+                return run.clone();
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    panic!("import run of {ds} did not finish");
+}
+
 fn enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
@@ -1475,6 +1490,205 @@ async fn data_sources(c: &HistoryCtx) {
     let (s, r) = viewer.get(&format!("/api/assets/{pg}/datasource/resources")).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "viewer cannot browse: {r}");
     delete_asset(admin, &far).await;
+
+    // ---- import: hidran → read-only dataset D, refreshed from the source
+    let exec = |sql: String| {
+        let db = src_db.clone();
+        async move { sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&db).await.expect("fixture sql") }
+    };
+    let (s, imp) = admin
+        .post(
+            &format!("/api/assets/{pg}/datasource/import"),
+            json!({ "title": format!("Hidran impor {run}"), "resource": rid, "key_field": "id", "geometry_field": "geom", "schedule": "manual" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{imp}");
+    let d = imp["dataset_id"].as_str().unwrap().to_string();
+    let run1 = wait_run(admin, &d).await;
+    assert_eq!(run1["status"], "ok", "{run1}");
+    assert_eq!(
+        (run1["rows_added"].as_i64(), run1["rows_updated"].as_i64(), run1["rows_deleted"].as_i64()),
+        (Some(3), Some(0), Some(0)),
+        "{run1}"
+    );
+    let (_, da) = admin.get(&format!("/api/assets/{d}")).await;
+    assert_eq!(da["config"]["geometry_type"], "Point", "{da}");
+    assert_eq!(da["config"]["import"]["key_field"], "id");
+    let did = uuid::Uuid::parse_str(&d).unwrap();
+    let fid = |k: &str| uuid::Uuid::new_v5(&did, k.as_bytes()).to_string();
+    let ids = |fc: &Value| -> Vec<String> {
+        let mut v: Vec<String> = fc["features"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap().to_string()).collect();
+        v.sort();
+        v
+    };
+    let (_, fc) = admin.get(&format!("/api/assets/{d}/features")).await;
+    let mut want = vec![fid("1"), fid("2"), fid("3")];
+    want.sort();
+    assert_eq!(ids(&fc), want, "stable ids: {fc}");
+
+    exec(format!("UPDATE {schema}.hidran SET nama = 'H-2b' WHERE id = 2")).await;
+    exec(format!("DELETE FROM {schema}.hidran WHERE id = 3")).await;
+    exec(format!("INSERT INTO {schema}.hidran VALUES (4, 'H-4', 1, true, ST_SetSRID(ST_MakePoint(107.4, -6.3), 4326))")).await;
+    let (s, r) = admin.post(&format!("/api/assets/{d}/refresh"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let run2 = wait_run(admin, &d).await;
+    assert_eq!(
+        (run2["rows_added"].as_i64(), run2["rows_updated"].as_i64(), run2["rows_deleted"].as_i64()),
+        (Some(1), Some(1), Some(1)),
+        "{run2}"
+    );
+    let (_, h1) = history(admin, &d, &fid("1")).await;
+    assert_eq!(h1["versions"].as_array().map(Vec::len), Some(1), "unchanged row keeps one version: {h1}");
+    let (_, h2) = history(admin, &d, &fid("2")).await;
+    assert_eq!(h2["versions"].as_array().map(Vec::len), Some(2), "{h2}");
+    assert!(h2["versions"][0]["actor"].is_null(), "{h2}");
+    assert_eq!(h2["versions"][0]["actor_label"], format!("Sumber data: PG {run}"), "{h2}");
+    admin.post(&format!("/api/assets/{d}/refresh"), json!({})).await;
+    let run3 = wait_run(admin, &d).await;
+    assert_eq!(
+        (run3["rows_added"].as_i64(), run3["rows_updated"].as_i64(), run3["rows_deleted"].as_i64()),
+        (Some(0), Some(0), Some(0)),
+        "{run3}"
+    );
+    let (_, h2b) = history(admin, &d, &fid("2")).await;
+    assert_eq!(h2b["versions"].as_array().map(Vec::len), Some(2), "no-op refresh adds no versions");
+
+    // Duplicate keys fail the run and leave the dataset untouched.
+    exec(format!("CREATE VIEW {schema}.dup AS SELECT id, nama FROM {schema}.hidran UNION ALL SELECT 1, 'x'")).await;
+    let (s, imp2) = admin
+        .post(
+            &format!("/api/assets/{pg}/datasource/import"),
+            json!({ "title": format!("Dup {run}"), "resource": format!("[\"{schema}\",\"dup\"]"), "key_field": "id", "schedule": "manual" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{imp2}");
+    let d2 = imp2["dataset_id"].as_str().unwrap().to_string();
+    let r = wait_run(admin, &d2).await;
+    assert_eq!(r["status"], "error", "{r}");
+    assert!(r["message"].as_str().unwrap_or_default().contains("more than once"), "{r}");
+    let (_, fc2) = admin.get(&format!("/api/assets/{d2}/features")).await;
+    assert_eq!(fc2["features"].as_array().map(Vec::len), Some(0), "{fc2}");
+    let (_, d2a) = admin.get(&format!("/api/assets/{d2}")).await;
+    assert_eq!(d2a["config"]["geometry_type"], "none", "no geometry → table: {d2a}");
+    delete_asset(admin, &d2).await;
+    exec(format!("DROP VIEW {schema}.dup")).await;
+
+    // An empty source never wipes the dataset.
+    exec(format!("CREATE TABLE {schema}.keep AS SELECT * FROM {schema}.hidran")).await;
+    exec(format!("DELETE FROM {schema}.hidran")).await;
+    admin.post(&format!("/api/assets/{d}/refresh"), json!({})).await;
+    let r = wait_run(admin, &d).await;
+    assert_eq!(r["status"], "error", "{r}");
+    assert!(r["message"].as_str().unwrap_or_default().contains("no rows"), "{r}");
+    let (_, fc) = admin.get(&format!("/api/assets/{d}/features")).await;
+    assert_eq!(fc["features"].as_array().map(Vec::len), Some(3), "{fc}");
+    exec(format!("INSERT INTO {schema}.hidran SELECT * FROM {schema}.keep")).await;
+
+    // Schema drift: a new column is added; a dropped one stays in the schema.
+    exec(format!("ALTER TABLE {schema}.hidran ADD COLUMN status text DEFAULT 'baik'")).await;
+    exec(format!("ALTER TABLE {schema}.hidran DROP COLUMN nama")).await;
+    admin.post(&format!("/api/assets/{d}/refresh"), json!({})).await;
+    let r = wait_run(admin, &d).await;
+    assert_eq!(r["status"], "ok", "{r}");
+    let (_, sch) = admin.get(&format!("/api/assets/{d}/schema")).await;
+    let names: Vec<&str> = sch["fields"].as_array().unwrap().iter().filter_map(|f| f["name"].as_str()).collect();
+    assert!(names.contains(&"status") && names.contains(&"nama"), "{names:?}");
+
+    // Read-only: every write path refuses with 409; display metadata stays editable.
+    let ro = |s: StatusCode, r: &Value, what: &str| {
+        assert_eq!(s, StatusCode::CONFLICT, "{what}: {r}");
+        assert!(r.to_string().contains("read-only"), "{what}: {r}");
+    };
+    let (s, r) = admin
+        .post(&format!("/api/assets/{d}/sync"), json!({ "ops": [{ "op": "upsert", "id": fid("1"), "properties": { "status": "x" } }] }))
+        .await;
+    ro(s, &r, "sync push");
+    let (s, r) = admin.put(&format!("/api/assets/{d}/features"), json!({ "type": "FeatureCollection", "features": [] })).await;
+    ro(s, &r, "layer save");
+    let (s, r) = admin.post(&format!("/api/assets/{d}/features/{}/restore", fid("2")), json!({ "version": 1 })).await;
+    ro(s, &r, "history restore");
+    let (s, r) = admin.post(&format!("/api/assets/{d}/conflicts/{}/apply", uuid::Uuid::new_v4()), json!({})).await;
+    ro(s, &r, "conflict apply");
+    let (s, r) = admin
+        .post(
+            &format!("/api/assets/{d}/features/{}/attachments", fid("1")),
+            json!({ "filename": "a.jpg", "content_type": "image/jpeg", "size": 10 }),
+        )
+        .await;
+    ro(s, &r, "attachment");
+    let mut fields = sch["fields"].as_array().unwrap().clone();
+    let mut added = fields.clone();
+    added.push(json!({ "name": "baru", "dataType": "text" }));
+    let (s, r) = admin.put(&format!("/api/assets/{d}/schema"), json!({ "fields": added })).await;
+    ro(s, &r, "schema add field");
+    for f in fields.iter_mut().filter(|f| f["name"] == "status") {
+        f["alias"] = json!("Kondisi");
+    }
+    let (s, r) = admin.put(&format!("/api/assets/{d}/schema"), json!({ "fields": fields })).await;
+    assert_eq!(s, StatusCode::OK, "alias change allowed: {r}");
+
+    // Relations: an imported dataset can be a parent, never a child.
+    let tt = new_table(admin, &format!("Inspeksi impor {run}")).await;
+    let (s, r) = admin.post(&format!("/api/assets/{d}/relations"), json!({ "child_id": tt, "name": "Inspeksi" })).await;
+    assert_eq!(s, StatusCode::OK, "imported parent: {r}");
+    let key = r["child_key"].as_str().unwrap().to_string();
+    let r = push(
+        admin,
+        &tt,
+        json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "properties": { key.as_str(): fid("1"), "kondisi": "baik" } }]),
+    )
+    .await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    let hp = new_dataset(admin, &format!("Induk {run}"), vec![]).await;
+    let (s, r) = admin.post(&format!("/api/assets/{hp}/relations"), json!({ "child_id": d, "name": "x" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "imported child: {r}");
+    admin.post(&format!("/api/assets/{d}/refresh"), json!({})).await;
+    assert_eq!(wait_run(admin, &d).await["status"], "ok");
+    let (_, tfc) = admin.get(&format!("/api/assets/{tt}/features")).await;
+    assert_eq!(tfc["features"].as_array().map(Vec::len), Some(1), "child rows survive a refresh: {tfc}");
+
+    // Key and resource are locked.
+    let (s, r) = admin.put(&format!("/api/assets/{d}/import"), json!({ "key_field": "status" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+    let (s, r) = admin.put(&format!("/api/assets/{d}/import"), json!({ "schedule": "24h" })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+
+    // A deleted data source: rows kept, refresh fails and pauses.
+    let (_, pg3) = admin
+        .post(
+            "/api/assets",
+            json!({ "title": format!("PG3 {run}"), "type": "datasource", "config": pg_cfg("db", "off"), "secrets": pg_secrets }),
+        )
+        .await;
+    let pg3 = uid(&pg3);
+    let (_, imp3) = admin
+        .post(
+            &format!("/api/assets/{pg3}/datasource/import"),
+            json!({ "title": format!("Yatim {run}"), "resource": rid, "key_field": "id", "geometry_field": "geom", "schedule": "1h" }),
+        )
+        .await;
+    let d3 = imp3["dataset_id"].as_str().unwrap_or_else(|| panic!("{imp3}")).to_string();
+    assert_eq!(wait_run(admin, &d3).await["status"], "ok");
+    delete_asset(admin, &pg3).await;
+    let (s, r) = admin.post(&format!("/api/assets/{d3}/refresh"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let r = wait_run(admin, &d3).await;
+    assert!(r["message"].as_str().unwrap_or_default().contains("data source was deleted"), "{r}");
+    let (_, runs) = admin.get(&format!("/api/assets/{d3}/import-runs")).await;
+    assert!(runs["source"].is_null(), "{runs}");
+    assert_eq!(runs["schedule"]["paused"], true, "{runs}");
+    let (_, fc3) = admin.get(&format!("/api/assets/{d3}/features")).await;
+    assert_eq!(fc3["features"].as_array().map(Vec::len), Some(3), "{fc3}");
+
+    // Detach: an ordinary editable dataset again.
+    let (s, r) = admin.post(&format!("/api/assets/{d}/import/detach"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let r = push(admin, &d, json!([{ "op": "upsert", "id": fid("1"), "properties": { "status": "rusak" } }])).await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+
+    for id in [&d, &d3, &tt, &hp] {
+        delete_asset(admin, id).await;
+    }
 
     // @@DS_BLOCKS@@
 

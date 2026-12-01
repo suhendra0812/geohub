@@ -93,6 +93,7 @@ pub async fn apply(
     Path((id, cid)): Path<(Uuid, Uuid)>,
 ) -> Result<(StatusCode, Json<Value>)> {
     let head = acl::require_permission(&state, Some(&p), id, Permission::Manage).await?.0;
+    acl::ensure_writable(&head)?;
     let (fid, op, submitted) = open_conflict(&state, id, cid).await?;
     // The manager applying it is the one acting: their write access applies.
     let (_, access) = acl::dataset_access(&state, Some(&p), id).await?;

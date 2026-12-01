@@ -242,6 +242,13 @@ async fn resolve(parts: &Parts, state: &AppState) -> Result<Option<Principal>> {
     Ok(Some(principal_from_row(row, credential)))
 }
 
+/// The principal of an active user, for work done on their behalf without a
+/// request (scheduled imports). `None` when the user is gone or inactive.
+pub async fn principal_for_user(state: &AppState, user_id: Uuid) -> Result<Option<Principal>> {
+    let row: Option<PrincipalRow> = sqlx::query_as(PRINCIPAL_SQL).bind(user_id).fetch_optional(&state.db).await?;
+    Ok(row.map(|r| principal_from_row(r, Credential::Session)))
+}
+
 fn principal_from_row(row: PrincipalRow, credential: Credential) -> Principal {
     let role: Role = row.role.parse().unwrap_or(Role::Viewer);
     Principal {

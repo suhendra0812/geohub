@@ -8,6 +8,7 @@ pub mod files;
 pub mod folders;
 pub mod health;
 pub mod history;
+pub mod imports;
 pub mod ogc;
 pub mod relations;
 pub mod schema;
@@ -106,6 +107,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/assets/{id}/datasource/resources", get(datasources::resources))
         .route("/api/assets/{id}/datasource/describe", get(datasources::describe))
         .route("/api/assets/{id}/datasource/preview", get(datasources::preview))
+        .route("/api/assets/{id}/datasource/import", post(imports::create))
+        .route("/api/assets/{id}/refresh", post(imports::refresh))
+        .route("/api/assets/{id}/import-runs", get(imports::runs))
+        .route("/api/assets/{id}/import", put(imports::update))
+        .route("/api/assets/{id}/import/detach", post(imports::detach))
         .merge(data_routes)
         .fallback(|| async {
             (StatusCode::NOT_FOUND, axum::Json(serde_json::json!({ "error": { "code": "not_found", "message": "no such endpoint" } })))

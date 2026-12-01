@@ -312,6 +312,19 @@ pub async fn put(
     let old = read_schema(&config);
     let old_by_name: HashMap<&str, &FieldDef> = old.iter().map(|f| (f.name.as_str(), f)).collect();
 
+    // Imported datasets mirror their source: names, types and nullability are
+    // fixed; display metadata (alias, order, description, domain) may change.
+    if config.get("import").is_some() {
+        let shape = |fs: &[FieldDef]| -> Vec<(String, String, bool)> {
+            let mut v: Vec<_> = fs.iter().map(|f| (f.name.clone(), f.data_type.clone(), f.nullable)).collect();
+            v.sort();
+            v
+        };
+        if !b.renames.is_empty() || !b.drops.is_empty() || shape(&b.fields) != shape(&old) {
+            return Err(AppError::Conflict(acl::READ_ONLY_IMPORT.into()));
+        }
+    }
+
     // Relation keys: clients do not send the marker, so it is carried over from
     // the stored field (and a client-sent one is ignored). A marked field may
     // not be renamed, retyped, dropped or left out.

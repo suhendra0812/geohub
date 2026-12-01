@@ -7,6 +7,7 @@ mod config;
 mod error;
 mod ratelimit;
 mod routes;
+mod secrets;
 mod state;
 mod storage;
 

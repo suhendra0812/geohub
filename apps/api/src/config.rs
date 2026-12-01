@@ -18,6 +18,16 @@ pub struct Config {
     pub max_upload_bytes: u64,
     pub bootstrap_admin: Option<BootstrapAdmin>,
     pub app_version: String,
+    /// `GEOHUB_SECRETS_KEY`: base64 of 32 bytes; encrypts data source credentials.
+    pub secrets_key: Option<String>,
+    /// `GEOHUB_DATASOURCE_PRIVATE_HOSTS`: private hosts/CIDRs data sources may reach.
+    pub datasource_private_hosts: String,
+    /// `GEOHUB_DATASOURCE_SQLITE_DIR`: SQLite sources are confined here; unset disables SQLite.
+    pub datasource_sqlite_dir: Option<std::path::PathBuf>,
+    pub import_concurrency: usize,
+    pub import_tick_secs: u64,
+    pub import_timeout_secs: u64,
+    pub import_max_rows: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -127,6 +137,13 @@ impl Config {
             max_upload_bytes: var("MAX_UPLOAD_BYTES").and_then(|v| v.parse().ok()).unwrap_or(512 * 1024 * 1024),
             bootstrap_admin,
             app_version: var("APP_VERSION").unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
+            secrets_key: var("GEOHUB_SECRETS_KEY"),
+            datasource_private_hosts: var("GEOHUB_DATASOURCE_PRIVATE_HOSTS").unwrap_or_default(),
+            datasource_sqlite_dir: var("GEOHUB_DATASOURCE_SQLITE_DIR").map(std::path::PathBuf::from),
+            import_concurrency: var("GEOHUB_IMPORT_CONCURRENCY").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(2),
+            import_tick_secs: var("GEOHUB_IMPORT_TICK_SECS").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(60),
+            import_timeout_secs: var("GEOHUB_IMPORT_TIMEOUT_SECS").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(600),
+            import_max_rows: var("GEOHUB_IMPORT_MAX_ROWS").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(500_000),
         })
     }
 }

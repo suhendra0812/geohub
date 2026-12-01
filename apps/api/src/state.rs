@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use sqlx::PgPool;
 
-use crate::{config::Config, ratelimit::RateLimiter, storage::Storage};
+use crate::{config::Config, ratelimit::RateLimiter, secrets::SecretBox, storage::Storage};
 
 pub type AppState = Arc<Inner>;
 
@@ -14,11 +14,14 @@ pub struct Inner {
     pub login_limiter: RateLimiter,
     pub ogc_limiter: RateLimiter,
     pub started_at: std::time::Instant,
+    /// `None` when data sources are disabled (production without a secrets key).
+    pub secrets: Option<SecretBox>,
 }
 
 impl Inner {
     pub fn new(db: PgPool, config: Config) -> Result<Self, String> {
         let storage = config.storage.clone().map(Storage::new).transpose()?;
+        let secrets = crate::secrets::key_from_config(&config)?.map(SecretBox::new);
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(15))
             .user_agent(concat!("geohub/", env!("CARGO_PKG_VERSION")))
@@ -33,6 +36,7 @@ impl Inner {
             login_limiter: RateLimiter::new(10, Duration::from_secs(60)),
             ogc_limiter: RateLimiter::new(120, Duration::from_secs(60)),
             started_at: std::time::Instant::now(),
+            secrets,
         })
     }
 }

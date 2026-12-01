@@ -30,6 +30,9 @@
 | `routes::conflicts` | Stored sync conflicts: list, apply, dismiss |
 | `routes::schema` | Dataset field edits (rename, drop, retype) |
 | `routes::relations` | Parent → child table relations, key validation, related counts, package actions |
+| `routes::datasources`, `routes::imports` | Data source kinds, secrets, test/browse/preview; imported datasets: create, refresh, run history, settings, detach |
+| `datasource::*` | One `Connector` per kind (`postgres`, `mysql`, `sqlite`, `mssql`, `rest`, `arcgis`), guarded HTTP (`http`), sync engine (`sync`), scheduler (`scheduler`) — no axum types, so it can move to a worker |
+| `secrets`, `net` | AES-256-GCM sealing of data source credentials; shared outbound network guard (also used by the OGC proxy) |
 | `routes::tiles` | MVT per asset |
 | `routes::files` | Presigned upload/download, feature attachments |
 | `routes::teams`, `routes::admin` | Teams, organizations, users, audit, activity, notifications |
@@ -46,6 +49,10 @@ Migrations: `apps/api/migrations/*.sql` run automatically on start (`sqlx::migra
 - `sync_conflicts` — sync edits that lost (stale base version), kept for the dataset manager to review: apply as a new version, or dismiss.
 - Tables are `dataset` assets with `config.geometry_type = "none"`; every dataset mechanism (policies, sync, history, schema editor) applies to them unchanged, and writes with a geometry are rejected.
 - `asset_relations` — 1:N links from a spatial parent dataset to a child table: `child_key` names the child field holding the parent feature id. That field carries `"relation": "<id>"` in the child schema and is locked against rename, retype and drop. `relations::check_keys` validates keys on every child write path (sync, layer save, restore, conflict apply): a new or changed key must point to a live parent feature the writer can read. A key equal to the latest history snapshot is unchanged, so records of a deleted parent stay editable. Deleting a parent feature keeps its children; deleting either dataset removes the relation (trigger `asset_relations_unmark` clears the marker).
+- Data sources are `datasource` assets whose `config` is `{ kind, settings }` without secrets; credentials are one AES-256-GCM-sealed JSON object in `datasource_secrets`. An imported dataset carries `config.import` (`source_id`, `resource`, `key_field`, `geometry_field`, `fields`, `schedule`, `configured_by`).
+- Import runs (`datasource::sync`): every page of the resource is staged in `import_staging` (duplicate or empty keys, row/time limits and geometry type are checked first), then one transaction soft-deletes missing rows and upserts only changed ones with ids `UUIDv5(dataset id, canonical key)`. The history trigger stores `actor_label = "Sumber data: <title>"` (from `SET LOCAL geohub.actor_label`). A source that returns no rows never empties a dataset. `import_runs` records each run (one queued/running run per dataset, enforced by a unique index); `import_schedule` holds `next_run_at`, consecutive `failures` and `paused`.
+- The scheduler (`datasource::scheduler`) runs in every API process: each tick (`GEOHUB_IMPORT_TICK_SECS`) it queues due schedules and claims queued runs with `FOR UPDATE SKIP LOCKED`, up to `GEOHUB_IMPORT_CONCURRENCY` at once; a refresh wakes it at once. Each run re-checks that `configured_by` still manages the dataset and the source; lost access or a deleted source pauses the schedule at once, other errors after 5 in a row, and the owner (or the org admins) is notified.
+- Imported datasets are read-only: `acl::dataset_access` reports no write access and every write path (sync, layer save, restore, conflict apply, attachments, schema name/type changes) returns 409 via `acl::ensure_writable`.
 - `asset_shares`, `asset_policies` — fine-grained authorization.
 - `sessions`, `api_keys` — credentials (hashes only).
 - `audit_log` — append-only.

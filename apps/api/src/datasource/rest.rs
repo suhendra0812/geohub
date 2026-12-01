@@ -289,7 +289,7 @@ impl super::Connector for Rest {
         } else {
             sample.iter().filter_map(|r| r.get(GEOMETRY)?.get("type")?.as_str()).next().map(|t| GeomInfo {
                 field: GEOMETRY.into(),
-                geometry_type: t.to_string(),
+                geometry_type: super::sync::dataset_type_for(t).to_string(),
                 srid: 4326,
             })
         };
@@ -418,7 +418,7 @@ pub(crate) mod tests {
     }
 
     fn opts(key: &str, size: usize) -> FetchOpts {
-        FetchOpts { key_field: key.into(), geometry_field: None, fields: None, page_size: size }
+        FetchOpts { key_field: key.into(), geometry_field: None, fields: None, page_size: size, check_keys: false }
     }
 
     #[tokio::test]

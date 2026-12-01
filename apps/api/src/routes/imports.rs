@@ -100,12 +100,17 @@ pub async fn create(
     let geometry_type = match (&geometry_field, &info.geometry) {
         (Some(_), Some(g)) if GEOMETRY_TYPES.contains(&g.geometry_type.as_str()) => g.geometry_type.clone(),
         (Some(_), Some(_)) => {
-            let opts =
-                FetchOpts { key_field: b.key_field.clone(), geometry_field: geometry_field.clone(), fields: Some(vec![]), page_size: 50 };
+            let opts = FetchOpts {
+                key_field: b.key_field.clone(),
+                geometry_field: geometry_field.clone(),
+                fields: None,
+                page_size: 50,
+                check_keys: false,
+            };
             let page = conn.fetch_page(&b.resource, &opts, None).await?;
             page.rows
                 .iter()
-                .find_map(|r| r.geometry.as_ref()?.get("type")?.as_str().map(String::from))
+                .find_map(|r| r.geometry.as_ref()?.get("type")?.as_str().map(|t| sync::dataset_type_for(t).to_string()))
                 .filter(|t| GEOMETRY_TYPES.contains(&t.as_str()))
                 .ok_or_else(|| AppError::bad("cannot tell the geometry type of this resource (no rows with a supported geometry)"))?
         }

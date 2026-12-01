@@ -238,7 +238,7 @@ impl super::Connector for Mssql {
                 let (gt, srid) = r.first().map(|r| (text(r, 0).unwrap_or_default(), r.get::<i32, _>(1).unwrap_or(0))).unwrap_or_default();
                 Some(GeomInfo {
                     field: g.name.clone(),
-                    geometry_type: if gt.is_empty() { "Geometry".into() } else { gt },
+                    geometry_type: if gt.is_empty() { "Geometry".into() } else { super::sync::dataset_type_for(&gt).to_string() },
                     srid: if srid == 0 { 4326 } else { srid },
                 })
             }

@@ -61,6 +61,29 @@ pub struct RunSummary {
     pub warnings: Vec<String>,
 }
 
+/// Fits a row geometry to the dataset type: single parts are wrapped into a
+/// Multi* dataset; anything else must match. `Err` carries the row's type.
+pub fn fit_geometry(g: Value, dataset_type: &str) -> Result<Value, String> {
+    let t = g.get("type").and_then(Value::as_str).unwrap_or_default().to_string();
+    if t == dataset_type {
+        return Ok(g);
+    }
+    if dataset_type == format!("Multi{t}") {
+        return Ok(json!({ "type": dataset_type, "coordinates": [g.get("coordinates").cloned().unwrap_or(Value::Null)] }));
+    }
+    Err(t)
+}
+
+/// Dataset type for a type guessed from data: lines and polygons take their
+/// Multi form, since sources commonly mix single and multi parts.
+pub fn dataset_type_for(sampled: &str) -> &str {
+    match sampled {
+        "LineString" => "MultiLineString",
+        "Polygon" => "MultiPolygon",
+        other => other,
+    }
+}
+
 pub fn feature_id(dataset_id: Uuid, key: &str) -> Uuid {
     Uuid::new_v5(&dataset_id, key.as_bytes())
 }
@@ -174,6 +197,7 @@ async fn run_inner(state: &AppState, dataset_id: Uuid, run_id: Uuid) -> Result<R
         geometry_field: if want_geom { cfg.geometry_field.clone() } else { None },
         fields: cfg.fields.clone(),
         page_size: PAGE_SIZE,
+        check_keys: true,
     };
 
     // Field types come from the dataset schema (kept stable across refreshes).
@@ -208,13 +232,13 @@ async fn run_inner(state: &AppState, dataset_id: Uuid, run_id: Uuid) -> Result<R
             if seen.len() as u64 > state.config.import_max_rows {
                 return Err(fail(format!("the source has more than {} rows", state.config.import_max_rows)));
             }
-            let geometry = if want_geom { row.geometry.filter(|g| g.is_object()) } else { None };
-            if let Some(g) = &geometry {
-                let t = g.get("type").and_then(Value::as_str).unwrap_or_default();
-                if t != geometry_type {
-                    return Err(fail(format!("key {}: geometry type {t} does not match the dataset ({geometry_type})", row.key)));
-                }
-            }
+            let geometry = match row.geometry.filter(|g| want_geom && g.is_object()) {
+                Some(g) => Some(
+                    fit_geometry(g, &geometry_type)
+                        .map_err(|t| fail(format!("key {}: geometry type {t} does not match the dataset ({geometry_type})", row.key)))?,
+                ),
+                None => None,
+            };
             let mut props = Map::new();
             for (k, v) in row.properties {
                 let t = types.get(&k).map(String::as_str).unwrap_or("text");
@@ -382,5 +406,27 @@ mod tests {
         assert_eq!(coerce(&json!(1), "boolean"), Some(json!(true)));
         assert_eq!(coerce(&json!(5), "text"), Some(json!("5")));
         assert_eq!(coerce(&Value::Null, "integer"), Some(Value::Null));
+    }
+
+    #[test]
+    fn single_parts_fit_multi_datasets() {
+        let poly = json!({ "type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]] });
+        let fitted = fit_geometry(poly.clone(), "MultiPolygon").unwrap();
+        assert_eq!(fitted["type"], "MultiPolygon");
+        assert_eq!(fitted["coordinates"][0], poly["coordinates"]);
+        assert_eq!(fit_geometry(poly.clone(), "Polygon").unwrap(), poly);
+        let line = json!({ "type": "LineString", "coordinates": [[0, 0], [1, 1]] });
+        assert_eq!(fit_geometry(line, "MultiLineString").unwrap()["type"], "MultiLineString");
+        let multi = json!({ "type": "MultiPolygon", "coordinates": [] });
+        assert!(fit_geometry(multi, "Polygon").is_err(), "a multi part cannot become single");
+        assert!(fit_geometry(json!({ "type": "Point", "coordinates": [0, 0] }), "MultiPolygon").is_err());
+    }
+
+    #[test]
+    fn generic_geometry_columns_import_as_multi() {
+        assert_eq!(dataset_type_for("Polygon"), "MultiPolygon");
+        assert_eq!(dataset_type_for("LineString"), "MultiLineString");
+        assert_eq!(dataset_type_for("Point"), "Point");
+        assert_eq!(dataset_type_for("MultiPoint"), "MultiPoint");
     }
 }

@@ -151,6 +151,9 @@ pub struct FetchOpts {
     pub geometry_field: Option<String>,
     pub fields: Option<Vec<String>>,
     pub page_size: usize,
+    /// On the first page, verify the whole resource has no empty or repeated
+    /// keys (keyset paging would otherwise skip such rows silently).
+    pub check_keys: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -200,6 +203,19 @@ impl From<crate::net::NetError> for ConnectorError {
             crate::net::NetError::Resolve => ConnectorError::Network("could not resolve host".into()),
         }
     }
+}
+
+/// Result of the first-page key check (`FetchOpts::check_keys`).
+pub fn key_check(key: &str, empty: i64, repeated: i64) -> Result<(), ConnectorError> {
+    if empty > 0 {
+        return Err(ConnectorError::Source(format!("{empty} rows have an empty {key}; choose another key field")));
+    }
+    if repeated > 0 {
+        return Err(ConnectorError::Source(format!(
+            "{key} has values that appear more than once ({repeated} rows); choose a unique key field"
+        )));
+    }
+    Ok(())
 }
 
 #[async_trait]

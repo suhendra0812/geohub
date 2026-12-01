@@ -127,6 +127,7 @@ pub async fn preview(
         geometry_field: info.geometry.as_ref().map(|g| g.field.clone()),
         fields: None,
         page_size: q.limit.unwrap_or(50).clamp(1, 100),
+        check_keys: false,
     };
     let page = c.fetch_page(&q.resource, &opts, None).await?;
     Ok(Json(json!({ "fields": info.fields, "geometry": info.geometry, "rows": page.rows })))

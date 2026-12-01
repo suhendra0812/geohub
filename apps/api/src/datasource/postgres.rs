@@ -314,6 +314,15 @@ impl super::Connector for Postgres {
             None => "NULL::jsonb".into(),
         };
         let k = format!("t.{}", quote_ident(&key.name));
+        if opts.check_keys && cursor.is_none() {
+            let sql = format!(
+                "SELECT count(*) - count({k}), count({k}) - count(DISTINCT {k}) FROM {}.{} t",
+                quote_ident(&schema),
+                quote_ident(&table)
+            );
+            let (empty, repeated): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(sql)).fetch_one(&mut c).await.map_err(map_err)?;
+            super::key_check(&opts.key_field, empty, repeated)?;
+        }
         let sql = format!(
             "SELECT to_jsonb({k}) AS k, {geom_sql} AS g, {props} AS p, {k}::text AS c
                FROM {}.{} t

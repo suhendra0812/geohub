@@ -272,6 +272,16 @@ impl super::Connector for MySql {
             Some(g) => srid_of(&mut c, &db, &table, g).await,
             None => 0,
         };
+        if opts.check_keys && cursor.is_none() {
+            let k = quote_ident(&opts.key_field);
+            let sql = format!(
+                "SELECT CAST(count(*) - count({k}) AS SIGNED), CAST(count({k}) - count(DISTINCT {k}) AS SIGNED) FROM {}.{}",
+                quote_ident(&db),
+                quote_ident(&table)
+            );
+            let (empty, repeated): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(sql)).fetch_one(&mut c).await.map_err(map_err)?;
+            super::key_check(&opts.key_field, empty, repeated)?;
+        }
         let sql = select_sql(&db, &table, &opts.key_field, &props, gcol, cursor.is_some());
         let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
         if let Some(cur) = cursor {

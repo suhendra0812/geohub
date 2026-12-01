@@ -640,7 +640,13 @@ mod tests {
     async fn arcgis_paging_two_pages() {
         let (base, _) = stub().await;
         let c = conn(json!({ "base_url": format!("{base}/arcgis/rest/services") }), json!({}));
-        let o = FetchOpts { key_field: "OBJECTID".into(), geometry_field: Some("geometry".into()), fields: None, page_size: 1000 };
+        let o = FetchOpts {
+            key_field: "OBJECTID".into(),
+            geometry_field: Some("geometry".into()),
+            fields: None,
+            page_size: 1000,
+            check_keys: false,
+        };
         let r = "Utilitas/Hidran/FeatureServer/0";
         let p1 = c.fetch_page(r, &o, None).await.unwrap();
         assert_eq!(p1.rows.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), ["1", "2"]);
@@ -654,7 +660,7 @@ mod tests {
     async fn arcgis_domain_decode() {
         let (base, _) = stub().await;
         let r = "Utilitas/Hidran/FeatureServer/0";
-        let o = FetchOpts { key_field: "OBJECTID".into(), geometry_field: None, fields: None, page_size: 1000 };
+        let o = FetchOpts { key_field: "OBJECTID".into(), geometry_field: None, fields: None, page_size: 1000, check_keys: false };
         let c = conn(json!({ "base_url": format!("{base}/arcgis/rest/services") }), json!({}));
         let p = c.fetch_page(r, &o, None).await.unwrap();
         assert_eq!(p.rows[0].properties["STATUS"], "Rusak");
@@ -692,7 +698,13 @@ mod tests {
     async fn arcgis_esri_json_fallback() {
         let (base, _) = stub().await;
         let c = conn(json!({ "base_url": format!("{base}/old/rest/services") }), json!({}));
-        let o = FetchOpts { key_field: "FID".into(), geometry_field: Some("geometry".into()), fields: None, page_size: 1000 };
+        let o = FetchOpts {
+            key_field: "FID".into(),
+            geometry_field: Some("geometry".into()),
+            fields: None,
+            page_size: 1000,
+            check_keys: false,
+        };
         let p = c.fetch_page("P/MapServer/0", &o, None).await.unwrap();
         assert_eq!(p.rows[0].key, "7");
         assert_eq!(p.rows[0].properties["LUAS"], 12.5);

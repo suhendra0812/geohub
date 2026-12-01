@@ -189,6 +189,11 @@ impl super::Connector for Sqlite {
             .collect();
         let obj = wanted.iter().map(|c| format!("{}, {}", sql_literal(&c.name), quote_ident(&c.name))).collect::<Vec<_>>().join(", ");
         let k = quote_ident(&opts.key_field);
+        if opts.check_keys && cursor.is_none() {
+            let sql = format!("SELECT count(*) - count({k}), count({k}) - count(DISTINCT {k}) FROM {}", quote_ident(resource));
+            let (empty, repeated): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(sql)).fetch_one(&mut c).await.map_err(map_err)?;
+            super::key_check(&opts.key_field, empty, repeated)?;
+        }
         let g = opts.geometry_field.as_deref().map(quote_ident).unwrap_or_else(|| "NULL".into());
         // The cursor is the last key as JSON, so integer keys compare as integers.
         let sql = format!(
@@ -273,7 +278,7 @@ mod tests {
         let types: Vec<(&str, &str)> = info.fields.iter().map(|f| (f.name.as_str(), f.data_type.as_str())).collect();
         assert_eq!(types, [("id", "integer"), ("nama", "text"), ("tinggi", "decimal")]);
 
-        let opts = FetchOpts { key_field: "id".into(), geometry_field: Some("wkt".into()), fields: None, page_size: 2 };
+        let opts = FetchOpts { key_field: "id".into(), geometry_field: Some("wkt".into()), fields: None, page_size: 2, check_keys: false };
         let p1 = conn.fetch_page("titik", &opts, None).await.unwrap();
         assert_eq!(p1.rows.len(), 2);
         assert_eq!(p1.rows[0].key, "1");
@@ -286,5 +291,21 @@ mod tests {
         assert!(p2.next.is_none());
         // the file is opened read-only
         assert!(Sqlite::new(&json!({ "file": "../titik.db" }), &ctx(&dir)).is_err());
+    }
+
+    #[tokio::test]
+    async fn sqlite_repeated_keys_fail_instead_of_skipping_rows() {
+        let dir = temp_dir();
+        let path = dir.join("dup.db");
+        let opts = sqlx::sqlite::SqliteConnectOptions::new().filename(&path).create_if_missing(true);
+        let mut c = sqlx::SqliteConnection::connect_with(&opts).await.unwrap();
+        for sql in ["CREATE TABLE t (kode INTEGER, nama TEXT)", "INSERT INTO t VALUES (1, 'a'), (1, 'b'), (1, 'c'), (2, 'd')"] {
+            sqlx::query(sql).execute(&mut c).await.unwrap();
+        }
+        c.close().await.unwrap();
+        let conn = Sqlite::new(&json!({ "file": "dup.db" }), &ctx(&dir)).unwrap();
+        let o = FetchOpts { key_field: "kode".into(), geometry_field: None, fields: None, page_size: 2, check_keys: true };
+        let e = conn.fetch_page("t", &o, None).await.unwrap_err();
+        assert!(e.to_string().contains("more than once"), "{e}");
     }
 }

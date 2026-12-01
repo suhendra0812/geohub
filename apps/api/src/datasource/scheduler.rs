@@ -19,14 +19,12 @@ pub const MAX_FAILURES: i32 = 5;
 
 pub fn spawn(state: AppState) {
     tokio::spawn(async move {
-        // Runs left "running" by a stopped process will never finish.
-        sqlx::query("UPDATE import_runs SET status = 'error', finished_at = now(), message = 'interrupted' WHERE status = 'running'")
-            .execute(&state.db)
-            .await
-            .ok();
         let permits = Arc::new(Semaphore::new(state.config.import_concurrency));
         let tick = Duration::from_secs(state.config.import_tick_secs);
         loop {
+            if let Err(e) = reclaim_stale(&state).await {
+                tracing::warn!(error = %e, "import scheduler: reclaiming stale runs failed");
+            }
             if let Err(e) = queue_due(&state).await {
                 tracing::warn!(error = %e, "import scheduler: queueing due imports failed");
             }
@@ -51,6 +49,25 @@ pub fn spawn(state: AppState) {
             }
         }
     });
+}
+
+/// Runs whose process died (no heartbeat within the lease) become errors so
+/// the dataset can run again; staging rows of finished runs are dropped.
+pub async fn reclaim_stale(state: &AppState) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE import_runs SET status = 'error', finished_at = now(), message = 'interrupted'
+          WHERE status = 'running' AND COALESCE(heartbeat_at, started_at, created_at) < now() - $1::interval",
+    )
+    .bind(sync::STALE_AFTER)
+    .execute(&state.db)
+    .await?;
+    sqlx::query(
+        "DELETE FROM import_staging s WHERE NOT EXISTS
+           (SELECT 1 FROM import_runs r WHERE r.id = s.run_id AND r.status IN ('queued', 'running'))",
+    )
+    .execute(&state.db)
+    .await?;
+    Ok(())
 }
 
 /// Queues a run for every due, unpaused schedule and moves its next run time.
@@ -92,7 +109,7 @@ pub async fn claim_queued(state: &AppState, limit: i64) -> Result<Vec<(Uuid, Uui
         return Ok(Vec::new());
     }
     Ok(sqlx::query_as(
-        "UPDATE import_runs SET status = 'running', started_at = now()
+        "UPDATE import_runs SET status = 'running', started_at = now(), heartbeat_at = now()
           WHERE id IN (SELECT id FROM import_runs WHERE status = 'queued' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT $1)
           RETURNING dataset_id, id",
     )

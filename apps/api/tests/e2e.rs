@@ -1481,6 +1481,12 @@ async fn data_sources(c: &HistoryCtx) {
     assert_eq!(s, StatusCode::OK, "{pv}");
     let rows = pv["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 3, "{pv}");
+    let (_, audit) = admin.get(&format!("/api/organization/audit?action=datasource.preview&target={pg}&limit=5")).await;
+    let ev = &audit[0];
+    assert_eq!(ev["details"]["kind"], "postgres", "{audit}");
+    assert_eq!(ev["details"]["host"], "db", "{audit}");
+    assert_eq!(ev["details"]["resource"], rid.as_str(), "{audit}");
+    assert!(!audit.to_string().contains(u.password().unwrap_or(" ")), "no secrets in audit");
     assert_eq!(rows[0]["key"], "1");
     assert_eq!(rows[0]["geometry"]["type"], "Point", "{pv}");
     assert_eq!(rows[0]["properties"]["nama"], "H-1");
@@ -1787,6 +1793,22 @@ async fn data_sources(c: &HistoryCtx) {
     let (s, r) = admin.post(&format!("/api/assets/{ds}/refresh"), json!({})).await;
     assert_eq!(s, StatusCode::CONFLICT, "a refresh while one runs: {r}");
     exec(format!("DELETE FROM import_runs WHERE dataset_id = '{ds}' AND status = 'running'")).await;
+    // A run whose process died (no heartbeat for minutes) is reclaimed, so refresh works again.
+    exec(format!("INSERT INTO import_runs (dataset_id, status, started_at) VALUES ('{ds}', 'running', now() - interval '10 minutes')"))
+        .await;
+    let mut reclaimed = Value::Null;
+    for _ in 0..75 {
+        let (_, r) = admin.get(&format!("/api/assets/{ds}/import-runs")).await;
+        if r["runs"][0]["status"] == "error" {
+            reclaimed = r["runs"][0].clone();
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    assert_eq!(reclaimed["message"], "interrupted", "stale run reclaimed: {reclaimed}");
+    let (s, r) = admin.post(&format!("/api/assets/{ds}/refresh"), json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(wait_run(admin, &ds).await["status"], "ok");
     delete_asset(admin, &ds).await;
 
     // The person who set up an import loses access → the run fails, the schedule pauses, the owner is told.

@@ -22,6 +22,10 @@ use crate::state::AppState;
 
 pub const SCHEDULES: &[&str] = &["manual", "15m", "1h", "6h", "24h"];
 const PAGE_SIZE: usize = 1000;
+/// How often a running import renews its lease.
+pub const HEARTBEAT: Duration = Duration::from_secs(20);
+/// A running import without a heartbeat for this long is reclaimed.
+pub const STALE_AFTER: &str = "2 minutes";
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ImportConfig {
@@ -295,7 +299,7 @@ async fn run_inner(state: &AppState, dataset_id: Uuid, run_id: Uuid) -> Result<R
     sqlx::query("SELECT set_config('geohub.actor_label', $1, true)").bind(format!("Sumber data: {source_title}")).execute(&mut *tx).await?;
     let deleted = sqlx::query(
         "UPDATE features SET deleted = TRUE, geom = NULL, props = '{}'::jsonb, updated_by = NULL
-          WHERE asset_id = $1 AND NOT deleted AND id NOT IN (SELECT id FROM import_staging WHERE run_id = $2)",
+          WHERE asset_id = $1 AND NOT deleted AND NOT EXISTS (SELECT 1 FROM import_staging s WHERE s.run_id = $2 AND s.id = features.id)",
     )
     .bind(dataset_id)
     .bind(run_id)
@@ -334,12 +338,32 @@ async fn run_inner(state: &AppState, dataset_id: Uuid, run_id: Uuid) -> Result<R
 
 /// Marks a queued run as running, runs it, and records the outcome.
 pub async fn execute(state: &AppState, dataset_id: Uuid, run_id: Uuid) -> Result<RunSummary, AppError> {
-    sqlx::query("UPDATE import_runs SET status = 'running', started_at = now() WHERE id = $1").bind(run_id).execute(&state.db).await?;
+    sqlx::query("UPDATE import_runs SET status = 'running', started_at = COALESCE(started_at, now()), heartbeat_at = now() WHERE id = $1")
+        .bind(run_id)
+        .execute(&state.db)
+        .await?;
+    // The lease: other instances reclaim a run whose heartbeat stops.
+    let beat = {
+        let st = state.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(HEARTBEAT).await;
+                sqlx::query("UPDATE import_runs SET heartbeat_at = now() WHERE id = $1 AND status = 'running'")
+                    .bind(run_id)
+                    .execute(&st.db)
+                    .await
+                    .ok();
+            }
+        })
+    };
     let timeout = Duration::from_secs(state.config.import_timeout_secs + 30);
     let res = match tokio::time::timeout(timeout, run_import(state, dataset_id, run_id)).await {
         Ok(r) => r,
         Err(_) => Err(fail("the import timed out")),
     };
+    beat.abort();
+    // A timed-out run is cancelled before its own cleanup.
+    sqlx::query("DELETE FROM import_staging WHERE run_id = $1").bind(run_id).execute(&state.db).await.ok();
     match &res {
         Ok(s) => {
             sqlx::query(

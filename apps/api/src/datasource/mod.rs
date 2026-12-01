@@ -14,7 +14,9 @@ use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
 pub mod geom;
+pub mod mysql;
 pub mod postgres;
+pub mod sqlite;
 
 use crate::config::Config;
 use crate::error::AppError;
@@ -451,7 +453,9 @@ pub async fn load(state: &AppState, asset_id: Uuid) -> Result<(String, Value, Ma
 pub fn build(kind: &str, settings: &Value, secrets: &Map<String, Value>, ctx: &ConnectorCtx) -> Result<Box<dyn Connector>, ConnectorError> {
     match kind {
         "postgres" => Ok(Box::new(postgres::Postgres::new(settings, secrets, ctx)?)),
-        "mysql" | "sqlite" | "mssql" | "rest" | "arcgis" => Err(ConnectorError::Config(format!("{kind} is not available yet"))),
+        "mysql" => Ok(Box::new(mysql::MySql::new(settings, secrets, ctx)?)),
+        "sqlite" => Ok(Box::new(sqlite::Sqlite::new(settings, ctx)?)),
+        "mssql" | "rest" | "arcgis" => Err(ConnectorError::Config(format!("{kind} is not available yet"))),
         other => Err(ConnectorError::Config(format!("unknown data source kind {other:?}"))),
     }
 }

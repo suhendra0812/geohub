@@ -366,6 +366,15 @@ pub async fn create(
     if exists {
         return Err(AppError::Conflict(format!("field {key:?} already exists in {:?}", child.title)));
     }
+    // Values already stored under the key would count as unchanged and never be checked.
+    let (used,): (bool,) = sqlx::query_as("SELECT EXISTS (SELECT 1 FROM features WHERE asset_id = $1 AND props ? $2)")
+        .bind(child.id)
+        .bind(&key)
+        .fetch_one(&state.db)
+        .await?;
+    if used {
+        return Err(AppError::Conflict(format!("rows in {:?} already use the property {key:?}; choose another key name", child.title)));
+    }
 
     let mut tx = state.db.begin().await?;
     let r: Relation = sqlx::query_as(sqlx::AssertSqlSafe(format!(

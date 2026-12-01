@@ -873,6 +873,14 @@ async fn asset_relations() {
     assert_eq!(s, StatusCode::CONFLICT, "duplicate key: {r}");
     let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t2, "name": "x", "child_key": "1bad" })).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "invalid key name: {r}");
+    // A key may not reuse a property rows already carry outside the schema:
+    // those values would count as "unchanged" and never be checked.
+    let t3 = new_table(admin, &format!("Lama {run}")).await;
+    let r = push(admin, &t3, json!([{ "op": "upsert", "id": uuid::Uuid::new_v4().to_string(), "properties": { "legacy_id": "HYD-001" } }]))
+        .await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t3, "name": "x", "child_key": "legacy_id" })).await;
+    assert_eq!(s, StatusCode::CONFLICT, "property already used by rows: {r}");
     // manage is required on both sides
     for (asset, perm) in [(&h, "manage"), (&t2, "edit")] {
         let (s, v) = admin

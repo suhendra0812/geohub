@@ -185,6 +185,8 @@ async function enqueue(op: QueuedOp) {
   for (const q of queued) {
     if (q.seq !== undefined) await db.del('queue', q.seq);
   }
+  // A "waiting" card describes the replaced op; the next push re-evaluates the new one.
+  await db.del('conflicts', `wait:${op.id}`);
   const first = queued[0];
   if (first && op.op === 'upsert' && first.op === 'upsert') {
     op = { ...op, base_version: first.base_version, properties: { ...first.properties, ...op.properties } };

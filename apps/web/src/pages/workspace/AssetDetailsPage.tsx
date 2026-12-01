@@ -906,7 +906,7 @@ function SettingsView(props: {
               />
             </>
           )}
-          {active === 'relations' && <RelationsPanel asset={asset} />}
+          {active === 'relations' && <RelationsPanel asset={asset} onChanged={() => void props.onChanged()} />}
           {active === 'conflicts' && <ConflictsPanel asset={asset} onCount={setOpenConflicts} />}
           {active === 'security' && (
             <>

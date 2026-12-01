@@ -7,7 +7,7 @@ import { tx } from '../../i18n';
 import { confirmDialog, errorDialog } from '../dialogs';
 
 /** Settings → Relations: link this spatial dataset to child tables (1:N). */
-export function RelationsPanel({ asset }: { asset: PortalAsset }) {
+export function RelationsPanel({ asset, onChanged }: { asset: PortalAsset; onChanged?: () => void }) {
   const [rels, setRels] = useState<AssetRelation[] | null>(null);
   const [tables, setTables] = useState<PortalAsset[]>([]);
   const [adding, setAdding] = useState(false);
@@ -40,6 +40,7 @@ export function RelationsPanel({ asset }: { asset: PortalAsset }) {
       setName('');
       setKey('');
       await load();
+      onChanged?.();
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -56,6 +57,7 @@ export function RelationsPanel({ asset }: { asset: PortalAsset }) {
     try {
       await deleteRelation(asset.id, r.id);
       await load();
+      onChanged?.();
     } catch (e) {
       void errorDialog(e);
     }

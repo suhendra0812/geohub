@@ -2,6 +2,7 @@ pub mod admin;
 pub mod assets;
 pub mod auth;
 pub mod conflicts;
+pub mod datasources;
 pub mod features;
 pub mod files;
 pub mod folders;
@@ -99,6 +100,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/organization/audit", get(admin::audit_log))
         // integrations
         .route("/api/ogc/proxy", get(ogc::proxy))
+        .route("/api/datasources/kinds", get(datasources::kinds))
+        .route("/api/assets/{id}/secrets", put(datasources::put_secrets))
         .merge(data_routes)
         .fallback(|| async {
             (StatusCode::NOT_FOUND, axum::Json(serde_json::json!({ "error": { "code": "not_found", "message": "no such endpoint" } })))

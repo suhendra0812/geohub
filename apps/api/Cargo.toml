@@ -36,6 +36,7 @@ getrandom = "0.3"
 base64 = "0.22"
 hex = "0.4"
 aes-gcm = "0.10"
+async-trait = "0.1"
 subtle = "2"
 
 # object storage (S3-compatible, sans-IO presigning) + outbound HTTP

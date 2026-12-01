@@ -4,6 +4,7 @@ mod acl;
 mod audit;
 mod auth;
 mod config;
+mod datasource;
 mod error;
 mod net;
 mod ratelimit;

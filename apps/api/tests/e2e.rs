@@ -1319,4 +1319,76 @@ async fn asset_relations() {
         delete_asset(admin, id).await;
     }
     eprintln!("asset_relations OK");
+
+    // Runs here so it reuses this test's logins (the login limiter allows 10/min).
+    data_sources(&c).await;
+}
+
+async fn data_sources(c: &HistoryCtx) {
+    let HistoryCtx { admin, worker, viewer, viewer_id, run, .. } = c;
+
+    // ---- datasource_item
+    let (s, kinds) = admin.get("/api/datasources/kinds").await;
+    assert_eq!(s, StatusCode::OK, "{kinds}");
+    for k in ["postgres", "mysql", "mssql", "rest", "arcgis"] {
+        assert!(kinds.as_array().unwrap().iter().any(|x| x["kind"] == k), "{k} missing: {kinds}");
+    }
+    let rest_cfg = json!({ "kind": "rest", "settings": { "base_url": "https://example.org/api", "auth_type": "bearer" } });
+    let (s, ds) = admin
+        .post(
+            "/api/assets",
+            json!({ "title": format!("Src {run}"), "type": "datasource", "access": "private", "config": rest_cfg, "secrets": { "token": "tok-SECRET-1" } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{ds}");
+    assert!(!ds.to_string().contains("tok-SECRET-1"), "secret leaked: {ds}");
+    assert_eq!(ds["secrets_set"], json!(["token"]));
+    let src = uid(&ds);
+
+    let (s, r) = admin
+        .post(
+            "/api/assets",
+            json!({ "title": "x", "type": "datasource", "config": { "kind": "rest", "settings": { "base_url": "https://example.org", "token": "inline" } } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "secret inside config: {r}");
+    let (s, r) = admin.post("/api/assets", json!({ "title": "x", "type": "datasource", "access": "public", "config": rest_cfg })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "public data source: {r}");
+    let (s, r) =
+        admin.post("/api/assets", json!({ "title": "x", "type": "datasource", "config": { "kind": "banana", "settings": {} } })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "unknown kind: {r}");
+    let (s, r) = worker.post("/api/assets", json!({ "title": "x", "type": "datasource", "config": rest_cfg })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "member lacks content:publish: {r}");
+
+    // A viewer with a view share sees the kind and host only.
+    let (s, v) = admin
+        .put(&format!("/api/assets/{src}/shares"), json!({ "principal_type": "user", "principal_id": viewer_id, "permission": "view" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, seen) = viewer.get(&format!("/api/assets/{src}")).await;
+    assert_eq!(s, StatusCode::OK, "{seen}");
+    assert_eq!(seen["config"], json!({ "kind": "rest", "host": "example.org" }), "{seen}");
+    assert!(seen.get("secrets_set").is_none_or(Value::is_null), "{seen}");
+    let (_, list) = viewer.get(&format!("/api/assets?q={run}&type=datasource")).await;
+    assert!(!list.to_string().contains("base_url"), "settings in listing: {list}");
+    let (s, r) = viewer.put(&format!("/api/assets/{src}/secrets"), json!({ "token": "x" })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{r}");
+
+    // Secrets: omitted names are kept, null clears.
+    let (s, r) = admin.put(&format!("/api/assets/{src}/secrets"), json!({ "username": "u1" })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["secrets_set"], json!(["token", "username"]), "{r}");
+    let (s, r) = admin.put(&format!("/api/assets/{src}/secrets"), json!({ "token": null, "username": null })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["secrets_set"], json!([]), "{r}");
+    let (s, full) = admin.get(&format!("/api/assets/{src}")).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(full["config"]["settings"]["base_url"], "https://example.org/api", "{full}");
+    let (s, r) = admin.patch(&format!("/api/assets/{src}"), json!({ "access": "public" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "data source cannot become public: {r}");
+
+    // @@DS_BLOCKS@@
+
+    delete_asset(admin, &src).await;
+    eprintln!("data_sources OK");
 }

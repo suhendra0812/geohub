@@ -4,6 +4,32 @@
   gap: 16px;
   max-width: 760px;
 }
+.ds-page > .gh-btn {
+  justify-self: start;
+}
+.ds-form input:not([type='checkbox']),
+.ds-form select,
+.ds-form textarea,
+.ds-row select,
+.ds-card > label input {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.ds-form input:focus,
+.ds-form select:focus,
+.ds-form textarea:focus,
+.ds-card > label input:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+.ds-form input:disabled,
+.ds-form select:disabled,
+.ds-form textarea:disabled {
+  opacity: 0.75;
+}
 .ds-view {
   display: grid;
   gap: 16px;

@@ -47,7 +47,7 @@ export function AddDataSourcePage() {
   };
 
   return (
-    <div className="ds-page">
+    <div className="page-add-asset ds-page">
       <button className="gh-btn ghost small" onClick={() => navigate(-1)}>
         <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Kembali', 'Back')}
       </button>

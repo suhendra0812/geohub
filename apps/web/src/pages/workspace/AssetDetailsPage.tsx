@@ -511,9 +511,17 @@ function DataView({ asset, relations, onSchemaSaved }: { asset: PortalAsset; rel
         </div>
       </div>
       {view === 'table' ? (
-        <FeatureTable asset={asset} relations={relations} canEdit={asset.permission === 'edit' || manage} />
+        <FeatureTable asset={asset} relations={relations} canEdit={(asset.permission === 'edit' || manage) && !isImported(asset)} />
       ) : manage ? (
         <section className="ad-card ad-pad">
+          {isImported(asset) && (
+            <p className="gh-muted small">
+              {tx(
+                'Nama dan tipe field mengikuti sumber data; hanya alias, urutan, deskripsi dan domain yang bisa diubah.',
+                'Field names and types follow the data source; only aliases, order, descriptions and domains can change.'
+              )}
+            </p>
+          )}
           <SchemaEditor assetId={asset.id} onSaved={onSchemaSaved} />
         </section>
       ) : (

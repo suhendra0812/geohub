@@ -97,6 +97,14 @@ export function DataSourceView({ asset, onChanged }: { asset: PortalAsset; onCha
         {msg && <div className={`gh-alert ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</div>}
         {info && <ConfigForm schema={info.config_schema} values={values} onChange={setValues} secretsSet={asset.secretsSet} disabled={!editing} />}
         {editing && (
+          <p className="gh-muted small">
+            {tx(
+              'Mengubah host, port, database atau URL menghapus password/token tersimpan — isi ulang di form ini.',
+              'Changing the host, port, database or URL removes the stored password/token — enter it again in this form.'
+            )}
+          </p>
+        )}
+        {editing && (
           <div className="ds-actions">
             <button className="gh-btn" disabled={busy} onClick={() => void save()}>
               {tx('Simpan', 'Save')}

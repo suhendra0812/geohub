@@ -1403,6 +1403,25 @@ async fn data_sources(c: &HistoryCtx) {
     let (s, full) = admin.get(&format!("/api/assets/{src}")).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(full["config"]["settings"]["base_url"], "https://example.org/api", "{full}");
+    // Pointing a source elsewhere drops its stored secrets; only publishers may change it.
+    admin.put(&format!("/api/assets/{src}/secrets"), json!({ "token": "tok-SECRET-2" })).await;
+    let same = json!({ "kind": "rest", "settings": { "base_url": "https://example.org/api", "auth_type": "bearer", "headers": "" } });
+    let (s, r) = admin.patch(&format!("/api/assets/{src}"), json!({ "config": same })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, g) = admin.get(&format!("/api/assets/{src}")).await;
+    assert_eq!(g["secrets_set"], json!(["token"]), "same origin keeps secrets: {g}");
+    let moved = json!({ "kind": "rest", "settings": { "base_url": "https://attacker.example.net/api", "auth_type": "bearer" } });
+    let (s, r) = admin.patch(&format!("/api/assets/{src}"), json!({ "config": moved })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (_, g) = admin.get(&format!("/api/assets/{src}")).await;
+    assert_eq!(g["secrets_set"], json!([]), "a new origin clears secrets: {g}");
+    let (s, v) = admin
+        .put(&format!("/api/assets/{src}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "manage" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, r) = worker.patch(&format!("/api/assets/{src}"), json!({ "config": rest_cfg })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "member without content:publish: {r}");
+    admin.call(reqwest::Method::DELETE, &format!("/api/assets/{src}/shares/team/{team_id}"), None).await;
     let (s, r) = admin.patch(&format!("/api/assets/{src}"), json!({ "access": "public" })).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "data source cannot become public: {r}");
 

@@ -401,6 +401,7 @@ pub async fn update(
             if perm < Permission::Manage {
                 return Err(AppError::Forbidden("only managers can change a data source"));
             }
+            auth::require(&p, Privilege::ContentPublish)?;
             datasource::validate_config(&state.config, c)?;
         }
     }
@@ -496,6 +497,14 @@ pub async fn update(
     .await?;
     if related {
         relations::remark(&mut tx, id).await?;
+    }
+    if head.asset_type == "datasource" {
+        if let Some(c) = &b.config {
+            let (old,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+            if datasource::target_of(&old) != datasource::target_of(c) {
+                datasource::write_secrets(&state, &mut *tx, id, &serde_json::Map::new()).await?;
+            }
+        }
     }
     let mut package: Option<(Vec<acl::AssetHead>, Vec<Value>)> = None;
     if let (true, Some(a)) = (b.include_related, b.access.as_deref()) {

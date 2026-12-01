@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use reqwest::header::{HeaderMap, AUTHORIZATION, LOCATION};
+use reqwest::header::{HeaderMap, LOCATION};
 use reqwest::Method;
 use serde_json::Value;
 use url::Url;
@@ -15,6 +15,11 @@ use url::Url;
 use super::{ConnectorCtx, ConnectorError};
 
 const MAX_REDIRECTS: usize = 3;
+
+/// `(scheme, host, port)`; an https→http change counts as another origin.
+pub fn origin_of(u: &Url) -> (String, String, u16) {
+    (u.scheme().to_string(), u.host_str().unwrap_or_default().to_ascii_lowercase(), u.port_or_known_default().unwrap_or(0))
+}
 
 pub enum Body<'a> {
     None,
@@ -34,7 +39,7 @@ pub async fn send(
     if !query.is_empty() {
         url.query_pairs_mut().extend_pairs(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     }
-    let origin_host = url.host_str().map(str::to_ascii_lowercase);
+    let origin = origin_of(&url);
     let mut headers = headers.clone();
     for _ in 0..=MAX_REDIRECTS {
         if url.scheme() != "http" && url.scheme() != "https" {
@@ -46,8 +51,10 @@ pub async fn send(
         let host = url.host_str().ok_or_else(|| ConnectorError::Config("url must have a host".into()))?.to_ascii_lowercase();
         let port = url.port_or_known_default().unwrap_or(80);
         let addrs = crate::net::resolve_checked(&ctx.net, &host, port).await?;
-        if origin_host.as_deref() != Some(host.as_str()) {
-            headers.remove(AUTHORIZATION);
+        // Every header the caller set (auth, API key, extra headers, Referer)
+        // is ours to protect: none of them leaves the configured origin.
+        if origin_of(&url) != origin {
+            headers.clear();
         }
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
@@ -68,6 +75,10 @@ pub async fn send(
         })?;
         let status = res.status();
         if status.is_redirection() {
+            if matches!(body, Body::Form(_)) {
+                // A form carries credentials (token requests): never re-send it elsewhere.
+                return Err(ConnectorError::Source("the token service redirected; set its final URL".into()));
+            }
             let loc = res
                 .headers()
                 .get(LOCATION)

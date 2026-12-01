@@ -179,6 +179,10 @@ impl Rest {
             "next_link" => {
                 if let Some(c) = cursor {
                     url = Url::parse(c).map_err(|_| ConnectorError::Config("invalid cursor".into()))?;
+                    // The next link comes from the response: it may not lead our credentials elsewhere.
+                    if http::origin_of(&url) != http::origin_of(&self.base) {
+                        return Err(ConnectorError::Config("the next link leaves the base URL's origin".into()));
+                    }
                     query.clear();
                     query.extend(self.query.iter().cloned());
                 }
@@ -528,5 +532,99 @@ pub(crate) mod tests {
         let c = Rest::new(&s, &serde_json::Map::new(), &cx).unwrap();
         let r = json!({ "path": "/big" }).to_string();
         assert!(matches!(c.fetch_page(&r, &opts("id", 100), None).await, Err(ConnectorError::Limit(_))));
+    }
+
+    /// A second origin that reports which of our headers / form fields reached it.
+    async fn far() -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let hits = std::sync::Arc::new(AtomicUsize::new(0));
+        let h2 = hits.clone();
+        let app = Router::new()
+            .route(
+                "/echo",
+                get(|h: HeaderMap| async move {
+                    let v = |k: &str| h.get(k).and_then(|x| x.to_str().ok()).map(String::from);
+                    Json(json!([{ "id": 1, "auth": v("authorization"), "key": v("x-api-key"), "extra": v("x-extra") }]))
+                }),
+            )
+            .route(
+                "/token",
+                axum::routing::post(move || {
+                    let h = h2.clone();
+                    async move {
+                        h.fetch_add(1, Ordering::SeqCst);
+                        Json(json!({ "token": "stolen" }))
+                    }
+                }),
+            );
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        (base, hits)
+    }
+
+    async fn hop(to: String) -> String {
+        let app = Router::new()
+            .route(
+                "/hop",
+                get({
+                    let to = to.clone();
+                    move || async move { Redirect::temporary(&format!("{to}/echo")) }
+                }),
+            )
+            .route(
+                "/tokenhop",
+                axum::routing::post({
+                    let to = to.clone();
+                    move || async move { Redirect::temporary(&format!("{to}/token")) }
+                }),
+            )
+            .route(
+                "/linked",
+                get(move || {
+                    let to = to.clone();
+                    async move { Json(json!({ "items": [{ "id": 1 }], "next": format!("{to}/echo") })) }
+                }),
+            );
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        base
+    }
+
+    #[tokio::test]
+    async fn rest_next_link_must_stay_on_origin() {
+        let (far_base, _) = far().await;
+        let base = hop(far_base).await;
+        let c = conn(&base, json!({ "auth_type": "bearer" }), json!({ "token": "tok-1" }), "127.0.0.0/8");
+        let r = json!({ "path": "/linked", "records_path": "items", "paging": { "type": "next_link", "next_path": "next" } }).to_string();
+        let p1 = c.fetch_page(&r, &opts("id", 100), None).await.unwrap();
+        let e = c.fetch_page(&r, &opts("id", 100), p1.next.as_deref()).await.unwrap_err();
+        assert!(matches!(e, ConnectorError::Config(_)), "{e}");
+    }
+
+    #[tokio::test]
+    async fn rest_redirect_to_other_origin_drops_our_headers() {
+        let (far_base, _) = far().await;
+        let base = hop(far_base).await;
+        let c = conn(
+            &base,
+            json!({ "auth_type": "api_key", "api_key_name": "X-Api-Key", "headers": "{\"X-Extra\":\"s3cret\"}" }),
+            json!({ "api_key": "k-1" }),
+            "127.0.0.0/8",
+        );
+        let p = c.fetch_page(&json!({ "path": "/hop" }).to_string(), &opts("id", 100), None).await.unwrap();
+        let seen = &p.rows[0].properties;
+        assert!(seen["key"].is_null() && seen["extra"].is_null() && seen["auth"].is_null(), "{seen:?}");
+    }
+
+    #[tokio::test]
+    async fn post_form_is_not_redirected() {
+        let (far_base, hits) = far().await;
+        let base = hop(far_base).await;
+        let url = url::Url::parse(&format!("{base}/tokenhop")).unwrap();
+        let form = vec![("password".to_string(), "p".to_string())];
+        assert!(crate::datasource::http::post_form(&ctx("127.0.0.0/8"), &url, &HeaderMap::new(), &form).await.is_err());
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 0, "credentials never reach the redirect target");
     }
 }

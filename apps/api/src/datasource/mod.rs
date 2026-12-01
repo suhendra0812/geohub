@@ -367,6 +367,22 @@ pub fn host_of(config: &Value) -> Option<String> {
     url::Url::parse(u).ok()?.host_str().map(String::from)
 }
 
+/// Where a source's credentials go: kind, host/port/database and the origin
+/// of its URLs. Secrets are dropped when this changes (they must not follow a
+/// source that now points elsewhere).
+pub fn target_of(config: &Value) -> Value {
+    let s = config.get("settings").cloned().unwrap_or(Value::Null);
+    let origin = |k: &str| s.get(k).and_then(Value::as_str).and_then(|u| url::Url::parse(u.trim()).ok()).map(|u| http::origin_of(&u));
+    json!({
+        "kind": config.get("kind"),
+        "host": s.get("host").and_then(Value::as_str).map(|h| h.trim().to_ascii_lowercase()),
+        "port": s.get("port").map(|p| p.to_string().trim_matches('"').to_string()),
+        "database": s.get("database"),
+        "base_url": origin("base_url"),
+        "token_url": origin("token_url"),
+    })
+}
+
 pub fn public_config(config: &Value) -> Value {
     json!({ "kind": config.get("kind").cloned().unwrap_or(Value::Null), "host": host_of(config) })
 }

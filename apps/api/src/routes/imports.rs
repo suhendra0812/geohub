@@ -160,7 +160,16 @@ async fn imported(state: &AppState, p: &Principal, id: Uuid) -> Result<(acl::Ass
 
 /// `POST /api/assets/{id}/refresh`
 pub async fn refresh(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>) -> Result<Json<Value>> {
-    let (head, _) = imported(&state, &p, id).await?;
+    let (head, cfg) = imported(&state, &p, id).await?;
+    // Spec: Manage on both the dataset and the data source.
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM assets WHERE id = $1 AND asset_type = 'datasource')")
+        .bind(cfg.source_id)
+        .fetch_one(&state.db)
+        .await?;
+    if !exists {
+        return Err(AppError::bad("the data source was deleted; detach the dataset to edit it"));
+    }
+    acl::require_permission(&state, Some(&p), cfg.source_id, Permission::Manage).await?;
     let run_id =
         sync::queue(&state, id, Some(p.user_id)).await?.ok_or_else(|| AppError::Conflict("a refresh is already running".into()))?;
     sync::wake(&state);

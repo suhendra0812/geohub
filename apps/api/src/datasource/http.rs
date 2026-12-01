@@ -60,10 +60,12 @@ pub async fn send(
         if let Body::Form(f) = body {
             req = req.form(f);
         }
-        let mut res = req
-            .send()
-            .await
-            .map_err(|e| ConnectorError::Network(if e.is_timeout() { "timed out".into() } else { "request failed".into() }))?;
+        let mut res = req.send().await.map_err(|e| {
+            let timeout = e.is_timeout();
+            // The URL may carry an API key in its query, so it is left out.
+            tracing::warn!(error = ?e.without_url(), host = %host, "data source request failed");
+            ConnectorError::Network(if timeout { "timed out".into() } else { "request failed".into() })
+        })?;
         let status = res.status();
         if status.is_redirection() {
             let loc = res

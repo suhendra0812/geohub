@@ -1647,6 +1647,47 @@ async fn data_sources(c: &HistoryCtx) {
     let (_, tfc) = admin.get(&format!("/api/assets/{tt}/features")).await;
     assert_eq!(tfc["features"].as_array().map(Vec::len), Some(1), "child rows survive a refresh: {tfc}");
 
+    // config.import is set only by the import route: never forged or rewritten through /api/assets.
+    let forged = json!({ "source_id": pg, "resource": rid, "key_field": "id", "schedule": "manual", "configured_by": viewer_id });
+    let (s, r) = admin
+        .post(
+            "/api/assets",
+            json!({ "title": "forged", "type": "dataset", "config": { "geometry_type": "none", "schema": [], "import": forged } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "import on create: {r}");
+    let own = new_table(worker, &format!("Milik {run}")).await;
+    let (s, r) =
+        worker.put(&format!("/api/assets/{own}"), json!({ "config": { "geometry_type": "none", "schema": [], "import": forged } })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "import on update: {r}");
+    delete_asset(admin, &own).await;
+    let (s, v) = admin
+        .put(&format!("/api/assets/{d}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, dcur) = admin.get(&format!("/api/assets/{d}")).await;
+    let mut cfg = dcur["config"].clone();
+    cfg.as_object_mut().unwrap().remove("import");
+    let (s, r) = worker.put(&format!("/api/assets/{d}"), json!({ "config": cfg })).await;
+    assert_eq!(s, StatusCode::OK, "config without import keeps it: {r}");
+    let (_, dnow) = admin.get(&format!("/api/assets/{d}")).await;
+    assert_eq!(dnow["config"]["import"], dcur["config"]["import"], "import carried over: {dnow}");
+    let mut moved = dcur["config"].clone();
+    moved["import"]["resource"] = json!("[\"public\",\"users\"]");
+    let (s, r) = worker.put(&format!("/api/assets/{d}"), json!({ "config": moved })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "import retargeted: {r}");
+    let mut renamed = dcur["config"].clone();
+    renamed["schema"][0]["name"] = json!("lain");
+    let (s, r) = worker.put(&format!("/api/assets/{d}"), json!({ "config": renamed })).await;
+    assert_eq!(s, StatusCode::CONFLICT, "imported schema via config: {r}");
+    let (s, v) = admin
+        .put(&format!("/api/assets/{d}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "manage" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, r) = worker.post(&format!("/api/assets/{d}/refresh"), json!({})).await;
+    assert!(s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND, "refresh needs Manage on the source too: {s} {r}");
+    admin.call(reqwest::Method::DELETE, &format!("/api/assets/{d}/shares/team/{team_id}"), None).await;
+
     // Key and resource are locked.
     let (s, r) = admin.put(&format!("/api/assets/{d}/import"), json!({ "key_field": "status" })).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
@@ -1671,8 +1712,19 @@ async fn data_sources(c: &HistoryCtx) {
     assert_eq!(wait_run(admin, &d3).await["status"], "ok");
     delete_asset(admin, &pg3).await;
     let (s, r) = admin.post(&format!("/api/assets/{d3}/refresh"), json!({})).await;
-    assert_eq!(s, StatusCode::OK, "{r}");
-    let r = wait_run(admin, &d3).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+    assert!(r.to_string().contains("data source was deleted"), "{r}");
+    // The scheduled run fails the same way and pauses the schedule.
+    exec(format!("UPDATE import_schedule SET next_run_at = now() - interval '1 minute' WHERE dataset_id = '{d3}'")).await;
+    let mut r = Value::Null;
+    for _ in 0..75 {
+        let (_, rr) = admin.get(&format!("/api/assets/{d3}/import-runs")).await;
+        if rr["runs"].as_array().is_some_and(|v| v.len() >= 2 && v[0]["status"] == "error") {
+            r = rr["runs"][0].clone();
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
     assert!(r["message"].as_str().unwrap_or_default().contains("data source was deleted"), "{r}");
     let (_, runs) = admin.get(&format!("/api/assets/{d3}/import-runs")).await;
     assert!(runs["source"].is_null(), "{runs}");

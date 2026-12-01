@@ -20,6 +20,7 @@ use crate::state::AppState;
 
 pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form", "datasource"];
 const MAX_CONFIG_BYTES: usize = 1024 * 1024;
+const IMPORT_ONLY_VIA_ROUTE: &str = "config.import is set by importing from a data source, not through this API";
 
 #[derive(Serialize, sqlx::FromRow)]
 pub struct AssetOut {
@@ -328,6 +329,9 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     } else if secrets.is_some() {
         return Err(AppError::bad("secrets are only accepted for data sources"));
     }
+    if config.get("import").is_some() {
+        return Err(AppError::bad(IMPORT_ONLY_VIA_ROUTE));
+    }
     let inline = if asset_type == "dataset" { split_inline_data(&mut config) } else { None };
     check_config_size(&config)?;
     if let Some(f) = b.folder {
@@ -414,6 +418,47 @@ pub async fn update(
             inline = split_inline_data(c);
         }
         check_config_size(c)?;
+    }
+
+    // `config.import` is owned by the import routes: carried over as stored,
+    // never set, changed or dropped here; an imported dataset also keeps its
+    // geometry type and field names/types (they mirror the source).
+    if head.asset_type == "dataset" && b.config.is_some() {
+        let (cur,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+        if let Some(c) = b.config.as_mut().and_then(Value::as_object_mut) {
+            match cur.get("import") {
+                None if c.contains_key("import") => return Err(AppError::bad(IMPORT_ONLY_VIA_ROUTE)),
+                None => {}
+                Some(stored) => {
+                    if c.get("import").is_some_and(|i| i != stored) {
+                        return Err(AppError::bad("import settings change through PUT /api/assets/{id}/import"));
+                    }
+                    c.insert("import".into(), stored.clone());
+                    for k in ["geometry_type", "schema"] {
+                        c.entry(k).or_insert_with(|| cur.get(k).cloned().unwrap_or(Value::Null));
+                    }
+                    let shape = |v: Option<&Value>| -> Vec<(String, String, bool)> {
+                        let mut out: Vec<_> = v
+                            .and_then(Value::as_array)
+                            .into_iter()
+                            .flatten()
+                            .map(|f| {
+                                (
+                                    f.get("name").and_then(Value::as_str).unwrap_or_default().to_string(),
+                                    f.get("dataType").and_then(Value::as_str).unwrap_or("text").to_string(),
+                                    f.get("nullable").and_then(Value::as_bool).unwrap_or(true),
+                                )
+                            })
+                            .collect();
+                        out.sort();
+                        out
+                    };
+                    if c.get("geometry_type") != cur.get("geometry_type") || shape(c.get("schema")) != shape(cur.get("schema")) {
+                        return Err(AppError::Conflict(acl::READ_ONLY_IMPORT.into()));
+                    }
+                }
+            }
+        }
     }
 
     // A dataset in a relation keeps its kind (spatial parent / table child).

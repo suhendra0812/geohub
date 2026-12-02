@@ -2,7 +2,9 @@
 //!
 //!   GEOHUB_E2E_URL=http://127.0.0.1:8080 GEOHUB_E2E_ADMIN=admin GEOHUB_E2E_PASSWORD=... cargo test -p geohub-api --test e2e -- --nocapture
 //!
-//! Skipped (passes trivially) when GEOHUB_E2E_URL is not set.
+//! Skipped (passes trivially) when GEOHUB_E2E_URL is not set. Checks that need
+//! direct database access (e.g. expired API keys) also run when
+//! GEOHUB_E2E_DB_URL points at the stack's Postgres.
 
 use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
@@ -220,8 +222,35 @@ async fn end_to_end() {
     let (s, _) = anon.get(&format!("/api/assets/{ds_id}")).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
 
+    // ---- API keys: expired keys do not count toward the 20-key limit.
+    // The API cannot issue an already-expired key, so with direct database
+    // access (GEOHUB_E2E_DB_URL) insert 20 expired ones for the admin.
+    let db = match std::env::var("GEOHUB_E2E_DB_URL") {
+        Ok(url) => Some(sqlx::PgPool::connect(&url).await.expect("connect GEOHUB_E2E_DB_URL")),
+        Err(_) => {
+            eprintln!("GEOHUB_E2E_DB_URL not set; skipping expired API key check");
+            None
+        }
+    };
+    let expired_name = format!("e2e-expired-{run}");
+    if let Some(db) = &db {
+        sqlx::query(
+            "INSERT INTO api_keys (user_id, name, prefix, key_hash, read_only, expires_at)
+             SELECT $1, $2, 'ghk_expire', sha256(gen_random_uuid()::text::bytea), TRUE, now() - interval '1 day'
+               FROM generate_series(1, 20)",
+        )
+        .bind(uuid::Uuid::parse_str(me["user"]["id"].as_str().unwrap()).unwrap())
+        .bind(&expired_name)
+        .execute(db)
+        .await
+        .unwrap();
+    }
+
     // ---- API keys: read-only key can read, cannot write
     let (s, key) = admin.post("/api/me/api-keys", json!({ "name": "e2e", "read_only": true, "expires_in_days": 1 })).await;
+    if let Some(db) = &db {
+        sqlx::query("DELETE FROM api_keys WHERE name = $1").bind(&expired_name).execute(db).await.unwrap();
+    }
     assert_eq!(s, StatusCode::OK, "{key}");
     let mut k = Api::new(&base);
     k.token = key["key"].as_str().map(String::from);

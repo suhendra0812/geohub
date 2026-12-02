@@ -351,10 +351,13 @@ pub async fn create_api_key(
     if !(1..=365).contains(&days) {
         return Err(AppError::bad("expires_in_days must be 1-365"));
     }
-    let (count,): (i64,) = sqlx::query_as("SELECT count(*) FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL")
-        .bind(p.user_id)
-        .fetch_one(&state.db)
-        .await?;
+    // Only keys that still authenticate count (same predicate as sign-in in auth.rs).
+    let (count,): (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM api_keys WHERE user_id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())",
+    )
+    .bind(p.user_id)
+    .fetch_one(&state.db)
+    .await?;
     if count >= 20 {
         return Err(AppError::bad("too many active API keys (max 20)"));
     }

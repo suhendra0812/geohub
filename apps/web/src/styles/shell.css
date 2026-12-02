@@ -332,7 +332,10 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
   .home-title { font-size: 22px; }
   .home-hero { padding: 20px; }
   .home-hero::before { inset: 0; opacity: 0.18; }
-  .home-hero.has-image::before { opacity: 1; background: linear-gradient(0deg, var(--surface) 0%, color-mix(in srgb, var(--surface) 85%, transparent) 55%, color-mix(in srgb, var(--surface) 35%, transparent) 100%); }
+  /* On narrow screens the text spans the photo, so the scrim covers the left side and the bottom. */
+  .home-hero.has-image::before { opacity: 1; background:
+    linear-gradient(0deg, var(--surface) 0%, color-mix(in srgb, var(--surface) 70%, transparent) 60%, transparent 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, transparent) 0%, color-mix(in srgb, var(--surface) 60%, transparent) 70%, transparent 100%); }
   .home-hero-actions { width: 100%; flex-wrap: wrap; }
   .home-hero-actions .gh-btn { flex: 1; }
   .ui-search { max-width: none; }

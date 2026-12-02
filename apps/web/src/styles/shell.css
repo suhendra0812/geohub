@@ -368,3 +368,5 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 .form-stack > label.check-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--text); font-weight: 400; cursor: pointer; }
 .check-row input { width: 16px; height: 16px; accent-color: var(--accent); }
 .check-row .field-help { flex-basis: 100%; padding-left: 24px; }
+.branding-thumb.favicon { width: 40px; height: 40px; padding: 4px; }
+.branding-thumb.favicon img { max-width: 100%; max-height: 100%; object-fit: contain; }

@@ -1880,6 +1880,21 @@ async fn data_sources(c: &HistoryCtx) {
     eprintln!("data_sources OK");
 }
 
+/// Logs in, retrying while the shared rate limiter is busy. Other tests in this
+/// file log in as the same admin, so a single attempt can hit 429.
+async fn login_retry(api: &mut Api, u: &str, pw: &str) -> Value {
+    for _ in 0..20 {
+        let (s, v) = api.post("/api/auth/login", json!({ "username": u, "password": pw })).await;
+        if s == StatusCode::OK {
+            api.token = v["access_token"].as_str().map(String::from);
+            return v;
+        }
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "login {u}: {v}");
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    }
+    panic!("login {u}: still rate limited after retries");
+}
+
 #[tokio::test]
 async fn org_branding() {
     let Ok(base) = std::env::var("GEOHUB_E2E_URL") else {
@@ -1890,7 +1905,7 @@ async fn org_branding() {
     let admin_pw = std::env::var("GEOHUB_E2E_PASSWORD").expect("GEOHUB_E2E_PASSWORD");
     let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
     let mut admin = Api::new(&base);
-    admin.login(&admin_user, &admin_pw).await;
+    login_retry(&mut admin, &admin_user, &admin_pw).await;
 
     // Keep whatever branding the instance had, and put it back at the end.
     let (s, before) = admin.get("/api/branding").await;
@@ -1925,7 +1940,7 @@ async fn org_branding() {
     let (s, m) = admin.post("/api/organization/members", json!({ "username": name, "email": format!("{name}@test.local"), "display_name": "Brand Member", "password": "member-password-1", "role": "member" })).await;
     assert_eq!(s, StatusCode::OK, "{m}");
     let mut member = Api::new(&base);
-    member.login(&name, "member-password-1").await;
+    login_retry(&mut member, &name, "member-password-1").await;
     let (s, _) = member.put("/api/organization/branding", json!({ "app_name": "nope" })).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
 
@@ -1956,8 +1971,21 @@ async fn org_branding() {
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::PAYLOAD_TOO_LARGE);
-    let res = admin.req(reqwest::Method::PUT, "/api/organization/branding/favicon").body(svg.clone()).send().await.unwrap();
+    let res = admin.req(reqwest::Method::PUT, "/api/organization/branding/banner").body(svg.clone()).send().await.unwrap();
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    // Favicon takes SVG but not JPEG.
+    let res = admin
+        .req(reqwest::Method::PUT, "/api/organization/branding/favicon")
+        .body(vec![0xFF, 0xD8, 0xFF, 0xE0, 0, 0])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let res = admin.req(reqwest::Method::PUT, "/api/organization/branding/favicon").body(svg.clone()).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let (s, v) = admin.call(reqwest::Method::DELETE, "/api/organization/branding/favicon", None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["favicon_url"].is_null());
 
     let (s, v) = admin.call(reqwest::Method::DELETE, "/api/organization/branding/logo", None).await;
     assert_eq!(s, StatusCode::OK, "{v}");

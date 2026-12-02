@@ -18,6 +18,11 @@ import { Logo } from './ui';
 
 type Msg = { ok: boolean; text: string } | null;
 
+const uploadedText = (slot: BrandingImage) =>
+  slot === 'logo' ? tx('Logo diunggah.', 'Logo uploaded.') : slot === 'favicon' ? tx('Ikon tab diunggah.', 'Tab icon uploaded.') : tx('Gambar jumbotron diunggah.', 'Hero image uploaded.');
+const removedText = (slot: BrandingImage) =>
+  slot === 'logo' ? tx('Logo dihapus.', 'Logo removed.') : slot === 'favicon' ? tx('Ikon tab dihapus.', 'Tab icon removed.') : tx('Gambar jumbotron dihapus.', 'Hero image removed.');
+
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : tx('Tidak dapat menyimpan. Coba lagi.', "Couldn't save. Try again."));
 
 /** Organization branding: app name, logo and the home-page hero. Admins only. */
@@ -65,7 +70,7 @@ export function BrandingSettings() {
     setBusy(slot);
     try {
       setBranding(await uploadBrandingImage(slot, file));
-      setMsg({ ok: true, text: slot === 'logo' ? tx('Logo diunggah.', 'Logo uploaded.') : tx('Gambar jumbotron diunggah.', 'Hero image uploaded.') });
+      setMsg({ ok: true, text: uploadedText(slot) });
     } catch (e) {
       setMsg({ ok: false, text: errText(e) });
     } finally {
@@ -78,7 +83,7 @@ export function BrandingSettings() {
     setMsg(null);
     try {
       setBranding(await removeBrandingImage(slot));
-      setMsg({ ok: true, text: slot === 'logo' ? tx('Logo dihapus.', 'Logo removed.') : tx('Gambar jumbotron dihapus.', 'Hero image removed.') });
+      setMsg({ ok: true, text: removedText(slot) });
     } catch (e) {
       setMsg({ ok: false, text: errText(e) });
     } finally {
@@ -111,6 +116,19 @@ export function BrandingSettings() {
               uploadLabel={tx('Unggah logo', 'Upload logo')}
               removeLabel={tx('Hapus logo', 'Remove logo')}
               thumbClass="branding-thumb logo"
+              slot="logo"
+            />
+            <ImageField
+              label={tx('Ikon tab browser', 'Browser tab icon')}
+              help={tx('PNG, SVG, atau ICO, maksimal 128 KB. Ukuran 32 × 32 px atau SVG paling tajam.', 'PNG, SVG or ICO, up to 128 KB. 32 × 32 px or SVG stays sharpest.')}
+              url={brandingAsset(branding.favicon_url)}
+              busy={busy === 'favicon'}
+              onPick={(f) => void upload('favicon', f)}
+              onRemove={() => void remove('favicon')}
+              uploadLabel={tx('Unggah ikon', 'Upload icon')}
+              removeLabel={tx('Hapus ikon', 'Remove icon')}
+              thumbClass="branding-thumb favicon"
+              slot="favicon"
             />
             {branding.logo_url && (
               <label className="check-row">
@@ -144,6 +162,7 @@ export function BrandingSettings() {
               uploadLabel={tx('Unggah gambar', 'Upload image')}
               removeLabel={tx('Hapus gambar', 'Remove image')}
               thumbClass="branding-thumb hero"
+              slot="hero"
             />
           </div>
         </section>
@@ -207,6 +226,7 @@ function ImageField(props: {
   uploadLabel: string;
   removeLabel: string;
   thumbClass: string;
+  slot: BrandingImage;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -218,7 +238,7 @@ function ImageField(props: {
           <input
             ref={input}
             type="file"
-            accept={BRANDING_IMAGE_TYPES}
+            accept={BRANDING_IMAGE_TYPES[props.slot]}
             hidden
             onChange={(e) => {
               props.onPick(e.target.files?.[0]);

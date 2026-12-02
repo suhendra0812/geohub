@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { EMPTY_BRANDING, fetchBranding, type Branding } from './services/api/branding';
+import { EMPTY_BRANDING, brandingAsset, fetchBranding, type Branding } from './services/api/branding';
 import { useAuth } from './auth';
 
 export const DEFAULT_APP_NAME = 'GeoHub';
 const CACHE_KEY = 'geohub.branding';
+const DEFAULT_ICON = '/favicon.svg';
 
 interface BrandingCtx {
   branding: Branding;
@@ -58,6 +59,20 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     }
     document.documentElement.dataset.appName = appName;
   }, [appName]);
+
+  // The tab icon follows the organization's favicon, or the GeoHub default.
+  const iconUrl = brandingAsset(branding.favicon_url);
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) return;
+    if (iconUrl) {
+      link.removeAttribute('type'); // the server sniffs the format; the default is SVG
+      link.href = iconUrl;
+    } else {
+      link.type = 'image/svg+xml';
+      link.href = DEFAULT_ICON;
+    }
+  }, [iconUrl]);
 
   const value = useMemo(() => ({ branding, appName, setBranding }), [branding, appName, setBranding]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

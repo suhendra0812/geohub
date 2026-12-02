@@ -10,15 +10,21 @@ export interface Branding {
   show_app_name: boolean;
   logo_url: string | null;
   hero_image_url: string | null;
+  favicon_url: string | null;
 }
 
-export type BrandingImage = 'logo' | 'hero';
+export type BrandingImage = 'logo' | 'hero' | 'favicon';
 
 /** Largest accepted file per image, matching the API. */
-export const BRANDING_IMAGE_MAX: Record<BrandingImage, number> = { logo: 512 * 1024, hero: 1536 * 1024 };
-export const BRANDING_IMAGE_TYPES = 'image/png,image/jpeg,image/webp,image/svg+xml';
+export const BRANDING_IMAGE_MAX: Record<BrandingImage, number> = { logo: 512 * 1024, hero: 1536 * 1024, favicon: 128 * 1024 };
+/** File-picker filter per slot. The API checks the bytes; this only narrows the picker. */
+export const BRANDING_IMAGE_TYPES: Record<BrandingImage, string> = {
+  logo: 'image/png,image/jpeg,image/webp,image/svg+xml',
+  hero: 'image/png,image/jpeg,image/webp',
+  favicon: 'image/png,image/svg+xml,image/x-icon,.ico',
+};
 
-export const EMPTY_BRANDING: Branding = { org_id: null, app_name: '', hero_title: '', hero_subtitle: '', show_app_name: true, logo_url: null, hero_image_url: null };
+export const EMPTY_BRANDING: Branding = { org_id: null, app_name: '', hero_title: '', hero_subtitle: '', show_app_name: true, logo_url: null, hero_image_url: null, favicon_url: null };
 
 export function fetchBranding(): Promise<Branding> {
   return request<Branding>('/api/branding');

@@ -50,8 +50,8 @@ export default defineConfig(({ mode }) => {
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {
-              // Organization logo and hero image: URLs carry ?v=, so a cached copy is never stale.
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/api\/branding\/[^/]+\/(logo|hero)$/.test(url.pathname),
+              // Organization logo, hero image and tab icon: URLs carry ?v=, so a cached copy is never stale.
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/api\/branding\/[^/]+\/(logo|hero|favicon)$/.test(url.pathname),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'branding',

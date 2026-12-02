@@ -154,7 +154,10 @@ export function BrandingSettings() {
             </label>
             <ImageField
               label={tx('Gambar latar', 'Background image')}
-              help={tx('PNG, JPEG, atau WebP, maksimal 1,5 MB. Ukuran 1600 × 500 px cocok; sisi kiri tertutup teks.', 'PNG, JPEG or WebP, up to 1.5 MB. 1600 × 500 px works well; the text covers the left side.')}
+              help={tx(
+                'PNG, JPEG, atau WebP, maksimal 1,5 MB, lebar minimal 1600 px. Di desktop tampil 4:1; di ponsel lebih tinggi. Bagian tengah gambar selalu terlihat, sisi kiri tertutup teks.',
+                'PNG, JPEG or WebP, up to 1.5 MB, at least 1600 px wide. Shown at 4:1 on desktop and taller on phones. The centre always stays visible; the text covers the left side.',
+              )}
               url={brandingAsset(branding.hero_image_url)}
               busy={busy === 'hero'}
               onPick={(f) => void upload('hero', f)}

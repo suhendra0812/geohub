@@ -15,6 +15,7 @@ import { db, type CachedFeature, type ConflictRecord, type DatasetMeta, type Fie
 import { attach, deleteFeature, discardWaiting, download, removeDownload, saveFeature, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync';
 import { tx } from '../../i18n';
 import { alertDialog, confirmDialog } from '../../components/dialogs';
+import { useBranding } from '../../branding';
 
 type Tab = 'datasets' | 'map' | 'issues';
 type Draft = { id: string | null; geometry: GeoJSON.Geometry | null; props: Record<string, unknown> };
@@ -27,6 +28,7 @@ function fmtTime(iso: string | null) {
 
 export function FieldPage() {
   const { user, offline } = useAuth();
+  const { appName } = useBranding();
   const [tab, setTab] = useState<Tab>('datasets');
   const [sync, setSync] = useState<SyncState | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
@@ -95,7 +97,7 @@ export function FieldPage() {
       <header className="field-header">
         <Link to="/" className="field-brand">
           <Logo compact />
-          GeoHub <span>Field</span>
+          {appName} <span>Field</span>
         </Link>
         <div className="field-status">
           <span className={`field-dot ${online ? 'on' : 'off'}`} title={online ? 'Online' : 'Offline'} />

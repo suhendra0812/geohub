@@ -1850,3 +1850,93 @@ async fn data_sources(c: &HistoryCtx) {
     delete_asset(admin, &src).await;
     eprintln!("data_sources OK");
 }
+
+#[tokio::test]
+async fn org_branding() {
+    let Ok(base) = std::env::var("GEOHUB_E2E_URL") else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let admin_user = std::env::var("GEOHUB_E2E_ADMIN").unwrap_or_else(|_| "admin".into());
+    let admin_pw = std::env::var("GEOHUB_E2E_PASSWORD").expect("GEOHUB_E2E_PASSWORD");
+    let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
+    let mut admin = Api::new(&base);
+    admin.login(&admin_user, &admin_pw).await;
+
+    // Keep whatever branding the instance had, and put it back at the end.
+    let (s, before) = admin.get("/api/branding").await;
+    assert_eq!(s, StatusCode::OK, "{before}");
+
+    // Text fields: trimmed, limited, admin-only.
+    let (s, v) = admin
+        .put(
+            "/api/organization/branding",
+            json!({ "app_name": "  Peta Kawasan ", "hero_title": "Selamat datang", "hero_subtitle": "Data spasial kawasan" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["app_name"], "Peta Kawasan");
+    assert_eq!(v["show_app_name"], true, "defaults to showing the name");
+    let (s, v) = admin.put("/api/organization/branding", json!({ "app_name": "Peta Kawasan", "show_app_name": false })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["show_app_name"], false);
+    let (s, _) = admin.put("/api/organization/branding", json!({ "app_name": "x".repeat(41) })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Anonymous callers (the sign-in page) see the same brand.
+    let anon = Api::new(&base);
+    let (s, v) = anon.get("/api/branding").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["app_name"], "Peta Kawasan");
+    let (s, _) = anon.put("/api/organization/branding", json!({ "app_name": "nope" })).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    // A member cannot change it.
+    let name = format!("brand{run}");
+    let (s, m) = admin.post("/api/organization/members", json!({ "username": name, "email": format!("{name}@test.local"), "display_name": "Brand Member", "password": "member-password-1", "role": "member" })).await;
+    assert_eq!(s, StatusCode::OK, "{m}");
+    let mut member = Api::new(&base);
+    member.login(&name, "member-password-1").await;
+    let (s, _) = member.put("/api/organization/branding", json!({ "app_name": "nope" })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
+    // Images: type comes from the bytes, not the header; served publicly.
+    let svg = b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10'/></svg>".to_vec();
+    let res = admin
+        .req(reqwest::Method::PUT, "/api/organization/branding/logo")
+        .header("content-type", "image/png")
+        .body(svg.clone())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let v: Value = res.json().await.unwrap();
+    let logo_url = v["logo_url"].as_str().expect("logo_url").to_string();
+    let res = anon.req(reqwest::Method::GET, &logo_url).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()["content-type"], "image/svg+xml");
+    assert!(res.headers()["content-security-policy"].to_str().unwrap().contains("default-src 'none'"));
+    assert_eq!(res.bytes().await.unwrap().as_ref(), svg.as_slice());
+
+    let res = admin.req(reqwest::Method::PUT, "/api/organization/branding/logo").body(b"GIF89a....".to_vec()).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let res = admin
+        .req(reqwest::Method::PUT, "/api/organization/branding/hero")
+        .body(vec![0xFF, 0xD8, 0xFF].into_iter().chain(std::iter::repeat_n(0u8, 1536 * 1024)).collect::<Vec<u8>>())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    let res = admin.req(reqwest::Method::PUT, "/api/organization/branding/favicon").body(svg.clone()).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+
+    let (s, v) = admin.call(reqwest::Method::DELETE, "/api/organization/branding/logo", None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["logo_url"].is_null());
+    let res = anon.req(reqwest::Method::GET, &logo_url).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+
+    // Restore the text (images from before are not restored if the run replaced them).
+    let (s, _) = admin.put("/api/organization/branding", json!({ "app_name": before["app_name"], "hero_title": before["hero_title"], "hero_subtitle": before["hero_subtitle"], "show_app_name": before["show_app_name"] })).await;
+    assert_eq!(s, StatusCode::OK);
+}

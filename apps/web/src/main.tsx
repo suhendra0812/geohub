@@ -10,6 +10,7 @@ import './styles/responsive.css';
 import './styles/gh.css';
 
 import { PortalLayout } from './layouts/PortalLayout';
+import { BrandingProvider } from './branding';
 import { HomePage } from './pages/workspace/HomePage';
 import { WorkspacePage } from './pages/workspace/WorkspacePage';
 import { LanguageProvider, tx } from './i18n';
@@ -83,6 +84,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <LanguageProvider>
           <DialogHost />
           <AuthProvider>
+            <BrandingProvider>
             <Suspense fallback={<Loading />}>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
@@ -110,6 +112,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
+            </BrandingProvider>
           </AuthProvider>
         </LanguageProvider>
       </BrowserRouter>

@@ -1,6 +1,6 @@
 // Small, dependency-free UI primitives shared across pages.
 // Icons are lucide (single colour, inherit `currentColor`).
-import type { ComponentType, ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import {
   Plug,
   LayoutTemplate,
@@ -18,6 +18,8 @@ import {
   Smartphone,
   type LucideProps,
 } from 'lucide-react';
+import { useBranding } from '../../branding';
+import { brandingAsset } from '../../services/api/branding';
 
 export type IconType = ComponentType<LucideProps>;
 
@@ -58,16 +60,24 @@ export function AccessBadge({ access, label }: { access: string; label: string }
 }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
+  const { branding, appName } = useBranding();
+  const src = brandingAsset(branding.logo_url);
+  const [broken, setBroken] = useState<string | null>(null);
+  const custom = src && broken !== src;
   return (
     <span className="ui-logo">
-      <span className="ui-logo-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <circle cx="12" cy="12" r="9" />
-          <ellipse cx="12" cy="12" rx="4" ry="9" />
-          <path d="M3.5 9h17M3.5 15h17" />
-        </svg>
-      </span>
-      {!compact && <span className="ui-logo-text">GeoHub</span>}
+      {custom ? (
+        <img className="ui-logo-img" src={src} alt="" onError={() => setBroken(src)} />
+      ) : (
+        <span className="ui-logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="4" ry="9" />
+            <path d="M3.5 9h17M3.5 15h17" />
+          </svg>
+        </span>
+      )}
+      {!compact && (!custom || branding.show_app_name) && <span className="ui-logo-text">{appName}</span>}
     </span>
   );
 }

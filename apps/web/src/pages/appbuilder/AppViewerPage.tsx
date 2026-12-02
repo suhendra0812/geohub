@@ -29,11 +29,11 @@ export function AppViewerPage() {
         if (a.type !== 'app') throw new Error(tx('Aset ini bukan aplikasi', 'This item is not an app'));
         setAsset(a);
         setApp(normalizeConfig(a.config, a.title));
-        document.title = `${a.title} · GeoHub`;
+        document.title = `${a.title} · ${document.documentElement.dataset.appName || 'GeoHub'}`;
       })
       .catch((e) => setError((e as Error).message));
     return () => {
-      document.title = 'GeoHub';
+      document.title = document.documentElement.dataset.appName || 'GeoHub';
     };
   }, [id, loading, user?.id]);
 

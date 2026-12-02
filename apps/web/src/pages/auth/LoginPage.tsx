@@ -5,9 +5,11 @@ import { useAuth } from '../../auth';
 import { ThemeToggle } from '../../theme';
 import { Logo } from '../../components/ui';
 import { tx } from '../../i18n';
+import { useBranding } from '../../branding';
 
 export function LoginPage() {
   const { login } = useAuth();
+  const { appName } = useBranding();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -37,7 +39,7 @@ export function LoginPage() {
         <ThemeToggle />
       </div>
       <div className="auth-card">
-        <h1>{tx('Masuk ke GeoHub', 'Sign in to GeoHub')}</h1>
+        <h1>{tx(`Masuk ke ${appName}`, `Sign in to ${appName}`)}</h1>
         <p className="auth-sub">{tx('Gunakan akun organisasi Anda untuk melanjutkan.', 'Use your organization account to continue.')}</p>
         <form onSubmit={onSubmit} className="auth-form">
           <label>

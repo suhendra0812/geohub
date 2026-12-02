@@ -7,6 +7,7 @@ import { useLanguage, tx } from '../i18n';
 import { useAuth } from '../auth';
 import { ThemeToggle } from '../theme';
 import { APP_ICONS, Avatar, Logo, timeAgo } from '../components/ui';
+import { useBranding } from '../branding';
 
 type Panel = 'apps' | 'notif' | 'user' | null;
 
@@ -27,6 +28,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const { t, lang } = useLanguage();
   const { logout, user, offline } = useAuth();
+  const { appName } = useBranding();
   const [panel, setPanel] = useState<Panel>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [notifs, setNotifs] = useState<NotificationItem[]>([]);
@@ -62,7 +64,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
           <button className="ui-icon-btn shell-burger" onClick={() => setMobileNav((v) => !v)} aria-label={t('nav.toggleNav')}>
             {mobileNav ? <X size={18} strokeWidth={1.75} /> : <Menu size={18} strokeWidth={1.75} />}
           </button>
-          <NavLink to="/" className="shell-brand" aria-label="GeoHub">
+          <NavLink to="/" className="shell-brand" aria-label={appName}>
             <Logo />
           </NavLink>
           <nav className={`shell-nav ${mobileNav ? 'open' : ''}`}>

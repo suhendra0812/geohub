@@ -25,6 +25,7 @@ use crate::state::AppState;
 
 pub const LOGO_MAX: usize = 512 * 1024;
 pub const HERO_MAX: usize = 1536 * 1024;
+pub const FAVICON_MAX: usize = 128 * 1024;
 
 const NAME_MAX: usize = 40;
 const TITLE_MAX: usize = 120;
@@ -35,6 +36,7 @@ const SUBTITLE_MAX: usize = 300;
 pub enum Slot {
     Logo,
     Hero,
+    Favicon,
 }
 
 impl Slot {
@@ -42,6 +44,7 @@ impl Slot {
         match s {
             "logo" => Ok(Slot::Logo),
             "hero" => Ok(Slot::Hero),
+            "favicon" => Ok(Slot::Favicon),
             _ => Err(AppError::NotFound),
         }
     }
@@ -49,12 +52,27 @@ impl Slot {
         match self {
             Slot::Logo => LOGO_MAX,
             Slot::Hero => HERO_MAX,
+            Slot::Favicon => FAVICON_MAX,
+        }
+    }
+    /// Formats this slot accepts, by sniffed content type.
+    fn accepts(self, content_type: &str) -> bool {
+        match self {
+            Slot::Favicon => matches!(content_type, "image/png" | "image/svg+xml" | "image/x-icon"),
+            Slot::Logo | Slot::Hero => matches!(content_type, "image/png" | "image/jpeg" | "image/webp" | "image/svg+xml"),
+        }
+    }
+    fn formats_message(self) -> &'static str {
+        match self {
+            Slot::Favicon => "favicon must be PNG, SVG or ICO",
+            Slot::Logo | Slot::Hero => "image must be PNG, JPEG, WebP or SVG",
         }
     }
     fn columns(self) -> (&'static str, &'static str) {
         match self {
             Slot::Logo => ("logo", "logo_type"),
             Slot::Hero => ("hero_image", "hero_image_type"),
+            Slot::Favicon => ("favicon", "favicon_type"),
         }
     }
 }
@@ -72,6 +90,10 @@ pub fn sniff_image(b: &[u8]) -> Option<&'static str> {
     }
     if b.len() >= 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"WEBP" {
         return Some("image/webp");
+    }
+    // ICO: reserved 0, type 1 (icon), then a non-zero image count.
+    if b.len() >= 6 && b.starts_with(&[0, 0, 1, 0]) && b[4] != 0 {
+        return Some("image/x-icon");
     }
     let head = &b[..b.len().min(2048)];
     let text = match std::str::from_utf8(head) {
@@ -113,6 +135,7 @@ struct Row {
     show_app_name: bool,
     has_logo: bool,
     has_hero: bool,
+    has_favicon: bool,
     updated_at: DateTime<Utc>,
 }
 
@@ -128,11 +151,11 @@ async fn org_for(state: &AppState, who: Option<&geohub_policy::Principal>) -> Re
 async fn branding_json(state: &AppState, org: Option<Uuid>) -> Result<Value> {
     let Some(org) = org else {
         return Ok(
-            json!({ "org_id": null, "app_name": "", "hero_title": "", "hero_subtitle": "", "show_app_name": true, "logo_url": null, "hero_image_url": null }),
+            json!({ "org_id": null, "app_name": "", "hero_title": "", "hero_subtitle": "", "show_app_name": true, "logo_url": null, "hero_image_url": null, "favicon_url": null }),
         );
     };
     let row: Option<Row> = sqlx::query_as(
-        "SELECT app_name, hero_title, hero_subtitle, show_app_name, logo IS NOT NULL AS has_logo, hero_image IS NOT NULL AS has_hero, updated_at
+        "SELECT app_name, hero_title, hero_subtitle, show_app_name, logo IS NOT NULL AS has_logo, hero_image IS NOT NULL AS has_hero, favicon IS NOT NULL AS has_favicon, updated_at
            FROM org_branding WHERE org_id = $1",
     )
     .bind(org)
@@ -140,7 +163,7 @@ async fn branding_json(state: &AppState, org: Option<Uuid>) -> Result<Value> {
     .await?;
     let Some(r) = row else {
         return Ok(
-            json!({ "org_id": org, "app_name": "", "hero_title": "", "hero_subtitle": "", "show_app_name": true, "logo_url": null, "hero_image_url": null }),
+            json!({ "org_id": org, "app_name": "", "hero_title": "", "hero_subtitle": "", "show_app_name": true, "logo_url": null, "hero_image_url": null, "favicon_url": null }),
         );
     };
     let v = r.updated_at.timestamp_millis();
@@ -153,6 +176,7 @@ async fn branding_json(state: &AppState, org: Option<Uuid>) -> Result<Value> {
         "show_app_name": r.show_app_name,
         "logo_url": r.has_logo.then(|| url("logo")),
         "hero_image_url": r.has_hero.then(|| url("hero")),
+        "favicon_url": r.has_favicon.then(|| url("favicon")),
     }))
 }
 
@@ -240,7 +264,7 @@ pub async fn put_image(
     if body.len() > slot.max() {
         return Err(AppError::PayloadTooLarge(format!("image is larger than {} KB", slot.max() / 1024)));
     }
-    let content_type = sniff_image(&body).ok_or_else(|| AppError::bad("image must be PNG, JPEG, WebP or SVG"))?;
+    let content_type = sniff_image(&body).filter(|ct| slot.accepts(ct)).ok_or_else(|| AppError::bad(slot.formats_message()))?;
     let (col, ty) = slot.columns();
     let sql = format!(
         "INSERT INTO org_branding (org_id, {col}, {ty}) VALUES ($1, $2, $3)
@@ -285,6 +309,15 @@ mod tests {
     }
 
     #[test]
+    fn sniffs_ico() {
+        assert_eq!(sniff_image(&[0, 0, 1, 0, 1, 0, 16, 16]), Some("image/x-icon"));
+        assert!(!Slot::Logo.accepts("image/x-icon"));
+        assert!(Slot::Favicon.accepts("image/x-icon"));
+        assert!(!Slot::Favicon.accepts("image/jpeg"));
+        assert!(Slot::Hero.accepts("image/jpeg"));
+    }
+
+    #[test]
     fn sniffs_svg_with_prolog() {
         assert_eq!(sniff_image(b"<svg xmlns='http://www.w3.org/2000/svg'/>"), Some("image/svg+xml"));
         assert_eq!(sniff_image("\u{feff}  <?xml version=\"1.0\"?>\n<!-- logo -->\n<svg/>".as_bytes()), Some("image/svg+xml"));
@@ -322,7 +355,8 @@ mod tests {
 
     #[test]
     fn unknown_slot_is_not_found() {
-        assert!(matches!(Slot::parse("favicon"), Err(AppError::NotFound)));
+        assert!(matches!(Slot::parse("banner"), Err(AppError::NotFound)));
+        assert_eq!(Slot::parse("favicon").unwrap(), Slot::Favicon);
         assert_eq!(Slot::parse("hero").unwrap(), Slot::Hero);
     }
 }

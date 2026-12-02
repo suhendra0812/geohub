@@ -1956,8 +1956,21 @@ async fn org_branding() {
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::PAYLOAD_TOO_LARGE);
-    let res = admin.req(reqwest::Method::PUT, "/api/organization/branding/favicon").body(svg.clone()).send().await.unwrap();
+    let res = admin.req(reqwest::Method::PUT, "/api/organization/branding/banner").body(svg.clone()).send().await.unwrap();
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    // Favicon takes SVG but not JPEG.
+    let res = admin
+        .req(reqwest::Method::PUT, "/api/organization/branding/favicon")
+        .body(vec![0xFF, 0xD8, 0xFF, 0xE0, 0, 0])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let res = admin.req(reqwest::Method::PUT, "/api/organization/branding/favicon").body(svg.clone()).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let (s, v) = admin.call(reqwest::Method::DELETE, "/api/organization/branding/favicon", None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["favicon_url"].is_null());
 
     let (s, v) = admin.call(reqwest::Method::DELETE, "/api/organization/branding/logo", None).await;
     assert_eq!(s, StatusCode::OK, "{v}");

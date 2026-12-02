@@ -65,7 +65,7 @@
 .gh-btn.danger {
   background: var(--danger);
   border-color: var(--danger);
-  color: #fff;
+  color: var(--danger-fg);
 }
 .gh-btn.danger:hover:not(:disabled) {
   filter: brightness(1.08);

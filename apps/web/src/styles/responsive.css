@@ -190,7 +190,7 @@
     border-radius: 50%;
     background: var(--accent);
     border: none;
-    color: #fff;
+    color: var(--accent-fg);
     cursor: pointer;
     z-index: 220;
     display: flex;
@@ -220,7 +220,7 @@
     padding: 0 6px;
     border-radius: 12px;
     background: var(--danger);
-    color: #fff;
+    color: var(--danger-fg);
     font-size: 11px;
     font-weight: 800;
     line-height: 22px;

@@ -522,13 +522,13 @@ select.lp-input {
   flex-shrink: 0;
 }
 .lp-type.t-number {
-  color: #2563eb;
+  color: var(--accent);
 }
 .lp-type.t-date {
-  color: #b45309;
+  color: var(--warning);
 }
 .lp-type.t-boolean {
-  color: #15803d;
+  color: var(--success);
 }
 
 /* ---------- filter ---------- */

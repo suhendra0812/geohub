@@ -154,7 +154,10 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
   -webkit-mask: var(--contour-pattern) right center / 560px 280px repeat-y; mask: var(--contour-pattern) right center / 560px 280px repeat-y; }
 .home-hero-text { min-width: 0; max-width: 640px; }
 /* A custom hero image replaces the contour motif; a surface-coloured scrim keeps the text readable in both themes. */
-.home-hero.has-image { min-height: 220px; background-size: cover; background-position: center; border-color: transparent; }
+/* No border: the scrim below is clipped to the padding box, so a border strip would show the raw photo.
+   The height follows the width (4:1) so the photo is cropped about the same on every screen; content that
+   needs more room still grows the box, because overflow: clip (unlike hidden) keeps the content-based minimum. */
+.home-hero.has-image { aspect-ratio: 4 / 1; border: 0; background-size: cover; background-position: center; background-repeat: no-repeat; overflow: hidden; overflow: clip; }
 .home-hero.has-image::before { inset: 0; opacity: 1; -webkit-mask: none; mask: none;
   background: linear-gradient(90deg, var(--surface) 0%, color-mix(in srgb, var(--surface) 88%, transparent) 38%, color-mix(in srgb, var(--surface) 20%, transparent) 75%, transparent 100%); }
 .home-eyebrow { font-size: 12.5px; font-weight: 500; color: var(--text-3); margin-bottom: 6px; }

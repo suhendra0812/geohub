@@ -22,7 +22,7 @@
 
 .brand-icon {
   background: var(--accent);
-  color: white;
+  color: var(--accent-fg);
   width: 36px;
   height: 36px;
   border-radius: 8px;
@@ -94,7 +94,7 @@
 .nav-btn.primary-btn {
   background: var(--accent);
   border-color: var(--accent-cyan);
-  color: white;
+  color: var(--accent-fg);
 }
 
 .nav-btn.primary-btn:hover {
@@ -272,7 +272,7 @@
 }
 .map-nav-logo-icon {
   background: var(--accent);
-  color: white;
+  color: var(--accent-fg);
   width: 30px;
   height: 30px;
   border-radius: 8px;
@@ -580,9 +580,9 @@
 }
 
 .badge-point, .badge-multipoint {
-  background: rgba(236, 72, 153, 0.2);
+  background: var(--danger-soft);
   color: var(--danger);
-  border: 1px solid rgba(236, 72, 153, 0.4);
+  border: 1px solid var(--danger);
 }
 
 .badge-linestring, .badge-multilinestring {
@@ -695,7 +695,7 @@
 .primary-action-btn {
   margin-top: 16px;
   background: var(--accent);
-  color: white;
+  color: var(--accent-fg);
   border: none;
   padding: 8px 16px;
   border-radius: 6px;
@@ -805,7 +805,7 @@
 
 .add-dataset-btn {
   background: var(--accent);
-  color: white;
+  color: var(--accent-fg);
   border: none;
   padding: 5px 12px;
   border-radius: 4px;
@@ -960,7 +960,7 @@
 }
 .finish-draw-btn:hover {
   background: var(--success);
-  color: white;
+  color: var(--success-fg);
 }
 .finish-draw-btn:disabled {
   opacity: 0.35;
@@ -1067,7 +1067,7 @@
 .metric-value {
   font-size: 18px;
   font-weight: 800;
-  color: white;
+  color: var(--text);
 }
 
 .metric-points {
@@ -1149,7 +1149,7 @@
 }
 
 .inspector-close-btn:hover {
-  color: white;
+  color: var(--text);
 }
 
 .inspector-content {
@@ -1348,7 +1348,7 @@
 }
 
 .drawer-close-btn:hover {
-  color: white;
+  color: var(--text);
 }
 
 .table-responsive-container {
@@ -1436,7 +1436,7 @@
 
 .zoom-feat-btn:hover {
   background: var(--accent);
-  color: white;
+  color: var(--accent-fg);
 }
 
 .table-pagination {
@@ -1498,11 +1498,11 @@
 }
 .feat-edit-btn:hover {
   background: var(--accent);
-  color: white;
+  color: var(--accent-fg);
 }
 .feat-delete-btn:hover {
   background: var(--danger);
-  color: white;
+  color: var(--danger-fg);
 }
 .attr-editor-overlay {
   position: fixed;
@@ -1622,13 +1622,13 @@
 .attr-editor-btn.save {
   background: var(--accent);
   border-color: var(--accent);
-  color: white;
+  color: var(--accent-fg);
   font-weight: 600;
 }
 .attr-editor-btn.place {
   background: var(--success);
   border-color: var(--success);
-  color: white;
+  color: var(--success-fg);
   font-weight: 600;
 }
 .attr-editor-overlay--placing {
@@ -1652,7 +1652,7 @@
 }
 .editing-target-active {
   background: var(--accent) !important;
-  color: white;
+  color: var(--accent-fg);
 }
 
 /* CRUD persistence toast */
@@ -1859,7 +1859,7 @@
 .primary-btn {
   background: var(--accent);
   border: none;
-  color: white;
+  color: var(--accent-fg);
   padding: 7px 14px;
   border-radius: 6px;
   font-size: 12px;
@@ -1996,7 +1996,7 @@
 }
 .save-map-btn.confirm {
   background: var(--accent);
-  color: white;
+  color: var(--accent-fg);
 }
 .save-map-btn.confirm:hover:not(:disabled) {
   background: var(--accent);
@@ -2032,7 +2032,6 @@
   margin-left: 6px;
   border-radius: 50%;
   background: var(--warning);
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.8);
   vertical-align: middle;
 }
 
@@ -2047,7 +2046,7 @@
 .navbar-save-btn,
 .navbar-save-caret {
   border: 1px solid var(--accent-cyan);
-  color: white;
+  color: var(--accent-fg);
   background: var(--accent);
   cursor: pointer;
   display: flex;
@@ -2158,7 +2157,7 @@
 
 .ogc-type-btn.active,
 .ogc-type-btn:hover {
-  color: #fff;
+  color: var(--accent-soft-text);
   border-color: var(--accent-cyan);
   background: var(--accent-soft);
 }

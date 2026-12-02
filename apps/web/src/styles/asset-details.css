@@ -41,28 +41,27 @@
   place-items: center;
   width: 60px;
   height: 60px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--accent);
   color: var(--accent-fg);
-  box-shadow: 0 8px 20px -10px var(--accent);
 }
 .ad-hero-icon.t-dataset,
 .ad-hero-icon.t-form {
-  background: #0d9488;
-  box-shadow: 0 8px 20px -10px #0d9488;
+  background: var(--type-dataset);
+  color: #ffffff;
 }
 .ad-hero-icon.t-service,
 .ad-hero-icon.t-tile {
-  background: #7c3aed;
-  box-shadow: 0 8px 20px -10px #7c3aed;
+  background: var(--type-service);
+  color: #ffffff;
 }
 .ad-hero-icon.t-app {
-  background: #db2777;
-  box-shadow: 0 8px 20px -10px #db2777;
+  background: var(--type-app);
+  color: #ffffff;
 }
 .ad-hero-icon.t-file {
-  background: #64748b;
-  box-shadow: 0 8px 20px -10px #64748b;
+  background: var(--type-file);
+  color: #ffffff;
 }
 .ad-hero-text {
   flex: 1;
@@ -626,7 +625,7 @@ a.ad-layer-title:hover {
   flex-wrap: wrap;
   padding: 9px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--warn-soft, rgba(245, 158, 11, 0.12));
+  background: var(--warning-soft);
   font-size: 13px;
 }
 .ad-history {
@@ -682,7 +681,7 @@ a.ad-layer-title:hover {
   border: 2px solid var(--accent);
 }
 .ad-history-list > li.op-delete::before {
-  border-color: var(--danger, #dc2626);
+  border-color: var(--danger);
 }
 .ad-history-head {
   display: flex;
@@ -699,10 +698,10 @@ a.ad-layer-title:hover {
   background: var(--surface-hover);
 }
 .ad-op-badge.op-create {
-  color: var(--success, #15803d);
+  color: var(--success);
 }
 .ad-op-badge.op-delete {
-  color: var(--danger, #dc2626);
+  color: var(--danger);
 }
 .ad-history-diff {
   margin: 0;
@@ -734,8 +733,8 @@ a.ad-layer-title:hover {
   min-width: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--danger, #dc2626);
-  color: #fff;
+  background: var(--danger);
+  color: var(--danger-fg);
   font-size: 11px;
   font-weight: 700;
   line-height: 18px;
@@ -772,7 +771,7 @@ a.ad-layer-title:hover {
   font-size: 13px;
 }
 .ad-conflict-table tr.diff td {
-  background: var(--warn-soft, rgba(245, 158, 11, 0.12));
+  background: var(--warning-soft);
 }
 .ad-conflict-actions {
   display: flex;

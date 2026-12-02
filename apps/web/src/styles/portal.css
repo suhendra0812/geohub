@@ -186,7 +186,7 @@
 .add-asset-stepper-step--active .add-asset-stepper-num {
   background: var(--grad-primary);
   border-color: transparent;
-  color: #fff;
+  color: var(--accent-fg);
   box-shadow: var(--shadow-sm);
 }
 .add-asset-stepper-step--active .add-asset-stepper-label {

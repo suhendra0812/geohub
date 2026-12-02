@@ -38,6 +38,7 @@ export function mapAsset(a: Record<string, unknown>): PortalAsset {
     featureCount: typeof a.feature_count === 'number' ? a.feature_count : null,
     config: a.config && typeof a.config === 'object' ? (a.config as Record<string, unknown>) : undefined,
     relatedParents: Array.isArray(a.related_parents) ? (a.related_parents as string[]) : [],
+    secretsSet: Array.isArray(a.secrets_set) ? (a.secrets_set as string[]) : undefined,
   };
 }
 

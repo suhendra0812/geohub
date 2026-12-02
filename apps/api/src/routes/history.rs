@@ -53,6 +53,7 @@ pub async fn feature_history(
            FROM (SELECT f.version, jsonb_build_object(
                         'version', f.version, 'op', f.op, 'at', f.at,
                         'actor', CASE WHEN u.id IS NULL THEN NULL ELSE jsonb_build_object('id', u.id, 'username', u.username) END,
+                        'actor_label', f.actor_label,
                         'geometry', ST_AsGeoJSON(f.geom, 7)::jsonb,
                         'properties', {props}) AS v
                    FROM feature_history f LEFT JOIN users u ON u.id = f.actor
@@ -98,6 +99,7 @@ pub async fn restore(
     Json(b): Json<RestoreReq>,
 ) -> Result<(StatusCode, Json<Value>)> {
     let (head, access) = acl::dataset_access(&state, Some(&p), id).await?;
+    acl::ensure_writable(&head)?;
     if !access.can_write() {
         return Err(AppError::Forbidden("edit permission required"));
     }

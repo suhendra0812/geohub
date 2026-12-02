@@ -181,6 +181,7 @@ pub async fn replace(
     Json(fc): Json<Value>,
 ) -> Result<Json<Value>> {
     let (head, access) = acl::dataset_access(&state, Some(&p), id).await?;
+    acl::ensure_writable(&head)?;
     if !access.can_write() {
         return Err(AppError::Forbidden("edit permission required"));
     }
@@ -361,6 +362,7 @@ pub async fn push(
     Json(req): Json<PushReq>,
 ) -> Result<Json<Value>> {
     let (head, access) = acl::dataset_access(&state, Some(&p), id).await?;
+    acl::ensure_writable(&head)?;
     if req.ops.len() > MAX_SYNC_OPS {
         return Err(AppError::bad(format!("too many ops (max {MAX_SYNC_OPS})")));
     }

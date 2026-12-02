@@ -1,0 +1,90 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Plug } from 'lucide-react';
+import { createDataSource, listDataSourceKinds, type DataSourceKind } from '../../services/api';
+import { ConfigForm, initialValues, splitValues, visibleFields, type ConfigValues } from '../../components/datasource/ConfigForm';
+import { PageHeader } from '../../components/ui';
+import { tx } from '../../i18n';
+import '../../components/datasource/datasource.css';
+
+/** Workspace → Buat → Sumber data: a connection saved as its own item. */
+export function AddDataSourcePage() {
+  const navigate = useNavigate();
+  const [kinds, setKinds] = useState<DataSourceKind[]>([]);
+  const [kind, setKind] = useState('');
+  const [title, setTitle] = useState('');
+  const [values, setValues] = useState<ConfigValues>({});
+  const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    listDataSourceKinds()
+      .then((k) => setKinds(k))
+      .catch((e) => setErr((e as Error).message));
+  }, []);
+  const info = useMemo(() => kinds.find((k) => k.kind === kind), [kinds, kind]);
+  const missing = info ? visibleFields(info.config_schema, values).filter((f) => f.required && !String(values[f.name] ?? '').trim()) : [];
+
+  const pick = (k: string) => {
+    setKind(k);
+    const i = kinds.find((x) => x.kind === k);
+    setValues(i ? initialValues(i.config_schema) : {});
+  };
+
+  const save = async () => {
+    if (!info) return;
+    setErr(null);
+    setSaving(true);
+    try {
+      const { settings, secrets } = splitValues(info.config_schema, values);
+      const a = await createDataSource({ title: title.trim(), kind, settings, secrets });
+      navigate(`/workspace/item/${a.id}?tab=source`);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="page-add-asset ds-page">
+      <button className="gh-btn ghost small" onClick={() => navigate(-1)}>
+        <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Kembali', 'Back')}
+      </button>
+      <PageHeader
+        title={tx('Sumber data baru', 'New data source')}
+        subtitle={tx(
+          'Simpan koneksi ke database, REST API atau ArcGIS. Data dari sumber ini bisa diimpor sebagai dataset yang diperbarui berkala.',
+          'Save a connection to a database, REST API or ArcGIS. Its data can be imported as datasets refreshed on a schedule.'
+        )}
+      />
+      {err && <div className="gh-alert err">{err}</div>}
+      <div className="ds-kinds">
+        {kinds.map((k) => (
+          <button key={k.kind} className={`ds-kind${k.kind === kind ? ' on' : ''}`} onClick={() => pick(k.kind)}>
+            <Plug size={16} strokeWidth={1.75} />
+            <span>{k.label}</span>
+          </button>
+        ))}
+      </div>
+      {info && (
+        <div className="ds-card">
+          <label>
+            <span>{tx('Nama sumber data', 'Data source name')} *</span>
+            <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder={tx('mis. GIS Server PDAM', 'e.g. Utility GIS server')} />
+          </label>
+          <ConfigForm schema={info.config_schema} values={values} onChange={setValues} />
+          <p className="gh-muted small">
+            {tx(
+              'Password dan token disimpan terenkripsi dan tidak pernah ditampilkan lagi. Uji koneksi tersedia setelah disimpan.',
+              'Passwords and tokens are stored encrypted and never shown again. You can test the connection after saving.'
+            )}
+          </p>
+          <button className="gh-btn" disabled={saving || !title.trim() || missing.length > 0} onClick={() => void save()}>
+            {saving ? tx('Menyimpan…', 'Saving…') : tx('Simpan sumber data', 'Save data source')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -29,7 +29,9 @@ import {
   Share2,
   Star,
   Table2,
-  Trash2
+  Trash2,
+  Plug,
+  RefreshCw
 } from 'lucide-react';
 import {
   createPolicy,
@@ -71,12 +73,15 @@ import { FeatureHistoryPanel } from '../../components/asset/FeatureHistoryPanel'
 import { ConflictsPanel } from '../../components/asset/ConflictsPanel';
 import { RelationsPanel } from '../../components/asset/RelationsPanel';
 import { RelatedRecordsPanel } from '../../components/asset/RelatedRecordsPanel';
+import { DataSourceView } from '../../components/datasource/ResourceBrowser';
+import { ImportPanel } from '../../components/datasource/ImportPanel';
+import { isImported } from '../../services/api';
 import { confirmDialog, errorDialog } from '../../components/dialogs';
 import '../../styles/asset-details.css';
 
 const AssetPreviewMap = lazy(() => import('../../components/asset/AssetPreviewMap'));
 
-type TabId = 'overview' | 'data' | 'related' | 'settings';
+type TabId = 'overview' | 'data' | 'related' | 'source' | 'settings';
 
 const isData = (a: PortalAsset) => a.type === 'dataset' || a.type === 'form';
 const cfg = (a: PortalAsset) => (a.config ?? {}) as Record<string, unknown>;
@@ -133,6 +138,7 @@ export function AssetDetailsPage() {
   const tabs = useMemo(() => {
     if (!asset) return [];
     const list: { id: TabId; label: string; icon: typeof Info }[] = [{ id: 'overview', label: tx('Ringkasan', 'Overview'), icon: Info }];
+    if (asset.type === 'datasource') list.push({ id: 'source', label: tx('Sumber data', 'Data source'), icon: Plug });
     if (isData(asset)) list.push({ id: 'data', label: 'Data', icon: Table2 });
     if (relations.some((r) => r.role === 'parent')) list.push({ id: 'related', label: tx('Tabel terkait', 'Related tables'), icon: Link2 });
     if (canEdit) list.push({ id: 'settings', label: tx('Pengaturan', 'Settings'), icon: Settings2 });
@@ -191,6 +197,11 @@ export function AssetDetailsPage() {
           <div className="ad-hero-kicker">
             <span>{t('typeLabel.' + asset.type)}</span>
             <AccessBadge access={asset.access} label={t('access.' + asset.access)} />
+            {isImported(asset) && (
+              <Link className="ui-badge ad-import-badge" to={`?tab=settings&section=import`} title={tx('Hanya-baca; isinya mengikuti sumber data', 'Read-only; its content follows the data source')}>
+                <Plug size={12} strokeWidth={2} /> {tx('Diimpor dari sumber data', 'Imported from a data source')}
+              </Link>
+            )}
             {asset.shared && (
               <span className="ui-badge">
                 <Share2 size={12} strokeWidth={2} /> {tx('Dibagikan', 'Shared')}
@@ -228,6 +239,7 @@ export function AssetDetailsPage() {
       {tab === 'overview' && <Overview asset={asset} folderTitle={folderTitle} canEdit={canEdit} onEdit={() => setTab('settings')} />}
       {tab === 'data' && isData(asset) && <DataView asset={asset} relations={relations} onSchemaSaved={() => void load()} />}
       {tab === 'related' && <RelatedTablesView asset={asset} relations={relations} />}
+      {tab === 'source' && asset.type === 'datasource' && <DataSourceView asset={asset} onChanged={() => void load()} />}
       {tab === 'settings' && canEdit && (
         <SettingsView
           asset={asset}
@@ -499,9 +511,17 @@ function DataView({ asset, relations, onSchemaSaved }: { asset: PortalAsset; rel
         </div>
       </div>
       {view === 'table' ? (
-        <FeatureTable asset={asset} relations={relations} canEdit={asset.permission === 'edit' || manage} />
+        <FeatureTable asset={asset} relations={relations} canEdit={(asset.permission === 'edit' || manage) && !isImported(asset)} />
       ) : manage ? (
         <section className="ad-card ad-pad">
+          {isImported(asset) && (
+            <p className="gh-muted small">
+              {tx(
+                'Nama dan tipe field mengikuti sumber data; hanya alias, urutan, deskripsi dan domain yang bisa diubah.',
+                'Field names and types follow the data source; only aliases, order, descriptions and domains can change.'
+              )}
+            </p>
+          )}
           <SchemaEditor assetId={asset.id} onSaved={onSchemaSaved} />
         </section>
       ) : (
@@ -763,7 +783,7 @@ function FieldList({ asset }: { asset: PortalAsset }) {
 
 // ---------------------------------------------------------------- settings
 
-type Section = 'general' | 'sharing' | 'security' | 'relations' | 'conflicts' | 'file' | 'danger';
+type Section = 'general' | 'import' | 'sharing' | 'security' | 'relations' | 'conflicts' | 'file' | 'danger';
 
 function SettingsView(props: {
   asset: PortalAsset;
@@ -815,6 +835,7 @@ function SettingsView(props: {
 
   const sections: { id: Section; label: string; icon: typeof Info; show: boolean }[] = [
     { id: 'general', label: tx('Umum', 'General'), icon: FileText, show: true },
+    { id: 'import', label: tx('Impor', 'Import'), icon: RefreshCw, show: isImported(asset) },
     { id: 'sharing', label: tx('Berbagi', 'Sharing'), icon: Share2, show: manage },
     { id: 'security', label: tx('Keamanan data', 'Data security'), icon: ShieldCheck, show: manage && isData(asset) },
     { id: 'relations', label: tx('Relasi', 'Relations'), icon: Link2, show: manage && asset.type === 'dataset' },
@@ -823,7 +844,8 @@ function SettingsView(props: {
     { id: 'danger', label: tx('Hapus aset', 'Delete item'), icon: Trash2, show: mine }
   ];
   const visible = sections.filter((s) => s.show);
-  const [current, setCurrent] = useState<Section>('general');
+  const [params] = useSearchParams();
+  const [current, setCurrent] = useState<Section>((params.get('section') as Section) || 'general');
   const [openConflicts, setOpenConflicts] = useState(0);
   useEffect(() => {
     if (!manage || !isData(asset)) return;
@@ -907,6 +929,7 @@ function SettingsView(props: {
             </>
           )}
           {active === 'relations' && <RelationsPanel asset={asset} onChanged={() => void props.onChanged()} />}
+          {active === 'import' && <ImportPanel asset={asset} onChanged={() => void props.onChanged()} />}
           {active === 'conflicts' && <ConflictsPanel asset={asset} onCount={setOpenConflicts} />}
           {active === 'security' && (
             <>

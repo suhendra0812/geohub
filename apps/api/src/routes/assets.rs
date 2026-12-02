@@ -13,12 +13,14 @@ use uuid::Uuid;
 use crate::acl::{self, VISIBLE_SQL};
 use crate::audit::{self, Event};
 use crate::auth::{self, Auth, MaybeAuth, ReqMeta};
+use crate::datasource;
 use crate::error::{AppError, Result};
 use crate::routes::{features, relations};
 use crate::state::AppState;
 
-pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form"];
+pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form", "datasource"];
 const MAX_CONFIG_BYTES: usize = 1024 * 1024;
+const IMPORT_ONLY_VIA_ROUTE: &str = "config.import is set by importing from a data source, not through this API";
 
 #[derive(Serialize, sqlx::FromRow)]
 pub struct AssetOut {
@@ -48,6 +50,10 @@ pub struct AssetOut {
     /// For a table: the parent datasets (of its relations) the caller can view.
     #[sqlx(skip)]
     pub related_parents: Vec<Uuid>,
+    /// For a data source, to Manage holders: names of the stored secrets (never values).
+    #[sqlx(skip)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub secrets_set: Option<Vec<String>>,
 }
 
 /// Columns for `AssetOut`. Binds: `$1` = viewer user id (nullable).
@@ -165,6 +171,10 @@ pub async fn list(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Query(
     let total = rows.first().map(|r| r.total).unwrap_or(0);
     let mut items: Vec<AssetOut> = rows.into_iter().map(|r| r.asset).collect();
     fill_related_parents(&state, p.as_ref(), &mut items).await?;
+    // Listings never carry data source settings; managers read them from GET /api/assets/{id}.
+    for a in items.iter_mut().filter(|a| a.asset_type == "datasource") {
+        a.config = datasource::public_config(&a.config);
+    }
     let mut res = Json(items).into_response();
     res.headers_mut().insert("x-total-count", HeaderValue::from(total));
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
@@ -212,6 +222,13 @@ pub async fn get(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path(id
         asset.feature_count = Some(n);
     }
     fill_related_parents(&state, p.as_ref(), std::slice::from_mut(&mut asset)).await?;
+    if head.asset_type == "datasource" {
+        if perm == Permission::Manage {
+            asset.secrets_set = Some(datasource::names_of(&datasource::read_secrets(&state, id).await?));
+        } else {
+            asset.config = datasource::public_config(&asset.config);
+        }
+    }
     Ok(Json(AssetDetail { asset, permission: perm, related: None }))
 }
 
@@ -229,6 +246,8 @@ pub struct AssetIn {
     /// Apply an `access` change to related tables the caller manages too.
     #[serde(default)]
     include_related: bool,
+    /// Data sources only, on create: credentials, sealed apart from `config`.
+    secrets: Option<serde_json::Map<String, Value>>,
 }
 
 fn validate(b: &AssetIn, creating: bool) -> Result<()> {
@@ -299,6 +318,20 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     }
     let asset_type = b.asset_type.clone().unwrap_or_else(|| "dataset".into());
     let mut config = b.config.take().unwrap_or_else(|| json!({}));
+    let secrets = b.secrets.take();
+    if asset_type == "datasource" {
+        auth::require(&p, Privilege::ContentPublish)?;
+        if access == Visibility::Public {
+            return Err(AppError::bad("a data source cannot be public"));
+        }
+        let kind = datasource::validate_config(&state.config, &config)?;
+        datasource::check_secret_names(&state.config, &kind, secrets.as_ref().unwrap_or(&serde_json::Map::new()))?;
+    } else if secrets.is_some() {
+        return Err(AppError::bad("secrets are only accepted for data sources"));
+    }
+    if config.get("import").is_some() {
+        return Err(AppError::bad(IMPORT_ONLY_VIA_ROUTE));
+    }
     let inline = if asset_type == "dataset" { split_inline_data(&mut config) } else { None };
     check_config_size(&config)?;
     if let Some(f) = b.folder {
@@ -324,9 +357,15 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     if let Some(fc) = inline {
         features::replace_all(&state, &mut tx, id, &fc, &p).await?;
     }
+    if asset_type == "datasource" {
+        datasource::write_secrets(&state, &mut *tx, id, &secrets.unwrap_or_default()).await?;
+    }
     tx.commit().await?;
 
-    let asset = fetch_out(&state, Some(p.user_id), id).await?;
+    let mut asset = fetch_out(&state, Some(p.user_id), id).await?;
+    if asset_type == "datasource" {
+        asset.secrets_set = Some(datasource::names_of(&datasource::read_secrets(&state, id).await?));
+    }
     audit::record(
         &state,
         Some(&p),
@@ -351,6 +390,21 @@ pub async fn update(
     if b.asset_type.as_ref().is_some_and(|t| *t != head.asset_type) {
         return Err(AppError::bad("asset type cannot be changed"));
     }
+    if b.secrets.is_some() {
+        return Err(AppError::bad("use PUT /api/assets/{id}/secrets to change secrets"));
+    }
+    if head.asset_type == "datasource" {
+        if b.access.as_deref() == Some("public") {
+            return Err(AppError::bad("a data source cannot be public"));
+        }
+        if let Some(c) = &b.config {
+            if perm < Permission::Manage {
+                return Err(AppError::Forbidden("only managers can change a data source"));
+            }
+            auth::require(&p, Privilege::ContentPublish)?;
+            datasource::validate_config(&state.config, c)?;
+        }
+    }
     if let Some(a) = &b.access {
         let v: Visibility = a.parse().map_err(|_| AppError::bad("invalid access"))?;
         // With include_related the related tables may change even when the
@@ -365,6 +419,47 @@ pub async fn update(
             inline = split_inline_data(c);
         }
         check_config_size(c)?;
+    }
+
+    // `config.import` is owned by the import routes: carried over as stored,
+    // never set, changed or dropped here; an imported dataset also keeps its
+    // geometry type and field names/types (they mirror the source).
+    if head.asset_type == "dataset" && b.config.is_some() {
+        let (cur,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+        if let Some(c) = b.config.as_mut().and_then(Value::as_object_mut) {
+            match cur.get("import") {
+                None if c.contains_key("import") => return Err(AppError::bad(IMPORT_ONLY_VIA_ROUTE)),
+                None => {}
+                Some(stored) => {
+                    if c.get("import").is_some_and(|i| i != stored) {
+                        return Err(AppError::bad("import settings change through PUT /api/assets/{id}/import"));
+                    }
+                    c.insert("import".into(), stored.clone());
+                    for k in ["geometry_type", "schema"] {
+                        c.entry(k).or_insert_with(|| cur.get(k).cloned().unwrap_or(Value::Null));
+                    }
+                    let shape = |v: Option<&Value>| -> Vec<(String, String, bool)> {
+                        let mut out: Vec<_> = v
+                            .and_then(Value::as_array)
+                            .into_iter()
+                            .flatten()
+                            .map(|f| {
+                                (
+                                    f.get("name").and_then(Value::as_str).unwrap_or_default().to_string(),
+                                    f.get("dataType").and_then(Value::as_str).unwrap_or("text").to_string(),
+                                    f.get("nullable").and_then(Value::as_bool).unwrap_or(true),
+                                )
+                            })
+                            .collect();
+                        out.sort();
+                        out
+                    };
+                    if c.get("geometry_type") != cur.get("geometry_type") || shape(c.get("schema")) != shape(cur.get("schema")) {
+                        return Err(AppError::Conflict(acl::READ_ONLY_IMPORT.into()));
+                    }
+                }
+            }
+        }
     }
 
     // A dataset in a relation keeps its kind (spatial parent / table child).
@@ -402,6 +497,14 @@ pub async fn update(
     .await?;
     if related {
         relations::remark(&mut tx, id).await?;
+    }
+    if head.asset_type == "datasource" {
+        if let Some(c) = &b.config {
+            let (old,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+            if datasource::target_of(&old) != datasource::target_of(c) {
+                datasource::write_secrets(&state, &mut *tx, id, &serde_json::Map::new()).await?;
+            }
+        }
     }
     let mut package: Option<(Vec<acl::AssetHead>, Vec<Value>)> = None;
     if let (true, Some(a)) = (b.include_related, b.access.as_deref()) {

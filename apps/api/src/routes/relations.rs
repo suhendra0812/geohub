@@ -354,6 +354,9 @@ pub async fn create(
     if !is_table(&ccfg) {
         return Err(AppError::bad("the child must be a table (a dataset without geometry)"));
     }
+    if child.imported {
+        return Err(AppError::bad("an imported dataset cannot be a related table (its rows come from the data source)"));
+    }
     let key =
         b.child_key.as_deref().map(str::trim).filter(|k| !k.is_empty()).map(String::from).unwrap_or_else(|| default_key(&parent.title));
     if !crate::routes::schema::valid_new_name(&key) {

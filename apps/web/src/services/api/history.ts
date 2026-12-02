@@ -6,6 +6,8 @@ export interface FeatureVersion {
   op: 'create' | 'update' | 'delete';
   at: string;
   actor: { id: string; username: string } | null;
+  /** Set when no user made the change, e.g. "Sumber data: Hidran" for imports. */
+  actor_label?: string | null;
   geometry: GeoJSON.Geometry | null;
   properties: Record<string, unknown>;
 }

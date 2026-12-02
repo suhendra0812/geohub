@@ -2,11 +2,13 @@ pub mod admin;
 pub mod assets;
 pub mod auth;
 pub mod conflicts;
+pub mod datasources;
 pub mod features;
 pub mod files;
 pub mod folders;
 pub mod health;
 pub mod history;
+pub mod imports;
 pub mod ogc;
 pub mod relations;
 pub mod schema;
@@ -99,6 +101,17 @@ pub fn router(state: AppState) -> Router {
         .route("/api/organization/audit", get(admin::audit_log))
         // integrations
         .route("/api/ogc/proxy", get(ogc::proxy))
+        .route("/api/datasources/kinds", get(datasources::kinds))
+        .route("/api/assets/{id}/secrets", put(datasources::put_secrets))
+        .route("/api/assets/{id}/datasource/test", post(datasources::test))
+        .route("/api/assets/{id}/datasource/resources", get(datasources::resources))
+        .route("/api/assets/{id}/datasource/describe", get(datasources::describe))
+        .route("/api/assets/{id}/datasource/preview", get(datasources::preview))
+        .route("/api/assets/{id}/datasource/import", post(imports::create))
+        .route("/api/assets/{id}/refresh", post(imports::refresh))
+        .route("/api/assets/{id}/import-runs", get(imports::runs))
+        .route("/api/assets/{id}/import", put(imports::update))
+        .route("/api/assets/{id}/import/detach", post(imports::detach))
         .merge(data_routes)
         .fallback(|| async {
             (StatusCode::NOT_FOUND, axum::Json(serde_json::json!({ "error": { "code": "not_found", "message": "no such endpoint" } })))

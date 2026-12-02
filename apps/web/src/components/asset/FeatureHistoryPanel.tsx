@@ -89,7 +89,7 @@ export function FeatureHistoryPanel(props: {
               <li key={v.version} className={`op-${v.op}`}>
                 <div className="ad-history-head">
                   <span className={`ad-op-badge op-${v.op}`}>{OP_LABEL[v.op]()}</span>
-                  <span>{v.actor?.username ?? tx('Sistem', 'System')}</span>
+                  <span>{v.actor?.username ?? v.actor_label ?? tx('Sistem', 'System')}</span>
                   <time dateTime={v.at} className="gh-muted">{when(v.at)}</time>
                   <span className="gh-muted small">v{v.version}</span>
                 </div>

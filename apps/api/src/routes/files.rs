@@ -198,6 +198,7 @@ pub async fn create_attachment(
     Path((id, fid)): Path<(Uuid, Uuid)>,
     Json(b): Json<UploadReq>,
 ) -> Result<Response> {
+    acl::ensure_writable(&acl::asset_with_permission(&state, Some(&p), id).await?.0)?;
     let s = storage(&state)?;
     let ext = check_upload(&state, &b)?;
     feature_in_scope(&state, Some(&p), id, fid, true).await?;

@@ -2,6 +2,7 @@
 // Icons are lucide (single colour, inherit `currentColor`).
 import type { ComponentType, ReactNode } from 'react';
 import {
+  Plug,
   LayoutTemplate,
   ClipboardList,
   Database,
@@ -30,6 +31,7 @@ export const ASSET_ICONS: Record<string, IconType> = {
   file: FileText,
   app: LayoutDashboard,
   form: ClipboardList,
+  datasource: Plug,
 };
 
 export function AssetTypeIcon({ type, size = 18 }: { type: string; size?: number }) {

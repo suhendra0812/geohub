@@ -67,6 +67,7 @@ jobs:
         env:
           GEOHUB_E2E_URL: http://127.0.0.1:8080
           GEOHUB_E2E_PASSWORD: ci-admin-password-1
+          GEOHUB_E2E_DATABASE_URL: postgres://geohub:ci-db-password@127.0.0.1:5432/geohub
         run: cargo test -p geohub-api --test e2e -- --nocapture
       - if: failure()
         run: docker compose logs api

@@ -143,6 +143,7 @@ fn spawn_housekeeping(state: state::AppState) {
             tick.tick().await;
             let stmts = [
                 "DELETE FROM sessions WHERE expires_at < now() - interval '7 days' OR revoked_at < now() - interval '7 days'",
+                "DELETE FROM api_keys WHERE expires_at < now() - interval '30 days' OR revoked_at < now() - interval '30 days'",
                 "DELETE FROM asset_shares WHERE expires_at < now() - interval '1 day'",
                 "DELETE FROM notifications WHERE read AND created_at < now() - interval '90 days'",
             ];

@@ -8,6 +8,7 @@ pub mod folders;
 pub mod health;
 pub mod history;
 pub mod ogc;
+pub mod relations;
 pub mod schema;
 pub mod teams;
 pub mod tiles;
@@ -39,6 +40,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/assets/{id}/sync", get(features::pull).post(features::push))
         .route("/api/assets/{id}/features/{fid}/history", get(history::feature_history))
         .route("/api/assets/{id}/features/{fid}/restore", post(history::restore))
+        .route("/api/assets/{id}/relations", get(relations::list).post(relations::create))
+        .route("/api/assets/{id}/relations/{rid}", delete(relations::delete))
+        .route("/api/assets/{id}/relations/{rid}/counts", get(relations::counts))
         .route("/api/assets/{id}/conflicts", get(conflicts::list))
         .route("/api/assets/{id}/conflicts/{cid}/apply", post(conflicts::apply))
         .route("/api/assets/{id}/conflicts/{cid}/dismiss", post(conflicts::dismiss))

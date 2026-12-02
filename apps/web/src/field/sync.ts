@@ -10,7 +10,8 @@
 
 import { request, send } from '../services/api/http';
 import { putWithProgress } from '../services/api/assets';
-import { db, featureKey, type CachedFeature, type ConflictRecord, type DatasetMeta, type PendingBlob, type QueuedOp, type FieldField } from './db';
+import { db, featureKey, type CachedFeature, type ConflictRecord, type DatasetMeta, type FieldRelation, type PendingBlob, type QueuedOp, type FieldField } from './db';
+import { tx } from '../i18n';
 
 interface PullResponse {
   title: string;
@@ -96,7 +97,7 @@ export async function pull(assetId: string): Promise<DatasetMeta> {
   return updated;
 }
 
-/** First download: fetch the asset definition (schema) and all rows. */
+/** First download: fetch the asset definition (schema) and all rows, then the related tables. */
 export async function download(assetId: string): Promise<DatasetMeta> {
   const asset = await request<Record<string, any>>(`/api/assets/${assetId}`);
   const cfg = (asset.config ?? {}) as Record<string, any>;
@@ -111,14 +112,49 @@ export async function download(assetId: string): Promise<DatasetMeta> {
     cursor: existing?.cursor ?? 0,
     downloadedAt: new Date().toISOString(),
     extent: asset.extent ?? null,
+    relations: existing?.relations,
+    isTable: cfg.geometry_type === 'none',
   } satisfies DatasetMeta);
-  return pull(assetId);
+  const meta = await pull(assetId);
+  return meta.isTable ? meta : ensureChildren(meta);
+}
+
+/** Download (or refresh the list of) the child tables a parent dataset is related to. */
+async function ensureChildren(meta: DatasetMeta): Promise<DatasetMeta> {
+  let rels: { id: string; name: string; role: string; child_key: string; other: { id: string } }[];
+  try {
+    rels = await request(`/api/assets/${meta.id}/relations`);
+  } catch {
+    return meta; // offline or no access: keep what we have
+  }
+  const relations: FieldRelation[] = rels
+    .filter((r) => r.role === 'parent')
+    .map((r) => ({ id: r.id, name: r.name, childId: r.other.id, childKey: r.child_key }));
+  for (const r of relations) {
+    if (await db.get<DatasetMeta>('datasets', r.childId)) continue;
+    try {
+      await download(r.childId);
+    } catch {
+      /* a child table the user cannot read is simply not shown */
+    }
+  }
+  const updated = { ...meta, relations };
+  await db.put('datasets', updated);
+  return updated;
 }
 
 export async function removeDownload(assetId: string) {
+  const meta = await db.get<DatasetMeta>('datasets', assetId);
   const feats = await db.byIndex<CachedFeature>('features', 'assetId', assetId);
   await db.delMany('features', feats.map((f) => f.key));
   await db.del('datasets', assetId);
+  // Child tables go too, unless another downloaded parent uses them or they hold unsynced edits.
+  const others = await db.all<DatasetMeta>('datasets');
+  const queued = new Set((await db.all<QueuedOp>('queue')).map((q) => q.assetId));
+  for (const r of meta?.relations ?? []) {
+    const used = others.some((o) => o.relations?.some((x) => x.childId === r.childId));
+    if (!used && !queued.has(r.childId)) await removeDownload(r.childId);
+  }
 }
 
 // ------------------------------------------------------------------ local edits
@@ -149,6 +185,8 @@ async function enqueue(op: QueuedOp) {
   for (const q of queued) {
     if (q.seq !== undefined) await db.del('queue', q.seq);
   }
+  // A "waiting" card describes the replaced op; the next push re-evaluates the new one.
+  await db.del('conflicts', `wait:${op.id}`);
   const first = queued[0];
   if (first && op.op === 'upsert' && first.op === 'upsert') {
     op = { ...op, base_version: first.base_version, properties: { ...first.properties, ...op.properties } };
@@ -162,8 +200,62 @@ async function enqueue(op: QueuedOp) {
 
 // ------------------------------------------------------------------ push
 
+/** Spatial datasets first, then tables, so a parent created offline reaches the server before its children. */
+export function pushOrder(metas: DatasetMeta[], queuedIds: Set<string>): string[] {
+  const ids = [...new Set([...metas.map((d) => d.id), ...queuedIds])];
+  const table = (id: string) => metas.find((m) => m.id === id)?.isTable === true;
+  return [...ids.filter((id) => !table(id)), ...ids.filter(table)];
+}
+
+/**
+ * The parent feature a child op waits for: its key points to a parent feature
+ * that still has a queued op or an unresolved sync problem. Returns the parent
+ * dataset title, or null when the op can be sent.
+ */
+export async function waitingParent(op: QueuedOp, metas: DatasetMeta[]): Promise<string | null> {
+  if (op.op !== 'upsert') return null;
+  for (const parent of metas) {
+    for (const r of parent.relations ?? []) {
+      if (r.childId !== op.assetId) continue;
+      const key = op.properties[r.childKey];
+      if (typeof key !== 'string' || !key) continue;
+      const queued = (await db.byIndex<QueuedOp>('queue', 'assetId', parent.id)).some((q) => q.id === key);
+      // A conflict means the parent exists on the server; denied/error means it may not.
+      const problem = await db.get<ConflictRecord>('conflicts', featureKey(parent.id, key));
+      if (queued || problem?.status === 'denied' || problem?.status === 'error') return parent.title;
+    }
+  }
+  return null;
+}
+
+/** Drop a child record that is waiting for its parent (explicit user action only). */
+export async function discardWaiting(c: ConflictRecord) {
+  for (const q of await db.byIndex<QueuedOp>('queue', 'assetId', c.assetId)) if (q.id === c.id && q.seq !== undefined) await db.del('queue', q.seq);
+  await db.del('features', featureKey(c.assetId, c.id));
+  await db.del('conflicts', c.key);
+  await refreshPending();
+}
+
 async function push(assetId: string) {
-  const ops = await db.byIndex<QueuedOp>('queue', 'assetId', assetId);
+  const metas = await db.all<DatasetMeta>('datasets');
+  const ops: QueuedOp[] = [];
+  for (const op of await db.byIndex<QueuedOp>('queue', 'assetId', assetId)) {
+    const parent = await waitingParent(op, metas);
+    if (parent === null) {
+      ops.push(op);
+      continue;
+    }
+    // Stays queued; shown in Issues until the parent syncs or the user discards it.
+    await db.put('conflicts', {
+      key: `wait:${op.id}`,
+      assetId,
+      id: op.id,
+      status: 'waiting',
+      message: `${tx('Menunggu', 'Waiting for')} ${parent}`,
+      local: op.op === 'upsert' ? op.properties : undefined,
+      at: new Date().toISOString(),
+    } satisfies ConflictRecord);
+  }
   for (let i = 0; i < ops.length; i += 500) {
     const batch = ops.slice(i, i + 500);
     const body = {
@@ -178,6 +270,7 @@ async function push(assetId: string) {
       const r = results[j];
       const op = batch[j];
       if (op.seq !== undefined) await db.del('queue', op.seq);
+      await db.del('conflicts', `wait:${op.id}`);
       const key = featureKey(assetId, r.id);
       if (r.status === 'ok') {
         const cached = await db.get<CachedFeature>('features', key);
@@ -239,9 +332,10 @@ export async function syncAll(): Promise<void> {
   try {
     const datasets = await db.all<DatasetMeta>('datasets');
     const queuedAssets = new Set((await db.all<QueuedOp>('queue')).map((q) => q.assetId));
-    for (const id of new Set([...datasets.map((d) => d.id), ...queuedAssets])) {
+    for (const id of pushOrder(datasets, queuedAssets)) {
       if (queuedAssets.has(id)) await push(id);
-      if (datasets.some((d) => d.id === id)) await pull(id);
+      const meta = datasets.some((d) => d.id === id) ? await pull(id) : null;
+      if (meta && !meta.isTable) await ensureChildren(meta);
     }
     await uploadBlobs();
     state.lastSync = new Date().toISOString();

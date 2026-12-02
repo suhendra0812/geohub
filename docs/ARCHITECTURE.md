@@ -29,6 +29,7 @@
 | `routes::history` | Per-feature history and restore |
 | `routes::conflicts` | Stored sync conflicts: list, apply, dismiss |
 | `routes::schema` | Dataset field edits (rename, drop, retype) |
+| `routes::relations` | Parent → child table relations, key validation, related counts, package actions |
 | `routes::tiles` | MVT per asset |
 | `routes::files` | Presigned upload/download, feature attachments |
 | `routes::teams`, `routes::admin` | Teams, organizations, users, audit, activity, notifications |
@@ -43,6 +44,8 @@ Migrations: `apps/api/migrations/*.sql` run automatically on start (`sqlx::migra
 - `features` — `(id, asset_id, geom 4326, props jsonb, version, seq, deleted)`. `seq` is a global sequence bumped on every change (trigger) and used as the sync cursor. Deletion is a tombstone so offline clients delete too.
 - `feature_history` — a full snapshot of every feature create/update/delete, written by the `features_history` trigger (AFTER INSERT/UPDATE on `features`), so every write path is recorded. A `delete` snapshot keeps the last content before deletion. Per-feature history and `as_of` reads use the same row predicate and column mask, evaluated against each snapshot. Field renames/drops rewrite history too (`SET LOCAL geohub.skip_history`); a type change is recorded as a new version. `history_meta.started_at` marks when recording began.
 - `sync_conflicts` — sync edits that lost (stale base version), kept for the dataset manager to review: apply as a new version, or dismiss.
+- Tables are `dataset` assets with `config.geometry_type = "none"`; every dataset mechanism (policies, sync, history, schema editor) applies to them unchanged, and writes with a geometry are rejected.
+- `asset_relations` — 1:N links from a spatial parent dataset to a child table: `child_key` names the child field holding the parent feature id. That field carries `"relation": "<id>"` in the child schema and is locked against rename, retype and drop. `relations::check_keys` validates keys on every child write path (sync, layer save, restore, conflict apply): a new or changed key must point to a live parent feature the writer can read. A key equal to the latest history snapshot is unchanged, so records of a deleted parent stay editable. Deleting a parent feature keeps its children; deleting either dataset removes the relation (trigger `asset_relations_unmark` clears the marker).
 - `asset_shares`, `asset_policies` — fine-grained authorization.
 - `sessions`, `api_keys` — credentials (hashes only).
 - `audit_log` — append-only.
@@ -55,6 +58,7 @@ Migrations: `apps/api/migrations/*.sql` run automatically on start (`sqlx::migra
 3. **Push**: `POST /api/assets/{id}/sync {ops:[{op, id, base_version, geometry, properties}]}` — each op in its own transaction → `ok | conflict(+server) | denied | error`.
 4. **Pull**: `GET …/sync?since={cursor}` — changes including tombstones; the cursor is stored per dataset.
 5. **Attachments**: uploaded once their feature exists on the server (presigned PUT → `complete`).
+6. **Related tables**: downloading a parent also downloads its child tables (refreshed on every sync). Pushes go spatial datasets first, then tables. A child op whose parent feature still has a queued op or a rejected one stays queued and shows as *waiting* in Issues; it is never dropped without the user discarding it.
 
 Conflicts are never silently overwritten: the server copy is kept and shown in the *Masalah* (Issues) tab. The server also stores the losing edit in `sync_conflicts`, so the dataset manager can apply it later from *Detail aset → Pengaturan → Konflik sinkron* (Asset details → Settings → Sync conflicts).
 

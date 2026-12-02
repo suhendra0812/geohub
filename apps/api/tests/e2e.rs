@@ -452,6 +452,7 @@ struct HistoryCtx {
     worker_name: String,
     team_id: String,
     viewer: Api,
+    viewer_id: String,
     run: String,
 }
 
@@ -477,7 +478,8 @@ async fn history_ctx() -> Option<HistoryCtx> {
     worker.login(&worker_name, "worker-password-1").await;
     let mut viewer = Api::new(&base);
     viewer.login(&viewer_name, "viewer-password-1").await;
-    Some(HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, run })
+    let viewer_id = uid(&v);
+    Some(HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, viewer_id, run })
 }
 
 fn point(name: &str, district: &str, pop: Value) -> Value {
@@ -522,7 +524,7 @@ async fn feature_history() {
         eprintln!("GEOHUB_E2E_URL not set; skipping");
         return;
     };
-    let HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, run } = &c;
+    let HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, run, .. } = &c;
     let _ = worker_name;
 
     // ---- history_records_versions
@@ -795,4 +797,526 @@ async fn feature_history() {
         admin.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;
     }
     eprintln!("feature_history OK");
+}
+
+// ======================================================================== asset relations
+
+async fn new_table(api: &Api, title: &str) -> String {
+    let (s, t) = api
+        .post(
+            "/api/assets",
+            json!({ "title": title, "type": "dataset", "access": "org",
+                    "config": { "kind": "table", "geometry_type": "none", "schema": [{ "name": "kondisi", "dataType": "text" }] } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{t}");
+    uid(&t)
+}
+
+async fn schema_field(api: &Api, ds: &str, name: &str) -> Option<Value> {
+    let (_, schema) = api.get(&format!("/api/assets/{ds}/schema")).await;
+    schema["fields"].as_array().unwrap().iter().find(|f| f["name"] == name).cloned()
+}
+
+async fn delete_asset(api: &Api, id: &str) {
+    api.call(reqwest::Method::DELETE, &format!("/api/assets/{id}"), None).await;
+}
+
+#[tokio::test]
+async fn asset_relations() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let HistoryCtx { admin, worker, team_id, viewer, viewer_id, run, .. } = &c;
+
+    // ---- table_datasets
+    let t = new_table(admin, &format!("Inspeksi {run}")).await;
+    let (s, r) = admin
+        .post(
+            "/api/assets",
+            json!({ "title": format!("Bad {run}"), "type": "dataset", "config": { "kind": "table", "geometry_type": "banana" } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+
+    // ---- relation_rules
+    let h = new_dataset(admin, &format!("Hidran {run}"), vec![point("h1", "Cikarang", json!(1))]).await;
+    let (s, rel) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t, "name": "Inspeksi" })).await;
+    assert_eq!(s, StatusCode::OK, "{rel}");
+    let key = rel["child_key"].as_str().unwrap().to_string();
+    assert_eq!(key, format!("hidran_{run}_id"));
+    let field = schema_field(admin, &t, &key).await.expect("key field added");
+    assert_eq!(field["relation"], rel["id"]);
+    assert_eq!(field["dataType"], "text");
+    let (_, hr) = admin.get(&format!("/api/assets/{h}/relations")).await;
+    assert_eq!(hr.as_array().unwrap().len(), 1, "{hr}");
+    assert_eq!(hr[0]["role"], "parent");
+    let (_, tr) = admin.get(&format!("/api/assets/{t}/relations")).await;
+    assert_eq!(tr[0]["role"], "child", "{tr}");
+    assert_eq!(tr[0]["other"]["id"], h.as_str());
+
+    let t2 = new_table(admin, &format!("Temuan {run}")).await;
+    let (s, r) = admin.post(&format!("/api/assets/{t}/relations"), json!({ "child_id": t2, "name": "x" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "table parent: {r}");
+    let h2 = new_dataset(admin, &format!("Pipa {run}"), vec![]).await;
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": h2, "name": "x" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "spatial child: {r}");
+    let (s, map) = admin.post("/api/assets", json!({ "title": format!("Peta {run}"), "type": "map", "config": {} })).await;
+    assert_eq!(s, StatusCode::OK, "{map}");
+    let map = uid(&map);
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": map, "name": "x" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "map child: {r}");
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": h, "name": "x" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "self: {r}");
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t, "name": "again", "child_key": key })).await;
+    assert_eq!(s, StatusCode::CONFLICT, "duplicate key: {r}");
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t2, "name": "x", "child_key": "1bad" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "invalid key name: {r}");
+    // A key may not reuse a property rows already carry outside the schema:
+    // those values would count as "unchanged" and never be checked.
+    let t3 = new_table(admin, &format!("Lama {run}")).await;
+    let r = push(admin, &t3, json!([{ "op": "upsert", "id": uuid::Uuid::new_v4().to_string(), "properties": { "legacy_id": "HYD-001" } }]))
+        .await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    let (s, r) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t3, "name": "x", "child_key": "legacy_id" })).await;
+    assert_eq!(s, StatusCode::CONFLICT, "property already used by rows: {r}");
+    // manage is required on both sides
+    for (asset, perm) in [(&h, "manage"), (&t2, "edit")] {
+        let (s, v) = admin
+            .put(&format!("/api/assets/{asset}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": perm }))
+            .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    let (s, r) = worker.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t2, "name": "x" })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "edit on child is not enough: {r}");
+
+    // the key field is locked while the relation exists
+    let (_, schema) = admin.get(&format!("/api/assets/{t}/schema")).await;
+    let fields: Vec<Value> = schema["fields"].as_array().unwrap().clone();
+    let with = |f: &Value, repl: Value| if f["name"] == key.as_str() { repl } else { f.clone() };
+    let renamed: Vec<Value> = fields.iter().map(|f| with(f, json!({ "name": "kunci", "dataType": "text" }))).collect();
+    let (s, r) =
+        admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": renamed, "renames": [{ "from": key, "to": "kunci" }] })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "rename locked: {r}");
+    assert!(r.to_string().contains("relation"), "{r}");
+    let kept: Vec<Value> = fields.iter().filter(|f| f["name"] != key.as_str()).cloned().collect();
+    let (s, r) = admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": kept, "drops": [key] })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "drop locked: {r}");
+    let (s, r) = admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": kept })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "leaving the key out is a drop: {r}");
+    let retyped: Vec<Value> = fields.iter().map(|f| with(f, json!({ "name": key, "dataType": "integer" }))).collect();
+    let (s, r) = admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": retyped })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "retype locked: {r}");
+    // a schema save from a client that does not send the marker keeps it
+    let plain: Vec<Value> = fields
+        .iter()
+        .map(|f| {
+            let mut f = f.clone();
+            f.as_object_mut().unwrap().remove("relation");
+            f
+        })
+        .collect();
+    let (s, r) = admin.put(&format!("/api/assets/{t}/schema"), json!({ "fields": plain })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(schema_field(admin, &t, &key).await.unwrap()["relation"], rel["id"], "marker kept");
+
+    // removing the relation keeps the field as an ordinary one
+    let rid = rel["id"].as_str().unwrap();
+    let (s, r) = admin.call(reqwest::Method::DELETE, &format!("/api/assets/{h}/relations/{rid}"), None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{r}");
+    let f = schema_field(admin, &t, &key).await.expect("field kept");
+    assert!(f.get("relation").is_none(), "marker removed: {f}");
+    let (_, hr) = admin.get(&format!("/api/assets/{h}/relations")).await;
+    assert!(hr.as_array().unwrap().is_empty(), "{hr}");
+
+    // deleting the child asset removes its relation
+    let (s, rel2) = admin.post(&format!("/api/assets/{h}/relations"), json!({ "child_id": t2, "name": "Temuan" })).await;
+    assert_eq!(s, StatusCode::OK, "{rel2}");
+    delete_asset(admin, &t2).await;
+    let (_, hr) = admin.get(&format!("/api/assets/{h}/relations")).await;
+    assert!(hr.as_array().unwrap().is_empty(), "relation gone with the child: {hr}");
+
+    // ======== Task 2: child key validation
+    let hy = new_dataset(admin, &format!("Hydrants {run}"), vec![point("h1", "Cikarang", json!(1)), point("h2", "Bekasi", json!(2))]).await;
+    let ti = new_table(admin, &format!("Inspections {run}")).await;
+    let (s, rel) =
+        admin.post(&format!("/api/assets/{hy}/relations"), json!({ "child_id": ti, "name": "Inspeksi", "child_key": "k" })).await;
+    assert_eq!(s, StatusCode::OK, "{rel}");
+    let (h1, _) = feature_id(admin, &hy, "h1").await;
+    let (h2, _) = feature_id(admin, &hy, "h2").await;
+    let up = |id: &str, props: Value| json!([{ "op": "upsert", "id": id, "properties": props }]);
+    let status = |r: &Value| r["results"][0]["status"].as_str().unwrap().to_string();
+    let message = |r: &Value| r["results"][0]["message"].as_str().unwrap_or_default().to_string();
+
+    // ---- good_key_ok
+    let i1 = uuid::Uuid::new_v4().to_string();
+    let r = push(admin, &ti, up(&i1, json!({ "k": h1, "kondisi": "baik" }))).await;
+    assert_eq!(status(&r), "ok", "{r}");
+    let r = push(
+        admin,
+        &ti,
+        json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "geometry": { "type": "Point", "coordinates": [107.0, -6.0] }, "properties": { "k": h1 } }]),
+    )
+    .await;
+    assert_eq!(status(&r), "error", "{r}");
+    assert!(message(&r).contains("table"), "{r}");
+
+    // ---- bad_keys_denied
+    let other = new_dataset(admin, &format!("Elsewhere {run}"), vec![point("x", "Cikarang", json!(0))]).await;
+    let (x_id, _) = feature_id(admin, &other, "x").await;
+    let gone = uuid::Uuid::new_v4().to_string();
+    push(admin, &hy, json!([{ "op": "upsert", "id": gone, "geometry": { "type": "Point", "coordinates": [107.0, -6.0] }, "properties": { "name": "gone" } }])).await;
+    push(admin, &hy, json!([{ "op": "delete", "id": gone }])).await;
+    let mut messages = Vec::new();
+    for bad in [json!("HYD-001"), json!(123), json!(""), json!(uuid::Uuid::new_v4().to_string()), json!(x_id), json!(gone)] {
+        let r = push(admin, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "k": bad, "kondisi": "x" }))).await;
+        assert_eq!(status(&r), "denied", "key {bad}: {r}");
+        messages.push(message(&r));
+    }
+    assert!(messages[0].contains("k does not point to"), "{messages:?}");
+    assert!(messages.iter().all(|m| *m == messages[0]), "same message for every bad key: {messages:?}");
+
+    // ---- scope_on_parent (worker: edit on the table, Cikarang only on the hydrants)
+    for (asset, perm) in [(&hy, "view"), (&ti, "edit")] {
+        let (s, v) = admin
+            .put(&format!("/api/assets/{asset}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": perm }))
+            .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    let (s, pol) = admin
+        .post(
+            &format!("/api/assets/{hy}/policies"),
+            json!({ "name": "Cikarang", "rule": { "principal": { "kind": "team", "id": team_id },
+                    "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" }, "editable": false } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol}");
+    let r = push(worker, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "k": h2 }))).await;
+    assert_eq!(status(&r), "denied", "parent outside the writer's scope: {r}");
+    assert_eq!(message(&r), messages[0]);
+    let r = push(worker, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "k": h1 }))).await;
+    assert_eq!(status(&r), "ok", "{r}");
+
+    // ---- parent_first (the Field ordering case)
+    let hn = uuid::Uuid::new_v4().to_string();
+    let child_op = up(&uuid::Uuid::new_v4().to_string(), json!({ "k": hn, "kondisi": "baru" }));
+    let r = push(admin, &ti, child_op.clone()).await;
+    assert_eq!(status(&r), "denied", "parent not there yet: {r}");
+    push(admin, &hy, json!([{ "op": "upsert", "id": hn, "geometry": { "type": "Point", "coordinates": [107.0, -6.0] }, "properties": { "name": "hn" } }])).await;
+    let r = push(admin, &ti, child_op).await;
+    assert_eq!(status(&r), "ok", "after the parent: {r}");
+
+    // ---- kept_on_parent_delete
+    push(admin, &hy, json!([{ "op": "delete", "id": h1 }])).await;
+    let (_, rows) = admin.get(&format!("/api/assets/{ti}/features")).await;
+    assert!(rows["features"].as_array().unwrap().iter().any(|f| f["id"] == i1.as_str()), "inspection kept: {rows}");
+    let r = push(admin, &ti, up(&i1, json!({ "kondisi": "rusak" }))).await;
+    assert_eq!(status(&r), "ok", "edit with the key unchanged: {r}");
+    let r = push(admin, &ti, up(&i1, json!({ "k": h1, "kondisi": "rusak lagi" }))).await;
+    assert_eq!(status(&r), "ok", "same key sent again is unchanged: {r}");
+    push(admin, &ti, json!([{ "op": "delete", "id": i1 }])).await;
+    let (s, r) = admin.post(&format!("/api/assets/{ti}/features/{i1}/restore"), json!({ "version": 1 })).await;
+    assert_eq!(s, StatusCode::OK, "restore an inspection of a deleted hydrant: {r}");
+
+    // ---- nullable_key
+    let (_, schema) = admin.get(&format!("/api/assets/{ti}/schema")).await;
+    let set_nullable = |on: bool| -> Vec<Value> {
+        schema["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| {
+                let mut f = f.clone();
+                if f["name"] == "k" {
+                    f["nullable"] = json!(on);
+                }
+                f
+            })
+            .collect()
+    };
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/schema"), json!({ "fields": set_nullable(false) })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let r = push(admin, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "kondisi": "tanpa hidran" }))).await;
+    assert_eq!(status(&r), "denied", "required key missing: {r}");
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/schema"), json!({ "fields": set_nullable(true) })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+
+    // ---- hidden_key (worker's column policy on the table hides k)
+    let (s, pol) = admin
+        .post(
+            &format!("/api/assets/{ti}/policies"),
+            json!({ "name": "kondisi only", "rule": { "principal": { "kind": "team", "id": team_id }, "fields": ["kondisi"], "editable": true } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol}");
+    let i2 = uuid::Uuid::new_v4().to_string();
+    push(admin, &ti, up(&i2, json!({ "k": hn, "kondisi": "awal" }))).await;
+    let r = push(worker, &ti, up(&uuid::Uuid::new_v4().to_string(), json!({ "k": hn, "kondisi": "x" }))).await;
+    assert_eq!(status(&r), "denied", "hidden key sent: {r}");
+    let r = push(worker, &ti, up(&i2, json!({ "kondisi": "diubah" }))).await;
+    assert_eq!(status(&r), "ok", "{r}");
+    let (_, rows) = admin.get(&format!("/api/assets/{ti}/features")).await;
+    let row = rows["features"].as_array().unwrap().iter().find(|f| f["id"] == i2.as_str()).unwrap().clone();
+    assert_eq!(row["properties"]["k"], hn.as_str(), "hidden key kept: {row}");
+
+    // ---- layer_save_checks_keys
+    let (_, before) = admin.get(&format!("/api/assets/{ti}/features")).await;
+    let mut fc = before.clone();
+    fc["features"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "type": "Feature", "geometry": null, "properties": { "k": uuid::Uuid::new_v4().to_string() } }));
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/features"), fc).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+    assert!(r.to_string().contains("k does not point to"), "{r}");
+    let (_, after) = admin.get(&format!("/api/assets/{ti}/features")).await;
+    assert_eq!(before["features"], after["features"], "nothing written");
+    let mut fc = before.clone();
+    fc["features"][0]["geometry"] = json!({ "type": "Point", "coordinates": [107.0, -6.0] });
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/features"), fc).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "geometry on a table: {r}");
+    let (s, r) = admin.put(&format!("/api/assets/{ti}/features"), before.clone()).await;
+    assert_eq!(s, StatusCode::OK, "unchanged save passes: {r}");
+
+    // ======== Task 3: related reads, counts, related_parents
+    let rh =
+        new_dataset(admin, &format!("RHydrants {run}"), vec![point("r1", "Cikarang", json!(1)), point("r2", "Bekasi", json!(2))]).await;
+    let rt = new_table(admin, &format!("RInspections {run}")).await;
+    let (s, rrel) =
+        admin.post(&format!("/api/assets/{rh}/relations"), json!({ "child_id": rt, "name": "Inspeksi", "child_key": "k" })).await;
+    assert_eq!(s, StatusCode::OK, "{rrel}");
+    let rrid = rrel["id"].as_str().unwrap().to_string();
+    let (r1, _) = feature_id(admin, &rh, "r1").await;
+    let (r2, _) = feature_id(admin, &rh, "r2").await;
+    for (k, kondisi) in [(&r1, "baik"), (&r1, "rusak"), (&r2, "baik")] {
+        let r =
+            push(admin, &rt, json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "properties": { "k": k, "kondisi": kondisi } }])).await;
+        assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    }
+    async fn related_get(api: &Api, child: &str, rid: &str, fid: &str) -> (StatusCode, Value) {
+        api.get(&format!("/api/assets/{child}/features?related={rid}&parent_fid={fid}")).await
+    }
+    let counts_path = format!("/api/assets/{rh}/relations/{rrid}/counts");
+
+    // ---- related_reads (admin)
+    let (s, fc) = related_get(admin, &rt, &rrid, &r1).await;
+    assert_eq!(s, StatusCode::OK, "{fc}");
+    assert_eq!(fc["features"].as_array().unwrap().len(), 2, "{fc}");
+    let (s, counts) = admin.get(&counts_path).await;
+    assert_eq!(s, StatusCode::OK, "{counts}");
+    assert_eq!(counts[&r1], 2, "{counts}");
+    assert_eq!(counts[&r2], 1, "{counts}");
+    let (s, r) = admin.get(&format!("/api/assets/{rt}/features?related={rrid}")).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "related without parent_fid: {r}");
+    let (s, r) = admin.get(&format!("/api/assets/{rt}/features?related={rrid}&parent_fid={r1}&as_of=2999-01-01T00:00:00Z")).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "related with as_of: {r}");
+    let (s, r) = admin.get(&format!("/api/assets/{rh}/features?related={rrid}&parent_fid={r1}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "relation of another child: {r}");
+
+    // ---- child row policy applies to related reads and counts (worker sees only "baik")
+    for (asset, perm) in [(&rh, "view"), (&rt, "view")] {
+        let (s, v) = admin
+            .put(&format!("/api/assets/{asset}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": perm }))
+            .await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    let (s, pol) = admin
+        .post(
+            &format!("/api/assets/{rt}/policies"),
+            json!({ "name": "baik only", "rule": { "principal": { "kind": "team", "id": team_id },
+                    "row_filter": { "op": "eq", "field": "kondisi", "value": "baik" }, "editable": false } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol}");
+    let (s, fc) = related_get(worker, &rt, &rrid, &r1).await;
+    assert_eq!(s, StatusCode::OK, "{fc}");
+    assert_eq!(fc["features"].as_array().unwrap().len(), 1, "row policy on the child: {fc}");
+    let (_, counts) = worker.get(&counts_path).await;
+    assert_eq!(counts[&r1], 1, "{counts}");
+
+    // ---- a viewer with the hydrants but no access to the table sees no relation
+    let (s, v) = admin
+        .put(&format!("/api/assets/{rh}/shares"), json!({ "principal_type": "user", "principal_id": viewer_id, "permission": "view" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, rels) = viewer.get(&format!("/api/assets/{rh}/relations")).await;
+    assert!(rels.as_array().unwrap().is_empty(), "{rels}");
+    let (s, _) = viewer.get(&counts_path).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    // ---- related_parents in the listing
+    let (s, a) = admin.get(&format!("/api/assets/{rt}")).await;
+    assert_eq!(s, StatusCode::OK, "{a}");
+    assert_eq!(a["related_parents"], json!([rh]), "{a}");
+    let (_, list) = admin.get(&format!("/api/assets?q={run}&limit=200")).await;
+    let item = list.as_array().unwrap().iter().find(|x| x["id"] == rt.as_str()).expect("listed").clone();
+    assert_eq!(item["related_parents"], json!([rh]), "{item}");
+    let (_, h_item) = admin.get(&format!("/api/assets/{rh}")).await;
+    assert_eq!(h_item["related_parents"], json!([]), "{h_item}");
+    // a user who can open the table but not the hydrants gets no parent hint
+    let (s, v) = admin.call(reqwest::Method::DELETE, &format!("/api/assets/{rh}/shares/team/{team_id}"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = admin.patch(&format!("/api/assets/{rh}"), json!({ "access": "private" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, a) = worker.get(&format!("/api/assets/{rt}")).await;
+    assert_eq!(a["related_parents"], json!([]), "parent hidden: {a}");
+
+    // ======== Task 4: package_cascade
+    // The worker (a member) owns PH and PT1; PT2 is the admin's and the worker
+    // does not manage it, so package actions skip it. (The admin is a content
+    // admin and manages everything, so it cannot be the actor here; no extra
+    // login either: the suite is at the 10 logins/minute limit.)
+    async fn private(api: &Api, id: String) {
+        let (s, v) = api.patch(&format!("/api/assets/{id}"), json!({ "access": "private" })).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    let ph = new_dataset(worker, &format!("PHydrants {run}"), vec![point("p1", "Cikarang", json!(1))]).await;
+    private(worker, ph.clone()).await;
+    let pt1 = new_table(worker, &format!("PT1 {run}")).await;
+    private(worker, pt1.clone()).await;
+    let pt2 = new_table(admin, &format!("PT2 {run}")).await;
+    private(admin, pt2.clone()).await;
+    let worker_id = {
+        let (_, me) = worker.get("/api/me").await;
+        uid(&me)
+    };
+    // manage on PT2 just long enough to relate it
+    let (s, v) = admin
+        .put(&format!("/api/assets/{pt2}/shares"), json!({ "principal_type": "user", "principal_id": worker_id, "permission": "manage" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    for (child, key) in [(&pt1, "k1"), (&pt2, "k2")] {
+        let (s, r) = worker.post(&format!("/api/assets/{ph}/relations"), json!({ "child_id": child, "name": key, "child_key": key })).await;
+        assert_eq!(s, StatusCode::OK, "{r}");
+    }
+    let (s, v) = admin
+        .put(&format!("/api/assets/{pt2}/shares"), json!({ "principal_type": "user", "principal_id": worker_id, "permission": "view" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // share with include_related reaches PT1, skips PT2
+    let (s, r) = worker
+        .put(
+            &format!("/api/assets/{ph}/shares"),
+            json!({ "principal_type": "user", "principal_id": viewer_id, "permission": "view", "include_related": true }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["related"]["applied"], json!([pt1]), "{r}");
+    assert_eq!(r["related"]["skipped"][0]["id"], pt2.as_str(), "{r}");
+    assert_eq!(r["related"]["skipped"][0]["title"], format!("PT2 {run}"), "{r}");
+    let (s, _) = viewer.get(&format!("/api/assets/{pt1}")).await;
+    assert_eq!(s, StatusCode::OK, "the shared user sees the related table");
+    let (s, _) = viewer.get(&format!("/api/assets/{pt2}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "skipped table not shared");
+    // removing it with include_related removes the child share too
+    let (s, r) =
+        worker.call(reqwest::Method::DELETE, &format!("/api/assets/{ph}/shares/user/{viewer_id}?include_related=true"), None).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["related"]["applied"], json!([pt1]), "{r}");
+    let (s, _) = viewer.get(&format!("/api/assets/{pt1}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "child share removed");
+    // visibility with include_related
+    let (s, r) = worker.patch(&format!("/api/assets/{ph}"), json!({ "access": "org", "include_related": true })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["related"]["applied"], json!([pt1]), "{r}");
+    let (_, a) = admin.get(&format!("/api/assets/{pt1}")).await;
+    assert_eq!(a["access"], "org", "{a}");
+    let (_, a) = admin.get(&format!("/api/assets/{pt2}")).await;
+    assert_eq!(a["access"], "private", "skipped child unchanged: {a}");
+    // delete with include_related removes PT1, keeps PT2 (its relation goes with the parent)
+    let (s, r) = worker.call(reqwest::Method::DELETE, &format!("/api/assets/{ph}?include_related=true"), None).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (s, _) = admin.get(&format!("/api/assets/{pt1}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "related table deleted");
+    let (s, _) = admin.get(&format!("/api/assets/{pt2}")).await;
+    assert_eq!(s, StatusCode::OK, "table without manage kept");
+    let (_, rels) = admin.get(&format!("/api/assets/{pt2}/relations")).await;
+    assert!(rels.as_array().unwrap().is_empty(), "{rels}");
+    // delete without the flag keeps the tables
+    let ph2 = new_dataset(admin, &format!("PHydrants2 {run}"), vec![]).await;
+    let pt3 = new_table(admin, &format!("PT3 {run}")).await;
+    let (s, r) = admin.post(&format!("/api/assets/{ph2}/relations"), json!({ "child_id": pt3, "name": "k3" })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    delete_asset(admin, &ph2).await;
+    let (s, _) = admin.get(&format!("/api/assets/{pt3}")).await;
+    assert_eq!(s, StatusCode::OK, "table kept without include_related");
+    delete_asset(admin, &pt3).await;
+    delete_asset(admin, &pt2).await;
+
+    // ======== Final review fixes
+    // review #1: include_related on an unchanged access value still needs the visibility privilege
+    let fp = new_dataset(admin, &format!("FixParent {run}"), vec![point("f1", "Cikarang", json!(1))]).await;
+    let (s, v) = admin.patch(&format!("/api/assets/{fp}"), json!({ "access": "public" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ft = new_table(worker, &format!("FixTable {run}")).await;
+    private(worker, ft.clone()).await;
+    let (s, r) = admin.post(&format!("/api/assets/{fp}/relations"), json!({ "child_id": ft, "name": "Fix", "child_key": "k" })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (s, v) = admin
+        .put(&format!("/api/assets/{fp}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, r) = worker.patch(&format!("/api/assets/{fp}"), json!({ "access": "public", "include_related": true })).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "member without share:public cannot publish related tables: {r}");
+    let (_, a) = worker.get(&format!("/api/assets/{ft}")).await;
+    assert_eq!(a["access"], "private", "table stays private: {a}");
+
+    // review #2: a UUID key not in canonical form is refused (it would never link)
+    let (f1, _) = feature_id(admin, &fp, "f1").await;
+    let r = push(admin, &ft, json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "properties": { "k": f1.to_uppercase() } }])).await;
+    assert_eq!(r["results"][0]["status"], "denied", "uppercase key: {r}");
+    let r = push(admin, &ft, json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "properties": { "k": f1 } }])).await;
+    assert_eq!(r["results"][0]["status"], "ok", "canonical key: {r}");
+
+    // review #3: another dataset's history never counts as "unchanged"
+    let elsewhere = new_dataset(admin, &format!("Elsewhere2 {run}"), vec![]).await;
+    let foreign = uuid::Uuid::new_v4().to_string();
+    let bogus = uuid::Uuid::new_v4().to_string();
+    let r = push(
+        admin,
+        &elsewhere,
+        json!([{ "op": "upsert", "id": foreign, "geometry": { "type": "Point", "coordinates": [107.0, -6.0] }, "properties": { "k": bogus } }]),
+    )
+    .await;
+    assert_eq!(r["results"][0]["status"], "ok", "{r}");
+    let (_, before) = admin.get(&format!("/api/assets/{ft}/features")).await;
+    let mut fc = before.clone();
+    fc["features"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "type": "Feature", "id": foreign, "geometry": null, "properties": { "k": bogus } }));
+    let n_rows = fc["features"].as_array().unwrap().len();
+    let (s, r) = admin.put(&format!("/api/assets/{ft}/features"), fc).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "foreign history must not skip the check: {r}");
+    // review #4: the layer-save error names the failing row
+    assert!(r.to_string().contains(&format!("row {n_rows}")), "names the row: {r}");
+
+    // review #5: the denial does not reveal the title of a parent the writer cannot see
+    let hidden = new_dataset(admin, &format!("SecretParent {run}"), vec![]).await;
+    private(admin, hidden.clone()).await;
+    let ht = new_table(admin, &format!("HiddenChild {run}")).await;
+    let (s, r) = admin.post(&format!("/api/assets/{hidden}/relations"), json!({ "child_id": ht, "name": "H", "child_key": "k" })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ht}/shares"), json!({ "principal_type": "team", "principal_id": team_id, "permission": "edit" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let r =
+        push(worker, &ht, json!([{ "op": "upsert", "id": uuid::Uuid::new_v4(), "properties": { "k": uuid::Uuid::new_v4().to_string() } }]))
+            .await;
+    assert_eq!(r["results"][0]["status"], "denied", "{r}");
+    assert!(!r.to_string().contains("SecretParent"), "parent title not leaked: {r}");
+
+    for id in [&fp, &ft, &elsewhere, &hidden, &ht] {
+        delete_asset(admin, id).await;
+    }
+
+    // @@NEXT_BLOCKS@@
+
+    for id in [&t, &h, &h2, &map, &hy, &ti, &other, &rh, &rt] {
+        delete_asset(admin, id).await;
+    }
+    eprintln!("asset_relations OK");
 }

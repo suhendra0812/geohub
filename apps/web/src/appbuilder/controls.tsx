@@ -1,6 +1,6 @@
 // Small form controls used by widget settings panels.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { searchAssets } from '../services/api';
+import { isTable, searchAssets } from '../services/api';
 import type { PortalAsset } from '../types/portal';
 import { useDataset, type FieldType } from './data';
 import type { AppConfig } from './types';
@@ -14,7 +14,7 @@ export function useDatasetOptions(): PortalAsset[] {
   const [list, setList] = useState<PortalAsset[]>([]);
   useEffect(() => {
     datasetCache ??= searchAssets({ type: 'dataset', limit: 200, sort: 'title' })
-      .then((r) => r.items)
+      .then((r) => r.items.filter((a) => !isTable(a)))
       .catch(() => {
         datasetCache = null;
         return [];

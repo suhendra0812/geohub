@@ -14,7 +14,7 @@ use crate::acl::{self, VISIBLE_SQL};
 use crate::audit::{self, Event};
 use crate::auth::{self, Auth, MaybeAuth, ReqMeta};
 use crate::error::{AppError, Result};
-use crate::routes::features;
+use crate::routes::{features, relations};
 use crate::state::AppState;
 
 pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form"];
@@ -45,6 +45,9 @@ pub struct AssetOut {
     pub config: Value,
     /// Total rows; omitted when row policies restrict the caller (would leak hidden row counts).
     pub feature_count: Option<i64>,
+    /// For a table: the parent datasets (of its relations) the caller can view.
+    #[sqlx(skip)]
+    pub related_parents: Vec<Uuid>,
 }
 
 /// Columns for `AssetOut`. Binds: `$1` = viewer user id (nullable).
@@ -160,11 +163,21 @@ pub async fn list(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Query(
         .fetch_all(&state.db)
         .await?;
     let total = rows.first().map(|r| r.total).unwrap_or(0);
-    let items: Vec<AssetOut> = rows.into_iter().map(|r| r.asset).collect();
+    let mut items: Vec<AssetOut> = rows.into_iter().map(|r| r.asset).collect();
+    fill_related_parents(&state, p.as_ref(), &mut items).await?;
     let mut res = Json(items).into_response();
     res.headers_mut().insert("x-total-count", HeaderValue::from(total));
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
     Ok(res)
+}
+
+async fn fill_related_parents(state: &AppState, p: Option<&Principal>, items: &mut [AssetOut]) -> Result<()> {
+    let tables: Vec<Uuid> = items.iter().filter(|a| a.asset_type == "dataset" && relations::is_table(&a.config)).map(|a| a.id).collect();
+    let mut parents = relations::visible_parents(state, p, &tables).await?;
+    for a in items.iter_mut() {
+        a.related_parents = parents.remove(&a.id).unwrap_or_default();
+    }
+    Ok(())
 }
 
 pub async fn fetch_out(state: &AppState, viewer: Option<Uuid>, id: Uuid) -> Result<AssetOut> {
@@ -177,6 +190,16 @@ pub struct AssetDetail {
     #[serde(flatten)]
     asset: AssetOut,
     permission: Permission,
+    /// Result of an `include_related` package action.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    related: Option<Value>,
+}
+
+/// `?include_related=true` on package actions (share removal, delete).
+#[derive(Deserialize, Default)]
+pub struct IncludeRelated {
+    #[serde(default)]
+    include_related: bool,
 }
 
 pub async fn get(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path(id): Path<Uuid>) -> Result<Json<AssetDetail>> {
@@ -188,7 +211,8 @@ pub async fn get(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Path(id
             sqlx::query_as("SELECT count(*) FROM features WHERE asset_id = $1 AND NOT deleted").bind(id).fetch_one(&state.db).await?;
         asset.feature_count = Some(n);
     }
-    Ok(Json(AssetDetail { asset, permission: perm }))
+    fill_related_parents(&state, p.as_ref(), std::slice::from_mut(&mut asset)).await?;
+    Ok(Json(AssetDetail { asset, permission: perm, related: None }))
 }
 
 #[derive(Deserialize)]
@@ -202,6 +226,9 @@ pub struct AssetIn {
     config: Option<Value>,
     /// Create inside one of the caller's folders (create only; use /api/assets/move later).
     folder: Option<Uuid>,
+    /// Apply an `access` change to related tables the caller manages too.
+    #[serde(default)]
+    include_related: bool,
 }
 
 fn validate(b: &AssetIn, creating: bool) -> Result<()> {
@@ -229,6 +256,11 @@ fn validate(b: &AssetIn, creating: bool) -> Result<()> {
     if let Some(c) = &b.config {
         if !c.is_object() {
             return Err(AppError::bad("config must be an object"));
+        }
+        if let Some(g) = c.get("geometry_type").filter(|g| !g.is_null()) {
+            if !g.as_str().is_some_and(|g| relations::GEOMETRY_TYPES.contains(&g)) {
+                return Err(AppError::bad(format!("invalid geometry_type (allowed: {})", relations::GEOMETRY_TYPES.join(", "))));
+            }
         }
     }
     Ok(())
@@ -290,7 +322,7 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     .fetch_one(&mut *tx)
     .await?;
     if let Some(fc) = inline {
-        features::replace_all(&mut tx, id, &fc, p.user_id).await?;
+        features::replace_all(&state, &mut tx, id, &fc, &p).await?;
     }
     tx.commit().await?;
 
@@ -304,7 +336,7 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
             .details(json!({ "type": asset_type, "access": access.as_str() })),
     )
     .await;
-    Ok(Json(AssetDetail { asset, permission: Permission::Manage }))
+    Ok(Json(AssetDetail { asset, permission: Permission::Manage, related: None }))
 }
 
 pub async fn update(
@@ -321,7 +353,9 @@ pub async fn update(
     }
     if let Some(a) = &b.access {
         let v: Visibility = a.parse().map_err(|_| AppError::bad("invalid access"))?;
-        if a != &head.access && (perm < Permission::Manage || !may_set_visibility(&p, v)) {
+        // With include_related the related tables may change even when the
+        // parent's access does not, so the privilege check always applies then.
+        if (a != &head.access || b.include_related) && (perm < Permission::Manage || !may_set_visibility(&p, v)) {
             return Err(AppError::Forbidden("not allowed to change access level"));
         }
     }
@@ -331,6 +365,25 @@ pub async fn update(
             inline = split_inline_data(c);
         }
         check_config_size(c)?;
+    }
+
+    // A dataset in a relation keeps its kind (spatial parent / table child).
+    let related = head.asset_type == "dataset"
+        && b.config.is_some()
+        && sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM asset_relations WHERE parent_id = $1 OR child_id = $1)")
+            .bind(id)
+            .fetch_one(&state.db)
+            .await?;
+    if related {
+        let (cur,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+        let cur_geom = cur.get("geometry_type").cloned().unwrap_or(Value::Null);
+        if let Some(c) = b.config.as_mut().and_then(Value::as_object_mut) {
+            // A client that leaves geometry_type out keeps the current one.
+            let new_geom = c.entry("geometry_type").or_insert_with(|| cur_geom.clone());
+            if *new_geom != cur_geom {
+                return Err(AppError::bad("geometry_type cannot change while the dataset is in a relation"));
+            }
+        }
     }
 
     let mut tx = state.db.begin().await?;
@@ -347,6 +400,17 @@ pub async fn update(
     .bind(b.config.as_ref())
     .execute(&mut *tx)
     .await?;
+    if related {
+        relations::remark(&mut tx, id).await?;
+    }
+    let mut package: Option<(Vec<acl::AssetHead>, Vec<Value>)> = None;
+    if let (true, Some(a)) = (b.include_related, b.access.as_deref()) {
+        let (targets, skipped) = relations::package_targets(&state, &p, id).await?;
+        for t in &targets {
+            sqlx::query("UPDATE assets SET access = $2 WHERE id = $1").bind(t.id).bind(a).execute(&mut *tx).await?;
+        }
+        package = Some((targets, skipped));
+    }
     if let Some(fc) = inline {
         if head.asset_type == "dataset" {
             // Full replacement bypasses row policies → only for unrestricted editors.
@@ -354,7 +418,7 @@ pub async fn update(
             if access.restricted || !access.can_write() {
                 return Err(AppError::Forbidden("row/field policies apply; use the features API"));
             }
-            features::replace_all(&mut tx, id, &fc, p.user_id).await?;
+            features::replace_all(&state, &mut tx, id, &fc, &p).await?;
         }
     }
     tx.commit().await?;
@@ -367,21 +431,44 @@ pub async fn update(
         Event::new("asset.updated").target("asset", id, Some(&asset.title)).details(json!({ "access": b.access })),
     )
     .await;
-    Ok(Json(AssetDetail { asset, permission: perm }))
+    let related = match package {
+        Some((targets, skipped)) => {
+            for t in &targets {
+                audit::record(
+                    &state,
+                    Some(&p),
+                    Some(&meta),
+                    Event::new("asset.updated").target("asset", t.id, Some(&t.title)).details(json!({ "access": b.access, "via": id })),
+                )
+                .await;
+            }
+            Some(relations::package_json(&targets, skipped))
+        }
+        None => None,
+    };
+    Ok(Json(AssetDetail { asset, permission: perm, related }))
 }
 
-pub async fn delete(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Path(id): Path<Uuid>) -> Result<Json<Value>> {
+pub async fn delete(
+    State(state): State<AppState>,
+    Auth(p): Auth,
+    meta: ReqMeta,
+    Path(id): Path<Uuid>,
+    Query(inc): Query<IncludeRelated>,
+) -> Result<Json<Value>> {
     let (head, _) = acl::require_permission(&state, Some(&p), id, Permission::Manage).await?;
+    let (targets, skipped) = if inc.include_related { relations::package_targets(&state, &p, id).await? } else { (Vec::new(), Vec::new()) };
+    let ids: Vec<Uuid> = std::iter::once(id).chain(targets.iter().map(|t| t.id)).collect();
     let keys: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT storage_key, size_bytes FROM attachments WHERE asset_id = $1
-         UNION ALL SELECT storage_key, size_bytes FROM assets WHERE id = $1 AND storage_key IS NOT NULL",
+        "SELECT storage_key, size_bytes FROM attachments WHERE asset_id = ANY($1)
+         UNION ALL SELECT storage_key, size_bytes FROM assets WHERE id = ANY($1) AND storage_key IS NOT NULL",
     )
-    .bind(id)
+    .bind(&ids)
     .fetch_all(&state.db)
     .await?;
     let freed: i64 = keys.iter().map(|k| k.1).sum();
     let mut tx = state.db.begin().await?;
-    sqlx::query("DELETE FROM assets WHERE id = $1").bind(id).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM assets WHERE id = ANY($1)").bind(&ids).execute(&mut *tx).await?;
     sqlx::query("UPDATE organizations SET storage_used_bytes = GREATEST(storage_used_bytes - $2, 0) WHERE id = $1")
         .bind(head.org_id)
         .bind(freed)
@@ -396,7 +483,20 @@ pub async fn delete(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
         }
     }
     audit::record(&state, Some(&p), Some(&meta), Event::new("asset.deleted").target("asset", id, Some(&head.title))).await;
-    Ok(Json(json!({ "id": id, "deleted": true })))
+    for t in &targets {
+        audit::record(
+            &state,
+            Some(&p),
+            Some(&meta),
+            Event::new("asset.deleted").target("asset", t.id, Some(&t.title)).details(json!({ "via": id })),
+        )
+        .await;
+    }
+    let mut out = json!({ "id": id, "deleted": true });
+    if inc.include_related {
+        out["related"] = relations::package_json(&targets, skipped);
+    }
+    Ok(Json(out))
 }
 
 // ------------------------------------------------------------------ favorites
@@ -449,6 +549,9 @@ pub struct ShareIn {
     principal_id: Uuid,
     permission: String,
     expires_at: Option<DateTime<Utc>>,
+    /// Apply the same share to related tables the caller manages.
+    #[serde(default)]
+    include_related: bool,
 }
 
 pub async fn put_share(
@@ -483,19 +586,24 @@ pub async fn put_share(
     if !same_org.is_some_and(|r| r.0) {
         return Err(AppError::bad("principal not found in this organization"));
     }
-    sqlx::query(
-        "INSERT INTO asset_shares (asset_id, principal_type, principal_id, permission, expires_at, granted_by)
-         VALUES ($1,$2,$3,$4,$5,$6)
-         ON CONFLICT (asset_id, principal_type, principal_id) DO UPDATE SET permission = EXCLUDED.permission, expires_at = EXCLUDED.expires_at, granted_by = EXCLUDED.granted_by",
-    )
-    .bind(id)
-    .bind(&b.principal_type)
-    .bind(b.principal_id)
-    .bind(perm.as_str())
-    .bind(b.expires_at)
-    .bind(p.user_id)
-    .execute(&state.db)
-    .await?;
+    let (targets, skipped) = if b.include_related { relations::package_targets(&state, &p, id).await? } else { (Vec::new(), Vec::new()) };
+    let mut tx = state.db.begin().await?;
+    for asset in std::iter::once(id).chain(targets.iter().map(|t| t.id)) {
+        sqlx::query(
+            "INSERT INTO asset_shares (asset_id, principal_type, principal_id, permission, expires_at, granted_by)
+             VALUES ($1,$2,$3,$4,$5,$6)
+             ON CONFLICT (asset_id, principal_type, principal_id) DO UPDATE SET permission = EXCLUDED.permission, expires_at = EXCLUDED.expires_at, granted_by = EXCLUDED.granted_by",
+        )
+        .bind(asset)
+        .bind(&b.principal_type)
+        .bind(b.principal_id)
+        .bind(perm.as_str())
+        .bind(b.expires_at)
+        .bind(p.user_id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
     if let SharePrincipal::User(u) = target {
         sqlx::query("INSERT INTO notifications (user_id, message, link) VALUES ($1, $2, $3)")
             .bind(u)
@@ -514,7 +622,22 @@ pub async fn put_share(
         ),
     )
     .await;
-    Ok(Json(json!({ "ok": true })))
+    for t in &targets {
+        audit::record(
+            &state,
+            Some(&p),
+            Some(&meta),
+            Event::new("asset.shared").target("asset", t.id, Some(&t.title)).details(
+                json!({ "principal_type": b.principal_type, "principal_id": b.principal_id, "permission": perm, "expires_at": b.expires_at, "via": id }),
+            ),
+        )
+        .await;
+    }
+    let mut out = json!({ "ok": true });
+    if b.include_related {
+        out["related"] = relations::package_json(&targets, skipped);
+    }
+    Ok(Json(out))
 }
 
 pub async fn delete_share(
@@ -522,10 +645,13 @@ pub async fn delete_share(
     Auth(p): Auth,
     meta: ReqMeta,
     Path((id, ptype, pid)): Path<(Uuid, String, Uuid)>,
+    Query(inc): Query<IncludeRelated>,
 ) -> Result<Json<Value>> {
     let (head, _) = acl::require_permission(&state, Some(&p), id, Permission::Manage).await?;
-    sqlx::query("DELETE FROM asset_shares WHERE asset_id = $1 AND principal_type = $2 AND principal_id = $3")
-        .bind(id)
+    let (targets, skipped) = if inc.include_related { relations::package_targets(&state, &p, id).await? } else { (Vec::new(), Vec::new()) };
+    let ids: Vec<Uuid> = std::iter::once(id).chain(targets.iter().map(|t| t.id)).collect();
+    sqlx::query("DELETE FROM asset_shares WHERE asset_id = ANY($1) AND principal_type = $2 AND principal_id = $3")
+        .bind(&ids)
         .bind(&ptype)
         .bind(pid)
         .execute(&state.db)
@@ -539,7 +665,22 @@ pub async fn delete_share(
             .details(json!({ "principal_type": ptype, "principal_id": pid })),
     )
     .await;
-    Ok(Json(json!({ "ok": true })))
+    for t in &targets {
+        audit::record(
+            &state,
+            Some(&p),
+            Some(&meta),
+            Event::new("asset.unshared")
+                .target("asset", t.id, Some(&t.title))
+                .details(json!({ "principal_type": ptype, "principal_id": pid, "via": id })),
+        )
+        .await;
+    }
+    let mut out = json!({ "ok": true });
+    if inc.include_related {
+        out["related"] = relations::package_json(&targets, skipped);
+    }
+    Ok(Json(out))
 }
 
 // ------------------------------------------------------------------ row/field policies

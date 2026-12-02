@@ -778,3 +778,20 @@ a.ad-layer-title:hover {
   display: flex;
   gap: 8px;
 }
+
+/* ---- relations */
+.ad-rel-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.ad-rel-list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.ad-rel-list li > div { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.ad-rel-list code { font-size: 12px; }
+.ad-rel-form { display: grid; gap: 10px; max-width: 420px; margin-top: 8px; }
+.ad-rel-form label { display: grid; gap: 4px; font-size: 13px; }
+.ad-rel-actions { display: flex; gap: 8px; }
+.ad-part-of { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
+.ad-package-check { margin-bottom: 10px; }
+.ad-related-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ad-related-list li { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.ad-related-list dl { margin: 0; display: grid; gap: 2px; font-size: 13px; }
+.ad-related-list dl > div { display: grid; grid-template-columns: minmax(80px, 40%) 1fr; gap: 8px; }
+.ad-related-list dt { color: var(--text-3); }
+.ad-related-list dd { margin: 0; word-break: break-word; }

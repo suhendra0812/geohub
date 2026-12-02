@@ -58,6 +58,8 @@ Each rule has a `principal` (any / authenticated / user / team / role≥), a `ro
 - Owners and `manage` holders are not restricted.
 - Filters compile to **parameterized** SQL — column names and values are always bound, never interpolated. Limits: depth 8 and 64 nodes.
 - Applied identically to `GET features`, vector tiles (`ST_AsMVT`), sync pull/push, attachments, and feature history (each snapshot is evaluated on its own).
+- **Related tables** are read and written with the child table's own permission and policies; counts only include child rows (and parent features) the caller can read. If a column policy hides the relation key, that relation does not exist for the user: it is not listed, related reads and counts return 404, and writes that set the key are denied. A key may only point to a parent feature the writer can read, and the denial message is the same whether the parent is missing, deleted or out of scope, so it cannot be used to probe.
+- **Package actions** (`include_related` on share, visibility and delete) only touch related tables the caller manages; the rest are skipped and reported.
 
 ## 5. Object storage
 

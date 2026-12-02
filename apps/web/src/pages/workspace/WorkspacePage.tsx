@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ChevronDown,
+  ChevronRight,
   Database,
   Eye,
   Folder as FolderIcon,
@@ -15,6 +16,7 @@ import {
   Plus,
   Share2,
   Star,
+  Table2,
   Upload,
   Inbox,
   UserRound,
@@ -169,6 +171,24 @@ export function WorkspacePage() {
     }
   };
 
+  const createTable = async () => {
+    setCreateOpen(false);
+    const title = window.prompt(tx('Nama tabel (data tanpa geometri, misalnya catatan inspeksi)', 'Table name (data without geometry, e.g. inspection records)'))?.trim();
+    if (!title) return;
+    try {
+      const a = await createAsset({
+        title,
+        type: 'dataset',
+        access: 'private',
+        config: { kind: 'table', geometry_type: 'none', schema: [] },
+        folder: tab === 'mine' && folderKey !== 'all' && folderKey !== 'root' ? folderKey : undefined,
+      });
+      navigate(`/workspace/item/${a.id}?tab=data`);
+    } catch (e) {
+      void errorDialog(e);
+    }
+  };
+
   const uploadFile = async (f: File) => {
     setBusy(tx('Mengunggah {f}…', 'Uploading {f}…', { f: f.name }));
     try {
@@ -180,6 +200,55 @@ export function WorkspacePage() {
     } finally {
       setBusy(null);
     }
+  };
+
+  // Package view: a table related to a dataset on this page is folded under it.
+  // With a search or type filter there is no grouping; tables show a hint instead.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const grouping = !q && !type;
+  const titleById = new Map(items.map((a) => [a.id, a.title]));
+  const childrenOf = new Map<string, PortalAsset[]>();
+  for (const a of items) {
+    for (const pid of a.relatedParents ?? []) {
+      if (titleById.has(pid)) childrenOf.set(pid, [...(childrenOf.get(pid) ?? []), a]);
+    }
+  }
+  const folded = (a: PortalAsset) => grouping && (a.relatedParents ?? []).some((pid) => titleById.has(pid));
+  const display: { a: PortalAsset; parent: string | null }[] = [];
+  for (const a of items) {
+    if (folded(a)) continue;
+    display.push({ a, parent: null });
+    if (grouping && expanded.has(a.id)) for (const c of childrenOf.get(a.id) ?? []) display.push({ a: c, parent: a.id });
+  }
+  const toggleExpanded = (id: string) =>
+    setExpanded((cur) => {
+      const n = new Set(cur);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const relatedBits = (a: PortalAsset, parent: string | null) => {
+    const kids = grouping && !parent ? childrenOf.get(a.id) ?? [] : [];
+    const hintParent = !grouping ? (a.relatedParents ?? []).map((pid) => titleById.get(pid)).find(Boolean) : undefined;
+    return (
+      <>
+        {parent && <span className="ws-related-chip">{tx('Tabel terkait', 'Related table')}</span>}
+        {hintParent && <span className="ws-related-hint">{tx('Terkait dengan', 'Related to')} {hintParent}</span>}
+        {kids.length > 0 && (
+          <button
+            className="ws-related-toggle"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleExpanded(a.id);
+            }}
+            aria-expanded={expanded.has(a.id)}
+          >
+            {expanded.has(a.id) ? <ChevronDown size={13} strokeWidth={1.75} /> : <ChevronRight size={13} strokeWidth={1.75} />}
+            {tx('Tabel terkait', 'Related tables')} ({kids.length})
+          </button>
+        )}
+      </>
+    );
   };
 
   const canCreate = can(user, 'content:create');
@@ -273,6 +342,9 @@ export function WorkspacePage() {
                   </button>
                   <button onClick={() => navigate('/workspace/asset/add-vector')}>
                     <Database size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
+                  </button>
+                  <button onClick={() => void createTable()} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
+                    <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
                   </button>
                   <button onClick={() => navigate('/workspace/asset/add-ogc')}>
                     <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC (WMS/WFS/WMTS)', 'OGC service (WMS/WFS/WMTS)')}
@@ -400,10 +472,10 @@ export function WorkspacePage() {
         </EmptyState>
       ) : view === 'grid' ? (
         <div className="asset-grid">
-          {items.map((a) => (
+          {display.map(({ a, parent }) => (
             <article
-              key={a.id}
-              className={`asset-tile ${selected.has(a.id) ? 'selected' : ''}`}
+              key={`${parent ?? ''}${a.id}`}
+              className={`asset-tile ${selected.has(a.id) ? 'selected' : ''} ${parent ? 'ws-related' : ''}`}
               onClick={() => open(a)}
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && open(a)}
@@ -436,6 +508,7 @@ export function WorkspacePage() {
                 </button>
               </div>
               <div className="asset-tile-title">{a.title}</div>
+              {relatedBits(a, parent)}
               {mine(a) && folderKey === 'all' && folderName(a.folderId) && (
                 <div className="ws-in-folder">
                   <FolderIcon size={12} strokeWidth={1.75} /> {folderName(a.folderId)}
@@ -484,8 +557,13 @@ export function WorkspacePage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((a) => (
-                <tr key={a.id} className={`clickable ${selected.has(a.id) ? 'selected' : ''}`} onClick={() => open(a)} {...dragProps(a)}>
+              {display.map(({ a, parent }) => (
+                <tr
+                  key={`${parent ?? ''}${a.id}`}
+                  className={`clickable ${selected.has(a.id) ? 'selected' : ''} ${parent ? 'ws-related' : ''}`}
+                  onClick={() => open(a)}
+                  {...dragProps(a)}
+                >
                   {selectable && (
                     <td className="ws-col-check" onClick={(e) => e.stopPropagation()}>
                       {mine(a) && <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggleSel(a.id)} aria-label={tx('Pilih {t}', 'Select {t}', { t: a.title })} />}
@@ -496,6 +574,7 @@ export function WorkspacePage() {
                       <AssetTypeIcon type={a.type} size={16} />
                       <span>{a.title}</span>
                       {a.favorited && <Star size={13} strokeWidth={1.75} className="meta-dim" />}
+                      {relatedBits(a, parent)}
                       {mine(a) && folderKey === 'all' && folderName(a.folderId) && (
                         <span className="ws-in-folder">
                           <FolderIcon size={12} strokeWidth={1.75} /> {folderName(a.folderId)}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as FilterIcon } from 'lucide-react';
 import { LayerItem, GeoDataset } from '../types/map';
 import { DATASET_CATALOG, assetToDataset } from '../services/datasets';
-import { fetchAssets } from '../services/api';
+import { fetchAssets, isTable } from '../services/api';
 import { useLanguage, tx } from '../i18n';
 import { OgcImportPanel } from './OgcImportPanel';
 import { LayerLegend, LayerSymbol } from './LayerLegend';
@@ -72,7 +72,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     fetchAssets()
       .then((assets) => {
         if (!active) return;
+        // Tables (datasets without geometry) are not map layers.
         const datasets = assets
+          .filter((a) => !isTable(a))
           .map((a) => assetToDataset(a))
           .filter((d): d is GeoDataset => d !== null);
         setUserDatasets(datasets);

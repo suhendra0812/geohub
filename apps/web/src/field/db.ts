@@ -15,6 +15,16 @@ export interface FieldField {
   defaultValue?: string | number | boolean | null;
   /** Pick-list or numeric range from the dataset schema. */
   domain?: { type: 'coded'; values: { code: string | number | boolean; label: string }[] } | { type: 'range'; min?: number | null; max?: number | null };
+  /** Set on a relation key field (holds the parent feature id); filled automatically. */
+  relation?: string;
+}
+
+/** A relation from a downloaded parent dataset to one of its child tables. */
+export interface FieldRelation {
+  id: string;
+  name: string;
+  childId: string;
+  childKey: string;
 }
 
 export interface DatasetMeta {
@@ -27,6 +37,10 @@ export interface DatasetMeta {
   cursor: number;
   downloadedAt: string;
   extent?: [number, number, number, number] | null;
+  /** Child tables of this dataset (parent side only). */
+  relations?: FieldRelation[];
+  /** A table (no geometry): reached through its parent's form, not listed. */
+  isTable?: boolean;
 }
 
 export interface CachedFeature {
@@ -56,7 +70,8 @@ export interface ConflictRecord {
   key: string;
   assetId: string;
   id: string;
-  status: 'conflict' | 'denied' | 'error';
+  /** `waiting`: a child record held back until its parent feature syncs. */
+  status: 'conflict' | 'denied' | 'error' | 'waiting';
   message?: string;
   local?: Record<string, unknown>;
   server?: unknown;

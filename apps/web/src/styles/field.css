@@ -67,3 +67,8 @@
   .field-sheet { left: auto; right: 16px; bottom: 16px; width: 380px; border-radius: var(--radius-xl); border: 1px solid var(--border); }
 }
 .field-form input[type='file']::file-selector-button { margin-right: 10px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-hover); color: var(--text); font: inherit; cursor: pointer; }
+
+/* ---- related records (child tables) in the feature form */
+.field-related { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.field-related-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.field-related-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; text-align: left; font: inherit; cursor: pointer; }

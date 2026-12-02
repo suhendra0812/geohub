@@ -1,6 +1,7 @@
 pub mod admin;
 pub mod assets;
 pub mod auth;
+pub mod branding;
 pub mod conflicts;
 pub mod datasources;
 pub mod features;
@@ -54,6 +55,9 @@ pub fn router(state: AppState) -> Router {
         .route("/health", get(health::health))
         .route("/api/health", get(health::health))
         // auth & profile
+        // branding is public: the sign-in page shows it
+        .route("/api/branding", get(branding::get))
+        .route("/api/branding/{org}/{slot}", get(branding::image))
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/refresh", post(auth::refresh))
         .route("/api/auth/logout", post(auth::logout))
@@ -95,6 +99,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/teams/{id}/members/{uid}", delete(teams::remove_member))
         // organization & administration
         .route("/api/organization", get(admin::org).patch(admin::update_org))
+        .route("/api/organization/branding", put(branding::put_text))
+        .route("/api/organization/branding/{slot}", put(branding::put_image).delete(branding::delete_image))
         .route("/api/organization/members", get(admin::members).post(admin::create_member))
         .route("/api/organization/members/{id}", axum::routing::patch(admin::update_member))
         .route("/api/organization/privileges", get(admin::privileges_catalog))

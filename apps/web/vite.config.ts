@@ -50,6 +50,16 @@ export default defineConfig(({ mode }) => {
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {
+              // Organization logo and hero image: URLs carry ?v=, so a cached copy is never stale.
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/api\/branding\/[^/]+\/(logo|hero)$/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'branding',
+                expiration: { maxEntries: 8 },
+                cacheableResponse: { statuses: [200] },
+              },
+            },
+            {
               // Basemap styles, glyphs, sprites and tiles (OpenFreeMap / OSM / Esri):
               // keep what the user has viewed so maps still render offline.
               urlPattern: ({ url }) =>

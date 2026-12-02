@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, Check, HardDrive, Languages, Layers, Settings, Shield, UserRound, Users } from 'lucide-react';
+import { Building2, Check, HardDrive, Languages, Layers, Palette, Settings, Shield, UserRound, Users } from 'lucide-react';
 import { fetchMembers, fetchOrganization, fetchPrivilegeCatalog, ApiError, type Org } from '../../services/api';
 import { send } from '../../services/api/http';
 import type { OrgMember } from '../../types/portal';
@@ -8,9 +8,10 @@ import { can } from '../../types/portal';
 import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
 import { ThemeToggle } from '../../theme';
+import { BrandingSettings } from '../../components/BrandingSettings';
 import { Avatar, PageHeader, SearchInput, StatCard, Tabs, formatBytes, timeAgo } from '../../components/ui';
 
-type Tab = 'overview' | 'members' | 'roles' | 'settings';
+type Tab = 'overview' | 'members' | 'roles' | 'settings' | 'branding';
 const ROLE_ORDER = ['viewer', 'member', 'publisher', 'admin'];
 
 export function OrganizationPage() {
@@ -64,6 +65,7 @@ export function OrganizationPage() {
           { id: 'members', label: t('org.tab.members'), icon: Users, count: members.length },
           { id: 'roles', label: tx('Peran & hak akses', 'Roles & privileges'), icon: Shield },
           { id: 'settings', label: t('settings.tab'), icon: Settings },
+          ...(isAdmin ? [{ id: 'branding' as const, label: tx('Branding', 'Branding'), icon: Palette }] : []),
         ]}
       />
 
@@ -187,6 +189,8 @@ export function OrganizationPage() {
           </div>
         </>
       )}
+
+      {tab === 'branding' && isAdmin && <BrandingSettings />}
 
       {tab === 'settings' && (
         <div className="settings-grid">

@@ -6,12 +6,16 @@ import type { ActivityItem, OrgMember, PortalAsset, PortalTeam } from '../../typ
 import { can } from '../../types/portal';
 import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
+import { useBranding } from '../../branding';
+import { brandingAsset } from '../../services/api/branding';
+import { HomeHero } from '../../components/HomeHero';
 import { APP_ICONS, AccessBadge, AssetTypeIcon, Avatar, EmptyState, StatCard, timeAgo } from '../../components/ui';
 
 export function HomePage() {
   const navigate = useNavigate();
   const { t, lang } = useLanguage();
   const { user } = useAuth();
+  const { branding } = useBranding();
   const [assets, setAssets] = useState<PortalAsset[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [publicCount, setPublicCount] = useState<number | null>(null);
@@ -42,26 +46,27 @@ export function HomePage() {
 
   const hour = new Date().getHours();
   const greet = hour < 11 ? tx('Selamat pagi', 'Good morning') : hour < 15 ? tx('Selamat siang', 'Good afternoon') : hour < 19 ? tx('Selamat sore', 'Good afternoon') : tx('Selamat malam', 'Good evening');
+  const firstName = user?.name?.split(' ')[0] ?? '';
+  const heroTitle = branding.hero_title.trim();
 
   return (
     <div className="page">
-      <section className="home-hero">
-        <div>
-          <div className="home-eyebrow">{user?.organization}</div>
-          <h1 className="home-title">
-            {greet}, {user?.name?.split(' ')[0]}
-          </h1>
-          <p className="home-sub">{t('hero.subtitle')}</p>
-        </div>
-        <div className="home-hero-actions">
-          <button className="gh-btn ghost" onClick={() => navigate('/workspace')}>
-            <FolderOpen size={16} strokeWidth={1.75} /> {t('hero.manageWorkspace')}
-          </button>
-          <button className="gh-btn" onClick={() => navigate('/apps/map-studio')}>
-            <MapIcon size={16} strokeWidth={1.75} /> {t('hero.openMapStudio')}
-          </button>
-        </div>
-      </section>
+      <HomeHero
+        eyebrow={heroTitle ? `${greet}, ${firstName}` : user?.organization}
+        title={heroTitle || `${greet}, ${firstName}`}
+        subtitle={branding.hero_subtitle.trim() || t('hero.subtitle')}
+        imageUrl={brandingAsset(branding.hero_image_url)}
+        actions={
+          <>
+            <button className="gh-btn ghost" onClick={() => navigate('/workspace')}>
+              <FolderOpen size={16} strokeWidth={1.75} /> {t('hero.manageWorkspace')}
+            </button>
+            <button className="gh-btn" onClick={() => navigate('/apps/map-studio')}>
+              <MapIcon size={16} strokeWidth={1.75} /> {t('hero.openMapStudio')}
+            </button>
+          </>
+        }
+      />
 
       <section className="stat-grid">
         <StatCard icon={Layers} label={t('stat.totalAssets')} value={total ?? '—'} hint={tx('dapat Anda akses', 'you can access')} />

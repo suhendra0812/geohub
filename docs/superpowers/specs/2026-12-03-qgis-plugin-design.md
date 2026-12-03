@@ -138,8 +138,8 @@ New router under `/ogc` (outside `/api`, conventional for OGC clients):
 
 ### Part 2 — Plugin: GeoHub for QGIS
 
-New directory `apps/qgis-plugin/` (Python 3, PyQt via `qgis.PyQt`, QGIS
-≥ 3.34 LTR). Written from scratch.
+New directory `apps/qgis-plugin/` (Python 3.12, PyQt6 via `qgis.PyQt`, **QGIS 4.x**
+only — the JI team uses QGIS 4; no QGIS 3 / Qt5 support). Written from scratch.
 
 **Connection**
 - *GeoHub → Connect*: portal URL + personal API key. The key is stored in the
@@ -245,7 +245,7 @@ New directory `apps/qgis-plugin/` (Python 3, PyQt via `qgis.PyQt`, QGIS
   columns never appear in properties or queryables; out-of-policy rows are
   indistinguishable from non-existent rows. Rate limiting and audit as for
   `/api`.
-- Plugin: QGIS ≥ 3.34 (current LTR), Python 3 standard library + what QGIS
+- Plugin: **QGIS 4.x only** (Qt6/PyQt6; `qgisMinimumVersion=4.0`, `qgisMaximumVersion=4.99`), Python 3 standard library + what QGIS
   ships (no extra pip dependencies), Windows first (JI users) but no
   Windows-only code.
 - Licensing: the GratisGIS plugin is AGPL-3.0-or-later. Its concept was
@@ -265,7 +265,7 @@ New directory `apps/qgis-plugin/` (Python 3, PyQt via `qgis.PyQt`, QGIS
 - Plugin unit tests (pytest, no QGIS needed) for the pure parts: change
   detection from baseline, push-plan building and batching, result handling
   (ok / conflict / denied / error), pull merge rules.
-- Manual acceptance in QGIS 3.34 on Windows against a local stack: connect,
+- Manual acceptance in QGIS 4.4 (OSGeo4W) on Windows against a local stack: connect,
   browse, view OGC layer, clone, edit (create/update/delete, multi-geometry
   dataset), push, provoke a conflict from GeoHub Field / Map Studio, resolve
   both ways, pull, close and reopen QGIS with pending edits.

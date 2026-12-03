@@ -6,7 +6,7 @@
 
 **Architecture:** The Rust API gains a thin `/ogc` router that formats the existing policy-filtered feature queries as OGC API Features Part 1 (read-only). A new Python QGIS plugin in `apps/qgis-plugin/` keeps all decision logic (schema mapping, geometry round-trip, change detection, push/pull planning) in a pure `core` package tested with pytest, and a thin QGIS layer for network, GeoPackage I/O, browser and dialogs. The web image serves the plugin zip and a private `plugins.xml`.
 
-**Tech Stack:** Rust 1.98 / axum 0.8 / sqlx 0.9 / PostGIS · Python 3 + PyQt (`qgis.PyQt`), QGIS ≥ 3.34, pytest · nginx-unprivileged · React (two small UI additions).
+**Tech Stack:** Rust 1.98 / axum 0.8 / sqlx 0.9 / PostGIS · Python 3 + PyQt (`qgis.PyQt`), QGIS 4.x (Qt6/PyQt6), pytest · nginx-unprivileged · React (two small UI additions).
 
 **Spec:** `docs/superpowers/specs/2026-12-03-qgis-plugin-design.md` (read its "Calls made after the builder check" — they override the Design section).
 
@@ -15,7 +15,7 @@
 - No new server write logic for features: QGIS writes only through `POST /api/assets/{id}/sync` (`features::push`).
 - Every `/ogc` response goes through `acl::dataset_access`; hidden columns never appear; out-of-policy rows are indistinguishable from non-existent rows; a row-restricted caller never receives the full `assets.extent`.
 - Output CRS is CRS84 only; JSON only (`application/json`, `application/geo+json`); no HTML.
-- Plugin: QGIS ≥ 3.34; Python stdlib + what QGIS ships (`qgis`, `qgis.PyQt`, `osgeo`); no pip dependencies at runtime; no Windows-only code.
+- Plugin: **QGIS 4.x only** (Qt6/PyQt6 through `qgis.PyQt`; fully scoped enums, e.g. `Qt.AlignmentFlag.AlignLeft`); Python stdlib + what QGIS ships (`qgis`, `qgis.PyQt`, `osgeo`); no pip dependencies at runtime; no Windows-only code. Dev machine: QGIS 4.4.0, Python 3.12, GDAL 3.13 at `C:\OSGeo4W` (`python-qgis.bat` runs headless scripts).
 - **No code, tests or text copied from the GratisGIS plugin (AGPL-3.0).**
 - Docs/comments in English. GeoHub web strings via `tx('Indonesian', 'English')`. Plugin UI strings in Indonesian.
 - API key auth: `Authorization: Bearer ghk_…`. The key lives only in the QGIS Auth Manager.
@@ -187,7 +187,7 @@
   def dominant_type(types: Iterable[str]) -> str   # most frequent original type within one family; ties → single type
   ```
   `restore_type`: a 1-part Multi* whose `original_type` is the single type → single geometry; ≥2 parts → unchanged Multi; `original_type None` (new feature) → caller passes the layer's `dominant_type`.
-- `metadata.txt`: `name=GeoHub`, `qgisMinimumVersion=3.34`, `version=0.1.0`, `author=PT Jababeka`, `about`/`description` in Indonesian, `experimental=True`. `build_zip.py --out DIR` reads `version` from it and writes `DIR/geohub_qgis-<version>.zip` (top-level folder `geohub_qgis/`, excluding `__pycache__`). Prints the path.
+- `metadata.txt`: `name=GeoHub`, `qgisMinimumVersion=4.0`, `qgisMaximumVersion=4.99`, `supportsQt6=True`, `version=0.1.0`, `author=PT Jababeka`, `about`/`description` in Indonesian, `experimental=True`. `build_zip.py --out DIR` reads `version` from it and writes `DIR/geohub_qgis-<version>.zip` (top-level folder `geohub_qgis/`, excluding `__pycache__`). Prints the path.
 - `plugin.py`: `class GeoHubPlugin` with `initGui()` creating menu *GeoHub* (actions wired in Tasks 6–8; for now only *Tentang GeoHub* showing the version) and `unload()`.
 
 - [ ] **Step 1: Write failing tests**
@@ -330,13 +330,13 @@
       def push(self, asset_id: str, ops: list[dict]) -> dict # POST /api/assets/{id}/sync
   ```
   Uses `QgsBlockingNetworkRequest` with `authcfg` applied (so QGIS proxy settings apply); JSON in/out; non-2xx → `ApiError` with the server's `error.message`. Called only from `QgsTask`s, never on the UI thread for pull/push.
-- Produces (`connection.py`): `Connection(name, base_url, authcfg)`; `load_connections() -> list[Connection]`, `save_connection(c)`, stored in `QgsSettings` under `geohub/connections/<name>`; `create_auth_config(name, api_key) -> str` creates an **APIHeader** auth config with header `Authorization: Bearer <key>` in the QGIS Auth Manager and returns its id (verify the method key name against QGIS 3.34; if no header-based auth method exists there, stop and report — do not put the key in URLs or settings).
+- Produces (`connection.py`): `Connection(name, base_url, authcfg)`; `load_connections() -> list[Connection]`, `save_connection(c)`, stored in `QgsSettings` under `geohub/connections/<name>`; `create_auth_config(name, api_key) -> str` creates an **APIHeader** auth config with header `Authorization: Bearer <key>` in the QGIS Auth Manager and returns its id (verify the method key name against QGIS 4.4 — `authmethod_apiheader` is installed on the dev machine; if it does not work, stop and report — do not put the key in URLs or settings).
 - Connect dialog (*GeoHub → Hubungkan…*): fields *Nama koneksi*, *URL portal*, *API key*; on OK calls `me()`, shows "Terhubung sebagai {display_name}"; the key is never written to `QgsSettings`.
 - Browser provider: root *GeoHub* → one node per connection → *Konten Saya* (folders → datasets), *Dibagikan ke saya*, *Organisasi*. Dataset context menu: *Tambahkan ke peta* (non-table only) → `QgsVectorLayer(f"url='{base}/ogc' typename='{id}' authcfg='{authcfg}'", title, "OAPIF")`; *Clone untuk edit…* (wired in Task 7).
 
 - [ ] **Step 1: Manual acceptance checklist** (no QGIS in CI) — write it into `apps/qgis-plugin/README.md` § Manual tests: connect with a valid key / a wrong key (error message shown); browse three nodes; add an OGC layer of a row-restricted dataset as the restricted user and see only permitted rows and columns.
 - [ ] **Step 2: Implement** the interfaces.
-- [ ] **Step 3: Run the checklist** against a local stack in QGIS 3.34 (install via `build_zip.py` → *Plugins → Install from ZIP*). Expected: all items pass. Record the QGIS version used in the commit message.
+- [ ] **Step 3: Run the checklist** against a local stack in QGIS 4.4 (install via `build_zip.py` → *Plugins → Install from ZIP*). Expected: all items pass. Record the QGIS version used in the commit message.
 - [ ] **Step 4: Run** `python -m pytest apps/qgis-plugin/tests` — still PASS (core untouched).
 - [ ] **Step 5: Commit** — `feat(qgis): connect, browse and view GeoHub datasets`
 
@@ -402,7 +402,7 @@
 - Dockerfile: new stage `FROM python:3.12-alpine AS qgis` with `COPY --from=qgisplugin . /src` and `RUN python /src/build_zip.py --out /out && sed "s/@VERSION@/$(…version…)/g" /src/plugins.xml.template > /out/plugins.xml.template`; final stage copies `/out/*.zip` to `/usr/share/nginx/qgis/` and the template to `/etc/geohub/plugins.xml.template`, plus the entrypoint script to `/docker-entrypoint.d/` (mode 0755).
 - Compose web: `build.additional_contexts: { qgisplugin: apps/qgis-plugin }`; `environment: { GEOHUB_PUBLIC_URL: ${GEOHUB_PUBLIC_URL:-} }`.
 - Entrypoint: if `GEOHUB_PUBLIC_URL` is empty → log "GEOHUB_PUBLIC_URL not set; QGIS plugin repository disabled" and exit 0; else `envsubst '${GEOHUB_PUBLIC_URL}' < template > /tmp/qgis/plugins.xml`.
-- `plugins.xml.template`: one `<pyqgis_plugin name="GeoHub" version="@VERSION@">` with `qgis_minimum_version 3.34`, `file_name geohub_qgis-@VERSION@.zip`, `download_url ${GEOHUB_PUBLIC_URL}/qgis/geohub_qgis-@VERSION@.zip`.
+- `plugins.xml.template`: one `<pyqgis_plugin name="GeoHub" version="@VERSION@">` with `qgis_minimum_version 4.0`, `qgis_maximum_version 4.99`, `file_name geohub_qgis-@VERSION@.zip`, `download_url ${GEOHUB_PUBLIC_URL}/qgis/geohub_qgis-@VERSION@.zip`.
 - nginx: `location = /qgis/plugins.xml { alias /tmp/qgis/plugins.xml; default_type application/xml; add_header Cache-Control "no-cache"; }`, `location /qgis/ { alias /usr/share/nginx/qgis/; add_header Cache-Control "no-cache"; }`.
 
 - [ ] **Step 1: Write the check** (a shell snippet in the README § Distribution, also run by hand now): `docker compose build web && GEOHUB_PUBLIC_URL=http://localhost:5173 docker compose up -d web && curl -fsS localhost:5173/qgis/plugins.xml | grep -q 'download_url>http://localhost:5173/qgis/geohub_qgis-0.1.0.zip' && curl -fsSI localhost:5173/qgis/geohub_qgis-0.1.0.zip | grep -q '200'`.

@@ -2,17 +2,20 @@
 //! collections. Collections are the non-table datasets the caller can read.
 
 use axum::{
-    extract::{Path, State},
-    http::HeaderMap,
+    extract::{Path, Query, State},
+    http::{header, HeaderMap, HeaderValue},
+    response::{IntoResponse, Response},
     Json,
 };
 use geohub_policy::{DataAccess, Principal, RowScope};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::acl::{self, AssetHead};
 use crate::auth::{MaybeAuth, ReqMeta};
 use crate::error::{AppError, Result};
+use crate::routes::features::masked_props;
 use crate::state::AppState;
 
 const CRS84: &str = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
@@ -172,4 +175,108 @@ pub async fn collection(
     let (head, access) = readable_collection(&state, p.as_ref(), id).await?;
     let bbox = visible_extent(&state, p.as_ref(), id, &access).await?;
     Ok(Json(collection_json(&base_url(&state, &headers), &head, bbox)))
+}
+
+#[derive(Deserialize)]
+pub struct ItemsQuery {
+    limit: Option<i64>,
+    offset: Option<i64>,
+    bbox: Option<String>,
+}
+
+fn geo_response(body: Value) -> Response {
+    let mut res = Json(body).into_response();
+    res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(GEOJSON));
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
+    res
+}
+
+fn parse_bbox(s: &str) -> Result<[f64; 4]> {
+    let v = s
+        .split(',')
+        .map(|x| x.trim().parse::<f64>())
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(|_| AppError::bad("invalid bbox"))?;
+    <[f64; 4]>::try_from(v).map_err(|_| AppError::bad("invalid bbox"))
+}
+
+/// Feature object; the caller appends the masked properties expression.
+const FEATURE_JSON: &str = "jsonb_build_object('type', 'Feature', 'id', f.id, 'geometry', ST_AsGeoJSON(f.geom, 7)::jsonb, 'properties', ";
+
+pub async fn items(
+    State(state): State<AppState>,
+    MaybeAuth(p): MaybeAuth,
+    meta: ReqMeta,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Query(q): Query<ItemsQuery>,
+) -> Result<Response> {
+    check_rate(&state, p.as_ref(), &meta)?;
+    let (_, access) = readable_collection(&state, p.as_ref(), id).await?;
+    let limit = q.limit.unwrap_or(1000).clamp(1, 10_000);
+    let offset = q.offset.unwrap_or(0).max(0);
+    let bbox = q.bbox.as_deref().map(parse_bbox).transpose()?;
+
+    // $1 asset, $2 fields, $3 limit, $4 offset, $5..$8 bbox, then policy binds.
+    let pred = acl::row_predicate(&access.read_rows, p.as_ref(), "f.props", "f.geom", 9);
+    let sql = format!(
+        "SELECT {FEATURE_JSON}{props}) FROM features f
+          WHERE f.asset_id = $1 AND NOT f.deleted
+            AND ($5::float8 IS NULL OR f.geom && ST_MakeEnvelope($5, $6, $7, $8, 4326))
+            AND {pred}
+          ORDER BY f.id LIMIT $3 + 1 OFFSET $4",
+        props = masked_props(2),
+        pred = pred.sql
+    );
+    let b = bbox.as_ref();
+    let query = sqlx::query_as::<_, (Value,)>(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .bind(access.fields.as_list())
+        .bind(limit)
+        .bind(offset)
+        .bind(b.map(|v| v[0]))
+        .bind(b.map(|v| v[1]))
+        .bind(b.map(|v| v[2]))
+        .bind(b.map(|v| v[3]));
+    let mut features: Vec<Value> = acl::bind_all_as(query, &pred.binds).fetch_all(&state.db).await?.into_iter().map(|(f,)| f).collect();
+    let more = features.len() as i64 > limit;
+    features.truncate(limit as usize);
+
+    let base = base_url(&state, &headers);
+    let href = |off: i64| {
+        let bb = q.bbox.as_deref().map(|b| format!("&bbox={b}")).unwrap_or_default();
+        format!("{base}/ogc/collections/{id}/items?limit={limit}&offset={off}{bb}")
+    };
+    let mut links = vec![json!({ "rel": "self", "type": GEOJSON, "href": href(offset) })];
+    if more {
+        links.push(json!({ "rel": "next", "type": GEOJSON, "href": href(offset + limit) }));
+    }
+    Ok(geo_response(json!({
+        "type": "FeatureCollection",
+        "features": features,
+        "numberReturned": features.len(),
+        "timeStamp": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        "links": links,
+    })))
+}
+
+pub async fn item(
+    State(state): State<AppState>,
+    MaybeAuth(p): MaybeAuth,
+    meta: ReqMeta,
+    Path((id, fid)): Path<(Uuid, Uuid)>,
+) -> Result<Response> {
+    check_rate(&state, p.as_ref(), &meta)?;
+    let (_, access) = readable_collection(&state, p.as_ref(), id).await?;
+    // $1 asset, $2 fields, $3 feature, then policy binds.
+    let pred = acl::row_predicate(&access.read_rows, p.as_ref(), "f.props", "f.geom", 4);
+    let sql = format!(
+        "SELECT {FEATURE_JSON}{props}) FROM features f
+          WHERE f.id = $3 AND f.asset_id = $1 AND NOT f.deleted AND {pred}",
+        props = masked_props(2),
+        pred = pred.sql
+    );
+    let query = sqlx::query_as::<_, (Value,)>(sqlx::AssertSqlSafe(sql)).bind(id).bind(access.fields.as_list()).bind(fid);
+    let (f,) = acl::bind_all_as(query, &pred.binds).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    Ok(geo_response(f))
 }

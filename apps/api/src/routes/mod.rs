@@ -113,6 +113,8 @@ pub fn router(state: AppState) -> Router {
         .route("/ogc/conformance", get(ogc_features::conformance))
         .route("/ogc/collections", get(ogc_features::collections))
         .route("/ogc/collections/{id}", get(ogc_features::collection))
+        .route("/ogc/collections/{id}/items", get(ogc_features::items))
+        .route("/ogc/collections/{id}/items/{fid}", get(ogc_features::item))
         .route("/api/datasources/kinds", get(datasources::kinds))
         .route("/api/assets/{id}/secrets", put(datasources::put_secrets))
         .route("/api/assets/{id}/datasource/test", post(datasources::test))

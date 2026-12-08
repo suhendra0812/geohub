@@ -2081,5 +2081,46 @@ async fn ogc_features() {
     assert_eq!(anon.get(&format!("/ogc/collections/{table}")).await.0, StatusCode::NOT_FOUND);
     assert_eq!(admin.get(&format!("/ogc/collections/{table}")).await.0, StatusCode::NOT_FOUND);
     assert!(!coll_ids(&anon.get("/ogc/collections").await.1).contains(&ds));
+    // ---- items: policies, paging, bbox
+    let other_ds = new_dataset(admin, &format!("Other-ogc {run}"), vec![point("Z", "Bekasi", json!(1))]).await;
+    let (s, fc) = worker.get(&format!("/ogc/collections/{ds}/items")).await;
+    assert_eq!(s, StatusCode::OK, "{fc}");
+    assert_eq!(fc["type"], "FeatureCollection");
+    assert_eq!(fc["numberReturned"], 1);
+    assert!(fc.get("numberMatched").is_none());
+    let f0 = &fc["features"][0];
+    assert_eq!(f0["properties"]["name"], "A");
+    assert!(f0["properties"].get("pop").is_none(), "hidden column");
+    let (_, all) = admin.get(&format!("/api/assets/{ds}/features")).await;
+    let b_id =
+        all["features"].as_array().unwrap().iter().find(|f| f["properties"]["name"] == "B").unwrap()["id"].as_str().unwrap().to_string();
+    let a_id = f0["id"].as_str().unwrap();
+    assert_eq!(worker.get(&format!("/ogc/collections/{ds}/items/{a_id}")).await.0, StatusCode::OK);
+    assert_eq!(worker.get(&format!("/ogc/collections/{ds}/items/{b_id}")).await.0, StatusCode::NOT_FOUND, "out of policy");
+    assert_eq!(admin.get(&format!("/ogc/collections/{ds}/items/{b_id}")).await.0, StatusCode::OK);
+    assert_eq!(admin.get(&format!("/ogc/collections/{ds}/items/{}", uuid::Uuid::new_v4())).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(admin.get(&format!("/ogc/collections/{other_ds}/items/{b_id}")).await.0, StatusCode::NOT_FOUND, "fid of another asset");
+    assert_eq!(anon.get(&format!("/ogc/collections/{ds}/items")).await.0, StatusCode::NOT_FOUND);
+
+    let next_href =
+        |v: &Value| v["links"].as_array().unwrap().iter().find(|l| l["rel"] == "next").map(|l| l["href"].as_str().unwrap().to_string());
+    let (_, p1) = admin.get(&format!("/ogc/collections/{ds}/items?limit=1")).await;
+    assert_eq!(p1["numberReturned"], 1);
+    assert!(next_href(&p1).unwrap().contains("offset=1"));
+    let (_, p3) = admin.get(&format!("/ogc/collections/{ds}/items?limit=1&offset=2")).await;
+    assert_eq!(p3["numberReturned"], 0);
+    assert!(next_href(&p3).is_none());
+    let (_, bb) = admin.get(&format!("/ogc/collections/{ds}/items?bbox=106.7,-6.25,106.9,-6.15")).await;
+    assert_eq!(bb["numberReturned"], 1);
+    assert_eq!(bb["features"][0]["properties"]["name"], "B");
+    assert_eq!(admin.get(&format!("/ogc/collections/{ds}/items?bbox=1,2,3")).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(admin.get(&format!("/ogc/collections/{ds}/items?limit=999999")).await.0, StatusCode::OK);
+
+    // a read-only API key can read
+    let (s, key) = worker.post("/api/me/api-keys", json!({ "name": format!("ogc-{run}"), "read_only": true, "expires_in_days": 1 })).await;
+    assert_eq!(s, StatusCode::OK, "{key}");
+    let mut k = Api::new(&base);
+    k.token = key["key"].as_str().map(String::from);
+    assert_eq!(k.get(&format!("/ogc/collections/{ds}/items")).await.0, StatusCode::OK);
     eprintln!("ogc_features OK");
 }

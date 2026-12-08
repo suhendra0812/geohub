@@ -65,6 +65,18 @@ The web UI is in Indonesian; UI labels below are quoted as they appear, with an 
 
 ## Quick start
 
+The web image also packages the QGIS plugin, so clone the plugin repository
+**next to** this one (`../geohub-qgis-plugin`; private, needs access):
+
+```sh
+git clone <geohub-url> geohub
+git clone git@github.com:suhendra0812/geohub-qgis-plugin.git geohub-qgis-plugin
+cd geohub
+```
+
+If the sibling folder is missing, `docker compose build web` fails with an
+"additional context ... not found" error.
+
 ```sh
 cp .env.example .env      # change every secret; set GEOHUB_ADMIN_PASSWORD (≥12 characters)
 docker compose up -d --build
@@ -110,6 +122,22 @@ The E2E tests verify: login/refresh/logout, sharing to teams, row+column policie
 feature history (per-snapshot policies, `as_of`, restore, stored conflicts),
 anonymous access, read-only API keys, presigned upload/download to object storage,
 the SSRF guard, and the audit log.
+
+### Distribution (QGIS plugin repository)
+
+With `GEOHUB_PUBLIC_URL` set (e.g. `https://gis.jababeka.com`), the web image
+serves a QGIS plugin repository at `/qgis/plugins.xml` plus the plugin zip at
+`/qgis/geohub_qgis-<version>.zip`. In QGIS: *Plugins → Settings → Add repository*
+with `<GEOHUB_PUBLIC_URL>/qgis/plugins.xml`. Without `GEOHUB_PUBLIC_URL` no index
+is written and `/qgis/plugins.xml` returns 404.
+Check (set `WEB_PORT` to your web port, default 5173):
+
+```sh
+P=${WEB_PORT:-5173}
+docker compose build web && GEOHUB_PUBLIC_URL=http://localhost:$P docker compose up -d web
+curl -fsS localhost:$P/qgis/plugins.xml | grep -q "download_url>http://localhost:$P/qgis/geohub_qgis-0.1.0.zip" \
+  && curl -fsSI localhost:$P/qgis/geohub_qgis-0.1.0.zip | grep -q '200' && echo OK
+```
 
 ## Repository layout
 

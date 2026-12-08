@@ -99,9 +99,14 @@ services:
     container_name: geohub-web
     build:
       context: apps/web
+      # Sibling checkout of the (private) geohub-qgis-plugin repo; the build fails if it is missing.
+      additional_contexts:
+        qgisplugin: ../geohub-qgis-plugin
       secrets: [extra_ca]
     image: geohub/web:${APP_VERSION:-latest}
     <<: *restart
+    environment:
+      GEOHUB_PUBLIC_URL: ${GEOHUB_PUBLIC_URL:-}
     depends_on:
       - api
     ports:

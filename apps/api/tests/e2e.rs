@@ -1997,3 +1997,89 @@ async fn org_branding() {
     let (s, _) = admin.put("/api/organization/branding", json!({ "app_name": before["app_name"], "hero_title": before["hero_title"], "hero_subtitle": before["hero_subtitle"], "show_app_name": before["show_app_name"] })).await;
     assert_eq!(s, StatusCode::OK);
 }
+
+// ======================================================================== OGC API Features
+
+fn link_rels(v: &Value) -> Vec<&str> {
+    v["links"].as_array().unwrap().iter().filter_map(|l| l["rel"].as_str()).collect()
+}
+
+fn coll_ids(v: &Value) -> Vec<String> {
+    v["collections"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap().to_string()).collect()
+}
+
+fn bbox_close(v: &Value, want: [f64; 4]) {
+    let got: Vec<f64> = v.as_array().unwrap_or_else(|| panic!("bbox missing: {v}")).iter().map(|x| x.as_f64().unwrap()).collect();
+    assert_eq!(got.len(), 4, "{v}");
+    for (g, w) in got.iter().zip(want) {
+        assert!((g - w).abs() < 1e-9, "bbox {got:?} != {want:?}");
+    }
+}
+
+#[tokio::test]
+async fn ogc_features() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let (admin, worker, run) = (&c.admin, &c.worker, &c.run);
+    let base = std::env::var("GEOHUB_E2E_URL").unwrap();
+    let anon = Api::new(&base);
+
+    let fc = vec![point("A", "Cikarang", json!(10)), {
+        let mut b = point("B", "Jakarta", json!(50));
+        b["geometry"]["coordinates"] = json!([106.80, -6.20]);
+        b
+    }];
+    let (s, d) = admin
+        .post("/api/assets", json!({ "title": format!("Sites-ogc {run}"), "type": "dataset", "access": "private", "config": { "kind": "vector", "data": { "type": "FeatureCollection", "features": fc } } }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{d}");
+    let ds = uid(&d);
+    let table = new_table(admin, &format!("Tabel-ogc {run}")).await;
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ds}/shares"), json!({ "principal_type": "team", "principal_id": c.team_id, "permission": "view" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = admin
+        .post(
+            &format!("/api/assets/{ds}/policies"),
+            json!({ "name": "Cikarang only", "rule": {
+                "principal": { "kind": "team", "id": c.team_id },
+                "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" },
+                "fields": ["name", "district"]
+            }}),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // landing + conformance (anonymous)
+    let (s, l) = anon.get("/ogc").await;
+    assert_eq!(s, StatusCode::OK, "{l}");
+    assert!(link_rels(&l).contains(&"conformance") && link_rels(&l).contains(&"data"));
+    let (_, cf) = anon.get("/ogc/conformance").await;
+    let conf = cf["conformsTo"].as_array().unwrap();
+    assert!(conf.contains(&json!("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core")));
+    assert!(conf.contains(&json!("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson")));
+
+    // admin sees the dataset with the full extent, never the table
+    let ids = coll_ids(&admin.get("/ogc/collections").await.1);
+    assert!(ids.contains(&ds) && !ids.contains(&table));
+    let (_, full) = admin.get(&format!("/ogc/collections/{ds}")).await;
+    bbox_close(&full["extent"]["spatial"]["bbox"][0], [106.8, -6.3, 107.15, -6.2]);
+    assert_eq!(full["extent"]["spatial"]["crs"], "http://www.opengis.net/def/crs/OGC/1.3/CRS84");
+    assert_eq!(full["itemType"], "feature");
+
+    // row-restricted worker: extent of Cikarang only
+    let wids = coll_ids(&worker.get("/ogc/collections").await.1);
+    assert!(wids.contains(&ds));
+    let (_, w) = worker.get(&format!("/ogc/collections/{ds}")).await;
+    bbox_close(&w["extent"]["spatial"]["bbox"][0], [107.15, -6.3, 107.15, -6.3]);
+
+    // anonymous: private dataset is 404, absent from list; tables are never collections
+    assert_eq!(anon.get(&format!("/ogc/collections/{ds}")).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(anon.get(&format!("/ogc/collections/{table}")).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(admin.get(&format!("/ogc/collections/{table}")).await.0, StatusCode::NOT_FOUND);
+    assert!(!coll_ids(&anon.get("/ogc/collections").await.1).contains(&ds));
+    eprintln!("ogc_features OK");
+}

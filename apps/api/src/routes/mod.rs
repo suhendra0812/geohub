@@ -11,6 +11,7 @@ pub mod health;
 pub mod history;
 pub mod imports;
 pub mod ogc;
+pub mod ogc_features;
 pub mod relations;
 pub mod schema;
 pub mod teams;
@@ -107,6 +108,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/organization/audit", get(admin::audit_log))
         // integrations
         .route("/api/ogc/proxy", get(ogc::proxy))
+        // read-only OGC API - Features
+        .route("/ogc", get(ogc_features::landing))
+        .route("/ogc/conformance", get(ogc_features::conformance))
+        .route("/ogc/collections", get(ogc_features::collections))
+        .route("/ogc/collections/{id}", get(ogc_features::collection))
         .route("/api/datasources/kinds", get(datasources::kinds))
         .route("/api/assets/{id}/secrets", put(datasources::put_secrets))
         .route("/api/assets/{id}/datasource/test", post(datasources::test))

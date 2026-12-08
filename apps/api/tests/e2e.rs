@@ -2061,6 +2061,29 @@ async fn ogc_features() {
     let conf = cf["conformsTo"].as_array().unwrap();
     assert!(conf.contains(&json!("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core")));
     assert!(conf.contains(&json!("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson")));
+    assert!(conf.contains(&json!("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/oas30")));
+
+    // OpenAPI service description (anonymous), advertised from the landing page
+    let desc = l["links"].as_array().unwrap().iter().find(|k| k["rel"] == "service-desc").expect("service-desc link");
+    assert!(desc["href"].as_str().unwrap().ends_with("/ogc/api"), "{desc}");
+    assert_eq!(desc["type"], "application/vnd.oai.openapi+json;version=3.0");
+    let res = anon.req(reqwest::Method::GET, "/ogc/api").send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let ct = res.headers()["content-type"].to_str().unwrap().to_string();
+    assert!(ct.starts_with("application/vnd.oai.openapi+json"), "{ct}");
+    let oas: Value = res.json().await.unwrap();
+    assert!(oas["openapi"].as_str().unwrap().starts_with("3.0"));
+    assert_eq!(oas["info"]["title"], "GeoHub OGC API Features");
+    for p in [
+        "/ogc",
+        "/ogc/conformance",
+        "/ogc/collections",
+        "/ogc/collections/{collectionId}",
+        "/ogc/collections/{collectionId}/items",
+        "/ogc/collections/{collectionId}/items/{featureId}",
+    ] {
+        assert!(oas["paths"].get(p).is_some(), "missing path {p}");
+    }
 
     // admin sees the dataset with the full extent, never the table
     let ids = coll_ids(&admin.get("/ogc/collections").await.1);
@@ -2069,6 +2092,10 @@ async fn ogc_features() {
     bbox_close(&full["extent"]["spatial"]["bbox"][0], [106.8, -6.3, 107.15, -6.2]);
     assert_eq!(full["extent"]["spatial"]["crs"], "http://www.opengis.net/def/crs/OGC/1.3/CRS84");
     assert_eq!(full["itemType"], "feature");
+    for p in [format!("/ogc/collections/{ds}"), "/ogc/collections".to_string()] {
+        let res = admin.req(reqwest::Method::GET, &p).send().await.unwrap();
+        assert_eq!(res.headers()["cache-control"], "private, no-cache", "{p}");
+    }
 
     // row-restricted worker: extent of Cikarang only
     let wids = coll_ids(&worker.get("/ogc/collections").await.1);

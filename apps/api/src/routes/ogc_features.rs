@@ -21,6 +21,7 @@ use crate::state::AppState;
 const CRS84: &str = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
 const JSON: &str = "application/json";
 const GEOJSON: &str = "application/geo+json";
+const OPENAPI: &str = "application/vnd.oai.openapi+json;version=3.0";
 
 /// Public base URL without a trailing slash: `GEOHUB_PUBLIC_URL`, else the
 /// scheme and host the request came in on.
@@ -114,6 +115,13 @@ pub fn collection_json(base: &str, head: &AssetHead, bbox: Option<[f64; 4]>) -> 
     c
 }
 
+/// Marks a response as per-caller: it must be revalidated, never shared.
+fn no_cache(body: Json<Value>) -> Response {
+    let mut res = body.into_response();
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
+    res
+}
+
 pub async fn landing(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, meta: ReqMeta, headers: HeaderMap) -> Result<Json<Value>> {
     check_rate(&state, p.as_ref(), &meta)?;
     let base = base_url(&state, &headers);
@@ -123,6 +131,7 @@ pub async fn landing(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, met
             { "rel": "self", "type": JSON, "title": "This document", "href": format!("{base}/ogc") },
             { "rel": "conformance", "type": JSON, "title": "Conformance classes", "href": format!("{base}/ogc/conformance") },
             { "rel": "data", "type": JSON, "title": "Collections", "href": format!("{base}/ogc/collections") },
+            { "rel": "service-desc", "type": OPENAPI, "title": "API definition", "href": format!("{base}/ogc/api") },
         ],
     })))
 }
@@ -133,11 +142,12 @@ pub async fn conformance(State(state): State<AppState>, MaybeAuth(p): MaybeAuth,
         "conformsTo": [
             "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
             "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
+            "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/oas30",
         ],
     })))
 }
 
-pub async fn collections(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, meta: ReqMeta, headers: HeaderMap) -> Result<Json<Value>> {
+pub async fn collections(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, meta: ReqMeta, headers: HeaderMap) -> Result<Response> {
     check_rate(&state, p.as_ref(), &meta)?;
     let base = base_url(&state, &headers);
     let (uid, org, admin, teams) = acl::visible_binds(p.as_ref());
@@ -158,10 +168,10 @@ pub async fn collections(State(state): State<AppState>, MaybeAuth(p): MaybeAuth,
         let bbox = visible_extent(&state, p.as_ref(), id, &access).await?;
         out.push(collection_json(&base, &head, bbox));
     }
-    Ok(Json(json!({
+    Ok(no_cache(Json(json!({
         "links": [{ "rel": "self", "type": JSON, "title": "Collections", "href": format!("{base}/ogc/collections") }],
         "collections": out,
-    })))
+    }))))
 }
 
 pub async fn collection(
@@ -170,11 +180,11 @@ pub async fn collection(
     meta: ReqMeta,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
-) -> Result<Json<Value>> {
+) -> Result<Response> {
     check_rate(&state, p.as_ref(), &meta)?;
     let (head, access) = readable_collection(&state, p.as_ref(), id).await?;
     let bbox = visible_extent(&state, p.as_ref(), id, &access).await?;
-    Ok(Json(collection_json(&base_url(&state, &headers), &head, bbox)))
+    Ok(no_cache(Json(collection_json(&base_url(&state, &headers), &head, bbox))))
 }
 
 #[derive(Deserialize)]
@@ -279,4 +289,54 @@ pub async fn item(
     let query = sqlx::query_as::<_, (Value,)>(sqlx::AssertSqlSafe(sql)).bind(id).bind(access.fields.as_list()).bind(fid);
     let (f,) = acl::bind_all_as(query, &pred.binds).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
     Ok(geo_response(f))
+}
+
+/// Minimal OpenAPI 3.0 description of the read-only API, advertised as the
+/// landing page's `service-desc` (QGIS refuses an OAPIF service without it).
+/// Static apart from the server URL; it never lists datasets.
+pub async fn api_description(
+    State(state): State<AppState>,
+    MaybeAuth(p): MaybeAuth,
+    meta: ReqMeta,
+    headers: HeaderMap,
+) -> Result<Response> {
+    check_rate(&state, p.as_ref(), &meta)?;
+    let base = base_url(&state, &headers);
+    let json_ok =
+        |desc: &str| json!({ "200": { "description": desc, "content": { "application/json": { "schema": { "type": "object" } } } } });
+    let geo_ok =
+        |desc: &str| json!({ "200": { "description": desc, "content": { "application/geo+json": { "schema": { "type": "object" } } } } });
+    let collection_id = json!({ "name": "collectionId", "in": "path", "required": true, "schema": { "type": "string" } });
+    let feature_id = json!({ "name": "featureId", "in": "path", "required": true, "schema": { "type": "string" } });
+    let doc = json!({
+        "openapi": "3.0.3",
+        "info": { "title": "GeoHub OGC API Features", "version": env!("CARGO_PKG_VERSION") },
+        "servers": [{ "url": format!("{base}/ogc") }],
+        "paths": {
+            "/ogc": { "get": { "operationId": "getLandingPage", "summary": "Landing page", "responses": json_ok("Landing page") } },
+            "/ogc/conformance": { "get": { "operationId": "getConformance", "summary": "Conformance classes", "responses": json_ok("Conformance classes") } },
+            "/ogc/collections": { "get": { "operationId": "getCollections", "summary": "Collections", "responses": json_ok("Collections") } },
+            "/ogc/collections/{collectionId}": { "get": {
+                "operationId": "getCollection", "summary": "Collection", "parameters": [collection_id.clone()], "responses": json_ok("Collection"),
+            } },
+            "/ogc/collections/{collectionId}/items": { "get": {
+                "operationId": "getFeatures", "summary": "Features",
+                "parameters": [
+                    collection_id.clone(),
+                    { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 10000, "default": 1000 } },
+                    { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } },
+                    { "name": "bbox", "in": "query", "style": "form", "explode": false,
+                      "schema": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" } } },
+                ],
+                "responses": geo_ok("Features"),
+            } },
+            "/ogc/collections/{collectionId}/items/{featureId}": { "get": {
+                "operationId": "getFeature", "summary": "Feature", "parameters": [collection_id, feature_id], "responses": geo_ok("Feature"),
+            } },
+        },
+    });
+    let mut res = Json(doc).into_response();
+    res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(OPENAPI));
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache"));
+    Ok(res)
 }

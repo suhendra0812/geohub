@@ -111,6 +111,7 @@ pub fn router(state: AppState) -> Router {
         // read-only OGC API - Features
         .route("/ogc", get(ogc_features::landing))
         .route("/ogc/conformance", get(ogc_features::conformance))
+        .route("/ogc/api", get(ogc_features::api_description))
         .route("/ogc/collections", get(ogc_features::collections))
         .route("/ogc/collections/{id}", get(ogc_features::collection))
         .route("/ogc/collections/{id}/items", get(ogc_features::items))

@@ -148,6 +148,26 @@ export function SecurityPage() {
             ))}
           </tbody>
         </table>
+        <h4>{tx('Hubungkan QGIS', 'Connect QGIS')}</h4>
+        <ol className="gh-muted small">
+          <li>
+            {tx('Di QGIS 4: Plugins → Manage and Install Plugins → Settings → Add, lalu tambahkan repositori', 'In QGIS 4: Plugins → Manage and Install Plugins → Settings → Add, then add the repository')}{' '}
+            <code className="gh-code">{window.location.origin}/qgis/plugins.xml</code>
+          </li>
+          <li>
+            {tx('Pasang plugin', 'Install the plugin')} <b>GeoHub</b>.
+          </li>
+          <li>
+            {tx(
+              'Buat API key di atas (hanya-baca bila hanya untuk melihat data). Key hanya-baca membatasi akses ke Lihat, bahkan untuk pemilik atau admin, karena kebijakan tetap berlaku; editor perlu key baca-tulis.',
+              'Create an API key above (read-only if you only need to view data). A read-only key limits access to View, even for an owner or admin, because policies still apply; editors need a read-write key.'
+            )}
+          </li>
+          <li>
+            {tx('Pilih', 'Choose')} <b>GeoHub → Hubungkan…</b> {tx('dan isi URL', 'and enter the URL')} <code className="gh-code">{window.location.origin}</code>{' '}
+            {tx('beserta API key.', 'and your API key.')}
+          </li>
+        </ol>
       </section>
 
       <section className="gh-card">

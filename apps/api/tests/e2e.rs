@@ -1515,7 +1515,7 @@ async fn data_sources(c: &HistoryCtx) {
     assert_eq!(ev["details"]["kind"], "postgres", "{audit}");
     assert_eq!(ev["details"]["host"], "db", "{audit}");
     assert_eq!(ev["details"]["resource"], rid.as_str(), "{audit}");
-    assert!(!audit.to_string().contains(u.password().unwrap_or(" ")), "no secrets in audit");
+    assert!(!audit.to_string().contains(u.password().unwrap_or("\0")), "no secrets in audit");
     assert_eq!(rows[0]["key"], "1");
     assert_eq!(rows[0]["geometry"]["type"], "Point", "{pv}");
     assert_eq!(rows[0]["properties"]["nama"], "H-1");
@@ -2074,16 +2074,20 @@ async fn ogc_features() {
     let oas: Value = res.json().await.unwrap();
     assert!(oas["openapi"].as_str().unwrap().starts_with("3.0"));
     assert_eq!(oas["info"]["title"], "GeoHub OGC API Features");
+    // paths are relative to servers[0].url, which already ends in /ogc
+    assert!(oas["servers"][0]["url"].as_str().unwrap().ends_with("/ogc"), "{}", oas["servers"]);
     for p in [
-        "/ogc",
-        "/ogc/conformance",
-        "/ogc/collections",
-        "/ogc/collections/{collectionId}",
-        "/ogc/collections/{collectionId}/items",
-        "/ogc/collections/{collectionId}/items/{featureId}",
+        "/",
+        "/conformance",
+        "/api",
+        "/collections",
+        "/collections/{collectionId}",
+        "/collections/{collectionId}/items",
+        "/collections/{collectionId}/items/{featureId}",
     ] {
         assert!(oas["paths"].get(p).is_some(), "missing path {p}");
     }
+    assert!(oas["paths"].as_object().unwrap().keys().all(|k| !k.starts_with("/ogc")), "{}", oas["paths"]);
 
     // admin sees the dataset with the full extent, never the table
     let ids = coll_ids(&admin.get("/ogc/collections").await.1);
@@ -2092,14 +2096,16 @@ async fn ogc_features() {
     bbox_close(&full["extent"]["spatial"]["bbox"][0], [106.8, -6.3, 107.15, -6.2]);
     assert_eq!(full["extent"]["spatial"]["crs"], "http://www.opengis.net/def/crs/OGC/1.3/CRS84");
     assert_eq!(full["itemType"], "feature");
-    for p in [format!("/ogc/collections/{ds}"), "/ogc/collections".to_string()] {
+    for p in [format!("/ogc/collections/{ds}"), "/ogc/collections".to_string(), "/ogc".to_string()] {
         let res = admin.req(reqwest::Method::GET, &p).send().await.unwrap();
         assert_eq!(res.headers()["cache-control"], "private, no-cache", "{p}");
     }
 
     // row-restricted worker: extent of Cikarang only
-    let wids = coll_ids(&worker.get("/ogc/collections").await.1);
-    assert!(wids.contains(&ds));
+    let (_, wl) = worker.get("/ogc/collections").await;
+    assert!(coll_ids(&wl).contains(&ds));
+    let wc = wl["collections"].as_array().unwrap().iter().find(|c| c["id"] == ds.as_str()).expect("ds in worker list");
+    bbox_close(&wc["extent"]["spatial"]["bbox"][0], [107.15, -6.3, 107.15, -6.3]);
     let (_, w) = worker.get(&format!("/ogc/collections/{ds}")).await;
     bbox_close(&w["extent"]["spatial"]["bbox"][0], [107.15, -6.3, 107.15, -6.3]);
 

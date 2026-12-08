@@ -76,7 +76,9 @@ cd geohub
 ```
 
 If the sibling folder is missing, `docker compose build web` fails with an
-"additional context ... not found" error.
+"additional context ... not found" error. The image packages whatever is
+checked out in that folder (branch, uncommitted edits included), so check out
+the plugin release you mean to ship before building.
 
 ```sh
 cp .env.example .env      # change every secret; set GEOHUB_ADMIN_PASSWORD (≥12 characters)
@@ -131,6 +133,13 @@ serves a QGIS plugin repository at `/qgis/plugins.xml` plus the plugin zip at
 `/qgis/geohub_qgis-<version>.zip`. In QGIS: *Plugins → Settings → Add repository*
 with `<GEOHUB_PUBLIC_URL>/qgis/plugins.xml`. Without `GEOHUB_PUBLIC_URL` no index
 is written and `/qgis/plugins.xml` returns 404.
+
+**Production must set `GEOHUB_PUBLIC_URL`.** Without it the OGC API
+(`/ogc`, including the OpenAPI `servers` URL) builds its links from the request's
+`Host` and `X-Forwarded-Proto` headers, which a client controls; those responses
+are sent `Cache-Control: private, no-cache` so they are never shared, but the
+links are only trustworthy with a fixed public URL.
+
 Check (set `WEB_PORT` to your web port, default 5173):
 
 ```sh

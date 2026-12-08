@@ -1,5 +1,7 @@
-//! Read-only OGC API - Features (Part 1): landing page, conformance and
-//! collections. Collections are the non-table datasets the caller can read.
+//! Read-only OGC API - Features (Part 1) under `/ogc`: landing page,
+//! conformance, OpenAPI description (`/ogc/api`), collections, items and
+//! single features as GeoJSON. Collections are the non-table datasets the
+//! caller can read; items honour the caller's row scope and field masks.
 
 use axum::{
     extract::{Path, Query, State},
@@ -122,10 +124,12 @@ fn no_cache(body: Json<Value>) -> Response {
     res
 }
 
-pub async fn landing(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, meta: ReqMeta, headers: HeaderMap) -> Result<Json<Value>> {
+/// Links are built from the request host unless `GEOHUB_PUBLIC_URL` is set, so
+/// the response varies per caller and must not be shared by caches.
+pub async fn landing(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, meta: ReqMeta, headers: HeaderMap) -> Result<Response> {
     check_rate(&state, p.as_ref(), &meta)?;
     let base = base_url(&state, &headers);
-    Ok(Json(json!({
+    Ok(no_cache(Json(json!({
         "title": "GeoHub",
         "links": [
             { "rel": "self", "type": JSON, "title": "This document", "href": format!("{base}/ogc") },
@@ -133,7 +137,7 @@ pub async fn landing(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, met
             { "rel": "data", "type": JSON, "title": "Collections", "href": format!("{base}/ogc/collections") },
             { "rel": "service-desc", "type": OPENAPI, "title": "API definition", "href": format!("{base}/ogc/api") },
         ],
-    })))
+    }))))
 }
 
 pub async fn conformance(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, meta: ReqMeta) -> Result<Json<Value>> {
@@ -313,13 +317,14 @@ pub async fn api_description(
         "info": { "title": "GeoHub OGC API Features", "version": env!("CARGO_PKG_VERSION") },
         "servers": [{ "url": format!("{base}/ogc") }],
         "paths": {
-            "/ogc": { "get": { "operationId": "getLandingPage", "summary": "Landing page", "responses": json_ok("Landing page") } },
-            "/ogc/conformance": { "get": { "operationId": "getConformance", "summary": "Conformance classes", "responses": json_ok("Conformance classes") } },
-            "/ogc/collections": { "get": { "operationId": "getCollections", "summary": "Collections", "responses": json_ok("Collections") } },
-            "/ogc/collections/{collectionId}": { "get": {
+            "/": { "get": { "operationId": "getLandingPage", "summary": "Landing page", "responses": json_ok("Landing page") } },
+            "/conformance": { "get": { "operationId": "getConformance", "summary": "Conformance classes", "responses": json_ok("Conformance classes") } },
+            "/api": { "get": { "operationId": "getApiDescription", "summary": "API definition", "responses": { "200": { "description": "API definition", "content": { "application/vnd.oai.openapi+json;version=3.0": { "schema": { "type": "object" } } } } } } },
+            "/collections": { "get": { "operationId": "getCollections", "summary": "Collections", "responses": json_ok("Collections") } },
+            "/collections/{collectionId}": { "get": {
                 "operationId": "getCollection", "summary": "Collection", "parameters": [collection_id.clone()], "responses": json_ok("Collection"),
             } },
-            "/ogc/collections/{collectionId}/items": { "get": {
+            "/collections/{collectionId}/items": { "get": {
                 "operationId": "getFeatures", "summary": "Features",
                 "parameters": [
                     collection_id.clone(),
@@ -330,7 +335,7 @@ pub async fn api_description(
                 ],
                 "responses": geo_ok("Features"),
             } },
-            "/ogc/collections/{collectionId}/items/{featureId}": { "get": {
+            "/collections/{collectionId}/items/{featureId}": { "get": {
                 "operationId": "getFeature", "summary": "Feature", "parameters": [collection_id, feature_id], "responses": geo_ok("Feature"),
             } },
         },

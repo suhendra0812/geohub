@@ -42,7 +42,7 @@
 - Modify `apps/web/nginx.conf`, `apps/web/vite.config.ts` — proxy `/ogc`, serve `/qgis/`.
 - Modify `apps/api/tests/e2e.rs` — `ogc_features()` test.
 
-**Plugin** (`apps/qgis-plugin/`)
+**Plugin** (separate private repo `suhendra0812/geohub-qgis-plugin`, cloned next to geohub at `D:/Users/suhendra/Development/geohub-qgis-plugin`; moved there with its history on 2026-12-08 — paths below that start with `apps/qgis-plugin/` now mean that repo's root)
 - `geohub_qgis/metadata.txt`, `geohub_qgis/__init__.py` (`classFactory`), `geohub_qgis/plugin.py` (menu/actions).
 - `geohub_qgis/core/` — pure Python, **must not import `qgis` or `osgeo`**: `schema.py`, `geometry.py`, `changes.py`, `push.py`, `pull.py`.
 - `geohub_qgis/qgis_io/` — QGIS-dependent: `client.py`, `connection.py`, `browser.py`, `clone.py`, `sync.py`, `dialogs.py`.
@@ -97,7 +97,7 @@
 
 - [ ] **Step 3: Implement** in `ogc_features.rs`:
   - `landing` → `{title: "GeoHub", links: [self, conformance (rel "conformance"), data (rel "data", href "{base}/ogc/collections")]}`; links `type` `application/json`.
-  - `conformance` → exactly the core and geojson classes above (no OAS30; `/ogc/api` is not served in this project).
+  - `conformance` → exactly the core and geojson classes above plus OAS30, and `/ogc/api` serves an OpenAPI 3.0 document (QGIS 4.4 requires a `service-desc` link — added in Task 1b).
   - `collections` → list non-table datasets visible to the caller using `acl::VISIBLE_SQL` + `visible_binds`, `a.type = 'dataset' AND COALESCE(a.config->>'kind','') <> 'table'`, ordered by title; for each, `acl::dataset_access`; skip when `!access.can_read()`. Extent rule: `RowScope::All` → `assets.extent`; `RowScope::Filter` → `ST_Extent(f.geom)` over `features f WHERE asset_id = $1 AND NOT deleted AND {row_predicate}`; null extent → omit `extent`.
   - `collection` (`/ogc/collections/{id}`) → `readable_collection` then the same JSON.
   - Collection JSON: `id` (uuid), `title`, `itemType: "feature"`, `crs: [CRS84]`, `extent.spatial {bbox: [[…]], crs: CRS84}`, links `self` and `items` (`{base}/ogc/collections/{id}/items`, type `application/geo+json`).
@@ -395,13 +395,13 @@
 ### Task 9: Plugin distribution through the web image
 
 **Files:**
-- Create: `apps/qgis-plugin/plugins.xml.template`, `apps/web/docker-entrypoint.d/40-geohub-qgis.sh`
-- Modify: `apps/web/Dockerfile`, `apps/web/nginx.conf`, `docker-compose.yml` (web service), `.env.example`
+- Create (in the **geohub-qgis-plugin** repo): `plugins.xml.template` (repo root). Create (geohub): `apps/web/docker-entrypoint.d/40-geohub-qgis.sh`
+- Modify (geohub): `apps/web/Dockerfile`, `apps/web/nginx.conf`, `docker-compose.yml` (web service), `.env.example`, `.github/workflows/ci.yml` (jobs that build the web image check out `suhendra0812/geohub-qgis-plugin` into `../geohub-qgis-plugin` with `actions/checkout` + `repository:` + `token: ${{ secrets.QGIS_PLUGIN_REPO_TOKEN }}` + `path:`; the e2e job does not build web and needs nothing), `README.md` (clone both repos side by side)
 
 **Interfaces:**
 - Produces: `GET /qgis/geohub_qgis-<version>.zip` (static) and `GET /qgis/plugins.xml` (rendered at start).
 - Dockerfile: new stage `FROM python:3.12-alpine AS qgis` with `COPY --from=qgisplugin . /src` and `RUN python /src/build_zip.py --out /out && sed "s/@VERSION@/$(…version…)/g" /src/plugins.xml.template > /out/plugins.xml.template`; final stage copies `/out/*.zip` to `/usr/share/nginx/qgis/` and the template to `/etc/geohub/plugins.xml.template`, plus the entrypoint script to `/docker-entrypoint.d/` (mode 0755).
-- Compose web: `build.additional_contexts: { qgisplugin: apps/qgis-plugin }`; `environment: { GEOHUB_PUBLIC_URL: ${GEOHUB_PUBLIC_URL:-} }`.
+- Compose web: `build.additional_contexts: { qgisplugin: ../geohub-qgis-plugin }` (sibling checkout, user decision 2026-12-08); `environment: { GEOHUB_PUBLIC_URL: ${GEOHUB_PUBLIC_URL:-} }`. If the sibling folder is missing, `docker compose build web` must fail with a clear message (document it in README).
 - Entrypoint: if `GEOHUB_PUBLIC_URL` is empty → log "GEOHUB_PUBLIC_URL not set; QGIS plugin repository disabled" and exit 0; else `envsubst '${GEOHUB_PUBLIC_URL}' < template > /tmp/qgis/plugins.xml`.
 - `plugins.xml.template`: one `<pyqgis_plugin name="GeoHub" version="@VERSION@">` with `qgis_minimum_version 4.0`, `qgis_maximum_version 4.99`, `file_name geohub_qgis-@VERSION@.zip`, `download_url ${GEOHUB_PUBLIC_URL}/qgis/geohub_qgis-@VERSION@.zip`.
 - nginx: `location = /qgis/plugins.xml { alias /tmp/qgis/plugins.xml; default_type application/xml; add_header Cache-Control "no-cache"; }`, `location /qgis/ { alias /usr/share/nginx/qgis/; add_header Cache-Control "no-cache"; }`.
@@ -421,7 +421,7 @@
 - SecurityPage: below the API key list, a block *Hubungkan QGIS* / *Connect QGIS*: steps (1) add repository `{origin}/qgis/plugins.xml`, (2) install *GeoHub*, (3) create an API key here (read-only for viewing only), (4) *GeoHub → Hubungkan…* with URL `{origin}`. Uses `window.location.origin`.
 - Overview: for `asset.type === 'dataset'` and `asset.config?.kind !== 'table'`, a row *URL OGC API Features* with `{origin}/ogc/collections/{asset.id}` and a copy button (reuse the page's existing copy pattern if any, else `navigator.clipboard.writeText`).
 - `docs/MIGRATION.md`: new section "Cutting a layer over from ArcGIS" with the runbook from the spec (final refresh → stop edits in ArcGIS for that layer → *Perbarui sekarang* → compare counts → *Lepaskan dari sumber* → QGIS users run *Ambil terbaru* / *Aktifkan edit* or clone).
-- README: Features bullet "QGIS" + `/ogc` and `/qgis/plugins.xml`; Testing section adds the pytest command; Repository layout adds `apps/qgis-plugin`. ARCHITECTURE: one paragraph on `/ogc` and the plugin's use of `/sync`.
+- README: Features bullet "QGIS" + `/ogc` and `/qgis/plugins.xml`; Repository layout notes the plugin lives in the separate private repo `geohub-qgis-plugin`, cloned next to `geohub`. ARCHITECTURE: one paragraph on `/ogc` and the plugin's use of `/sync`.
 
 - [ ] **Step 1: Implement.**
 - [ ] **Step 2: Run** `cd apps/web && npm run typecheck && npm run build` — PASS.

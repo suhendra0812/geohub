@@ -6,6 +6,5 @@ dist/
 *.log
 .DS_Store
 /.certs/
-/apps/qgis-plugin/.venv/
 __pycache__/
 .pytest_cache/

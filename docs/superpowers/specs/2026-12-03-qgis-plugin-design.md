@@ -115,8 +115,8 @@ New router under `/ogc` (outside `/api`, conventional for OGC clients):
 | Path | Content |
 |---|---|
 | `GET /ogc` | Landing page (links to `conformance`, `collections`, `api`). |
-| `GET /ogc/conformance` | Core, GeoJSON, OAS30 (if `/ogc/api` is served), Features Part 1 only. |
-| `GET /ogc/api` | Minimal OpenAPI 3.0 document (optional; omit and drop OAS30 conformance if it costs much). |
+| `GET /ogc/conformance` | Core, GeoJSON, OAS30, Features Part 1 only. |
+| `GET /ogc/api` | Minimal OpenAPI 3.0 document, linked from the landing page as `service-desc` (QGIS 4.4 OAPIF requires it). |
 | `GET /ogc/collections` | One collection per **spatial dataset the caller can read** (tables without geometry are excluded). `id` = asset UUID, `title` = asset title, `extent.spatial.bbox` from `assets.extent`, CRS84. |
 | `GET /ogc/collections/{id}` | Single collection. |
 | `GET /ogc/collections/{id}/items` | GeoJSON FeatureCollection. Params: `limit` (default 1000, max 10 000), `offset` paging with `next` link, `bbox` (CRS84). `numberReturned` always; `numberMatched` only if it is computed under the same row predicate. |
@@ -138,7 +138,7 @@ New router under `/ogc` (outside `/api`, conventional for OGC clients):
 
 ### Part 2 — Plugin: GeoHub for QGIS
 
-New directory `apps/qgis-plugin/` (Python 3.12, PyQt6 via `qgis.PyQt`, **QGIS 4.x**
+Separate private repo `geohub-qgis-plugin` (cloned next to `geohub`; moved out of `apps/qgis-plugin/` on 2026-12-08) (Python 3.12, PyQt6 via `qgis.PyQt`, **QGIS 4.x**
 only — the JI team uses QGIS 4; QGIS 3 support is not declared now, but the code stays portable to QGIS 3.40 so it can be enabled later). Written from scratch.
 
 **Connection**
@@ -312,7 +312,7 @@ These override the Design section where they differ.
 9. **Auth extractor names.** Use `Auth` and `MaybeAuth` (there is no
    `OptionalAuth`); `MaybeAuth` rejecting bad credentials is fine.
 10. **Plugin distribution.** The web image gets the plugin through a compose
-    `additional_contexts` entry (`qgis=apps/qgis-plugin`) and a build stage
+    `additional_contexts` entry (`qgisplugin=../geohub-qgis-plugin`, a sibling checkout) and a build stage
     that zips it. `plugins.xml` is rendered at container start from a template
     with a new `GEOHUB_PUBLIC_URL` env var (nginx's templates mechanism), so
     no deployment-specific URL is baked into the image. CI builds the zip and
@@ -323,6 +323,6 @@ These override the Design section where they differ.
 - Exact Python module layout of the plugin and the browser-provider
   implementation details.
 - Hash function and canonicalisation of the GeoPackage representation.
-- Whether `/ogc/api` (OpenAPI) is served now or later.
+- (settled) `/ogc/api` is served — QGIS 4.4 requires it.
 - Whether related tables are clonable read-only in this project (only if it
   needs no server change).

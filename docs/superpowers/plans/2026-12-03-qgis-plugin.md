@@ -16,6 +16,7 @@
 - Every `/ogc` response goes through `acl::dataset_access`; hidden columns never appear; out-of-policy rows are indistinguishable from non-existent rows; a row-restricted caller never receives the full `assets.extent`.
 - Output CRS is CRS84 only; JSON only (`application/json`, `application/geo+json`); no HTML.
 - Plugin: **QGIS 4.x only** (Qt6/PyQt6 through `qgis.PyQt`; fully scoped enums, e.g. `Qt.AlignmentFlag.AlignLeft`); Python stdlib + what QGIS ships (`qgis`, `qgis.PyQt`, `osgeo`); no pip dependencies at runtime; no Windows-only code. Dev machine: QGIS 4.4.0, Python 3.12, GDAL 3.13 at `C:\OSGeo4W` (`python-qgis.bat` runs headless scripts).
+- Plugin code stays **portable to QGIS 3.40** so that support can be switched on later without rewrites (metadata stays `qgisMinimumVersion=4.0` for now): import Qt only via `qgis.PyQt` (never `PyQt5`/`PyQt6`); fully scoped enums; `exec()` not `exec_()`; field types via `QMetaType.Type`; any version difference goes in `geohub_qgis/compat.py` and nowhere else; no QGIS APIs marked deprecated in 3.40. Task 3's `conftest.py` also fails on a direct `PyQt5`/`PyQt6` import or `exec_(` anywhere under `geohub_qgis/`.
 - **No code, tests or text copied from the GratisGIS plugin (AGPL-3.0).**
 - Docs/comments in English. GeoHub web strings via `tx('Indonesian', 'English')`. Plugin UI strings in Indonesian.
 - API key auth: `Authorization: Bearer ghk_…`. The key lives only in the QGIS Auth Manager.

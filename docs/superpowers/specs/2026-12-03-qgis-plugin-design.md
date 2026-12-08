@@ -139,7 +139,7 @@ New router under `/ogc` (outside `/api`, conventional for OGC clients):
 ### Part 2 — Plugin: GeoHub for QGIS
 
 New directory `apps/qgis-plugin/` (Python 3.12, PyQt6 via `qgis.PyQt`, **QGIS 4.x**
-only — the JI team uses QGIS 4; no QGIS 3 / Qt5 support). Written from scratch.
+only — the JI team uses QGIS 4; QGIS 3 support is not declared now, but the code stays portable to QGIS 3.40 so it can be enabled later). Written from scratch.
 
 **Connection**
 - *GeoHub → Connect*: portal URL + personal API key. The key is stored in the

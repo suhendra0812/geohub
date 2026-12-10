@@ -35,34 +35,25 @@ GeoHub uses its own terms. Rough ArcGIS Online equivalents:
 | **GeoHub Field** | Field Maps / Survey123 | Offline PWA |
 | **App Builder** | Experience Builder / Dashboards | Web apps built from widgets, assets of type `app` |
 
-The web UI is in Indonesian; UI labels below are quoted as they appear, with an English gloss.
+The web UI is in Indonesian; UI labels in these docs are quoted as they appear, with an English gloss.
 
 ## Features
 
-- **Content**: asset CRUD, full-text search (`websearch_to_tsquery`), type/tag/bbox filters, favorites, view counts.
-- **Hosted data**: all vector features in one PostGIS table (GIST index), versioned, with a global change cursor for sync.
-- **Fine-grained security** (see [SECURITY.md](SECURITY.md)):
-  - roles + per-user privileges (individual grant/revoke);
-  - per-asset sharing to users/teams with `view`/`edit`/`manage` permission and an **expiry date**;
-  - **row & column policies** on datasets (deny-by-default), enforced in REST, vector tiles, export and sync;
-  - Argon2id, 15-minute access token + per-device rotating refresh token (HttpOnly cookie), instant session revocation;
-  - personal API keys (optionally read-only, expiring, only the hash stored);
-  - account lockout after repeated failed logins, rate limiting, append-only audit log.
-- **Object storage**: upload/download directly between the browser and S3 via presigned URLs; the API only authorizes and verifies. Per-organization storage quota. Photo/audio attachments per feature.
-- **Vector tiles**: `GET /api/tiles/{asset}/{z}/{x}/{y}.pbf` (ST_AsMVT) under the same policies.
-- **GeoHub Field (PWA)**: installable, download datasets for offline use (IndexedDB), capture points/lines/polygons with GPS, forms generated from the dataset schema, photos, edit queue, automatic sync, per-feature conflict detection.
-- **Map Studio**: an ArcGIS Map Viewer–style map editor — each layer has Filter, Style (single / category / color or size ramp), templated Pop-ups, Labels, Fields (alias, format, order), Expressions (computed fields) and Source; the attribute table opens from a layer and docks below the map. **Edit** panel (right bar): create features from templates (one per style category), draw on the map and fill in the attribute form (alias, required, choice list, range, default values from the dataset schema); click a feature on the map to change its attributes and geometry or delete it. Hosted datasets are saved per feature through the versioned sync API (row/column policies apply, other people's changes are not overwritten).
-- **App Builder**: build web apps and dashboards without code on a drag & drop grid (react-grid-layout) with separate desktop and phone layouts. Templates: Blank Canvas, Map Viewer, Showcase Map, KPI Dashboard, Operations Dashboard, Data Editor, Data Explorer, Analytic Report. 21 widgets: map, legend, layer list, basemap gallery, search, bookmarks, coordinates, table, details, list, filter, editor, export, chart (13 kinds, Apache ECharts), KPI, gauge, text, image, embed, button, divider. Filters, selection and map extent are linked across widgets; all data still goes through the dataset's permissions and row/column policies. Public apps open without login at `/apps/view/{id}`.
-- **Asset details** (`/workspace/item/:id`, *Kelola → Detail aset* / Manage → Asset details): *Ringkasan* (Overview: map preview, description, layer list, metadata), *Data* for datasets/forms (attribute table with search, sort and paging; field list), and *Pengaturan* (Settings: general info, sharing, data security, files, delete).
-- **Dataset schema**: *Detail aset → Data → Field* to add, rename, retype, require, describe, set defaults for, and constrain (choice list / range) each field. Renames and drops also update stored data and row/column policies in one transaction; risky changes (dropping a field used by a policy filter, a type change that cannot convert, requiring a field that still has empty values) are rejected with an explanation. GeoHub Field uses these choice lists, ranges and defaults in its forms.
-- **Feature history**: every create/update/delete of a dataset feature is recorded in full (actor, time, version). *Detail aset → Data*: a per-row history button shows the timeline with the changed fields and a *Kembalikan versi ini* (Restore this version) button (saved as a new version); *Lihat per tanggal* (View as of) shows the table as it was at a given time (`GET /api/assets/{id}/features?as_of=…`). Row/column policies apply to every version.
-- **Sync conflicts**: GeoHub Field edits that lost because the server data had already changed are kept on the server; the dataset manager reviews them in *Pengaturan → Konflik sinkron* (Settings → Sync conflicts; submitted vs. on server) and then *Terapkan* (Apply) or *Abaikan* (Dismiss).
-- **Tables & relations**: a *table* is a dataset without geometry (*Buat → Tabel* / Create → Table). On a spatial dataset, *Pengaturan → Relasi* (Settings → Relations) links it to child tables 1:N, e.g. hydrants → inspections. Each child record stores its parent feature id in a locked key field, and the server checks it on every write. Parent and tables show as one package: tables fold under their parent in Workspace, the parent has a *Tabel terkait* (Related tables) tab and an "Inspeksi (n)" column, and sharing, visibility and delete can be applied to the related tables too. Related records always use the table's own permissions and policies. In GeoHub Field, the parent's form lists its records and adds new ones offline; children wait until their parent has synced.
-- **Data sources & scheduled import**: save a connection to PostgreSQL/PostGIS, MySQL/MariaDB, SQLite, SQL Server, a REST API (JSON or GeoJSON) or an ArcGIS REST service as its own item (*Buat → Sumber data* / Create → Data source; publishers and admins). Credentials are stored encrypted and never shown again. Browse the source, preview a table, endpoint or layer, and import it as a dataset — spatial when it has geometry, a table when it does not. Imported datasets are read-only mirrors refreshed manually (*Perbarui sekarang*) or on a schedule (every 15 minutes to daily); each row keeps a stable id derived from its source key, so history and relations survive refreshes, and a refresh is applied in one transaction (a failed or empty fetch never changes the dataset). Related tables of an imported dataset stay editable, and *Lepaskan dari sumber* (Detach) turns it into an ordinary dataset.
-- **Workspace & folders**: your own content can be grouped into single-level personal folders (like ArcGIS Online My Content). Move items with checkboxes + a dialog or by dragging onto a folder; deleting a folder returns its contents to the root folder. Moving folders does not change the "modified" date.
-- **QGIS**: a QGIS 4 plugin (separate repository) views datasets through OGC API Features Part 1 (read-only, `/ogc`) and edits them through the sync API (clone, edit, push). The plugin is distributed as a zip (*Install from ZIP* in QGIS); *Pengaturan → Keamanan akun* shows the connection steps and a dataset overview shows its OGC URL.
-- **OGC**: import WMS/WFS/WMTS through a proxy hardened against SSRF.
-- **Branding**: admins set the app name, logo and home-page hero (title, description, background image) in *Organisasi → Branding*, with a live preview. The sign-in page, header, browser tab and GeoHub Field use it; empty fields fall back to GeoHub. Images (PNG, JPEG, WebP or SVG; logo up to 512 KB, hero up to 1.5 MB) are checked by content, stored in the database and served from `GET /api/branding/{org}/{logo|hero}`; `GET /api/branding` is public so the sign-in page can show the brand.
+Current version: **0.7.0** (see [CHANGELOG.md](CHANGELOG.md) and [docs/MILESTONES.md](docs/MILESTONES.md)).
+
+| Module | What it does |
+|---|---|
+| [Access control](docs/modules/access-control.md) | Roles with per-user privileges, sharing to users/teams with expiry, deny-by-default row & column policies enforced in REST, tiles, sync, history and OGC; API keys; lockout, rate limits, append-only audit ([SECURITY.md](SECURITY.md)) |
+| [Assets & Workspace](docs/modules/assets-workspace.md) | One model for all content, full-text search, personal folders, asset details |
+| [Datasets](docs/modules/datasets.md) | Hosted vector data in PostGIS, safe schema editor, MVT tiles, presigned files and attachments |
+| [Sync & GeoHub Field](docs/modules/sync-field.md) | Offline PWA: GPS capture, schema-driven forms, photos, edit queue, per-feature conflict detection |
+| [Map Studio](docs/modules/map-studio.md) | Map Viewer–style layer styling, pop-ups, labels, expressions, and per-feature editing |
+| [App Builder](docs/modules/app-builder.md) | No-code apps and dashboards: 21 widgets, linked Map Studio maps, map layers as data sources |
+| [Feature history](docs/modules/feature-history.md) | Every change recorded, view as of a date, restore, stored sync conflicts |
+| [Tables & relations](docs/modules/relations.md) | Tables without geometry linked 1:N to spatial datasets, shown as one package, offline in Field |
+| [Data sources](docs/modules/data-sources.md) | PostgreSQL, MySQL, SQLite, SQL Server, REST and ArcGIS imported as read-only mirrors on a schedule |
+| [OGC & QGIS](docs/modules/ogc-qgis.md) | OGC proxy for WMS/WFS/WMTS; read-only OGC API Features at `/ogc`; QGIS plugin editing over sync |
+| [Branding](docs/modules/branding.md) | Organization name, logo, favicon and home hero; light, dark and topographic themes |
 
 ## Quick start
 
@@ -129,9 +120,10 @@ links are only trustworthy with a fixed public URL.
 
 ```
 apps/api        Rust API (axum) + SQL migrations + E2E tests
-apps/web        React + Vite + PWA (Map Studio, Workspace, Field, Admin)
+apps/web        React + Vite + PWA (Map Studio, Workspace, Field, App Builder, Admin)
 crates/policy   Pure authorization model (roles, sharing, row/column policies → parameterized SQL)
-docs/           Architecture & design notes
+docs/           Architecture, modules, milestones, versioning
+scripts/        Maintenance scripts (version bump)
 ```
 
 The QGIS plugin lives in a separate private repository, `geohub-qgis`, and is built and released there as a zip; this repository does not build or serve it.
@@ -139,5 +131,6 @@ The QGIS plugin lives in a separate private repository, `geohub-qgis`, and is bu
 The git history of `geohub-cms-backend` and `geohub-cms-frontend` is preserved
 (imported with `git subtree` into `apps/api` and `apps/web`).
 
-Further documentation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
-[SECURITY.md](SECURITY.md) · [docs/MIGRATION.md](docs/MIGRATION.md).
+Further documentation: [docs/README.md](docs/README.md) (index) ·
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) ·
+[CHANGELOG.md](CHANGELOG.md) · [docs/VERSIONING.md](docs/VERSIONING.md).

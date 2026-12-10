@@ -1,9 +1,12 @@
 name: CI
 
 on:
+  # Docs-only changes skip CI; anything else (code, lock files, workflows) runs it.
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -17,6 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: API and web versions match
+        run: |
+          api=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          web=$(jq -r .version apps/web/package.json)
+          echo "Cargo.toml=$api apps/web/package.json=$web"
+          test "$api" = "$web"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt

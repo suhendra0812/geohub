@@ -1,12 +1,12 @@
 # Migrating from geohub-cms
 
-GeoHub v1 is a new monorepo that merges `geohub-cms` (root),
+GeoHub (from 0.1.0) is a new monorepo that merges `geohub-cms` (root),
 `geohub-cms-backend` (→ `apps/api`) and `geohub-cms-frontend` (→ `apps/web`).
 The commit history of both submodules is preserved.
 
 ## Breaking changes
 
-| geohub-cms | GeoHub v1 |
+| geohub-cms | GeoHub |
 |---|---|
 | `sql/schema.sql` schema run on every start | Versioned migrations in `apps/api/migrations` |
 | Admin `suhendra` + built-in hash in `seed.sql` | Admin created from `GEOHUB_ADMIN_*` when the DB is empty |
@@ -24,7 +24,7 @@ The commit history of both submodules is preserved.
 
 The new schema is not upgraded in place from the old DB. The recommended path:
 
-1. Run GeoHub v1 against a new DB.
+1. Run GeoHub against a new DB.
 2. Export the old assets (`SELECT title, description, asset_type, access, tags, config FROM assets`) and `POST /api/assets` each row with the owner's account — a dataset's `config.data` is moved into the `features` table automatically; old types are mapped as in the table above.
 3. Old user logins: bcrypt hashes can be copied into `users.password_hash`; they are upgraded to Argon2id on first login.
 

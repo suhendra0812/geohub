@@ -231,7 +231,7 @@ pub(crate) fn valid_new_name(n: &str) -> bool {
         && !n.starts_with("__")
 }
 
-fn valid_existing_name(n: &str) -> bool {
+pub(crate) fn valid_existing_name(n: &str) -> bool {
     !n.trim().is_empty() && n.len() <= MAX_FIELD_LEN && !n.chars().any(|c| c.is_control())
 }
 

@@ -2163,3 +2163,234 @@ async fn ogc_features() {
     assert_eq!(k.get(&format!("/ogc/collections/{ds}/items")).await.0, StatusCode::OK);
     eprintln!("ogc_features OK");
 }
+
+// ======================================================================== file import
+
+fn fixture(name: &str) -> Vec<u8> {
+    let path = format!("{}/../ingest/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+    std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// Creates an upload slot and PUTs `body` to it; `None` when storage is not configured.
+async fn upload_file(api: &Api, filename: &str, body: Vec<u8>) -> Option<String> {
+    let (s, slot) = api.post("/api/imports/files", json!({ "filename": filename, "size": body.len() })).await;
+    if s == StatusCode::SERVICE_UNAVAILABLE {
+        return None;
+    }
+    assert_eq!(s, StatusCode::OK, "slot for {filename}: {slot}");
+    let mut put = Client::new().put(slot["upload_url"].as_str().unwrap());
+    for (k, v) in slot["headers"].as_object().unwrap() {
+        put = put.header(k.as_str(), v.as_str().unwrap());
+    }
+    let res = put.body(body).send().await.unwrap();
+    assert!(res.status().is_success(), "presigned PUT of {filename}: {}", res.status());
+    Some(uid(&slot))
+}
+
+/// Polls an upload until its job is `ok` or `error`.
+async fn wait_file(api: &Api, id: &str) -> Value {
+    for _ in 0..600 {
+        let (s, r) = api.get(&format!("/api/imports/files/{id}")).await;
+        assert_eq!(s, StatusCode::OK, "{r}");
+        if r["status"] == "ok" || r["status"] == "error" {
+            return r;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    panic!("file import {id} did not finish");
+}
+
+/// Runs inspect on an upload and returns its finished row.
+async fn inspect_file(api: &Api, id: &str, body: Value) -> Value {
+    let (s, r) = api.post(&format!("/api/imports/files/{id}/inspect"), body).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{r}");
+    assert_eq!(r["status"], "queued");
+    wait_file(api, id).await
+}
+
+/// Runs an import on an upload and returns its finished row.
+async fn import_file(api: &Api, id: &str, body: Value) -> Value {
+    let (s, r) = api.post(&format!("/api/imports/files/{id}/import"), body).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{r}");
+    let done = wait_file(api, id).await;
+    assert_eq!(done["job"], "import", "{done}");
+    done
+}
+
+/// A zip whose only entry climbs out of the extraction folder.
+fn zip_slip() -> Vec<u8> {
+    use std::io::Write;
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    w.start_file("../../evil.shp", opts).unwrap();
+    w.write_all(b"not a shapefile").unwrap();
+    w.finish().unwrap().into_inner()
+}
+
+#[tokio::test]
+async fn file_import() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let (admin, run) = (&c.admin, &c.run);
+
+    // An extension outside the list is refused before upload.
+    let (s, r) = admin.post("/api/imports/files", json!({ "filename": "x.exe", "size": 10 })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+
+    // ---- zipped Shapefile in UTM, under a Unicode and spaced filename
+    let filename = "Jalan Lokal – 2026.zip";
+    let Some(roads) = upload_file(admin, filename, fixture("roads_utm.zip")).await else {
+        eprintln!("storage not configured; skipping file import checks");
+        return;
+    };
+    // Importing before inspect has succeeded is refused.
+    let line_import = json!({ "layer": "roads", "geometry": { "mode": "native" }, "family": "line", "title": format!("Jalan {run}"), "access": "private" });
+    let (s, r) = admin.post(&format!("/api/imports/files/{roads}/import"), line_import.clone()).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+    let done = inspect_file(admin, &roads, json!({})).await;
+    assert_eq!(done["status"], "ok", "{done}");
+    assert_eq!(done["filename"], filename);
+    let layers = done["inspect"]["layers"].as_array().unwrap();
+    assert_eq!(layers.len(), 1, "{done}");
+    assert_eq!(layers[0]["name"], "roads");
+    assert_eq!(layers[0]["crs"]["epsg"], 32748);
+
+    // Only the uploader sees or acts on an upload.
+    let (s, _) = c.worker.get(&format!("/api/imports/files/{roads}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = c.worker.post(&format!("/api/imports/files/{roads}/inspect"), json!({})).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = c.worker.post(&format!("/api/imports/files/{roads}/import"), line_import.clone()).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    let done = import_file(admin, &roads, line_import.clone()).await;
+    assert_eq!(done["status"], "ok", "{done}");
+    assert_eq!(done["result"]["added"], 3, "{done}");
+    let ds = done["result"]["dataset_id"].as_str().unwrap().to_string();
+    let (s, detail) = admin.get(&format!("/api/assets/{ds}")).await;
+    assert_eq!(s, StatusCode::OK, "{detail}");
+    assert_eq!(detail["feature_count"], 3);
+    assert_eq!(detail["title"], format!("Jalan {run}"));
+    assert_eq!(detail["config"]["geometry_type"], "MultiLineString", "{detail}");
+    let schema = detail["config"]["schema"].as_array().unwrap();
+    assert!(schema.iter().any(|f| f["name"] == "nama"), "{detail}");
+    let (_, fc) = admin.get(&format!("/api/assets/{ds}/features")).await;
+    let fid = fc["features"][0]["id"].as_str().unwrap().to_string();
+    assert!(fc["features"][0]["geometry"]["coordinates"][0][0][0].as_f64().unwrap() > 100.0, "stored in lon/lat: {fc}");
+    let (s, h) = history(admin, &ds, &fid).await;
+    assert_eq!(s, StatusCode::OK, "{h}");
+    let label = h["versions"][0]["actor_label"].as_str().unwrap_or_default();
+    assert!(label.starts_with("Berkas: "), "{h}");
+    assert_eq!(h["versions"][0]["actor"]["username"], c.admin_user.as_str(), "{h}");
+
+    // Retry: the same upload imports again.
+    let done = import_file(admin, &roads, line_import).await;
+    assert_eq!(done["status"], "ok", "{done}");
+    let ds_again = done["result"]["dataset_id"].as_str().unwrap().to_string();
+    assert_ne!(ds_again, ds);
+
+    // ---- CSV: X/Y columns give points; no geometry gives a table
+    let csv = upload_file(admin, "points_xy.csv", fixture("points_xy.csv")).await.unwrap();
+    let done = inspect_file(admin, &csv, json!({ "s_srs": "EPSG:4326" })).await;
+    assert_eq!(done["status"], "ok", "{done}");
+    let csv_layer = done["inspect"]["layers"][0]["name"].as_str().unwrap().to_string();
+    let done = import_file(
+        admin,
+        &csv,
+        json!({ "layer": csv_layer, "s_srs": "EPSG:4326", "geometry": { "mode": "xy", "x": "lon", "y": "lat" }, "title": format!("Titik {run}"), "access": "private" }),
+    )
+    .await;
+    assert_eq!(done["status"], "ok", "{done}");
+    let ds_points = done["result"]["dataset_id"].as_str().unwrap().to_string();
+    let (_, detail) = admin.get(&format!("/api/assets/{ds_points}")).await;
+    assert_eq!(detail["config"]["geometry_type"], "Point", "{detail}");
+    assert_eq!(detail["feature_count"], 3);
+    let done = import_file(
+        admin,
+        &csv,
+        json!({ "layer": csv_layer, "geometry": { "mode": "none" }, "title": format!("Tabel {run}"), "access": "private" }),
+    )
+    .await;
+    assert_eq!(done["status"], "ok", "{done}");
+    let ds_table = done["result"]["dataset_id"].as_str().unwrap().to_string();
+    let (_, detail) = admin.get(&format!("/api/assets/{ds_table}")).await;
+    assert_eq!(detail["config"]["kind"], "table", "{detail}");
+    assert_eq!(detail["config"]["geometry_type"], "none", "{detail}");
+    assert_eq!(detail["feature_count"], 3);
+
+    // A run that fails in the child leaves nothing behind.
+    let failed_title = format!("Gagal{run}");
+    let done = import_file(
+        admin,
+        &csv,
+        json!({ "layer": csv_layer, "s_srs": "EPSG:4326", "geometry": { "mode": "xy", "x": "nope", "y": "lat" }, "title": failed_title, "access": "private" }),
+    )
+    .await;
+    assert_eq!(done["status"], "error", "{done}");
+    assert!(!done["message"].as_str().unwrap_or_default().is_empty(), "{done}");
+    let (_, list) = admin.get(&format!("/api/assets?q={failed_title}")).await;
+    assert!(list.as_array().unwrap().is_empty(), "no dataset after a failed run: {list}");
+
+    // ---- KML with mixed families: points only, the line is skipped with a warning
+    let kml = upload_file(admin, "places.kml", fixture("places.kml")).await.unwrap();
+    let done = inspect_file(admin, &kml, json!({})).await;
+    assert_eq!(done["status"], "ok", "{done}");
+    let kml_layer = done["inspect"]["layers"][0]["name"].as_str().unwrap().to_string();
+    let done = import_file(
+        admin,
+        &kml,
+        json!({ "layer": kml_layer, "geometry": { "mode": "native" }, "family": "point", "title": format!("Tempat {run}"), "access": "private" }),
+    )
+    .await;
+    assert_eq!(done["status"], "ok", "{done}");
+    assert_eq!(done["result"]["added"], 2, "{done}");
+    let warnings = done["result"]["warnings"].as_array().unwrap();
+    assert!(warnings.iter().any(|w| w.as_str().unwrap().contains('1')), "a warning about the skipped line: {done}");
+    let ds_kml = done["result"]["dataset_id"].as_str().unwrap().to_string();
+
+    // ---- a zip-slip archive fails at inspect
+    let evil = upload_file(admin, "evil.zip", zip_slip()).await.unwrap();
+    let done = inspect_file(admin, &evil, json!({})).await;
+    assert_eq!(done["status"], "error", "{done}");
+
+    for id in [ds, ds_again, ds_points, ds_table, ds_kml] {
+        delete_asset(admin, &id).await;
+    }
+}
+
+/// A job whose process died (no heartbeat for minutes) is failed, and the upload can be retried.
+#[tokio::test]
+async fn file_import_stale_job_is_failed() {
+    let Ok(db_url) = std::env::var("GEOHUB_E2E_DB_URL") else {
+        eprintln!("GEOHUB_E2E_DB_URL not set; skipping");
+        return;
+    };
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let db = sqlx::PgPool::connect(&db_url).await.expect("connect GEOHUB_E2E_DB_URL");
+    let Some(id) = upload_file(&c.admin, "points_xy.csv", fixture("points_xy.csv")).await else {
+        eprintln!("storage not configured; skipping");
+        return;
+    };
+    let set = |sql: &'static str| {
+        let (db, id) = (db.clone(), id.clone());
+        async move { sqlx::query(sql).bind(uuid::Uuid::parse_str(&id).unwrap()).execute(&db).await.unwrap() }
+    };
+    // A live job holds the upload.
+    set("UPDATE file_imports SET job = 'inspect', status = 'running', heartbeat_at = now() WHERE id = $1").await;
+    let (s, r) = c.admin.post(&format!("/api/imports/files/{id}/inspect"), json!({})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{r}");
+    // Its process died: the heartbeat stopped minutes ago.
+    set("UPDATE file_imports SET heartbeat_at = now() - interval '10 minutes' WHERE id = $1").await;
+    let (s, r) = c.admin.get(&format!("/api/imports/files/{id}")).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["status"], "error", "{r}");
+    assert_eq!(r["message"], "pemrosesan terhenti; coba lagi", "{r}");
+    // Retry on the same upload.
+    let done = inspect_file(&c.admin, &id, json!({ "s_srs": "EPSG:4326" })).await;
+    assert_eq!(done["status"], "ok", "{done}");
+}

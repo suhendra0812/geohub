@@ -52,7 +52,8 @@ pub fn spawn(state: AppState) {
 }
 
 /// Runs whose process died (no heartbeat within the lease) become errors so
-/// the dataset can run again; staging rows of finished runs are dropped.
+/// the dataset can run again; staging rows of finished runs are dropped. File imports stage
+/// under their `file_imports` id, so their rows stay while that job is active.
 pub async fn reclaim_stale(state: &AppState) -> Result<(), AppError> {
     sqlx::query(
         "UPDATE import_runs SET status = 'error', finished_at = now(), message = 'interrupted'
@@ -63,7 +64,8 @@ pub async fn reclaim_stale(state: &AppState) -> Result<(), AppError> {
     .await?;
     sqlx::query(
         "DELETE FROM import_staging s WHERE NOT EXISTS
-           (SELECT 1 FROM import_runs r WHERE r.id = s.run_id AND r.status IN ('queued', 'running'))",
+           (SELECT 1 FROM import_runs r WHERE r.id = s.run_id AND r.status IN ('queued', 'running'))
+           AND NOT EXISTS (SELECT 1 FROM file_imports f WHERE f.id = s.run_id AND f.status IN ('queued', 'running'))",
     )
     .execute(&state.db)
     .await?;

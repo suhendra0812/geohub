@@ -22,12 +22,15 @@ pub struct Inner {
     pub secrets: Option<SecretBox>,
     /// Wakes the import scheduler when a run is queued.
     pub import_notify: tokio::sync::Notify,
+    /// Running file import jobs (`geohub-ingest` children), apart from data source imports.
+    pub ingest_permits: Arc<tokio::sync::Semaphore>,
 }
 
 impl Inner {
     pub fn new(db: PgPool, config: Config) -> Result<Self, String> {
         let storage = config.storage.clone().map(Storage::new).transpose()?;
         let secrets = crate::secrets::key_from_config(&config)?.map(SecretBox::new);
+        let ingest_permits = Arc::new(tokio::sync::Semaphore::new(config.import_concurrency));
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(15))
             .user_agent(concat!("geohub/", env!("CARGO_PKG_VERSION")))
@@ -46,6 +49,7 @@ impl Inner {
             started_at: std::time::Instant::now(),
             secrets,
             import_notify: tokio::sync::Notify::new(),
+            ingest_permits,
         })
     }
 }

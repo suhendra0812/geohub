@@ -6,8 +6,6 @@ mod auth;
 mod config;
 mod datasource;
 mod error;
-// The upload routes and jobs that call it come next; drop this allow with them.
-#[allow(dead_code)]
 mod fileimport;
 mod net;
 mod ratelimit;
@@ -142,7 +140,8 @@ async fn bootstrap(db: &sqlx::PgPool, config: &config::Config) -> Result<(), Str
     Ok(())
 }
 
-/// Periodic cleanup of expired sessions, keys, shares and stale uploads.
+/// Periodic cleanup of expired sessions, keys, shares and stale uploads. The first tick runs at
+/// start-up, so file import jobs a previous process left behind are failed then.
 fn spawn_housekeeping(state: state::AppState) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(3600));
@@ -171,6 +170,10 @@ fn spawn_housekeeping(state: state::AppState) {
                         s.delete(&state.http, &key).await.ok();
                     }
                 }
+            }
+            // File imports: fail jobs without a heartbeat, drop uploads older than a day.
+            if let Err(e) = fileimport::jobs::housekeeping(&state).await {
+                tracing::warn!(error = %e, "file import housekeeping failed");
             }
         }
     });

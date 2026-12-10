@@ -224,3 +224,24 @@ fn family_is_required_with_geometry() {
     assert_eq!(r.code, Some(64), "stderr: {}", r.stderr);
     assert!(r.stderr.contains("--family"), "stderr: {}", r.stderr);
 }
+
+#[test]
+fn csv_ewkt_srid_is_the_source_crs() {
+    let out = read("points_ewkt.csv", &["--layer", "points_ewkt", "--family", "point"]);
+    assert_eq!(out.summary, json!({"read": 2, "written": 2, "skipped": skipped(0, 0, 0, 0)}));
+    assert_lon_lat(&out.features);
+    // UTM 48S (700000, 9320000) is near 106.8 E, 6.15 S.
+    let p = positions(&out.features[0]["g"]).remove(0);
+    assert!((p[0] - 106.8).abs() < 0.1 && (p[1] + 6.15).abs() < 0.1, "{p:?}");
+}
+
+#[test]
+fn columns_on_a_native_layer_exit_2() {
+    for columns in [["--x", "nope", "--y", "lat"].as_slice(), ["--wkt", "nope"].as_slice()] {
+        let mut args = vec!["--layer", "wells", "--family", "point"];
+        args.extend_from_slice(columns);
+        let msg = user_error(&run("parcels.gpkg", &args));
+        assert!(msg["id"].as_str().is_some_and(|s| !s.is_empty()), "{msg}");
+        assert!(msg["en"].as_str().unwrap().contains("CSV"), "{msg}");
+    }
+}

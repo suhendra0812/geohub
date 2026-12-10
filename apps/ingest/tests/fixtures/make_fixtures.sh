@@ -132,6 +132,13 @@ Salah,200,-6.17
 Katedral,106.8333,-6.1691
 EOF
 
+# --- CSV with EWKT in UTM 48S: the SRID= prefix declares the CRS ------------------------------
+cat > points_ewkt.csv <<'EOF'
+nama,wkt
+Utara,SRID=32748;POINT(700000 9320000)
+Selatan,SRID=32748;POINT(701000 9319000)
+EOF
+
 # --- 3D points ----------------------------------------------------------------------------------
 cat > points_3d.geojson <<'EOF'
 {"type":"FeatureCollection","features":[

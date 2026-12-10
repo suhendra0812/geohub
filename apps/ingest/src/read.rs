@@ -37,7 +37,7 @@ impl Family {
 pub struct Request {
     pub path: PathBuf,
     pub layer: String,
-    /// The source CRS, overriding the file's own (CSV and XLSX default to EPSG:4326).
+    /// The source CRS, overriding the file's own (CSV and XLSX without one default to EPSG:4326).
     pub s_srs: Option<String>,
     /// The family to write; `None` writes every row without its geometry.
     pub family: Option<Family>,
@@ -131,6 +131,12 @@ fn select(geometry: Option<Geometry>, family: Family, to_wgs84: &Reprojection, s
 /// Opens the layer; a CSV or XLSX sheet with its geometry in the requested (or guessed) columns.
 fn open<'a>(handle: &'a LayerHandle, request: &Request) -> Result<Stream<'a>, UserError> {
     if !handle.tabular {
+        if request.columns != GeometryColumns::default() {
+            return Err(UserError::new(
+                "Kolom geometri (--x/--y/--wkt) hanya untuk CSV atau XLSX; lapisan ini sudah memiliki geometri.",
+                "Geometry columns (--x/--y/--wkt) are only for CSV or XLSX; this layer has its own geometry.",
+            ));
+        }
         return handle.stream(&VectorOpenOptions::default());
     }
     let header = handle.stream(&tabular_options(&GeometryColumns::default()))?;
@@ -155,20 +161,18 @@ fn find_column(names: &[&str], column: &str) -> Result<String, UserError> {
     found.ok_or_else(|| UserError::new(format!("Kolom '{column}' tidak ditemukan."), format!("Column '{column}' was not found.")))
 }
 
-/// The CRS of the layer's coordinates: `--s-srs`, else the file's own (EPSG:4326 for a CSV or
-/// XLSX sheet).
+/// The CRS of the layer's coordinates: `--s-srs`, else the one the layer declares (an EWKT
+/// `SRID=` prefix in a CSV), else EPSG:4326 for a CSV or XLSX sheet.
 fn source_crs(handle: &LayerHandle, stream: &Stream, s_srs: Option<SpatialRef>) -> Result<SpatialRef, UserError> {
     if let Some(s) = s_srs {
         return Ok(s);
     }
-    if handle.tabular {
-        return Ok(wgs84());
-    }
     let declared = SpatialRef::from_layer(stream.layer());
-    if declared.is_unknown() {
-        return Err(UserError::new("CRS tidak diketahui; pilih CRS", "unknown CRS; choose one"));
+    match declared.is_unknown() {
+        false => Ok(declared),
+        true if handle.tabular => Ok(wgs84()),
+        true => Err(UserError::new("CRS tidak diketahui; pilih CRS", "unknown CRS; choose one")),
     }
-    Ok(declared)
 }
 
 fn wgs84() -> SpatialRef {

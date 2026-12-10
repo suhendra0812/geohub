@@ -44,14 +44,14 @@ enum Command {
         /// The layer, as `inspect` names it.
         #[arg(long)]
         layer: String,
-        /// The source CRS (EPSG:32748, WKT...), overriding the file's own. CSV and XLSX default
-        /// to EPSG:4326.
+        /// The source CRS (EPSG:32748, WKT...), overriding the file's own. CSV and XLSX
+        /// without a declared CRS (an EWKT `SRID=` prefix) default to EPSG:4326.
         #[arg(long = "s-srs")]
         s_srs: Option<String>,
         /// The geometry family to write; features of other families are skipped.
         #[arg(long, value_enum, required_unless_present = "no_geometry")]
         family: Option<Family>,
-        /// The X (longitude) column of a CSV or XLSX sheet.
+        /// The X (longitude) column of a CSV or XLSX sheet; a user error on other layers.
         #[arg(long, requires = "y", conflicts_with_all = ["wkt", "no_geometry"])]
         x: Option<String>,
         /// The Y (latitude) column of a CSV or XLSX sheet.

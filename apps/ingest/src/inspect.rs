@@ -4,19 +4,13 @@
 use crate::model::{
     feature_json, geohub_type, CrsReport, Families, FieldReport, GeometryColumns, Inspection, LayerReport, Multi, UserError,
 };
-use crate::open::{open_layers, LayerHandle};
+use crate::open::{guess_columns, layer_not_found, open_layers, parse_crs, tabular_options, LayerHandle};
 use std::path::Path;
 use terrio::crs::SpatialRef;
 use terrio::{Layer, VectorOpenOptions};
 
 /// The most sample features per layer.
 const SAMPLE_SIZE: usize = 5;
-
-/// Column names that hold X, Y and WKT geometry, case-insensitive: terrio's CSV defaults, so a
-/// CSV read without options guesses the same columns.
-const X_NAMES: &[&str] = &["x", "lon", "lng", "long", "longitude", "easting", "xcoord", "x_coord", "point_x"];
-const Y_NAMES: &[&str] = &["y", "lat", "latitude", "northing", "ycoord", "y_coord", "point_y"];
-const WKT_NAMES: &[&str] = &["wkt", "geometry", "geom", "the_geom"];
 
 /// Inspects the file at `path`: every layer, or only `layer`. `s_srs` overrides the source CRS of
 /// the sample (the reported `crs` stays the one the file declares).
@@ -26,18 +20,11 @@ pub fn inspect(path: &Path, s_srs: Option<&str>, layer: Option<&str>) -> Result<
     if let Some(name) = layer {
         handles.retain(|h| h.name == name);
         if handles.is_empty() {
-            return Err(UserError::new(format!("Lapisan '{name}' tidak ditemukan."), format!("Layer '{name}' was not found.")));
+            return Err(layer_not_found(name));
         }
     }
     let layers = handles.iter().map(|h| report(h, s_srs.as_ref())).collect::<Result<_, _>>()?;
     Ok(Inspection { layers })
-}
-
-fn parse_crs(s: &str) -> Result<SpatialRef, UserError> {
-    match SpatialRef::parse_literal(s) {
-        Ok(srs) if !srs.is_unknown() => Ok(srs),
-        _ => Err(UserError::new(format!("Sistem koordinat '{s}' tidak dikenal."), format!("Unknown coordinate reference system '{s}'."))),
-    }
 }
 
 fn report(handle: &LayerHandle, s_srs: Option<&SpatialRef>) -> Result<LayerReport, UserError> {
@@ -74,38 +61,13 @@ fn report(handle: &LayerHandle, s_srs: Option<&SpatialRef>) -> Result<LayerRepor
 
 /// Reads a CSV or XLSX sheet with the geometry columns guessed from its header.
 fn read_tabular(handle: &LayerHandle) -> Result<(Layer, GeometryColumns), UserError> {
-    // A first row of column names is the norm for uploads; GDAL's AUTO takes an all-text sheet
-    // (coordinates typed as text) for one without, naming its fields Field1, Field2...
-    let mut options = VectorOpenOptions::default();
-    options.xlsx.headers = terrio::XlsxHeaders::Force;
-    let layer = handle.read(&options)?;
+    let layer = handle.read(&tabular_options(&GeometryColumns::default()))?;
     let names: Vec<&str> = layer.schema.fields().iter().map(|f| f.name.as_str()).collect();
     let columns = guess_columns(&names);
     if columns == GeometryColumns::default() {
         return Ok((layer, columns));
     }
-    let list = |c: &Option<String>| c.iter().cloned().collect::<Vec<_>>();
-    options.csv.x_possible_names = list(&columns.x);
-    options.csv.y_possible_names = list(&columns.y);
-    options.csv.geom_possible_names = list(&columns.wkt);
-    options.xlsx.x_possible_names = list(&columns.x);
-    options.xlsx.y_possible_names = list(&columns.y);
-    options.xlsx.geom_possible_names = list(&columns.wkt);
-    options.xlsx.keep_geom_columns = true;
-    Ok((handle.read(&options)?, columns))
-}
-
-/// The geometry columns among `names`: a WKT column first, else an X and a Y column.
-fn guess_columns(names: &[&str]) -> GeometryColumns {
-    let find =
-        |candidates: &[&str]| candidates.iter().find_map(|c| names.iter().find(|n| n.eq_ignore_ascii_case(c))).map(|n| n.to_string());
-    if let Some(wkt) = find(WKT_NAMES) {
-        return GeometryColumns { wkt: Some(wkt), ..Default::default() };
-    }
-    match (find(X_NAMES), find(Y_NAMES)) {
-        (Some(x), Some(y)) => GeometryColumns { x: Some(x), y: Some(y), wkt: None },
-        _ => GeometryColumns::default(),
-    }
+    Ok((handle.read(&tabular_options(&columns))?, columns))
 }
 
 /// The first features of `layer` as GeoJSON in EPSG:4326, read in the `source` CRS.
@@ -123,17 +85,4 @@ fn sample(layer: &Layer, source: &SpatialRef) -> Result<Vec<serde_json::Value>, 
     })?;
     let names: Vec<String> = head.schema.fields().iter().map(|f| f.name.clone()).collect();
     Ok(head.features.iter().map(|f| feature_json(f.geometry.as_ref(), &names, &f.attributes)).collect())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn guess_prefers_wkt_then_xy() {
-        assert_eq!(guess_columns(&["nama", "WKT", "lon", "lat"]).wkt.as_deref(), Some("WKT"));
-        let xy = guess_columns(&["nama", "Longitude", "Latitude"]);
-        assert_eq!((xy.x.as_deref(), xy.y.as_deref()), (Some("Longitude"), Some("Latitude")));
-        assert_eq!(guess_columns(&["nama", "lon"]), GeometryColumns::default());
-    }
 }

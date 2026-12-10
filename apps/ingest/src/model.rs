@@ -1,4 +1,4 @@
-//! The JSON `inspect` prints, the user error it reports, and GeoJSON for geometries.
+//! The JSON `inspect` and `read` print, the user error they report, and GeoJSON for geometries.
 
 use serde::Serialize;
 use serde_json::{json, Map, Value};
@@ -121,10 +121,35 @@ pub struct GeometryColumns {
     pub wkt: Option<String>,
 }
 
+/// The last line `read` prints: how many features it read, wrote and skipped.
+#[derive(Debug, Default, Serialize)]
+pub struct Summary {
+    pub read: u64,
+    pub written: u64,
+    pub skipped: Skipped,
+}
+
+/// Features `read` did not write, by reason.
+#[derive(Debug, Default, Serialize)]
+pub struct Skipped {
+    /// A geometry of another family than `--family`.
+    pub other_family: u64,
+    /// A GeometryCollection.
+    pub collection: u64,
+    /// No geometry.
+    pub no_geometry: u64,
+    /// Coordinates that cannot be reprojected, or are not a longitude and latitude after it.
+    pub invalid: u64,
+}
+
 /// A GeoJSON feature from a geometry and attribute values in schema order.
 pub fn feature_json(geometry: Option<&Geometry>, names: &[String], values: &[FieldValue]) -> Value {
-    let properties: Map<String, Value> = names.iter().zip(values).map(|(n, v)| (n.clone(), value_json(v))).collect();
-    json!({"type": "Feature", "geometry": geometry.map(geometry_json), "properties": properties})
+    json!({"type": "Feature", "geometry": geometry.map(geometry_json), "properties": properties_json(names, values)})
+}
+
+/// GeoJSON properties from attribute values in schema order.
+pub fn properties_json(names: &[String], values: &[FieldValue]) -> Map<String, Value> {
+    names.iter().zip(values).map(|(n, v)| (n.clone(), value_json(v))).collect()
 }
 
 fn value_json(v: &FieldValue) -> Value {
@@ -137,7 +162,7 @@ fn value_json(v: &FieldValue) -> Value {
     }
 }
 
-/// A GeoJSON geometry, in 2D (Z and M are dropped).
+/// A GeoJSON geometry, in 2D (Z and M are dropped), with closed polygon rings.
 pub fn geometry_json(g: &Geometry) -> Value {
     fn pos(c: &Coord) -> Value {
         json!([c.x, c.y])
@@ -145,8 +170,13 @@ pub fn geometry_json(g: &Geometry) -> Value {
     fn line(cs: &[Coord]) -> Value {
         Value::Array(cs.iter().map(pos).collect())
     }
+    /// terrio stores a ring without its closing point; GeoJSON repeats the first one.
+    fn ring(cs: &[Coord]) -> Value {
+        let closed = cs.first().is_some_and(|first| cs.last().is_some_and(|last| (first.x, first.y) == (last.x, last.y)));
+        Value::Array(cs.iter().chain(cs.first().filter(|_| !closed)).map(pos).collect())
+    }
     fn rings(exterior: &[Coord], interiors: &[terrio::vector::Ring]) -> Value {
-        Value::Array(std::iter::once(line(exterior)).chain(interiors.iter().map(|r| line(&r.0))).collect())
+        Value::Array(std::iter::once(ring(exterior)).chain(interiors.iter().map(|r| ring(&r.0))).collect())
     }
     match g {
         Geometry::Point(c) => json!({"type": "Point", "coordinates": pos(c)}),

@@ -108,6 +108,62 @@ cat > mixed.geojson <<'EOF'
 ]}
 EOF
 
+# --- Two Shapefiles with the same stem in different folders of one zip ------------------------
+mkdir -p "$work/dup/kota" "$work/dup/desa"
+cp "$work/two"/a.* "$work/dup/kota/"
+cp "$work/two"/b.shp "$work/dup/desa/a.shp"
+cp "$work/two"/b.shx "$work/dup/desa/a.shx"
+cp "$work/two"/b.dbf "$work/dup/desa/a.dbf"
+cp "$work/two"/b.prj "$work/dup/desa/a.prj"
+(cd "$work/dup" && zipit "$here/dup_stems.zip" kota desa)
+
+# --- CSV with a WKT column and lon/lat columns that disagree (the WKT is chosen) --------------
+cat > points_wkt_lonlat.csv <<'EOF'
+nama,wkt,lon,lat
+Monas,POINT (106.8271 -6.1754),110.1,-7.1
+Istiqlal,POINT (106.8313 -6.1702),110.2,-7.2
+EOF
+
+# --- CSV with a row outside lon/lat range -----------------------------------------------------
+cat > points_out_of_range.csv <<'EOF'
+nama,lon,lat
+Monas,106.8271,-6.1754
+Salah,200,-6.17
+Katedral,106.8333,-6.1691
+EOF
+
+# --- 3D points ----------------------------------------------------------------------------------
+cat > points_3d.geojson <<'EOF'
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"nama":"Puncak"},"geometry":{"type":"Point","coordinates":[106.8271,-6.1754,120.5]}},
+{"type":"Feature","properties":{"nama":"Lembah"},"geometry":{"type":"Point","coordinates":[106.8313,-6.1702,15.0]}}
+]}
+EOF
+
+# --- Shapefile with Windows-1252 text, no .cpg and no DBF language driver id ------------------
+# "Jalan Kebon Jeruk – é": the en dash is not in Latin-1, so the text is Windows-1252 (its
+# superset). ogr2ogr writes an ASCII placeholder of the same length, which is then patched.
+cat > "$work/jalan.geojson" <<'EOF'
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"nama":"Jalan Kebon Jeruk X Y"},"geometry":{"type":"Point","coordinates":[106.79,-6.19]}}
+]}
+EOF
+mkdir -p "$work/jalan"
+"$OGR2OGR" -f "ESRI Shapefile" -lco ENCODING="" "$work/jalan/jalan.shp" "$work/jalan.geojson"
+rm -f "$work/jalan/jalan.cpg"
+"$PYTHON" - "$work/jalan/jalan.dbf" <<'EOF'
+import sys
+path = sys.argv[1]
+data = bytearray(open(path, "rb").read())
+old = b"Jalan Kebon Jeruk X Y"
+new = "Jalan Kebon Jeruk – é".encode("cp1252")
+assert len(old) == len(new) and data.count(old) == 1
+data = data.replace(old, new)
+data[29] = 0  # no language driver id
+open(path, "wb").write(bytes(data))
+EOF
+(cd "$work/jalan" && zipit "$here/latin1_nocpg.zip" jalan.shp jalan.shx jalan.dbf jalan.prj)
+
 # The first roads_utm vertex in EPSG:4326 (hard-coded in tests/inspect.rs `sample_is_wgs84`).
 "$OGR2OGR" -f GeoJSON -t_srs EPSG:4326 -lco COORDINATE_PRECISION=10 /vsistdout/ "$work/roads/roads.shp" | head -c 600
 echo

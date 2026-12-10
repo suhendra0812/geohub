@@ -233,6 +233,9 @@ fn corrupt_zip_exits_2_with_message() {
     let msg: Value = serde_json::from_str(lines[0]).expect("stderr is JSON");
     assert!(!msg["id"].as_str().unwrap().is_empty());
     assert!(!msg["en"].as_str().unwrap().is_empty());
+    // The server-side path never reaches the user.
+    let dir = fixture("").display().to_string();
+    assert!(!r.stderr.contains(dir.trim_end_matches(['/', '\\'])), "stderr: {}", r.stderr);
 }
 
 #[test]
@@ -248,4 +251,25 @@ fn sample_is_wgs84() {
     let doc = inspect("roads_utm.zip", &[]);
     let (x, y) = sample_coords(&layers(&doc)[0])[0];
     assert!((x - lon).abs() < 1e-6 && (y - lat).abs() < 1e-6, "got {x},{y}");
+}
+
+/// Two Shapefiles with the same stem in different folders are named by their relative paths,
+/// so `--layer` selects exactly one.
+#[test]
+fn duplicate_stems_are_named_by_path() {
+    let doc = inspect("dup_stems.zip", &[]);
+    assert_eq!(names(&doc), ["desa/a", "kota/a"]);
+    let doc = inspect("dup_stems.zip", &["--layer", "kota/a"]);
+    assert_eq!(names(&doc), ["kota/a"]);
+    assert_eq!(layers(&doc)[0]["families"]["point"], 2);
+}
+
+/// A CSV with both a WKT column and lon/lat columns uses the WKT column.
+#[test]
+fn csv_wkt_wins_over_lon_lat() {
+    let doc = inspect("points_wkt_lonlat.csv", &[]);
+    let l = &layers(&doc)[0];
+    assert_eq!(l["geometry_columns"], json!({"wkt": "wkt"}));
+    assert_eq!(l["families"]["point"], 2);
+    assert_eq!(sample_coords(l)[0], (106.8271, -6.1754));
 }

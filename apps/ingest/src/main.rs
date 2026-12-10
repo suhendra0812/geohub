@@ -7,8 +7,11 @@
 mod inspect;
 mod model;
 mod open;
+mod read;
 
 use clap::{Parser, Subcommand};
+use model::GeometryColumns;
+use read::{Failure, Family};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -33,6 +36,37 @@ enum Command {
         #[arg(long)]
         layer: Option<String>,
     },
+    /// Prints the features of one layer as NDJSON in EPSG:4326, `{"g": <geometry>, "p": {...}}`
+    /// per line, then a `{"summary": ...}` line.
+    Read {
+        /// The uploaded file, or a directory holding an unpacked zip.
+        path: PathBuf,
+        /// The layer, as `inspect` names it.
+        #[arg(long)]
+        layer: String,
+        /// The source CRS (EPSG:32748, WKT...), overriding the file's own. CSV and XLSX default
+        /// to EPSG:4326.
+        #[arg(long = "s-srs")]
+        s_srs: Option<String>,
+        /// The geometry family to write; features of other families are skipped.
+        #[arg(long, value_enum, required_unless_present = "no_geometry")]
+        family: Option<Family>,
+        /// The X (longitude) column of a CSV or XLSX sheet.
+        #[arg(long, requires = "y", conflicts_with_all = ["wkt", "no_geometry"])]
+        x: Option<String>,
+        /// The Y (latitude) column of a CSV or XLSX sheet.
+        #[arg(long, requires = "x", conflicts_with_all = ["wkt", "no_geometry"])]
+        y: Option<String>,
+        /// The WKT column of a CSV or XLSX sheet.
+        #[arg(long, conflicts_with = "no_geometry")]
+        wkt: Option<String>,
+        /// Writes every row, without its geometry.
+        #[arg(long = "no-geometry", conflicts_with = "family")]
+        no_geometry: bool,
+        /// More rows than this is a user error.
+        #[arg(long = "max-rows")]
+        max_rows: Option<u64>,
+    },
 }
 
 /// Exit code of a user error.
@@ -49,22 +83,31 @@ fn main() -> ExitCode {
         }
     };
     let result = match cli.command {
-        Command::Inspect { path, s_srs, layer } => inspect::inspect(&path, s_srs.as_deref(), layer.as_deref()),
+        Command::Inspect { path, s_srs, layer } => {
+            inspect::inspect(&path, s_srs.as_deref(), layer.as_deref()).map_err(Failure::User).and_then(|doc| print_json(&doc))
+        }
+        Command::Read { path, layer, s_srs, family, x, y, wkt, no_geometry: _, max_rows } => {
+            let request = read::Request { path, layer, s_srs, family, columns: GeometryColumns { x, y, wkt }, max_rows };
+            read::read(&request, &mut std::io::BufWriter::new(std::io::stdout().lock()))
+        }
     };
     match result {
-        Ok(doc) => {
-            let mut out = std::io::stdout().lock();
-            match serde_json::to_writer(&mut out, &doc).map_err(std::io::Error::from).and_then(|()| writeln!(out)) {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(e) => {
-                    eprintln!("geohub-ingest: cannot write output: {e}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        Err(e) => {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(Failure::User(e)) => {
             eprintln!("{}", serde_json::to_string(&e).expect("a UserError serializes"));
             ExitCode::from(USER_ERROR)
         }
+        Err(Failure::Output(e)) => {
+            eprintln!("geohub-ingest: cannot write output: {e}");
+            ExitCode::FAILURE
+        }
     }
+}
+
+/// Prints one JSON document and a newline.
+fn print_json(doc: &impl serde::Serialize) -> Result<(), Failure> {
+    let mut out = std::io::stdout().lock();
+    serde_json::to_writer(&mut out, doc).map_err(std::io::Error::from)?;
+    writeln!(out)?;
+    Ok(())
 }

@@ -5,6 +5,7 @@ import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map';
 import { BASEMAPS } from '../../services/basemaps';
 import { createAsset, updateAsset, fetchAsset, fetchFeatures } from '../../services/api';
 import { APP_VERSION } from '../../config/version';
+import { normalizeLayers } from '../../lib/mapProject';
 import { confirmDialog } from '../../components/dialogs';
 
 export const AUTOSAVE_KEY = 'mapStudio_autosave_v1';
@@ -57,22 +58,7 @@ export function useMapProject(options: {
       if (typeof config.pitch === 'number') setMapCoords((p) => ({ ...p, pitch: config.pitch }));
       if (typeof config.bearing === 'number') setMapCoords((p) => ({ ...p, bearing: config.bearing }));
       if (Array.isArray(config.layers)) {
-        setLayers(
-          config.layers
-            .filter((l: any) => l && l.id)
-            .map((l: any) => ({
-              ...l,
-              geometryType:
-                l.geometryType ||
-                l.data?.features?.[0]?.geometry?.type?.replace('Multi', '') ||
-                'Polygon',
-              itemType: l.itemType || 'vector',
-              sourceType: l.sourceType || 'geojson',
-              opacity: typeof l.opacity === 'number' ? l.opacity : 0.9,
-              visible: l.visible !== false,
-              style: l.style || {}
-            }))
-        );
+        setLayers(normalizeLayers(config.layers));
         // Hydrate referenced hosted datasets (policy-filtered by the API).
         config.layers
           .filter((l: any) => l?.assetId && !l.data)

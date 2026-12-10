@@ -284,21 +284,25 @@ export function useDataset(id: string | undefined): DatasetState {
 export function useRows(source: string | undefined, opts: { exclude?: string; followMap?: boolean } = {}) {
   const ds = useDataset(source);
   const { filters, extent } = useAppData();
-  const rows = useMemo(() => {
-    if (!source) return [];
-    const active = Object.entries(filters).filter(([k, f]) => f.source === source && k !== opts.exclude);
-    const ext = opts.followMap ? extent : null;
-    if (!active.length && !ext) return ds.features;
-    return ds.features.filter((f) => {
-      for (const [, entry] of active) for (const p of entry.preds) if (!test(p, f.properties?.[p.field])) return false;
-      if (ext) {
-        const b = featureBBox(f);
-        if (!b || !intersects(b, ext)) return false;
-      }
-      return true;
-    });
-  }, [ds.features, filters, extent, source, opts.exclude, opts.followMap]);
+  const rows = useMemo(
+    () => (source ? filterRows(ds.features, filters, source, opts.exclude, opts.followMap ? extent : null) : []),
+    [ds.features, filters, extent, source, opts.exclude, opts.followMap],
+  );
   return { ...ds, rows, filtered: rows.length !== ds.features.length };
+}
+
+/** `features` of `source` that pass every filter (except widget `exclude`) and, if given, the extent. */
+export function filterRows(features: Feature[], filters: Record<string, FilterEntry>, source: string, exclude?: string, ext?: BBox | null): Feature[] {
+  const active = Object.entries(filters).filter(([k, f]) => f.source === source && k !== exclude);
+  if (!active.length && !ext) return features;
+  return features.filter((f) => {
+    for (const [, entry] of active) for (const p of entry.preds) if (!test(p, f.properties?.[p.field])) return false;
+    if (ext) {
+      const b = featureBBox(f);
+      if (!b || !intersects(b, ext)) return false;
+    }
+    return true;
+  });
 }
 
 // ---------------------------------------------------------------- aggregation

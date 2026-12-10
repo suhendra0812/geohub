@@ -7,6 +7,8 @@ import { tx } from '../i18n';
 export interface TemplateCtx {
   title: string;
   source: string;
+  /** Saved map to link the Map widget to; `source` is then one of its layer sources. */
+  mapId?: string;
   f: { label: string; category: string; number: string; date: string };
 }
 
@@ -31,7 +33,7 @@ class Builder {
       title: over.title ?? def.title,
       showTitle: over.showTitle ?? def.showTitle ?? true,
       frame: over.frame ?? def.frame ?? 'card',
-      props: { ...def.defaults({ source: this.ctx.source, f: this.ctx.f }), ...(over.props ?? {}) },
+      props: { ...def.defaults({ source: this.ctx.source, f: this.ctx.f, mapId: this.ctx.mapId }), ...(over.props ?? {}) },
     };
     this.layout.push({ i: id, x, y, w, h, minW: def.size.minW, minH: def.size.minH });
     return this;

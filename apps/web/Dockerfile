@@ -16,8 +16,8 @@ RUN npm run typecheck && npm run build
 # QGIS plugin repository: zip the plugin (build context `qgisplugin`, see docker-compose.yml).
 FROM python:3.12-alpine AS qgis
 COPY --from=qgisplugin . /src
-RUN python /src/build_zip.py --out /out && \
-    version="$(python -c "import configparser; c = configparser.ConfigParser(); c.read('/src/geohub_qgis/metadata.txt', encoding='utf-8'); print(c['general']['version'])")" && \
+RUN python /src/scripts/make_zip.py --out /out --build-dir /tmp/qgis-build && \
+    version="$(python -c "import configparser; c = configparser.ConfigParser(); c.read('/src/src/geohub_qgis/metadata.txt', encoding='utf-8'); print(c['general']['version'])")" && \
     sed "s/@VERSION@/${version}/g" /src/plugins.xml.template > /out/plugins.xml.template
 
 # Unprivileged nginx (listens on 8080, runs as uid 101).

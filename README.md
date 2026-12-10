@@ -67,11 +67,11 @@ The web UI is in Indonesian; UI labels below are quoted as they appear, with an 
 ## Quick start
 
 The web image also packages the QGIS plugin, so clone the plugin repository
-**next to** this one (`../geohub-qgis-plugin`; private, needs access):
+**next to** this one (`../geohub-qgis`; private, needs access):
 
 ```sh
 git clone <geohub-url> geohub
-git clone git@github.com:suhendra0812/geohub-qgis-plugin.git geohub-qgis-plugin
+git clone git@github.com:suhendra0812/geohub-qgis.git geohub-qgis
 cd geohub
 ```
 
@@ -158,7 +158,7 @@ crates/policy   Pure authorization model (roles, sharing, row/column policies â†
 docs/           Architecture & design notes
 ```
 
-The QGIS plugin lives in a separate private repository, `geohub-qgis-plugin`, cloned next to `geohub` (the web image builds it from `../geohub-qgis-plugin`).
+The QGIS plugin lives in a separate private repository, `geohub-qgis`, cloned next to `geohub` (the web image builds it from `../geohub-qgis`).
 
 The git history of `geohub-cms-backend` and `geohub-cms-frontend` is preserved
 (imported with `git subtree` into `apps/api` and `apps/web`).

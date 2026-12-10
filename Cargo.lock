@@ -1294,6 +1294,7 @@ dependencies = [
  "getrandom 0.3.4",
  "hex",
  "jsonwebtoken",
+ "libc",
  "reqwest",
  "rusty-s3",
  "serde",
@@ -1311,6 +1312,7 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "uuid",
+ "zip",
 ]
 
 [[package]]

@@ -6,6 +6,9 @@ mod auth;
 mod config;
 mod datasource;
 mod error;
+// The upload routes and jobs that call it come next; drop this allow with them.
+#[allow(dead_code)]
+mod fileimport;
 mod net;
 mod ratelimit;
 mod routes;

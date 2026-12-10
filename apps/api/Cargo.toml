@@ -14,7 +14,7 @@ path = "src/main.rs"
 geohub-policy = { path = "../../crates/policy" }
 
 axum = { version = "0.8", features = ["macros"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "fs", "process", "io-util"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["cors", "set-header", "compression-gzip", "compression-br", "trace", "limit", "timeout", "request-id", "util"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "mysql", "sqlite", "chrono", "uuid", "json", "macros", "migrate"] }
@@ -46,6 +46,12 @@ rusty-s3 = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
 url = "2.5"
 bytes = "1"
+
+# file import: unzip uploads (deflate only, pure Rust)
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2" # setrlimit for the geohub-ingest child
 
 [dev-dependencies]
 uuid = { version = "1", features = ["v4"] }

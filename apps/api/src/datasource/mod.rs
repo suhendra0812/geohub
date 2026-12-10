@@ -299,7 +299,7 @@ pub fn kinds(cfg: &Config) -> Vec<KindInfo> {
             category: "gis",
             supports_geometry: true,
             config_schema: vec![
-                field("base_url", "URL services", "Services URL", "url").required().help("…/arcgis/rest/services"),
+                field("base_url", "URL portal ArcGIS", "ArcGIS portal URL", "url").required().help("https://gis.example.com/arcgis"),
                 field("auth_type", "Otentikasi", "Authentication", "select")
                     .options(&[
                         ("none", "None"),
@@ -310,15 +310,9 @@ pub fn kinds(cfg: &Config) -> Vec<KindInfo> {
                     .default(json!("none")),
                 field("username", "Username", "Username", "text").secret().show_if("auth_type", &["generate_token"]),
                 field("password", "Password", "Password", "password").show_if("auth_type", &["generate_token"]),
-                field("token_url", "Token URL (opsional)", "Token URL (optional)", "url").show_if("auth_type", &["generate_token"]),
-                field("referer", "Referer", "Referer", "text").show_if("auth_type", &["generate_token"]),
                 field("client_id", "Client ID", "Client ID", "text").show_if("auth_type", &["oauth2_client_credentials"]),
                 field("client_secret", "Client secret", "Client secret", "password").show_if("auth_type", &["oauth2_client_credentials"]),
                 field("api_key", "API key", "API key", "password").show_if("auth_type", &["api_key"]),
-                field("token_expiration_min", "Masa berlaku token (menit)", "Token lifetime (minutes)", "number")
-                    .default(json!(60))
-                    .show_if("auth_type", &["generate_token", "oauth2_client_credentials"]),
-                field("decode_domains", "Tampilkan label domain", "Decode coded-value domains", "boolean").default(json!(true)),
             ],
         },
     ];

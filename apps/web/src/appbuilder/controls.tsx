@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { isTable, searchAssets } from '../services/api';
 import type { PortalAsset } from '../types/portal';
 import { useDataset, type FieldType } from './data';
+import { isHostedDataset, layerSourceId, loadMap, parseLayerSource } from './layerSource';
 import type { AppConfig } from './types';
 import { tx } from '../i18n';
 
@@ -25,7 +26,31 @@ export function useDatasetOptions(): PortalAsset[] {
 }
 export const invalidateDatasetOptions = () => {
   datasetCache = null;
+  mapLayerCache = null;
 };
+
+export interface MapLayerOption {
+  mapId: string;
+  title: string;
+  layers: { id: string; name: string }[];
+}
+let mapLayerCache: Promise<MapLayerOption[]> | null = null;
+/** Saved maps with at least one dataset layer, for picking a layer as a data source. Loads (one request per map) only once `enabled`. */
+export function useMapLayerOptions(enabled = true): MapLayerOption[] {
+  const [list, setList] = useState<MapLayerOption[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    mapLayerCache ??= searchAssets({ type: 'map', limit: 200, sort: 'title' })
+      .then((r) => Promise.allSettled(r.items.map((a) => loadMap(a.id).then((m) => ({ mapId: a.id, title: a.title, layers: m.layers.filter(isHostedDataset).map((l) => ({ id: l.id, name: l.name })) })))))
+      .then((rs) => rs.flatMap((x) => (x.status === 'fulfilled' && x.value.layers.length ? [x.value] : [])))
+      .catch(() => {
+        mapLayerCache = null;
+        return [];
+      });
+    void mapLayerCache.then(setList);
+  }, [enabled]);
+  return list;
+}
 
 export function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -129,16 +154,31 @@ export function Color({ label, value, onChange }: { label: string; value: string
 
 export function SourcePick({ value, onChange, label = tx('Sumber data', 'Data source') }: { value: string; onChange: (v: string) => void; label?: string }) {
   const list = useDatasetOptions();
+  // Map layers load on first open of the picker, or right away when a layer is the current value.
+  const [open, setOpen] = useState(false);
+  const maps = useMapLayerOptions(open || !!parseLayerSource(value ?? ''));
+  const known = list.some((a) => a.id === value) || maps.some((m) => m.layers.some((l) => layerSourceId(m.mapId, l.id) === value));
   return (
     <Row label={label}>
-      <select className="ab-input" value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{tx('— pilih dataset —', '— choose dataset —')}</option>
-        {list.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.title}
-          </option>
+      <select className="ab-input" value={value ?? ''} onFocus={() => setOpen(true)} onMouseDown={() => setOpen(true)} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{tx('— pilih sumber data —', '— choose data source —')}</option>
+        <optgroup label={tx('Dataset', 'Datasets')}>
+          {list.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.title}
+            </option>
+          ))}
+        </optgroup>
+        {maps.map((m) => (
+          <optgroup key={m.mapId} label={tx('Peta: {t}', 'Map: {t}', { t: m.title })}>
+            {m.layers.map((l) => (
+              <option key={l.id} value={layerSourceId(m.mapId, l.id)}>
+                {l.name}
+              </option>
+            ))}
+          </optgroup>
         ))}
-        {value && !list.some((a) => a.id === value) && <option value={value}>{tx('(dataset tidak tersedia)', '(dataset unavailable)')}</option>}
+        {value && !known && <option value={value}>{tx('(sumber tidak tersedia)', '(source unavailable)')}</option>}
       </select>
     </Row>
   );

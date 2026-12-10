@@ -1,10 +1,10 @@
 // Content widgets: Text (safe Markdown subset), Image, Embed, Button, Divider.
 import { ExternalLink, ImageOff } from 'lucide-react';
 import { collectionBBox, useAppData } from '../data';
-import { useAppConfig } from '../controls';
 import type { WidgetConfig } from '../types';
 import { Markdown, safeUrl } from '../../components/Markdown';
 import { tx } from '../../i18n';
+import { useMapSources } from './map';
 
 export { Markdown, safeUrl };
 
@@ -58,15 +58,14 @@ export function EmbedWidget({ w }: { w: WidgetConfig }) {
 export function ButtonWidget({ w }: { w: WidgetConfig }) {
   const p = w.props;
   const { clearFilters, select, map, datasets, design } = useAppData();
-  const app = useAppConfig();
+  const mapSources = useMapSources();
   const run = () => {
     if (design) return;
     if (p.action === 'clear') {
       clearFilters();
       select(null);
     } else if (p.action === 'zoom') {
-      const sources = Object.values(app?.widgets ?? {}).find((x) => x.type === 'map')?.props.sources ?? [];
-      const all = sources.flatMap((s: { id: string }) => datasets[s.id]?.features ?? []);
+      const all = mapSources.flatMap((s) => datasets[s.id]?.features ?? []);
       const b = collectionBBox(all);
       if (b) map()?.fitBounds(b);
     }

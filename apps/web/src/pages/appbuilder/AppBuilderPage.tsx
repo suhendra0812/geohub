@@ -11,7 +11,8 @@ import { TEMPLATES, type TemplateDef } from '../../appbuilder/templates';
 import { guessFields, inferFields, type Feature } from '../../appbuilder/data';
 import { isAppConfig, type AppConfig, type GridLayout } from '../../appbuilder/types';
 import { CATALOG } from '../../appbuilder/widgets/catalog';
-import { useDatasetOptions } from '../../appbuilder/controls';
+import { useDatasetOptions, useMapLayerOptions } from '../../appbuilder/controls';
+import { fetchLayerSource, layerSourceId } from '../../appbuilder/layerSource';
 import '../../styles/appbuilder.css';
 import { confirmDialog } from '../../components/dialogs';
 
@@ -39,6 +40,11 @@ const DUMMY = { title: '', source: 'x', f: { label: 'a', category: 'b', number: 
 function NewAppDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const datasets = useDatasetOptions();
+  const [kind, setKind] = useState<'dataset' | 'map'>('dataset');
+  const maps = useMapLayerOptions(kind === 'map');
+  const [mapId, setMapId] = useState('');
+  const [layerId, setLayerId] = useState('');
+  const mapLayers = maps.find((m) => m.mapId === mapId)?.layers ?? [];
   const [tpl, setTpl] = useState<TemplateDef>(TEMPLATES[0]);
   const [title, setTitle] = useState('');
   const [source, setSource] = useState('');
@@ -47,17 +53,19 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
   const previews = useMemo(() => Object.fromEntries(TEMPLATES.map((t) => [t.id, t.build(DUMMY)])), []);
 
   const create = async () => {
+    const layer = layerId || mapLayers[0]?.id;
+    const src = kind === 'map' ? (mapId && layer ? layerSourceId(mapId, layer) : '') : source;
     if (!title.trim()) return setErr(tx('Judul wajib diisi', 'Title is required'));
-    if (tpl.needsData && !source) return setErr(tx('Pilih dataset untuk template ini', 'Choose a dataset for this template'));
+    if (tpl.needsData && !src) return setErr(kind === 'map' ? tx('Pilih peta untuk template ini', 'Choose a map for this template') : tx('Pilih dataset untuk template ini', 'Choose a dataset for this template'));
     setBusy(true);
     setErr(null);
     try {
       let f = { label: '', category: '', number: '', date: '' };
-      if (source) {
-        const fc = await fetchFeatures(source);
-        f = guessFields(inferFields(fc.features as Feature[]));
+      if (src) {
+        const features = kind === 'map' ? (await fetchLayerSource(src)).features : ((await fetchFeatures(src)).features as Feature[]);
+        f = guessFields(inferFields(features));
       }
-      const config = tpl.build({ title: title.trim(), source, f });
+      const config = tpl.build({ title: title.trim(), source: src, mapId: kind === 'map' && src ? mapId : undefined, f });
       const a = await createAsset({ title: title.trim(), type: 'app', access: 'private', tags: ['app-builder', tpl.id], config: config as unknown as Record<string, unknown> });
       navigate(`/apps/app-builder/${a.id}/edit`);
     } catch (e) {
@@ -93,17 +101,63 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
               <span>{tx('Judul aplikasi', 'App title')}</span>
               <input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tx('mis. Dashboard Hidran Cikarang', 'e.g. Cikarang Hydrant Dashboard')} />
             </label>
-            <label>
-              <span>{tx('Dataset utama', 'Primary dataset')} {tpl.needsData ? '' : tx('(opsional)', '(optional)')}</span>
-              <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
-                <option value="">{tx('— pilih dataset —', '— choose dataset —')}</option>
-                {datasets.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="ab-new-kind" role="radiogroup" aria-label={tx('Sumber utama', 'Primary source')}>
+              <span>{tx('Sumber utama', 'Primary source')} {tpl.needsData ? '' : tx('(opsional)', '(optional)')}</span>
+              <div className="ab-seg">
+                <button type="button" role="radio" aria-checked={kind === 'dataset'} className={kind === 'dataset' ? 'active' : ''} onClick={() => setKind('dataset')}>
+                  {tx('Dataset', 'Dataset')}
+                </button>
+                <button type="button" role="radio" aria-checked={kind === 'map'} className={kind === 'map' ? 'active' : ''} onClick={() => setKind('map')}>
+                  {tx('Peta', 'Map')}
+                </button>
+              </div>
+            </div>
+            {kind === 'dataset' ? (
+              <label>
+                <span>{tx('Dataset utama', 'Primary dataset')}</span>
+                <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
+                  <option value="">{tx('— pilih dataset —', '— choose dataset —')}</option>
+                  {datasets.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <>
+                <label>
+                  <span>{tx('Peta tersimpan', 'Saved map')}</span>
+                  <select
+                    className="input"
+                    value={mapId}
+                    onChange={(e) => {
+                      setMapId(e.target.value);
+                      setLayerId('');
+                    }}
+                  >
+                    <option value="">{tx('— pilih peta —', '— choose map —')}</option>
+                    {maps.map((m) => (
+                      <option key={m.mapId} value={m.mapId}>
+                        {m.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {mapLayers.length > 1 && (
+                  <label>
+                    <span>{tx('Layer untuk widget data', 'Layer for data widgets')}</span>
+                    <select className="input" value={layerId || mapLayers[0].id} onChange={(e) => setLayerId(e.target.value)}>
+                      {mapLayers.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </>
+            )}
           </div>
           {err && <div className="gh-alert err">{err}</div>}
           <div className="dialog-actions">

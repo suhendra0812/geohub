@@ -6,6 +6,7 @@ import { fetchAsset, fetchFeatures } from '../services/api';
 import type { PortalAsset } from '../types/portal';
 import type { Agg } from './types';
 import { getLocale, tx } from '../i18n';
+import { fetchLayerSource, parseLayerSource } from './layerSource';
 
 export type FieldType = 'number' | 'string' | 'boolean' | 'date';
 export interface FieldInfo {
@@ -20,6 +21,8 @@ export interface DatasetState {
   features: Feature[];
   fields: FieldInfo[];
   asset?: PortalAsset;
+  /** Calculated fields of a layer source: shown and filterable, never written back. */
+  computed?: string[];
   error?: string;
 }
 
@@ -205,9 +208,11 @@ export function AppDataProvider({ children, design = false }: { children: ReactN
     inflight.current.add(id);
     setDatasets((d) => ({ ...d, [id]: { ...(d[id] ?? { features: [], fields: [] }), status: d[id]?.status === 'ready' ? 'ready' : 'loading' } }));
     try {
-      const [asset, fc] = await Promise.all([fetchAsset(id).catch(() => undefined), fetchFeatures(id)]);
-      const features = fc.features as Feature[];
-      setDatasets((d) => ({ ...d, [id]: { status: 'ready', features, fields: inferFields(features), asset } }));
+      const ref = parseLayerSource(id);
+      const { features, asset, computed } = ref
+        ? await fetchLayerSource(id).then((r) => ({ ...r, computed: (r.layer.expressions ?? []).map((e) => e.name) }))
+        : await Promise.all([fetchAsset(id).catch(() => undefined), fetchFeatures(id)]).then(([asset, fc]) => ({ asset, features: fc.features as Feature[], computed: undefined }));
+      setDatasets((d) => ({ ...d, [id]: { status: 'ready', features, fields: inferFields(features), asset, computed } }));
     } catch (e) {
       setDatasets((d) => ({ ...d, [id]: { status: 'error', features: [], fields: [], error: (e as Error).message } }));
     } finally {
@@ -284,21 +289,25 @@ export function useDataset(id: string | undefined): DatasetState {
 export function useRows(source: string | undefined, opts: { exclude?: string; followMap?: boolean } = {}) {
   const ds = useDataset(source);
   const { filters, extent } = useAppData();
-  const rows = useMemo(() => {
-    if (!source) return [];
-    const active = Object.entries(filters).filter(([k, f]) => f.source === source && k !== opts.exclude);
-    const ext = opts.followMap ? extent : null;
-    if (!active.length && !ext) return ds.features;
-    return ds.features.filter((f) => {
-      for (const [, entry] of active) for (const p of entry.preds) if (!test(p, f.properties?.[p.field])) return false;
-      if (ext) {
-        const b = featureBBox(f);
-        if (!b || !intersects(b, ext)) return false;
-      }
-      return true;
-    });
-  }, [ds.features, filters, extent, source, opts.exclude, opts.followMap]);
+  const rows = useMemo(
+    () => (source ? filterRows(ds.features, filters, source, opts.exclude, opts.followMap ? extent : null) : []),
+    [ds.features, filters, extent, source, opts.exclude, opts.followMap],
+  );
   return { ...ds, rows, filtered: rows.length !== ds.features.length };
+}
+
+/** `features` of `source` that pass every filter (except widget `exclude`) and, if given, the extent. */
+export function filterRows(features: Feature[], filters: Record<string, FilterEntry>, source: string, exclude?: string, ext?: BBox | null): Feature[] {
+  const active = Object.entries(filters).filter(([k, f]) => f.source === source && k !== exclude);
+  if (!active.length && !ext) return features;
+  return features.filter((f) => {
+    for (const [, entry] of active) for (const p of entry.preds) if (!test(p, f.properties?.[p.field])) return false;
+    if (ext) {
+      const b = featureBBox(f);
+      if (!b || !intersects(b, ext)) return false;
+    }
+    return true;
+  });
 }
 
 // ---------------------------------------------------------------- aggregation

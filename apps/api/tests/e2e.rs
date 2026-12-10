@@ -49,7 +49,13 @@ impl Api {
         self.call(reqwest::Method::PATCH, p, Some(b)).await
     }
     async fn login(&mut self, u: &str, pw: &str) -> Value {
-        let (s, v) = self.post("/api/auth/login", json!({ "username": u, "password": pw })).await;
+        let body = json!({ "username": u, "password": pw });
+        let (mut s, mut v) = self.post("/api/auth/login", body.clone()).await;
+        // Parallel tests can exceed the 10/min login limit; wait out the window once.
+        if s == StatusCode::TOO_MANY_REQUESTS {
+            tokio::time::sleep(std::time::Duration::from_secs(61)).await;
+            (s, v) = self.post("/api/auth/login", body).await;
+        }
         assert_eq!(s, StatusCode::OK, "login {u}: {v}");
         self.token = v["access_token"].as_str().map(String::from);
         v

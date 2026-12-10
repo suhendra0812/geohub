@@ -19,13 +19,11 @@ use super::postgres::settings_str;
 use super::{geom, http, ConnectorCtx, ConnectorError, FetchOpts, FieldInfo, GeomInfo, Page, Resource, ResourceInfo, Row};
 
 const GEOMETRY: &str = "geometry";
-const ARCGIS_ONLINE_TOKEN: &str = "https://www.arcgis.com/sharing/rest/oauth2/token";
 
 pub struct ArcGis {
     base: Url,
     auth: String,
     secrets: Map<String, Value>,
-    token_url: Option<String>,
     referer: Option<String>,
     client_id: Option<String>,
     token_minutes: u64,
@@ -135,7 +133,12 @@ fn valid_id(id: &str) -> bool {
 impl ArcGis {
     pub fn new(settings: &Value, secrets: &Map<String, Value>, ctx: &ConnectorCtx) -> Result<Self, ConnectorError> {
         let base = settings_str(settings, "base_url").ok_or_else(|| ConnectorError::Config("base_url is required".into()))?;
-        let mut base = Url::parse(base.trim_end_matches('/')).map_err(|_| ConnectorError::Config("invalid base_url".into()))?;
+        // `base_url` is the portal/server address; a full services URL (older sources) is kept.
+        let mut base = base.trim_end_matches('/').to_string();
+        if !base.contains("/rest/services") {
+            base = format!("{}/rest/services", base.strip_suffix("/rest").unwrap_or(&base));
+        }
+        let mut base = Url::parse(&base).map_err(|_| ConnectorError::Config("invalid base_url".into()))?;
         base.set_query(None);
         let auth = settings_str(settings, "auth_type").unwrap_or_else(|| "none".into());
         if !["none", "generate_token", "oauth2_client_credentials", "api_key"].contains(&auth.as_str()) {
@@ -145,7 +148,6 @@ impl ArcGis {
             base,
             auth,
             secrets: secrets.clone(),
-            token_url: settings_str(settings, "token_url"),
             referer: settings_str(settings, "referer"),
             client_id: settings_str(settings, "client_id"),
             token_minutes: settings.get("token_expiration_min").and_then(Value::as_u64).unwrap_or(60).clamp(1, 1440),
@@ -179,23 +181,21 @@ impl ArcGis {
             .map_err(|_| ConnectorError::Config("invalid resource".into()))
     }
 
+    /// Token endpoint, as the server's own `/rest/info` reports it.
     async fn token_service(&self) -> Result<Url, ConnectorError> {
-        if let Some(t) = &self.token_url {
-            return Url::parse(t).map_err(|_| ConnectorError::Config("invalid token_url".into()));
-        }
         let s = self.base.as_str();
-        let root = s
-            .find("/rest/")
-            .map(|i| &s[..i])
-            .or_else(|| s.strip_suffix("/rest"))
-            .ok_or_else(|| ConnectorError::Config("cannot find the token URL; set token_url".into()))?;
+        let root = &s[..s.find("/rest/services").unwrap_or(s.len())];
         let info_url = Url::parse(&format!("{root}/rest/info")).map_err(|_| ConnectorError::Config("invalid base_url".into()))?;
         let info = http::get_json(&self.ctx, &info_url, &self.headers(), &[("f".into(), "json".into())]).await?;
-        let t = info
-            .pointer("/authInfo/tokenServicesUrl")
-            .and_then(Value::as_str)
-            .ok_or_else(|| ConnectorError::Config("the server does not report a token URL; set token_url".into()))?;
-        Url::parse(t).map_err(|_| ConnectorError::Source("invalid token URL".into()))
+        let t = if self.auth == "generate_token" {
+            info.pointer("/authInfo/tokenServicesUrl").and_then(Value::as_str).map(String::from)
+        } else {
+            // OAuth2 lives on the portal that owns the server (ArcGIS Online or Enterprise).
+            let portal = info.get("owningSystemUrl").and_then(Value::as_str);
+            portal.map(|p| format!("{}/sharing/rest/oauth2/token", p.trim_end_matches('/')))
+        };
+        let t = t.ok_or_else(|| ConnectorError::Config("the server does not report a token URL for this authentication".into()))?;
+        Url::parse(&t).map_err(|_| ConnectorError::Source("invalid token URL".into()))
     }
 
     async fn token(&self, force: bool) -> Result<Option<String>, ConnectorError> {
@@ -228,8 +228,7 @@ impl ArcGis {
             let r = http::post_form(&self.ctx, &url, &self.headers(), &form).await?;
             (r.get("token").and_then(Value::as_str).map(String::from), self.token_minutes * 60)
         } else {
-            let url = Url::parse(self.token_url.as_deref().unwrap_or(ARCGIS_ONLINE_TOKEN))
-                .map_err(|_| ConnectorError::Config("invalid token_url".into()))?;
+            let url = self.token_service().await?;
             let form = vec![
                 ("client_id".to_string(), self.client_id.clone().unwrap_or_default()),
                 ("client_secret".to_string(), self.secret("client_secret")),
@@ -267,10 +266,14 @@ impl ArcGis {
             };
             match code {
                 Some(498 | 499 | 401 | 403) if token.is_some() && !retried => retried = true,
-                Some(498 | 499 | 401 | 403) => return Err(ConnectorError::Auth),
+                // With a token, fall through so the server's own reason is shown.
+                Some(498 | 499 | 401 | 403) if token.is_none() => return Err(ConnectorError::Auth),
                 Some(_) => {
-                    let msg = res?.pointer("/error/message").and_then(Value::as_str).unwrap_or("error").to_string();
-                    return Err(ConnectorError::Source(msg));
+                    // ArcGIS often leaves `message` empty and explains in `details`.
+                    let err = res?["error"].take();
+                    let details = err["details"].as_array().into_iter().flatten().filter_map(Value::as_str);
+                    let text: Vec<&str> = err["message"].as_str().into_iter().chain(details).filter(|s| !s.is_empty()).collect();
+                    return Err(ConnectorError::Source(format!("code {}: {}", err["code"], text.join("; "))));
                 }
                 None => return res,
             }
@@ -539,8 +542,10 @@ mod tests {
         let token_ok = |want: &str| q.get("token").map(String::as_str) == Some(want);
         let body = match path {
             "/arcgis/rest/info" => {
-                json!({ "authInfo": { "isTokenBasedSecurity": true, "tokenServicesUrl": format!("{}/arcgis/tokens/generateToken", st.base) } })
+                json!({ "owningSystemUrl": format!("{}/arcgis", st.base),
+                        "authInfo": { "isTokenBasedSecurity": true, "tokenServicesUrl": format!("{}/arcgis/tokens/generateToken", st.base) } })
             }
+            "/secure/rest/info" => json!({ "authInfo": { "tokenServicesUrl": format!("{}/secure/tokens/generateToken", st.base) } }),
             "/arcgis/rest/services" => {
                 json!({ "folders": ["Utilitas"], "services": [{ "name": "Batas", "type": "MapServer" }, { "name": "Citra", "type": "ImageServer" }] })
             }
@@ -575,6 +580,9 @@ mod tests {
                 "features": [{ "attributes": { "FID": 7, "LUAS": 12.5 },
                                "geometry": { "rings": [[[0.0, 0.0], [0.0, 4.0], [4.0, 4.0], [4.0, 0.0], [0.0, 0.0]]] } }]
             }),
+            "/arcgis/rest/services/Locked/MapServer" if token_ok("oauth-1") => {
+                json!({ "error": { "code": 403, "message": "", "details": ["no access to this item"] } })
+            }
             _ => return (axum::http::StatusCode::NOT_FOUND, "no").into_response(),
         };
         Json(body).into_response()
@@ -587,6 +595,12 @@ mod tests {
         Json(json!({ "token": format!("t{n}"), "expires": 4102444800000i64 }))
     }
 
+    async fn oauth_token(Form(f): Form<HashMap<String, String>>) -> Json<Value> {
+        assert_eq!(f.get("client_id").map(String::as_str), Some("id"));
+        assert_eq!(f.get("client_secret").map(String::as_str), Some("s"));
+        Json(json!({ "access_token": "oauth-1", "expires_in": 3600 }))
+    }
+
     async fn stub() -> (String, Arc<AtomicUsize>) {
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
@@ -594,6 +608,7 @@ mod tests {
         let app = Router::new()
             .route("/arcgis/tokens/generateToken", post(token))
             .route("/secure/tokens/generateToken", post(token))
+            .route("/arcgis/sharing/rest/oauth2/token", post(oauth_token))
             .fallback(get(handler))
             .with_state(St { base: base.clone(), tokens: tokens.clone() });
         tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
@@ -620,6 +635,20 @@ mod tests {
         assert!(layers[0].selectable);
         assert_eq!((layers[1].kind.as_str(), layers[1].geometry_type.as_deref()), ("table", None));
         assert!(c.list_resources(Some("../etc")).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn arcgis_portal_url_derives_services_and_oauth_token_urls() {
+        let (base, _) = stub().await;
+        for url in ["/arcgis", "/arcgis/", "/arcgis/rest", "/arcgis/rest/services"] {
+            let c = conn(
+                json!({ "base_url": format!("{base}{url}"), "auth_type": "oauth2_client_credentials", "client_id": "id" }),
+                json!({ "client_secret": "s" }),
+            );
+            assert_eq!(c.list_resources(None).await.unwrap().len(), 2, "{url}");
+            let err = c.list_resources(Some("Locked/MapServer")).await.unwrap_err().to_string();
+            assert!(err.contains("403") && err.contains("no access to this item"), "{err}");
+        }
     }
 
     #[tokio::test]
@@ -675,7 +704,7 @@ mod tests {
     async fn arcgis_generate_token_then_retry_on_498() {
         let (base, tokens) = stub().await;
         let c = conn(
-            json!({ "base_url": format!("{base}/secure/rest/services"), "auth_type": "generate_token", "token_url": format!("{base}/secure/tokens/generateToken") }),
+            json!({ "base_url": format!("{base}/secure/rest/services"), "auth_type": "generate_token" }),
             json!({ "username": "u", "password": "p" }),
         );
         let info = c.describe("S/FeatureServer/0").await.unwrap();

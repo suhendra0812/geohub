@@ -6,6 +6,11 @@ import { featureId, formatValue, useAppData, useDataset, useRows, type Feature, 
 import type { WidgetConfig } from '../types';
 import { tx } from '../../i18n';
 import { confirmDialog } from '../../components/dialogs';
+import { PopupBody } from '../../components/FeaturePopup';
+import { isHostedDataset, useLinkedMap } from '../linkedMap';
+import { parseLayerSource } from '../layerSource';
+import { layerFeatures } from '../../lib/layerView';
+import { useMapWidget } from './map';
 
 const SYSTEM = /^(_|id$|fid$|objectid$|gid$)/i;
 const visibleFields = (fields: FieldInfo[], pick?: string[]) => (pick?.length ? pick : fields.map((f) => f.name).filter((n) => !SYSTEM.test(n)));
@@ -115,11 +120,31 @@ export function DetailsWidget({ w }: { w: WidgetConfig }) {
   const source = p.source || selection?.source;
   const ds = useDataset(source);
   const f = selection && (!p.source || selection.source === p.source) ? ds.features.find((x) => featureId(x) === selection.id) : undefined;
+  const mapId = useMapWidget()?.props.mapId as string | undefined;
+  const linkedLayers = useLinkedMap(mapId).layers;
+  // A linked dataset layer with an enabled Map Studio pop-up shows that pop-up. The layer
+  // gets the dataset's features so its field list and calculated fields resolve.
+  const ref = source ? parseLayerSource(source) : null;
+  const saved = ref && ref.mapId === mapId ? linkedLayers.find((l) => isHostedDataset(l) && l.id === ref.layerId && l.popup?.enabled) : undefined;
+  const layer = useMemo(() => saved && { ...saved, data: { type: 'FeatureCollection' as const, features: ds.features as GeoJSON.Feature[] } }, [saved, ds.features]);
   if (!f)
     return (
       <div className="ab-placeholder">
         <MousePointerClick size={18} strokeWidth={1.5} />
         {tx('Pilih fitur di peta, tabel, atau daftar', 'Select a feature on the map, table or list')}
+      </div>
+    );
+  const props = layer && layerFeatures(layer).all[ds.features.indexOf(f)]?.props;
+  if (layer && props)
+    return (
+      <div className="ab-details">
+        <div className="ab-details-head">
+          <span />
+          <button className="ab-mini" onClick={() => select(null)} aria-label={tx('Tutup', 'Close')}>
+            <X size={14} />
+          </button>
+        </div>
+        <PopupBody layer={layer} props={props} />
       </div>
     );
   const cols = visibleFields(ds.fields, p.fields);
@@ -323,14 +348,17 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const canEdit = ds.asset?.permission === 'edit' || ds.asset?.permission === 'manage';
-  const cols = visibleFields(ds.fields, p.fields);
+  // A layer source writes to its dataset; its calculated fields are never sent.
+  const target = parseLayerSource(p.source ?? '') ? ds.asset?.id : p.source;
+  const computed = new Set(ds.computed ?? []);
+  const cols = visibleFields(ds.fields, p.fields).filter((c) => !computed.has(c));
 
   // Load the selected feature into the form.
   useEffect(() => {
     if (!selection || selection.source !== p.source) return;
     const f = ds.features.find((x) => featureId(x) === selection.id);
-    if (f) setDraft({ id: featureId(f), isNew: false, geometry: f.geometry, props: { ...(f.properties ?? {}) }, version: (f as Feature).version });
-  }, [selection, ds.features, p.source]);
+    if (f) setDraft({ id: featureId(f), isNew: false, geometry: f.geometry, props: Object.fromEntries(Object.entries(f.properties ?? {}).filter(([k]) => !ds.computed?.includes(k))), version: (f as Feature).version });
+  }, [selection, ds.features, ds.computed, p.source]);
 
   if (!p.source) return <div className="ab-placeholder">{tx('Pilih dataset yang dapat diedit', 'Choose an editable dataset')}</div>;
   if (ds.status !== 'ready') return <Status status={ds.status} error={ds.error} source={p.source} />;
@@ -352,7 +380,7 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
     setMsg(null);
     try {
       const op = del ? { op: 'delete', id: draft.id, base_version: draft.version } : { op: 'upsert', id: draft.id, base_version: draft.isNew ? undefined : draft.version, geometry: draft.geometry, properties: draft.props };
-      const { results } = await send<{ results: OpResult[] }>('POST', `/api/assets/${p.source}/sync`, { ops: [op] });
+      const { results } = await send<{ results: OpResult[] }>('POST', `/api/assets/${target}/sync`, { ops: [op] });
       const r = results[0];
       if (r?.status !== 'ok') throw new Error(r?.message || (r?.status === 'conflict' ? tx('Fitur telah diubah orang lain; muat ulang.', 'Someone else changed this feature; reload.') : tx('Ditolak oleh kebijakan akses', 'Rejected by the access policy')));
       await reload(p.source);

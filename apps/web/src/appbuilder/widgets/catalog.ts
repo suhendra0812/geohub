@@ -34,12 +34,12 @@ export interface WidgetMeta {
   showTitle?: boolean;
   frame?: WidgetConfig['frame'];
   /** Default props; `source` is the app's primary dataset when one is known. */
-  defaults: (ctx: { source: string; f: { label: string; category: string; number: string; date: string } }) => WidgetProps;
+  defaults: (ctx: { source: string; f: { label: string; category: string; number: string; date: string }; mapId?: string }) => WidgetProps;
 }
 
 export const CATALOG_LIST: WidgetMeta[] = [
   // Map
-  localized({ type: 'map', label: '', description: '', category: 'map', icon: MapIcon, size: { w: 8, h: 12, minW: 3, minH: 5 }, title: '', showTitle: false, defaults: ({ source }) => ({ sources: source ? [{ id: source, color: '#2563eb' }] : [], basemap: 'auto', tools: { zoom: true, scale: true, measure: true } }) }, { label: ['Peta', 'Map'], description: ['Peta interaktif dengan layer dataset, seleksi, dan alat ukur', 'Interactive map with dataset layers, selection and measuring'], title: ['Peta', 'Map'] }),
+  localized({ type: 'map', label: '', description: '', category: 'map', icon: MapIcon, size: { w: 8, h: 12, minW: 3, minH: 5 }, title: '', showTitle: false, defaults: ({ source, mapId }) => ({ ...(mapId ? { mapId, layerSource: 'map', sources: [] } : { sources: source ? [{ id: source, color: '#2563eb' }] : [] }), basemap: 'auto', tools: { zoom: true, scale: true, measure: true } }) }, { label: ['Peta', 'Map'], description: ['Peta interaktif dengan layer dataset, seleksi, dan alat ukur', 'Interactive map with dataset layers, selection and measuring'], title: ['Peta', 'Map'] }),
   localized({ type: 'legend', label: '', description: '', category: 'map', icon: ListTree, size: { w: 3, h: 4, minW: 2, minH: 2 }, title: '', defaults: () => ({}) }, { label: ['Legenda', 'Legend'], description: ['Simbol dan jumlah fitur tiap layer peta', 'Symbols and feature counts per map layer'], title: ['Legenda', 'Legend'] }),
   localized({ type: 'layers', label: '', description: '', category: 'map', icon: Layers, size: { w: 3, h: 5, minW: 2, minH: 2 }, title: '', defaults: () => ({}) }, { label: ['Daftar layer', 'Layer list'], description: ['Nyalakan/matikan dan perbesar ke layer', 'Toggle layers and zoom to them'], title: ['Layer', 'Layers'] }),
   localized({ type: 'basemap', label: '', description: '', category: 'map', icon: SquareDashedBottom, size: { w: 3, h: 6, minW: 2, minH: 3 }, title: '', defaults: () => ({}) }, { label: ['Galeri basemap', 'Basemap gallery'], description: ['Ganti peta dasar', 'Switch the basemap'], title: ['Basemap', 'Basemap'] }),

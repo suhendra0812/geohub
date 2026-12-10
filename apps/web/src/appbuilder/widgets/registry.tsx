@@ -1,7 +1,11 @@
 // Widget registry: catalog metadata + renderer and settings panel per type.
-import type { ComponentType } from 'react';
-import { Crosshair, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState, type ComponentType } from 'react';
+import { Crosshair, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { BASEMAPS } from '../../services/basemaps';
+import { searchAssets } from '../../services/api';
+import type { PortalAsset } from '../../types/portal';
+// Map Studio legend (lg-*) and pop-up (fp-*) styles, used by linked maps.
+import '../../styles/layer-panel.css';
 import { AGG_OPTIONS, Color, FieldPick, FieldsPick, Num, Pick, Section, Seg, SourcePick, Text, Toggle } from '../controls';
 import { useAppData } from '../data';
 import { PALETTES } from '../EChart';
@@ -34,10 +38,46 @@ function MapSettings({ w, set }: SettingsProps) {
   const { map } = useAppData();
   const palette = PALETTES.light;
   const tools = p.tools ?? {};
+  const [maps, setMaps] = useState<PortalAsset[]>([]);
+  useEffect(() => {
+    if (!p.mapId && p.layerSource !== 'map') return;
+    searchAssets({ type: 'map', limit: 200, sort: 'title' })
+      .then((r) => setMaps(r.items))
+      .catch(() => setMaps([]));
+  }, [p.mapId, p.layerSource]);
+  const fromMap = !!p.mapId || p.layerSource === 'map';
   return (
     <>
       <Section title={tx('Layer', 'Layers')}>
-        {sources.map((s, i) => (
+        <Pick
+          label={tx('Sumber layer', 'Layer source')}
+          value={fromMap ? 'map' : 'manual'}
+          onChange={(v) => set(v === 'map' ? { layerSource: 'map' } : { layerSource: 'manual', mapId: undefined })}
+          options={[
+            { value: 'manual', label: tx('Dataset manual', 'Manual datasets') },
+            { value: 'map', label: tx('Peta tersimpan', 'Saved map') },
+          ]}
+        />
+        {fromMap && (
+          <Pick
+            label={tx('Peta', 'Map')}
+            value={p.mapId ?? ''}
+            onChange={(v) => set({ mapId: v || undefined })}
+            hint={
+              p.mapId && (
+                <a href={`/apps/map-studio?asset=${p.mapId}`} target="_blank" rel="noreferrer">
+                  <ExternalLink size={12} strokeWidth={1.75} /> {tx('Buka di Map Studio', 'Open in Map Studio')}
+                </a>
+              )
+            }
+            options={[
+              { value: '', label: tx('— pilih peta —', '— choose map —') },
+              ...maps.map((m) => ({ value: m.id, label: m.title })),
+              ...(p.mapId && !maps.some((m) => m.id === p.mapId) ? [{ value: p.mapId, label: tx('(peta tidak tersedia)', '(map unavailable)') }] : []),
+            ]}
+          />
+        )}
+        {!fromMap && sources.map((s, i) => (
           <div key={i} className="ab-src-row">
             <input type="color" value={s.color} onChange={(e) => set({ sources: sources.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)) })} />
             <div className="grow">
@@ -48,16 +88,16 @@ function MapSettings({ w, set }: SettingsProps) {
             </button>
           </div>
         ))}
-        <button className="gh-btn ghost small" onClick={() => set({ sources: [...sources, { id: '', color: palette[sources.length % palette.length] }] })}>
+        {!fromMap && (<button className="gh-btn ghost small" onClick={() => set({ sources: [...sources, { id: '', color: palette[sources.length % palette.length] }] })}>
           <Plus size={14} strokeWidth={1.75} /> {tx('Tambah layer', 'Add layer')}
-        </button>
+        </button>)}
       </Section>
       <Section title={tx('Peta dasar', 'Basemap')}>
         <Pick
           label="Basemap"
           value={p.basemap || 'auto'}
           onChange={(v) => set({ basemap: v })}
-          options={[{ value: 'auto', label: tx('Otomatis mengikuti tema', 'Follow theme automatically') }, ...BASEMAPS.filter((b) => b.id !== 'offline-grid').map((b) => ({ value: b.id, label: b.name }))]}
+          options={[{ value: 'auto', label: p.mapId ? tx('Ikuti peta', 'Follow the map') : tx('Otomatis mengikuti tema', 'Follow theme automatically') }, ...BASEMAPS.filter((b) => b.id !== 'offline-grid').map((b) => ({ value: b.id, label: b.name }))]}
         />
       </Section>
       <Section title={tx('Tampilan awal', 'Initial view')}>

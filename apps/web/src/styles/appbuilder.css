@@ -68,7 +68,8 @@ textarea.ab-input { height: auto; padding: 8px 10px; resize: vertical; font-fami
 
 /* ---------------------------------------------------------------- map */
 .ab-map { position: relative; flex: 1; min-height: 0; }
-.ab-map-canvas { position: absolute; inset: 0; }
+/* Beats `.maplibregl-map { position: relative }`, whose stylesheet may load after this one. */
+.ab-map > .ab-map-canvas { position: absolute; inset: 0; }
 .ab-map .maplibregl-ctrl-group { background: var(--map-control-bg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
 .ab-map .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
 [data-theme='dark'] .ab-map .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); }
@@ -246,6 +247,8 @@ textarea.ab-input { height: auto; padding: 8px 10px; resize: vertical; font-fami
 .ab-tpl span { font-size: 12px; color: var(--text-3); line-height: 1.4; }
 .ab-new-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ab-new-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.ab-new-kind { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.ab-new-kind .ab-seg { align-self: flex-start; }
 
 /* ---------------------------------------------------------------- editor shell */
 .ab-editor-shell { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
@@ -321,3 +324,7 @@ textarea.ab-input { height: auto; padding: 8px 10px; resize: vertical; font-fami
 .ab-map .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 22px; }
 [data-theme='dark'] .ab-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .ab-map .maplibregl-ctrl-scale { background: var(--map-control-bg); color: var(--text-2); border-color: var(--text-3); }
+
+/* Linked Map Studio map: one block per layer, Map Studio legend underneath. */
+.ab-legend-linked { display: flex; flex-direction: column; gap: 2px; }
+.ab-legend-linked.off { opacity: 0.5; }

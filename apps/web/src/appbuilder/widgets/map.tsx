@@ -10,6 +10,12 @@ import { collectionBBox, featureBBox, featureId, formatNumber, formatValue, setP
 import { useAppConfig } from '../controls';
 import type { WidgetConfig } from '../types';
 import { tx } from '../../i18n';
+import { queryableLayerIds, removeLayerFromMap, resetLayerOrder, syncLayersToMap } from '../../lib/mapSync';
+import { baseColor } from '../../lib/layerView';
+import type { LayerItem } from '../../types/map';
+import { isHostedDataset, useLinkedLayers, useLinkedMap } from '../linkedMap';
+import { layerSourceId } from '../layerSource';
+import { LayerLegend } from '../../components/LayerLegend';
 
 export interface MapSourceCfg {
   id: string;
@@ -34,12 +40,55 @@ function haversine(a: [number, number], b: [number, number]) {
 }
 
 /** Sources of the first Map widget in the app (Legend / Layer list read these). */
-export function useMapSources(): MapSourceCfg[] {
+/** The app's Map widget, if any. */
+export function useMapWidget(): WidgetConfig | undefined {
   const app = useAppConfig();
+  return useMemo(() => Object.values(app?.widgets ?? {}).find((x) => x.type === 'map'), [app]);
+}
+
+export function useMapSources(): MapSourceCfg[] {
+  const m = useMapWidget();
+  const linked = useLinkedMap(m?.props.mapId);
   return useMemo(() => {
-    const m = Object.values(app?.widgets ?? {}).find((x) => x.type === 'map');
-    return (m?.props.sources as MapSourceCfg[]) ?? [];
-  }, [app]);
+    if (!m?.props.mapId) return (m?.props.sources as MapSourceCfg[]) ?? [];
+    const mapId = m.props.mapId as string;
+    return linked.layers.filter(isHostedDataset).map((l) => ({ id: layerSourceId(mapId, l.id), color: baseColor(l), label: l.name }));
+  }, [m, linked.layers]);
+}
+
+/** Draws a linked Map Studio map with Map Studio's own renderer. */
+function LinkedLayers({ map, gen, layers, sel }: { map: maplibregl.Map; gen: number; layers: LayerItem[]; sel: { source: string; id: string } | null }) {
+  const highlight = useMemo(() => {
+    if (!sel) return null;
+    const l = layers.find((x) => x.assetId === sel.source);
+    const fid = l?.data?.features.findIndex((f) => featureId(f as Feature) === sel.id) ?? -1;
+    return l && fid >= 0 ? { layerId: l.id, fid } : null;
+  }, [layers, sel]);
+
+  // A basemap switch re-adds every layer bottom-up on the same map: re-stack once per style.
+  const stackedFor = useRef(0);
+  useEffect(() => {
+    if (!gen) return;
+    if (stackedFor.current !== gen) {
+      stackedFor.current = gen;
+      resetLayerOrder(map);
+    }
+    syncLayersToMap(map, layers, highlight);
+  }, [map, gen, layers, highlight]);
+
+  const ids = useRef<string[]>([]);
+  ids.current = layers.map((l) => l.id);
+  useEffect(
+    () => () => {
+      try {
+        ids.current.forEach((id) => removeLayerFromMap(map, id));
+      } catch {
+        /* map already removed */
+      }
+    },
+    [map],
+  );
+  return null;
 }
 
 // ---------------------------------------------------------------- Map
@@ -115,7 +164,13 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
   measureRef.current = measure;
   const fromMap = useRef(false);
   const fitted = useRef(false);
-  const style = styleFor(ctx.basemap ?? p.basemap, theme === 'dark');
+  const linked = useLinkedMap(p.mapId);
+  const linkedLayers = useLinkedLayers(p.mapId);
+  const linkedRef = useRef(linkedLayers);
+  linkedRef.current = linkedLayers;
+  // A linked map brings its own basemap unless the widget or app picks one.
+  const ownBasemap = p.basemap && p.basemap !== 'auto' ? p.basemap : p.mapId ? linked.config?.basemapId : p.basemap;
+  const style = styleFor(ctx.basemap ?? ownBasemap, theme === 'dark');
   const primary = p.primary !== false;
   const tools = p.tools ?? {};
 
@@ -152,7 +207,7 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
   }, [tools.zoom, tools.locate, tools.fullscreen, tools.scale, p.cooperative]);
 
   // Basemap / theme switch.
-  const styleKey = typeof style === 'string' ? style : JSON.stringify(style).length + String(ctx.basemap ?? p.basemap);
+  const styleKey = typeof style === 'string' ? style : JSON.stringify(style).length + String(ctx.basemap ?? ownBasemap);
   const firstStyle = useRef(true);
   useEffect(() => {
     if (!map) return;
@@ -168,7 +223,14 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
   // Interaction: select, pick, measure, pointer, extent.
   useEffect(() => {
     if (!map) return;
-    const layerIds = () => (map.getStyle()?.layers ?? []).map((l) => l.id).filter((id) => id.startsWith('ab-') && /-(fill|line|pt)$/.test(id));
+    const linkedIds = () => queryableLayerIds(map, linkedRef.current.map((l) => l.id));
+    const layerIds = () => (p.mapId ? linkedIds() : (map.getStyle()?.layers ?? []).map((l) => l.id).filter((id) => id.startsWith('ab-') && /-(fill|line|pt)$/.test(id)));
+    // A linked layer's hit → app selection (dataset layers only; `__fid` indexes the layer's drawn features).
+    const linkedSelection = (hit: maplibregl.MapGeoJSONFeature) => {
+      const l = linkedRef.current.find((x) => hit.layer.id.startsWith(`${x.id}-`));
+      const f = l?.assetId ? l.data?.features[Number(hit.properties.__fid)] : undefined;
+      return l?.assetId && f ? { source: l.assetId, id: featureId(f as Feature) } : null;
+    };
     const onClick = (e: maplibregl.MapMouseEvent) => {
       const ll: [number, number] = [e.lngLat.lng, e.lngLat.lat];
       if (pickRef.current) {
@@ -182,10 +244,9 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
         return;
       }
       const hit = map.queryRenderedFeatures(e.point, { layers: layerIds() })[0];
-      if (hit) {
-        fromMap.current = true;
-        ctx.select({ source: String(hit.properties.__src), id: String(hit.properties.__fid) });
-      } else ctx.select(null);
+      const next = !hit ? null : p.mapId ? linkedSelection(hit) : { source: String(hit.properties.__src), id: String(hit.properties.__fid) };
+      if (next) fromMap.current = true;
+      ctx.select(next);
     };
     const onMove = (e: maplibregl.MapMouseEvent) => {
       setPointer([e.lngLat.lng, e.lngLat.lat]);
@@ -208,7 +269,7 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
       map.off('moveend', onEnd);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, primary, ctx.select, ctx.setExtent]);
+  }, [map, primary, ctx.select, ctx.setExtent, p.mapId]);
 
   // Expose the map to other widgets.
   useEffect(() => {
@@ -233,7 +294,7 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
   }, [map, primary, ctx.registerMap]);
 
   // Fit to data once, unless the author saved an initial view.
-  const first = useDataset(sources[0]?.id);
+  const first = useDataset(p.mapId ? undefined : sources[0]?.id);
   useEffect(() => {
     if (!map || fitted.current || p.initialView || first.status !== 'ready' || !first.features.length) return;
     const b = collectionBBox(first.features);
@@ -242,6 +303,14 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
       map.fitBounds(b, { padding: 40, maxZoom: 15, duration: 0 });
     }
   }, [map, first.status, first.features, p.initialView]);
+
+  // A linked map starts at its saved view, unless the author saved one for the widget.
+  const lc = linked.config;
+  useEffect(() => {
+    if (!map || fitted.current || p.initialView || !lc || !Array.isArray(lc.center)) return;
+    fitted.current = true;
+    map.jumpTo({ center: lc.center, zoom: lc.zoom, pitch: lc.pitch ?? 0, bearing: lc.bearing ?? 0 });
+  }, [map, lc, p.initialView]);
 
   // Zoom to a selection made elsewhere (table, list, search).
   const sel = ctx.selection;
@@ -292,7 +361,8 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
   return (
     <div className="ab-map">
       <div ref={el} className="ab-map-canvas" onMouseLeave={() => setPointer(null)} />
-      {map && gen > 0 && sources.map((s) => <MapSource key={s.id} map={map} gen={gen} src={s} sel={sel && sel.source === s.id ? sel.id : null} />)}
+      {map && gen > 0 && p.mapId && <LinkedLayers map={map} gen={gen} layers={linkedLayers} sel={sel} />}
+      {map && gen > 0 && !p.mapId && sources.map((s) => <MapSource key={s.id} map={map} gen={gen} src={s} sel={sel && sel.source === s.id ? sel.id : null} />)}
       {tools.measure && (
         <div className="ab-map-tools">
           <button className={`ab-map-btn ${measure ? 'on' : ''}`} title={tx('Ukur jarak', 'Measure distance')} onClick={() => setMeasure(measure ? null : [])}>
@@ -324,7 +394,8 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
           </button>
         </div>
       )}
-      {!sources.length && <div className="ab-map-empty">{tx('Tambahkan layer dataset di pengaturan widget', 'Add a dataset layer in the widget settings')}</div>}
+      {p.mapId && linked.status === 'error' && <div className="ab-map-empty">{tx('Peta tersimpan tidak dapat dibuka', 'The saved map cannot be opened')}</div>}
+      {!p.mapId && !sources.length && <div className="ab-map-empty">{tx('Tambahkan layer dataset di pengaturan widget', 'Add a dataset layer in the widget settings')}</div>}
     </div>
   );
 }
@@ -370,8 +441,34 @@ function SourceRow({ src, toggle }: { src: MapSourceCfg; toggle?: boolean }) {
   );
 }
 
+/** Legend / layer list of a linked map, with Map Studio's own legends. */
+function LinkedLegend({ mapId, toggle }: { mapId: string; toggle?: boolean }) {
+  const layers = useLinkedLayers(mapId);
+  const { hidden, toggleHidden } = useAppData();
+  if (!layers.length) return <div className="ab-placeholder">{tx('Peta tersimpan tidak punya layer', 'The saved map has no layers')}</div>;
+  return (
+    <div className="ab-legend">
+      {layers.map((l) => (
+        <div key={l.id} className={`ab-legend-linked ${hidden[l.id] ? 'off' : ''}`}>
+          <div className="ab-legend-row">
+            <span className="ab-legend-name">{l.name}</span>
+            {toggle && (
+              <button className="ab-mini" title={hidden[l.id] ? tx('Tampilkan', 'Show') : tx('Sembunyikan', 'Hide')} onClick={() => toggleHidden(l.id)}>
+                {hidden[l.id] ? <EyeOff size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />}
+              </button>
+            )}
+          </div>
+          <LayerLegend layer={l} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function LegendWidget() {
+  const mapId = useMapWidget()?.props.mapId;
   const sources = useMapSources();
+  if (mapId) return <LinkedLegend mapId={mapId} />;
   if (!sources.length) return <div className="ab-placeholder">{tx('Belum ada layer di widget Peta', 'The Map widget has no layers yet')}</div>;
   return (
     <div className="ab-legend">
@@ -383,7 +480,9 @@ export function LegendWidget() {
 }
 
 export function LayersWidget() {
+  const mapId = useMapWidget()?.props.mapId;
   const sources = useMapSources();
+  if (mapId) return <LinkedLegend mapId={mapId} toggle />;
   if (!sources.length) return <div className="ab-placeholder">{tx('Belum ada layer di widget Peta', 'The Map widget has no layers yet')}</div>;
   return (
     <div className="ab-legend">

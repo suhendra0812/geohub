@@ -32,6 +32,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The API's file-import runner tests skip unless target/debug/geohub-ingest exists.
+      - run: cargo build --workspace --bins --locked
       - run: cargo test --workspace --locked
 
   web:
@@ -74,6 +76,8 @@ jobs:
           GEOHUB_IMPORT_TICK_SECS=2
           ENV
           docker compose up -d --build --wait db storage api
+      # The stack image now ships geohub-ingest; build it on the host too, like the rust job.
+      - run: cargo build -p geohub-ingest --locked
       - name: End-to-end tests
         env:
           GEOHUB_E2E_URL: http://127.0.0.1:8080

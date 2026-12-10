@@ -10,10 +10,10 @@ import { collectionBBox, featureBBox, featureId, formatNumber, formatValue, setP
 import { useAppConfig } from '../controls';
 import type { WidgetConfig } from '../types';
 import { tx } from '../../i18n';
-import { queryableLayerIds, removeLayerFromMap, syncLayersToMap } from '../../lib/mapSync';
+import { queryableLayerIds, removeLayerFromMap, resetLayerOrder, syncLayersToMap } from '../../lib/mapSync';
 import { baseColor } from '../../lib/layerView';
 import type { LayerItem } from '../../types/map';
-import { useLinkedLayers, useLinkedMap } from '../linkedMap';
+import { isHostedDataset, useLinkedLayers, useLinkedMap } from '../linkedMap';
 import { LayerLegend } from '../../components/LayerLegend';
 
 export interface MapSourceCfg {
@@ -50,7 +50,7 @@ export function useMapSources(): MapSourceCfg[] {
   const linked = useLinkedMap(m?.props.mapId);
   return useMemo(() => {
     if (!m?.props.mapId) return (m?.props.sources as MapSourceCfg[]) ?? [];
-    return linked.layers.filter((l) => l.assetId).map((l) => ({ id: l.assetId!, color: baseColor(l), label: l.name }));
+    return linked.layers.filter(isHostedDataset).map((l) => ({ id: l.assetId!, color: baseColor(l), label: l.name }));
   }, [m, linked.layers]);
 }
 
@@ -63,8 +63,15 @@ function LinkedLayers({ map, gen, layers, sel }: { map: maplibregl.Map; gen: num
     return l && fid >= 0 ? { layerId: l.id, fid } : null;
   }, [layers, sel]);
 
+  // A basemap switch re-adds every layer bottom-up on the same map: re-stack once per style.
+  const stackedFor = useRef(0);
   useEffect(() => {
-    if (gen) syncLayersToMap(map, layers, highlight);
+    if (!gen) return;
+    if (stackedFor.current !== gen) {
+      stackedFor.current = gen;
+      resetLayerOrder(map);
+    }
+    syncLayersToMap(map, layers, highlight);
   }, [map, gen, layers, highlight]);
 
   const ids = useRef<string[]>([]);

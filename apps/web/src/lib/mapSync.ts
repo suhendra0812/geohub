@@ -186,6 +186,11 @@ export function syncLayersToMap(map: maplibregl.Map, layers: LayerItem[], highli
 const lastData = new Map<string, GeoJSON.FeatureCollection>();
 const lastOrder = new WeakMap<maplibregl.Map, string>();
 
+/** Forget the known stacking, e.g. after `setStyle` re-adds the same layers in list order. */
+export function resetLayerOrder(map: maplibregl.Map): void {
+  lastOrder.delete(map);
+}
+
 /** Keep MapLibre stacking in sync with the layer list (index 0 = top). */
 function orderLayers(map: maplibregl.Map, layers: LayerItem[]): void {
   const subs = layers.map((l) => GEOMETRY_SUFFIXES.map((s) => styledLayerId(l.id, s)).filter((id) => map.getLayer(id)));

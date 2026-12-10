@@ -7,7 +7,8 @@ import type { WidgetConfig } from '../types';
 import { tx } from '../../i18n';
 import { confirmDialog } from '../../components/dialogs';
 import { PopupBody } from '../../components/FeaturePopup';
-import { useLinkedMap } from '../linkedMap';
+import { isHostedDataset, useLinkedMap } from '../linkedMap';
+import { layerFeatures } from '../../lib/layerView';
 import { useMapWidget } from './map';
 
 const SYSTEM = /^(_|id$|fid$|objectid$|gid$)/i;
@@ -119,6 +120,10 @@ export function DetailsWidget({ w }: { w: WidgetConfig }) {
   const ds = useDataset(source);
   const f = selection && (!p.source || selection.source === p.source) ? ds.features.find((x) => featureId(x) === selection.id) : undefined;
   const linkedLayers = useLinkedMap(useMapWidget()?.props.mapId).layers;
+  // A linked dataset layer with an enabled Map Studio pop-up shows that pop-up. The layer
+  // gets the dataset's features so its field list and calculated fields resolve.
+  const saved = linkedLayers.find((l) => isHostedDataset(l) && l.assetId === source && l.popup?.enabled);
+  const layer = useMemo(() => saved && { ...saved, data: { type: 'FeatureCollection' as const, features: ds.features as GeoJSON.Feature[] } }, [saved, ds.features]);
   if (!f)
     return (
       <div className="ab-placeholder">
@@ -126,9 +131,8 @@ export function DetailsWidget({ w }: { w: WidgetConfig }) {
         {tx('Pilih fitur di peta, tabel, atau daftar', 'Select a feature on the map, table or list')}
       </div>
     );
-  // A linked map layer with a Map Studio pop-up shows that pop-up.
-  const layer = linkedLayers.find((l) => l.assetId === selection?.source && l.popup);
-  if (layer)
+  const props = layer && layerFeatures(layer).all[ds.features.indexOf(f)]?.props;
+  if (layer && props)
     return (
       <div className="ab-details">
         <div className="ab-details-head">
@@ -137,7 +141,7 @@ export function DetailsWidget({ w }: { w: WidgetConfig }) {
             <X size={14} />
           </button>
         </div>
-        <PopupBody layer={layer} props={f.properties ?? {}} />
+        <PopupBody layer={layer} props={props} />
       </div>
     );
   const cols = visibleFields(ds.fields, p.fields);

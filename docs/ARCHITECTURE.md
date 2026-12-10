@@ -72,7 +72,7 @@ Conflicts are never silently overwritten: the server copy is kept and shown in t
 
 ## OGC API Features and the QGIS plugin
 
-`routes::ogc_features` serves OGC API Features Part 1 read-only under `/ogc` (landing page, `/ogc/conformance`, the OpenAPI description at `/ogc/api`, `/ogc/collections`, `/ogc/collections/{id}`, `/items` and `/items/{fid}`). It reads through the same permission and row/column policy layer as REST, so a caller sees only what its role, sharing and API key allow; non-spatial tables are not exposed as collections. The QGIS 4 plugin (separate repository `geohub-qgis`) uses it to view datasets and authenticates with `Authorization: Bearer ghk_…`. Editing does not use OGC: the plugin clones a dataset into a local GeoPackage and pushes changes through the existing `GET/POST /api/assets/{id}/sync` protocol, so versions, conflicts and policies behave as for GeoHub Field.
+`routes::ogc_features` serves OGC API Features Part 1 read-only under `/ogc` (landing page, `/ogc/conformance`, the OpenAPI description at `/ogc/api`, `/ogc/collections`, `/ogc/collections/{id}`, `/items` and `/items/{fid}`). It reads through the same permission and row/column policy layer as REST, so a caller sees only what its role, sharing and API key allow; non-spatial tables are not exposed as collections. The QGIS 4 plugin (separate repository `geohub-qgis-plugin`) uses it to view datasets and authenticates with `Authorization: Bearer ghk_…`. Editing does not use OGC: the plugin clones a dataset into a local GeoPackage and pushes changes through the existing `GET/POST /api/assets/{id}/sync` protocol, so versions, conflicts and policies behave as for GeoHub Field.
 
 ## Web (`apps/web`)
 

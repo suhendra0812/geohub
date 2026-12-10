@@ -28,6 +28,9 @@ const LINE_CAP: usize = 128 << 20;
 const LINE_TOO_LONG: &str = "satu fitur dalam berkas terlalu besar";
 /// Feature lines per `run_lines` callback.
 const BATCH_LINES: usize = 1000;
+/// Raw bytes per `run_lines` callback, counted from the line lengths before parsing. A batch is
+/// flushed once it reaches this, so its parsed `Value`s stay bounded even when lines are large.
+const BATCH_BYTES: usize = 64 << 20;
 /// Stderr kept for the error message and the log; the rest is drained and dropped.
 const STDERR_KEEP: u64 = 64 * 1024;
 /// The user-facing message of a run that exceeds its timeout.
@@ -59,8 +62,9 @@ async fn run_json_with(cfg: &Config, args: &[String], timeout: Duration, cap: u6
 
 /// Runs `geohub-ingest <args>` (`read`), hands its NDJSON feature lines to `on_batch` in order,
 /// in batches of [`BATCH_LINES`] (the last one possibly shorter), and returns the **inner
-/// object** of the final `{"summary": {...}}` line, which is never in a batch. The last partial
-/// batch is awaited before the summary is returned. The timeout covers the whole run, the
+/// object** of the final `{"summary": {...}}` line, which is never in a batch. A batch also
+/// closes once its raw lines reach [`BATCH_BYTES`], so it can exceed that budget by one line
+/// (at most [`LINE_CAP`]). The last partial batch is awaited before the summary is returned. The timeout covers the whole run, the
 /// callback's awaits included.
 ///
 /// When this returns `Err`, `on_batch` may already have seen some lines (the child can fail
@@ -73,13 +77,14 @@ where
     F: FnMut(Vec<Value>) -> Fut,
     Fut: Future<Output = Result<(), AppError>>,
 {
-    run_lines_with(cfg, args, timeout, Limits { line_cap: LINE_CAP, batch_lines: BATCH_LINES }, on_batch).await
+    run_lines_with(cfg, args, timeout, Limits { line_cap: LINE_CAP, batch_lines: BATCH_LINES, batch_bytes: BATCH_BYTES }, on_batch).await
 }
 
 /// The bounds of [`run_lines`]; tests use small ones.
 struct Limits {
     line_cap: usize,
     batch_lines: usize,
+    batch_bytes: usize,
 }
 
 async fn run_lines_with<F, Fut>(
@@ -97,11 +102,13 @@ where
     let work = async move {
         let mut summary = None;
         let mut batch = Vec::with_capacity(limits.batch_lines);
+        let mut batch_bytes = 0;
         let mut line = Vec::new();
         while read_line_capped(&mut run.stdout, &mut line, limits.line_cap).await? {
             if line.trim_ascii().is_empty() {
                 continue;
             }
+            batch_bytes += line.len();
             let value: Value =
                 serde_json::from_slice(&line).map_err(|e| AppError::internal(format!("geohub-ingest printed an invalid line: {e}")))?;
             if summary.is_some() {
@@ -111,8 +118,9 @@ where
                 Some(s) => summary = Some(s.clone()),
                 None => {
                     batch.push(value);
-                    if batch.len() >= limits.batch_lines {
+                    if batch.len() >= limits.batch_lines || batch_bytes >= limits.batch_bytes {
                         on_batch(std::mem::replace(&mut batch, Vec::with_capacity(limits.batch_lines))).await?;
+                        batch_bytes = 0;
                     }
                 }
             }
@@ -385,7 +393,7 @@ mod tests {
         let path = fixture("points_wkt_lonlat.csv");
         let doc = run_json(&cfg, &args(&["inspect", &path]), TIMEOUT).await.unwrap();
         let layer = doc["layers"][0]["name"].as_str().expect("a layer name").to_string();
-        let limits = Limits { line_cap: 8, batch_lines: BATCH_LINES };
+        let limits = Limits { line_cap: 8, batch_lines: BATCH_LINES, batch_bytes: BATCH_BYTES };
         let result =
             run_lines_with(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point"]), TIMEOUT, limits, |_| async { Ok(()) })
                 .await;
@@ -401,24 +409,51 @@ mod tests {
         assert!(matches!(result, Err(AppError::Internal(_))), "{result:?}");
     }
 
-    #[tokio::test]
-    async fn run_lines_batches_and_flushes_the_last_partial_batch() {
-        let Some(bin) = ingest_bin() else { return };
-        let mut cfg = config();
-        cfg.ingest_bin = bin;
-        let path = fixture("points_wkt_lonlat.csv");
-        let doc = run_json(&cfg, &args(&["inspect", &path]), TIMEOUT).await.unwrap();
+    /// A three-feature CSV in the temp dir, for batch tests that need a partial final batch.
+    fn three_points(name: &str) -> String {
+        let path = std::env::temp_dir().join(name);
+        std::fs::write(
+            &path,
+            "nama,wkt,lon,lat\nA,POINT (106.8 -6.1),110.1,-7.1\nB,POINT (106.9 -6.2),110.2,-7.2\nC,POINT (107.0 -6.3),110.3,-7.3\n",
+        )
+        .expect("write the three-point CSV");
+        path.to_string_lossy().into_owned()
+    }
+
+    /// Runs `read` over `path` with `limits` and returns the sizes of the batches the callback got.
+    async fn batch_sizes(cfg: &Config, path: &str, limits: Limits) -> Vec<usize> {
+        let doc = run_json(cfg, &args(&["inspect", path]), TIMEOUT).await.unwrap();
         let layer = doc["layers"][0]["name"].as_str().expect("a layer name").to_string();
         let mut sizes = Vec::new();
-        let limits = Limits { line_cap: LINE_CAP, batch_lines: 1 };
-        let summary = run_lines_with(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point"]), TIMEOUT, limits, |batch| {
+        let summary = run_lines_with(cfg, &args(&["read", path, "--layer", &layer, "--family", "point"]), TIMEOUT, limits, |batch| {
             sizes.push(batch.len());
             async { Ok(()) }
         })
         .await
         .unwrap();
-        assert_eq!(sizes, [1, 1]);
-        assert_eq!(summary["written"], 2, "{summary}");
+        assert_eq!(summary["written"], 3, "{summary}");
+        sizes
+    }
+
+    #[tokio::test]
+    async fn run_lines_batches_and_flushes_the_last_partial_batch() {
+        let Some(bin) = ingest_bin() else { return };
+        let mut cfg = config();
+        cfg.ingest_bin = bin;
+        let path = three_points("geohub-runner-partial-batch.csv");
+        let limits = Limits { line_cap: LINE_CAP, batch_lines: 2, batch_bytes: BATCH_BYTES };
+        assert_eq!(batch_sizes(&cfg, &path, limits).await, [2, 1]);
+    }
+
+    #[tokio::test]
+    async fn run_lines_flushes_a_batch_at_the_byte_budget() {
+        let Some(bin) = ingest_bin() else { return };
+        let mut cfg = config();
+        cfg.ingest_bin = bin;
+        let path = three_points("geohub-runner-byte-budget.csv");
+        // The line count is never reached, so every flush is caused by the byte budget.
+        let limits = Limits { line_cap: LINE_CAP, batch_lines: BATCH_LINES, batch_bytes: 1 };
+        assert_eq!(batch_sizes(&cfg, &path, limits).await, [1, 1, 1]);
     }
 
     #[test]

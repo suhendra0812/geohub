@@ -6,6 +6,7 @@ import type { PortalAsset } from '../../types/portal';
 import { ThemeCycleButton } from '../../theme';
 import { AppCanvas, dragging, DRAG_MIME } from '../../appbuilder/Canvas';
 import { AppDataProvider } from '../../appbuilder/data';
+import { useLinkedMap } from '../../appbuilder/linkedMap';
 import { AppConfigCtx, Num, Pick, Section, Seg, Text, Toggle } from '../../appbuilder/controls';
 import { CATEGORIES, WIDGET_LIST, WIDGETS } from '../../appbuilder/widgets/registry';
 import { deriveSmall, newId, reconcileSmall, type AppConfig, type WidgetConfig, type WidgetType } from '../../appbuilder/types';
@@ -167,6 +168,10 @@ export function AppEditorPage() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
+  // First dataset layer of a linked map: the default source for new data widgets.
+  const linked = useLinkedMap(Object.values(app?.widgets ?? {}).find((x) => x.type === 'map')?.props.mapId);
+  const linkedFirst = linked.layers.find((l) => l.assetId)?.assetId;
+
   const addWidget = useCallback(
     (type: WidgetType, at?: { x: number; y: number; w: number; h: number }, bp: 'lg' | 'sm' = 'lg') => {
       const def = WIDGETS[type];
@@ -175,7 +180,7 @@ export function AppEditorPage() {
         // Reuse the app's primary dataset for new data widgets.
         const primary =
           Object.values(a.widgets)
-            .map((x) => x.props.source || x.props.sources?.[0]?.id)
+            .map((x) => (x.type === 'map' && x.props.mapId ? linkedFirst : x.props.source || x.props.sources?.[0]?.id))
             .find(Boolean) ?? '';
         const w: WidgetConfig = { id: wid, type, title: def.title, showTitle: def.showTitle ?? true, frame: def.frame ?? 'card', props: def.defaults({ source: primary, f: { label: '', category: '', number: '', date: '' } }) };
         const bottom = (l: { y: number; h: number }[]) => l.reduce((m, x) => Math.max(m, x.y + x.h), 0);
@@ -186,7 +191,7 @@ export function AppEditorPage() {
       });
       setSelected(wid);
     },
-    [h],
+    [h, linkedFirst],
   );
 
   const remove = useCallback(

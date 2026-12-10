@@ -1,0 +1,71 @@
+# Milestones
+
+Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What changed in detail is in [CHANGELOG.md](../CHANGELOG.md).
+
+| Version | Date | Milestone | Modules | Pull requests |
+|---|---|---|---|---|
+| 0.1.0 | 2026-11-27 | Platform core | [access control](modules/access-control.md), [assets & Workspace](modules/assets-workspace.md), [datasets](modules/datasets.md), [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [App Builder](modules/app-builder.md) | — (monorepo rewrite) |
+| 0.2.0 | 2026-11-30 | Feature history & sync conflicts | [feature history](modules/feature-history.md) | #1 |
+| 0.3.0 | 2026-12-02 | Tables & asset relations | [relations](modules/relations.md) | #2 |
+| 0.4.0 | 2026-12-02 | Data sources & scheduled import | [data sources](modules/data-sources.md) | #3 |
+| 0.5.0 | 2026-12-02 | Theme & organization branding | [branding](modules/branding.md) | #4, #5 |
+| 0.6.0 | 2026-12-10 | OGC API Features & QGIS editing | [OGC & QGIS](modules/ogc-qgis.md) | #9 |
+| 0.7.0 | 2026-12-10 | App Builder linked maps & map-layer sources | [App Builder](modules/app-builder.md) | #10, #11, #12 |
+
+## Before 0.1.0
+
+GeoHub started as `geohub-cms`: separate backend and frontend repositories, from August to September 2026. They were merged into this monorepo on 2026-11-25 with their history kept (`git subtree`). The API was rewritten around the policy engine, object storage and MVT tiles. See [MIGRATION.md](MIGRATION.md).
+
+## 0.1.0 — Platform core
+
+- **API**: a Rust API with one authorization path and a pure policy crate. Also row and column policies, API keys, and an append-only audit log.
+- **Storage**: object storage with presigned URLs and vector tiles built in PostGIS.
+- **GeoHub Field**: an offline PWA using the versioned sync protocol.
+- **Content**: Workspace with personal folders, an asset details page and a dataset schema editor.
+- **Apps**: Map Studio with Map Viewer–style layer properties and per-feature editing, and App Builder with templates and 21 widgets.
+
+## 0.2.0 — Feature history & sync conflicts
+
+- **History**: every feature change is recorded by a trigger. Features can be read as of a date, and an old version can be restored as a new one.
+- **Sync conflicts**: losing sync edits are kept for the dataset manager to apply or dismiss.
+
+## 0.3.0 — Tables & asset relations
+
+- **Tables**: datasets without geometry.
+- **Relations**: 1:N relations from a spatial parent to child tables, with key checks on every write path.
+- **One package**: a parent and its tables show as one unit in Workspace, sharing and delete.
+- **Field**: related records work offline, and children wait for their parent to sync.
+
+## 0.4.0 — Data sources & scheduled import
+
+- **Connectors**: PostgreSQL, MySQL, SQLite, SQL Server, REST and ArcGIS REST, with credentials sealed at rest and a shared outbound network guard.
+- **Imports**: imported datasets are read-only mirrors with stable ids, transactional refreshes, a scheduler with leases, and a detach action.
+
+## 0.5.0 — Theme & organization branding
+
+- **Theme**: a topographic-sheet visual theme.
+- **Branding**: app name, logo, favicon and home hero per organization.
+- **Fix**: only active API keys count toward the 20-key limit.
+
+## 0.6.0 — OGC API Features & QGIS editing
+
+- **OGC API Features**: Part 1, read-only at `/ogc`, under the same policies as REST.
+- **QGIS plugin** (separate repository `geohub-qgis`): view datasets over OGC, and clone, edit and push over `/sync`.
+- **Web**: a *Hubungkan QGIS* (Connect QGIS) block, the OGC URL on dataset overviews, and an ArcGIS cut-over runbook.
+
+## 0.7.0 — App Builder linked maps & map-layer sources
+
+- **Linked map**: the Map widget can be linked to a saved Map Studio map, which renders identically.
+- **Layer sources**: saved map layers can be widget data sources, and a new app can start from a map.
+- **ArcGIS form**: simplified to the portal URL plus authentication fields.
+- **QGIS plugin**: no longer built into or served by the web image.
+- **CI**: E2E tests run serially.
+- **Docs**: reorganized per module and milestone, plus versioning.
+
+## Next
+
+These are candidates, not commitments:
+- QGIS plugin: manual acceptance in QGIS 4.4, which is the plugin's release condition.
+- ArcGIS cut-over of the Jababeka Infrastructure layers, per the runbook in [MIGRATION.md](MIGRATION.md).
+- Raster/COG hosting.
+- File import and export beyond GeoJSON.

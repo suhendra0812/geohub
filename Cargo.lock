@@ -988,7 +988,7 @@ dependencies = [
 
 [[package]]
 name = "geohub-api"
-version = "1.0.0-alpha.1"
+version = "0.7.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "geohub-policy"
-version = "1.0.0-alpha.1"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",

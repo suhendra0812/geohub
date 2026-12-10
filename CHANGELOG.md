@@ -1,0 +1,100 @@
+# Changelog
+
+All notable changes to GeoHub are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [docs/VERSIONING.md](docs/VERSIONING.md). Each minor version is one milestone; see [docs/MILESTONES.md](docs/MILESTONES.md).
+
+## [Unreleased]
+
+## [0.7.0] - 2026-12-10
+
+### Added
+- App Builder: the Map widget can link to a saved Map Studio map. The map is read on every load and rendered with Map Studio's renderer. Legend and Layers widgets follow it.
+- App Builder: a hosted dataset layer of a saved map can be the data source of any widget (`map:<mapId>/<layerId>`), and keeps the layer's filter and calculated fields.
+- App Builder: a new app can start from a saved map and layer.
+- Versioning: `CHANGELOG.md`, `scripts/bump-version.sh`, a release workflow that runs on `v*` tags, and a CI check that the API and web versions match.
+
+### Changed
+- Data sources: the ArcGIS form now asks only for the portal URL plus the fields of the chosen authentication. A rejected token reports the server's error details.
+- The QGIS plugin is no longer built into or served by the web image. It is released as a zip from the `geohub-qgis` repository.
+- CI runs the E2E suite serially (`--test-threads=1`), because the tests share one IP and the login rate limit.
+- Documentation is reorganized per module (`docs/modules/`) and milestone (`docs/MILESTONES.md`).
+- Version numbering restarts at 0.x without pre-release labels (previously `1.0.0-alpha.1`).
+
+### Fixed
+- App Builder: linked maps keep OGC layers, layer stacking and pop-up fields.
+- E2E: a rate-limited login waits out the window once and retries.
+
+## [0.6.0] - 2026-12-10
+
+### Added
+- OGC API Features Part 1, read-only, at `/ogc`: landing page, conformance, an OpenAPI description, collections and items. It reads under the same permissions and row/column policies as REST.
+- GeoHub QGIS plugin (separate repository): view datasets over OGC, and clone, edit and push over the sync API.
+- Web: a *Hubungkan QGIS* (Connect QGIS) block in account security settings, and the OGC URL on dataset overviews.
+- An ArcGIS layer cut-over runbook in `docs/MIGRATION.md`.
+
+### Fixed
+- OpenAPI paths are server-relative, so they no longer resolve to `/ogc/ogc`.
+- Row-restricted callers get an extent computed under their policy in collection lists.
+- OGC responses are sent `Cache-Control: private, no-cache`.
+
+## [0.5.0] - 2026-12-02
+
+### Added
+- A topographic-sheet visual theme.
+- Organization branding: app name, logo, favicon and home-page hero, in *Organisasi → Branding*.
+
+### Fixed
+- Only active API keys count toward the 20-key limit.
+- The home hero keeps its photo in proportion and stays readable on mobile.
+
+## [0.4.0] - 2026-12-02
+
+### Added
+- Data source assets for PostgreSQL/PostGIS, MySQL/MariaDB, SQLite, SQL Server, REST and ArcGIS REST, with credentials sealed using AES-256-GCM.
+- A shared outbound network guard with the `GEOHUB_DATASOURCE_PRIVATE_HOSTS` allowlist.
+- Imported datasets: read-only mirrors with stable ids, transactional refreshes, run history and detach.
+- An import scheduler with run leases, concurrency limits and pause after failures.
+
+### Fixed
+- `config.import` can only be set through the import routes.
+- Data source credentials stay bound to the host they were entered for.
+- Empty or repeated source keys fail the run, and single-part geometries fit Multi datasets.
+- Security advisories: bumped react-router and dompurify.
+
+## [0.3.0] - 2026-12-02
+
+### Added
+- Table datasets (no geometry).
+- 1:N relations from spatial datasets to tables, with relation-key validation on every write path.
+- Related records, counts and `related_parents`. Share, visibility and delete can include related tables.
+- Web: the parent and its tables are shown as one package. Related records in GeoHub Field work offline.
+
+## [0.2.0] - 2026-11-30
+
+### Added
+- Feature history, recorded by a trigger, with a per-feature history endpoint and panel.
+- Reading a dataset as of a past time (`as_of`).
+- Restoring a feature to an earlier version.
+- Stored sync conflicts that the dataset manager can apply or dismiss.
+
+### Fixed
+- Layer save compares geometry exactly, and checks write scope before storing conflicts.
+
+## [0.1.0] - 2026-11-27
+
+### Added
+- A monorepo with a Rust API rewritten around the `geohub-policy` engine, S3 object storage and MVT tiles.
+- Row and column policies, sharing with expiry, API keys, and an audit log.
+- GeoHub Field, an offline PWA.
+- Workspace with personal folders, an asset details page and a dataset schema editor.
+- Map Studio with Map Viewer–style layer properties and an Edit panel.
+- App Builder with templates and 21 widgets.
+- Light and dark themes.
+
+[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/suhendra0812/geohub/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/suhendra0812/geohub/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/suhendra0812/geohub/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/suhendra0812/geohub/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/suhendra0812/geohub/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/suhendra0812/geohub/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/suhendra0812/geohub/releases/tag/v0.1.0

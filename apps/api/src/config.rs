@@ -14,6 +14,8 @@ pub struct Config {
     /// Trust `X-Forwarded-For` (only behind a reverse proxy you control).
     pub trust_proxy: bool,
     pub ogc_allowlist: Vec<String>,
+    /// `GEOHUB_PUBLIC_URL`: public base URL (no trailing slash) used in OGC links.
+    pub public_url: Option<String>,
     pub storage: Option<StorageConfig>,
     pub max_upload_bytes: u64,
     pub bootstrap_admin: Option<BootstrapAdmin>,
@@ -122,6 +124,13 @@ impl Config {
             _ => None,
         };
 
+        let public_url = var("GEOHUB_PUBLIC_URL").map(|u| u.trim_end_matches('/').to_string());
+        if let Some(u) = &public_url {
+            if !u.starts_with("http://") && !u.starts_with("https://") {
+                return Err("GEOHUB_PUBLIC_URL must start with http:// or https://".into());
+            }
+        }
+
         Ok(Self {
             bind: var("BIND_ADDR").unwrap_or_else(|| "0.0.0.0:8080".into()).parse().map_err(|e| format!("BIND_ADDR: {e}"))?,
             database_url: var("DATABASE_URL").unwrap_or_else(|| "postgres://geohub:geohub@localhost:5432/geohub".into()),
@@ -133,6 +142,7 @@ impl Config {
             cors_origins,
             trust_proxy: var("TRUST_PROXY").map(|v| v == "true" || v == "1").unwrap_or(false),
             ogc_allowlist: list("OGC_PROXY_ALLOWLIST").into_iter().map(|s| s.to_ascii_lowercase()).collect(),
+            public_url,
             storage,
             max_upload_bytes: var("MAX_UPLOAD_BYTES").and_then(|v| v.parse().ok()).unwrap_or(512 * 1024 * 1024),
             bootstrap_admin,

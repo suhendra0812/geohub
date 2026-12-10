@@ -327,6 +327,8 @@ function Overview({ asset, folderTitle, canEdit, onEdit }: { asset: PortalAsset;
   const hosted = isData(asset);
   const showMap = hosted || !!asset.extent;
   const [copied, setCopied] = useState(false);
+  const [ogcCopied, setOgcCopied] = useState(false);
+  const ogcUrl = `${window.location.origin}/ogc/collections/${asset.id}`;
 
   const facts: [string, ReactNode][] = [
     [tx('Tipe', 'Type'), t('typeLabel.' + asset.type)],
@@ -340,6 +342,28 @@ function Overview({ asset, folderTitle, canEdit, onEdit }: { asset: PortalAsset;
     ...(c.crs ? ([['CRS', String(c.crs)]] as [string, ReactNode][]) : []),
     ...(c.service_type ? ([[tx('Layanan', 'Service'), `${String(c.service_type)}${c.version ? ' ' + String(c.version) : ''}`]] as [string, ReactNode][]) : []),
     ...(asset.hasFile ? ([[tx('Ukuran file', 'File size'), formatBytes(asset.sizeBytes ?? 0)]] as [string, ReactNode][]) : []),
+    ...(asset.type === 'dataset' && c.kind !== 'table'
+      ? ([
+          [
+            tx('URL OGC API Features', 'OGC API Features URL'),
+            <span className="ad-inline" key="ogc">
+              <code>{ogcUrl}</code>
+              <button
+                className="ui-icon-btn sm"
+                title={tx('Salin URL', 'Copy URL')}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(ogcUrl).then(() => {
+                    setOgcCopied(true);
+                    window.setTimeout(() => setOgcCopied(false), 1500);
+                  });
+                }}
+              >
+                {ogcCopied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />}
+              </button>
+            </span>
+          ]
+        ] as [string, ReactNode][])
+      : []),
     [tx('Izin Anda', 'Your permission'), <span className="ad-perm" key="p">{permLabel(asset.permission)}</span>]
   ];
 

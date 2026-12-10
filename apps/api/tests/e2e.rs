@@ -491,7 +491,7 @@ async fn history_ctx() -> Option<HistoryCtx> {
     let admin_pw = std::env::var("GEOHUB_E2E_PASSWORD").expect("GEOHUB_E2E_PASSWORD");
     let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
     let mut admin = Api::new(&base);
-    admin.login(&admin_user, &admin_pw).await;
+    login_retry(&mut admin, &admin_user, &admin_pw).await;
     let worker_name = format!("hworker{run}");
     let viewer_name = format!("hviewer{run}");
     let (s, w) = admin.post("/api/organization/members", json!({ "username": worker_name, "email": format!("{worker_name}@test.local"), "display_name": "History Worker", "password": "worker-password-1", "role": "member" })).await;
@@ -504,9 +504,9 @@ async fn history_ctx() -> Option<HistoryCtx> {
     let (s, _) = admin.put(&format!("/api/teams/{team_id}/members"), json!({ "user_id": uid(&w) })).await;
     assert_eq!(s, StatusCode::OK);
     let mut worker = Api::new(&base);
-    worker.login(&worker_name, "worker-password-1").await;
+    login_retry(&mut worker, &worker_name, "worker-password-1").await;
     let mut viewer = Api::new(&base);
-    viewer.login(&viewer_name, "viewer-password-1").await;
+    login_retry(&mut viewer, &viewer_name, "viewer-password-1").await;
     let viewer_id = uid(&v);
     Some(HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, viewer_id, run })
 }
@@ -1515,7 +1515,7 @@ async fn data_sources(c: &HistoryCtx) {
     assert_eq!(ev["details"]["kind"], "postgres", "{audit}");
     assert_eq!(ev["details"]["host"], "db", "{audit}");
     assert_eq!(ev["details"]["resource"], rid.as_str(), "{audit}");
-    assert!(!audit.to_string().contains(u.password().unwrap_or(" ")), "no secrets in audit");
+    assert!(!audit.to_string().contains(u.password().unwrap_or("\0")), "no secrets in audit");
     assert_eq!(rows[0]["key"], "1");
     assert_eq!(rows[0]["geometry"]["type"], "Point", "{pv}");
     assert_eq!(rows[0]["properties"]["nama"], "H-1");
@@ -1996,4 +1996,164 @@ async fn org_branding() {
     // Restore the text (images from before are not restored if the run replaced them).
     let (s, _) = admin.put("/api/organization/branding", json!({ "app_name": before["app_name"], "hero_title": before["hero_title"], "hero_subtitle": before["hero_subtitle"], "show_app_name": before["show_app_name"] })).await;
     assert_eq!(s, StatusCode::OK);
+}
+
+// ======================================================================== OGC API Features
+
+fn link_rels(v: &Value) -> Vec<&str> {
+    v["links"].as_array().unwrap().iter().filter_map(|l| l["rel"].as_str()).collect()
+}
+
+fn coll_ids(v: &Value) -> Vec<String> {
+    v["collections"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap().to_string()).collect()
+}
+
+fn bbox_close(v: &Value, want: [f64; 4]) {
+    let got: Vec<f64> = v.as_array().unwrap_or_else(|| panic!("bbox missing: {v}")).iter().map(|x| x.as_f64().unwrap()).collect();
+    assert_eq!(got.len(), 4, "{v}");
+    for (g, w) in got.iter().zip(want) {
+        assert!((g - w).abs() < 1e-9, "bbox {got:?} != {want:?}");
+    }
+}
+
+#[tokio::test]
+async fn ogc_features() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let (admin, worker, run) = (&c.admin, &c.worker, &c.run);
+    let base = std::env::var("GEOHUB_E2E_URL").unwrap();
+    let anon = Api::new(&base);
+
+    let fc = vec![point("A", "Cikarang", json!(10)), {
+        let mut b = point("B", "Jakarta", json!(50));
+        b["geometry"]["coordinates"] = json!([106.80, -6.20]);
+        b
+    }];
+    let (s, d) = admin
+        .post("/api/assets", json!({ "title": format!("Sites-ogc {run}"), "type": "dataset", "access": "private", "config": { "kind": "vector", "data": { "type": "FeatureCollection", "features": fc } } }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{d}");
+    let ds = uid(&d);
+    let table = new_table(admin, &format!("Tabel-ogc {run}")).await;
+    let (s, v) = admin
+        .put(&format!("/api/assets/{ds}/shares"), json!({ "principal_type": "team", "principal_id": c.team_id, "permission": "view" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = admin
+        .post(
+            &format!("/api/assets/{ds}/policies"),
+            json!({ "name": "Cikarang only", "rule": {
+                "principal": { "kind": "team", "id": c.team_id },
+                "row_filter": { "op": "eq", "field": "district", "value": "Cikarang" },
+                "fields": ["name", "district"]
+            }}),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // landing + conformance (anonymous)
+    let (s, l) = anon.get("/ogc").await;
+    assert_eq!(s, StatusCode::OK, "{l}");
+    assert!(link_rels(&l).contains(&"conformance") && link_rels(&l).contains(&"data"));
+    let (_, cf) = anon.get("/ogc/conformance").await;
+    let conf = cf["conformsTo"].as_array().unwrap();
+    assert!(conf.contains(&json!("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core")));
+    assert!(conf.contains(&json!("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson")));
+    assert!(conf.contains(&json!("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/oas30")));
+
+    // OpenAPI service description (anonymous), advertised from the landing page
+    let desc = l["links"].as_array().unwrap().iter().find(|k| k["rel"] == "service-desc").expect("service-desc link");
+    assert!(desc["href"].as_str().unwrap().ends_with("/ogc/api"), "{desc}");
+    assert_eq!(desc["type"], "application/vnd.oai.openapi+json;version=3.0");
+    let res = anon.req(reqwest::Method::GET, "/ogc/api").send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let ct = res.headers()["content-type"].to_str().unwrap().to_string();
+    assert!(ct.starts_with("application/vnd.oai.openapi+json"), "{ct}");
+    let oas: Value = res.json().await.unwrap();
+    assert!(oas["openapi"].as_str().unwrap().starts_with("3.0"));
+    assert_eq!(oas["info"]["title"], "GeoHub OGC API Features");
+    // paths are relative to servers[0].url, which already ends in /ogc
+    assert!(oas["servers"][0]["url"].as_str().unwrap().ends_with("/ogc"), "{}", oas["servers"]);
+    for p in [
+        "/",
+        "/conformance",
+        "/api",
+        "/collections",
+        "/collections/{collectionId}",
+        "/collections/{collectionId}/items",
+        "/collections/{collectionId}/items/{featureId}",
+    ] {
+        assert!(oas["paths"].get(p).is_some(), "missing path {p}");
+    }
+    assert!(oas["paths"].as_object().unwrap().keys().all(|k| !k.starts_with("/ogc")), "{}", oas["paths"]);
+
+    // admin sees the dataset with the full extent, never the table
+    let ids = coll_ids(&admin.get("/ogc/collections").await.1);
+    assert!(ids.contains(&ds) && !ids.contains(&table));
+    let (_, full) = admin.get(&format!("/ogc/collections/{ds}")).await;
+    bbox_close(&full["extent"]["spatial"]["bbox"][0], [106.8, -6.3, 107.15, -6.2]);
+    assert_eq!(full["extent"]["spatial"]["crs"], "http://www.opengis.net/def/crs/OGC/1.3/CRS84");
+    assert_eq!(full["itemType"], "feature");
+    for p in [format!("/ogc/collections/{ds}"), "/ogc/collections".to_string(), "/ogc".to_string()] {
+        let res = admin.req(reqwest::Method::GET, &p).send().await.unwrap();
+        assert_eq!(res.headers()["cache-control"], "private, no-cache", "{p}");
+    }
+
+    // row-restricted worker: extent of Cikarang only
+    let (_, wl) = worker.get("/ogc/collections").await;
+    assert!(coll_ids(&wl).contains(&ds));
+    let wc = wl["collections"].as_array().unwrap().iter().find(|c| c["id"] == ds.as_str()).expect("ds in worker list");
+    bbox_close(&wc["extent"]["spatial"]["bbox"][0], [107.15, -6.3, 107.15, -6.3]);
+    let (_, w) = worker.get(&format!("/ogc/collections/{ds}")).await;
+    bbox_close(&w["extent"]["spatial"]["bbox"][0], [107.15, -6.3, 107.15, -6.3]);
+
+    // anonymous: private dataset is 404, absent from list; tables are never collections
+    assert_eq!(anon.get(&format!("/ogc/collections/{ds}")).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(anon.get(&format!("/ogc/collections/{table}")).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(admin.get(&format!("/ogc/collections/{table}")).await.0, StatusCode::NOT_FOUND);
+    assert!(!coll_ids(&anon.get("/ogc/collections").await.1).contains(&ds));
+    // ---- items: policies, paging, bbox
+    let other_ds = new_dataset(admin, &format!("Other-ogc {run}"), vec![point("Z", "Bekasi", json!(1))]).await;
+    let (s, fc) = worker.get(&format!("/ogc/collections/{ds}/items")).await;
+    assert_eq!(s, StatusCode::OK, "{fc}");
+    assert_eq!(fc["type"], "FeatureCollection");
+    assert_eq!(fc["numberReturned"], 1);
+    assert!(fc.get("numberMatched").is_none());
+    let f0 = &fc["features"][0];
+    assert_eq!(f0["properties"]["name"], "A");
+    assert!(f0["properties"].get("pop").is_none(), "hidden column");
+    let (_, all) = admin.get(&format!("/api/assets/{ds}/features")).await;
+    let b_id =
+        all["features"].as_array().unwrap().iter().find(|f| f["properties"]["name"] == "B").unwrap()["id"].as_str().unwrap().to_string();
+    let a_id = f0["id"].as_str().unwrap();
+    assert_eq!(worker.get(&format!("/ogc/collections/{ds}/items/{a_id}")).await.0, StatusCode::OK);
+    assert_eq!(worker.get(&format!("/ogc/collections/{ds}/items/{b_id}")).await.0, StatusCode::NOT_FOUND, "out of policy");
+    assert_eq!(admin.get(&format!("/ogc/collections/{ds}/items/{b_id}")).await.0, StatusCode::OK);
+    assert_eq!(admin.get(&format!("/ogc/collections/{ds}/items/{}", uuid::Uuid::new_v4())).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(admin.get(&format!("/ogc/collections/{other_ds}/items/{b_id}")).await.0, StatusCode::NOT_FOUND, "fid of another asset");
+    assert_eq!(anon.get(&format!("/ogc/collections/{ds}/items")).await.0, StatusCode::NOT_FOUND);
+
+    let next_href =
+        |v: &Value| v["links"].as_array().unwrap().iter().find(|l| l["rel"] == "next").map(|l| l["href"].as_str().unwrap().to_string());
+    let (_, p1) = admin.get(&format!("/ogc/collections/{ds}/items?limit=1")).await;
+    assert_eq!(p1["numberReturned"], 1);
+    assert!(next_href(&p1).unwrap().contains("offset=1"));
+    let (_, p3) = admin.get(&format!("/ogc/collections/{ds}/items?limit=1&offset=2")).await;
+    assert_eq!(p3["numberReturned"], 0);
+    assert!(next_href(&p3).is_none());
+    let (_, bb) = admin.get(&format!("/ogc/collections/{ds}/items?bbox=106.7,-6.25,106.9,-6.15")).await;
+    assert_eq!(bb["numberReturned"], 1);
+    assert_eq!(bb["features"][0]["properties"]["name"], "B");
+    assert_eq!(admin.get(&format!("/ogc/collections/{ds}/items?bbox=1,2,3")).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(admin.get(&format!("/ogc/collections/{ds}/items?limit=999999")).await.0, StatusCode::OK);
+
+    // a read-only API key can read
+    let (s, key) = worker.post("/api/me/api-keys", json!({ "name": format!("ogc-{run}"), "read_only": true, "expires_in_days": 1 })).await;
+    assert_eq!(s, StatusCode::OK, "{key}");
+    let mut k = Api::new(&base);
+    k.token = key["key"].as_str().map(String::from);
+    assert_eq!(k.get(&format!("/ogc/collections/{ds}/items")).await.0, StatusCode::OK);
+    eprintln!("ogc_features OK");
 }

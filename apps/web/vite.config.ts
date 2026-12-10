@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
   const proxy = {
     '/api': { target: apiTarget, changeOrigin: true },
     '/health': { target: apiTarget, changeOrigin: true },
+    '/ogc': { target: apiTarget, changeOrigin: true },
   };
 
   return {
@@ -46,7 +47,7 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/health/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/health/, /^\/ogc/, /^\/qgis\//],
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {

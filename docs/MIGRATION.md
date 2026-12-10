@@ -27,3 +27,14 @@ The new schema is not upgraded in place from the old DB. The recommended path:
 1. Run GeoHub v1 against a new DB.
 2. Export the old assets (`SELECT title, description, asset_type, access, tags, config FROM assets`) and `POST /api/assets` each row with the owner's account — a dataset's `config.data` is moved into the `features` table automatically; old types are mapped as in the table above.
 3. Old user logins: bcrypt hashes can be copied into `users.password_hash`; they are upgraded to Argon2id on first login.
+
+## Cutting a layer over from ArcGIS
+
+During the transition a layer imported through the ArcGIS connector stays a read-only mirror while editing continues in ArcGIS. Cut-over is per layer; there is no two-way sync. On the layer's cut-over day:
+
+1. Make sure the last scheduled refresh succeeded (run history on the imported dataset), and agree on a time after which nobody edits that layer in ArcGIS.
+2. Stop edits to the layer in ArcGIS.
+3. Run *Perbarui sekarang* (Refresh now) once more to pick up the final changes.
+4. Compare the feature count in GeoHub with the count in ArcGIS. Do not continue if they differ; investigate first.
+5. Click *Lepaskan dari sumber* (Detach, `POST /api/assets/{id}/import/detach`). GeoHub is now the master and the dataset is editable.
+6. Tell the QGIS users. Anyone with an existing read-only clone runs *Ambil terbaru* (Get latest) in the GeoHub plugin and accepts *Aktifkan edit* (Enable editing); everyone else clones the dataset fresh.

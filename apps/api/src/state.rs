@@ -13,6 +13,8 @@ pub struct Inner {
     pub http: reqwest::Client,
     pub login_limiter: RateLimiter,
     pub ogc_limiter: RateLimiter,
+    /// Read-only OGC API - Features requests, per user (or IP when anonymous).
+    pub ogc_api_limiter: RateLimiter,
     /// Data source test/browse/preview calls per user.
     pub datasource_limiter: RateLimiter,
     pub started_at: std::time::Instant,
@@ -39,6 +41,7 @@ impl Inner {
             http,
             login_limiter: RateLimiter::new(10, Duration::from_secs(60)),
             ogc_limiter: RateLimiter::new(120, Duration::from_secs(60)),
+            ogc_api_limiter: RateLimiter::new(600, Duration::from_secs(60)),
             datasource_limiter: RateLimiter::new(20, Duration::from_secs(60)),
             started_at: std::time::Instant::now(),
             secrets,

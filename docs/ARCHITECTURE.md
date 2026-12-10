@@ -37,6 +37,7 @@
 | `routes::files` | Presigned upload/download, feature attachments |
 | `routes::teams`, `routes::admin` | Teams, organizations, users, audit, activity, notifications |
 | `routes::ogc` | Anti-SSRF OGC proxy |
+| `routes::ogc_features` | OGC API Features Part 1 (read-only) at `/ogc` |
 | `storage` | Sans-IO S3 client (`rusty-s3`) — signing only, HTTP via `reqwest` |
 
 Migrations: `apps/api/migrations/*.sql` run automatically on start (`sqlx::migrate!`).
@@ -68,6 +69,10 @@ Migrations: `apps/api/migrations/*.sql` run automatically on start (`sqlx::migra
 6. **Related tables**: downloading a parent also downloads its child tables (refreshed on every sync). Pushes go spatial datasets first, then tables. A child op whose parent feature still has a queued op or a rejected one stays queued and shows as *waiting* in Issues; it is never dropped without the user discarding it.
 
 Conflicts are never silently overwritten: the server copy is kept and shown in the *Masalah* (Issues) tab. The server also stores the losing edit in `sync_conflicts`, so the dataset manager can apply it later from *Detail aset → Pengaturan → Konflik sinkron* (Asset details → Settings → Sync conflicts).
+
+## OGC API Features and the QGIS plugin
+
+`routes::ogc_features` serves OGC API Features Part 1 read-only under `/ogc` (landing page, `/ogc/conformance`, the OpenAPI description at `/ogc/api`, `/ogc/collections`, `/ogc/collections/{id}`, `/items` and `/items/{fid}`). It reads through the same permission and row/column policy layer as REST, so a caller sees only what its role, sharing and API key allow; non-spatial tables are not exposed as collections. The QGIS 4 plugin (separate repository `geohub-qgis-plugin`) uses it to view datasets and authenticates with `Authorization: Bearer ghk_…`. Editing does not use OGC: the plugin clones a dataset into a local GeoPackage and pushes changes through the existing `GET/POST /api/assets/{id}/sync` protocol, so versions, conflicts and policies behave as for GeoHub Field.
 
 ## Web (`apps/web`)
 

@@ -7,7 +7,9 @@ import '@geoman-io/maplibre-geoman-free/dist/maplibre-geoman.css';
 
 import { BASEMAPS, DEFAULT_BASEMAP } from './services/basemaps';
 import { useTheme } from './theme';
-import { updateAsset, replaceFeatures } from './services/api';
+import { updateAsset, replaceFeatures, fetchAsset, isTable } from './services/api';
+import { assetToDataset } from './services/datasets';
+import { useSearchParams } from 'react-router-dom';
 import { applyHostedEdit, applyLocalEdit, isEditableLayer, isHostedLayer, type FeatureEdit } from './lib/featureEdits';
 import { EditPanel, type EditHit, type EditMapApi, type GeomKind } from './components/edit-panel/EditPanel';
 import { errorDialog } from './components/dialogs';
@@ -172,6 +174,28 @@ export default function MapStudioApp() {
   });
 
   // One feature edit (Edit panel or attribute table). Hosted datasets are
+  // `?add=<dataset id>` (back from "Impor dari berkas"): add that dataset as a layer, once.
+  const [searchParams] = useSearchParams();
+  const addParam = searchParams.get('add');
+  const addedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!addParam || addedRef.current === addParam) return;
+    addedRef.current = addParam;
+    fetchAsset(addParam)
+      .then((asset) => {
+        const dataset = isTable(asset) ? null : assetToDataset(asset);
+        if (dataset) return handleAddDataset(dataset);
+      })
+      .catch((e) => void errorDialog(e))
+      .finally(() => {
+        // Drop the parameter without a router navigation, so a reload does not add it again
+        // and the map project (which watches the search params) is not reloaded.
+        const url = new URL(window.location.href);
+        url.searchParams.delete('add');
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      });
+  }, [addParam, handleAddDataset]);
+
   // saved per feature through the versioned sync API; other layers are
   // updated in memory and saved the usual way (map / OGC snapshot).
   const applyFeatureEdit = useCallback(

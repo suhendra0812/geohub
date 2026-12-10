@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as FilterIcon } from 'lucide-react';
 import { LayerItem, GeoDataset } from '../types/map';
 import { DATASET_CATALOG, assetToDataset } from '../services/datasets';
@@ -65,6 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     typeof window !== 'undefined' && window.matchMedia('(max-width: 768px), (max-height: 620px)').matches
   );
   const { t } = useLanguage();
+  const navigate = useNavigate();
 
   // Load user-created assets (vector, OGC service, …) into the catalog.
   useEffect(() => {
@@ -484,6 +486,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <p className="upload-prompt">{t('sidebar.uploadPrompt')}</p>
                   <input type="file" accept=".geojson,.json" onChange={handleFileUpload} className="file-input" />
                 </div>
+                <button
+                  type="button"
+                  className="add-dataset-btn"
+                  style={{ marginTop: 8 }}
+                  title={tx('Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON menjadi dataset baru, lalu ditambahkan ke peta', 'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset, then added to the map')}
+                  onClick={() => navigate('/workspace/asset/import-file?return=map-studio')}
+                >
+                  {tx('Impor dari berkas…', 'Import from file…')}
+                </button>
               </div>
 
               {/* Interactive feature editing via the geo-editor toolbar */}

@@ -47,7 +47,7 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/health/, /^\/ogc/, /^\/qgis\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/health/, /^\/ogc/],
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {

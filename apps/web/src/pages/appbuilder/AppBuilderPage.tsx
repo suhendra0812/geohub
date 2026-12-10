@@ -40,8 +40,8 @@ const DUMMY = { title: '', source: 'x', f: { label: 'a', category: 'b', number: 
 function NewAppDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const datasets = useDatasetOptions();
-  const maps = useMapLayerOptions();
   const [kind, setKind] = useState<'dataset' | 'map'>('dataset');
+  const maps = useMapLayerOptions(kind === 'map');
   const [mapId, setMapId] = useState('');
   const [layerId, setLayerId] = useState('');
   const mapLayers = maps.find((m) => m.mapId === mapId)?.layers ?? [];
@@ -89,7 +89,7 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
         <div className="gh-modal-body">
           <div className="ab-tpl-grid">
             {TEMPLATES.map((t) => (
-              <button key={t.id} className={`ab-tpl ${tpl.id === t.id ? 'active' : ''}`} onClick={() => setTpl(t)}>
+              <button key={t.id} className={`ab-tpl ${tpl.id === t.id ? 'on' : ''}`} onClick={() => setTpl(t)}>
                 <LayoutThumb app={previews[t.id]} />
                 <strong>{t.name}</strong>
                 <span>{t.description}</span>

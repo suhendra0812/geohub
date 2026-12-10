@@ -21,6 +21,8 @@ export interface DatasetState {
   features: Feature[];
   fields: FieldInfo[];
   asset?: PortalAsset;
+  /** Calculated fields of a layer source: shown and filterable, never written back. */
+  computed?: string[];
   error?: string;
 }
 
@@ -207,10 +209,10 @@ export function AppDataProvider({ children, design = false }: { children: ReactN
     setDatasets((d) => ({ ...d, [id]: { ...(d[id] ?? { features: [], fields: [] }), status: d[id]?.status === 'ready' ? 'ready' : 'loading' } }));
     try {
       const ref = parseLayerSource(id);
-      const { features, asset } = ref
-        ? await fetchLayerSource(id)
-        : await Promise.all([fetchAsset(id).catch(() => undefined), fetchFeatures(id)]).then(([asset, fc]) => ({ asset, features: fc.features as Feature[] }));
-      setDatasets((d) => ({ ...d, [id]: { status: 'ready', features, fields: inferFields(features), asset } }));
+      const { features, asset, computed } = ref
+        ? await fetchLayerSource(id).then((r) => ({ ...r, computed: (r.layer.expressions ?? []).map((e) => e.name) }))
+        : await Promise.all([fetchAsset(id).catch(() => undefined), fetchFeatures(id)]).then(([asset, fc]) => ({ asset, features: fc.features as Feature[], computed: undefined }));
+      setDatasets((d) => ({ ...d, [id]: { status: 'ready', features, fields: inferFields(features), asset, computed } }));
     } catch (e) {
       setDatasets((d) => ({ ...d, [id]: { status: 'error', features: [], fields: [], error: (e as Error).message } }));
     } finally {

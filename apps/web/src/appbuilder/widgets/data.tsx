@@ -348,14 +348,17 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const canEdit = ds.asset?.permission === 'edit' || ds.asset?.permission === 'manage';
-  const cols = visibleFields(ds.fields, p.fields);
+  // A layer source writes to its dataset; its calculated fields are never sent.
+  const target = parseLayerSource(p.source ?? '') ? ds.asset?.id : p.source;
+  const computed = new Set(ds.computed ?? []);
+  const cols = visibleFields(ds.fields, p.fields).filter((c) => !computed.has(c));
 
   // Load the selected feature into the form.
   useEffect(() => {
     if (!selection || selection.source !== p.source) return;
     const f = ds.features.find((x) => featureId(x) === selection.id);
-    if (f) setDraft({ id: featureId(f), isNew: false, geometry: f.geometry, props: { ...(f.properties ?? {}) }, version: (f as Feature).version });
-  }, [selection, ds.features, p.source]);
+    if (f) setDraft({ id: featureId(f), isNew: false, geometry: f.geometry, props: Object.fromEntries(Object.entries(f.properties ?? {}).filter(([k]) => !ds.computed?.includes(k))), version: (f as Feature).version });
+  }, [selection, ds.features, ds.computed, p.source]);
 
   if (!p.source) return <div className="ab-placeholder">{tx('Pilih dataset yang dapat diedit', 'Choose an editable dataset')}</div>;
   if (ds.status !== 'ready') return <Status status={ds.status} error={ds.error} source={p.source} />;
@@ -377,7 +380,7 @@ export function EditorWidget({ w }: { w: WidgetConfig }) {
     setMsg(null);
     try {
       const op = del ? { op: 'delete', id: draft.id, base_version: draft.version } : { op: 'upsert', id: draft.id, base_version: draft.isNew ? undefined : draft.version, geometry: draft.geometry, properties: draft.props };
-      const { results } = await send<{ results: OpResult[] }>('POST', `/api/assets/${p.source}/sync`, { ops: [op] });
+      const { results } = await send<{ results: OpResult[] }>('POST', `/api/assets/${target}/sync`, { ops: [op] });
       const r = results[0];
       if (r?.status !== 'ok') throw new Error(r?.message || (r?.status === 'conflict' ? tx('Fitur telah diubah orang lain; muat ulang.', 'Someone else changed this feature; reload.') : tx('Ditolak oleh kebijakan akses', 'Rejected by the access policy')));
       await reload(p.source);

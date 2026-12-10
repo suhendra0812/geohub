@@ -64,8 +64,16 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 
 ## Next
 
-These are candidates, not commitments:
+These are candidates, not commitments.
+
+In progress outside the code:
 - QGIS plugin: manual acceptance in QGIS 4.4, which is the plugin's release condition.
 - ArcGIS cut-over of the Jababeka Infrastructure layers, per the runbook in [MIGRATION.md](MIGRATION.md).
-- Raster/COG hosting.
-- File import and export beyond GeoJSON.
+
+Feature candidates, in priority order:
+1. **File import and export** through GDAL: Shapefile, GeoPackage, File Geodatabase, KML/KMZ, CSV/Excel and DXF, with the layer and CRS chosen on upload.
+2. **Raster hosting** as Cloud Optimized GeoTIFF (orthophotos, DEM), shown in Map Studio and App Builder.
+3. **Single sign-on and MFA**: OpenID Connect (e.g. Keycloak, Microsoft Entra ID) and TOTP.
+4. **WFS 2.0 output**, for ArcGIS Pro and older systems that cannot read OGC API Features. It must use the same policy layer as `/ogc`.
+5. **Map printing, embed codes and signed webhooks**. Webhooks would let other systems react to new Field submissions.
+6. Later: **3D Tiles, BIM (IFC) and LiDAR (COPC)**, for facility and building management.

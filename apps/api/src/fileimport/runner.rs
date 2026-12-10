@@ -5,11 +5,12 @@
 //! caller's callback fails, or when the future is dropped. Exit code `2` is a user error whose
 //! stderr line `{"id", "en"}` becomes `AppError::BadRequest`; any other failure is internal.
 
+use std::future::Future;
 use std::process::Stdio;
 use std::time::Duration;
 
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader, Take};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader, Take};
 use tokio::process::{Child, ChildStdout, Command};
 use tokio::task::JoinHandle;
 
@@ -18,6 +19,15 @@ use crate::error::AppError;
 
 /// More stdout than this is an internal error.
 const STDOUT_CAP: u64 = 4 << 30;
+/// The largest `run_json` output; `inspect` prints a few KiB.
+const JSON_CAP: u64 = 16 << 20;
+/// The largest single NDJSON line of `run_lines`, newline included. It bounds the memory one
+/// feature of an uploaded file can take in the API process, which has no memory limit.
+const LINE_CAP: usize = 128 << 20;
+/// The user-facing message of a line over [`LINE_CAP`].
+const LINE_TOO_LONG: &str = "satu fitur dalam berkas terlalu besar";
+/// Feature lines per `run_lines` callback.
+const BATCH_LINES: usize = 1000;
 /// Stderr kept for the error message and the log; the rest is drained and dropped.
 const STDERR_KEEP: u64 = 64 * 1024;
 /// The user-facing message of a run that exceeds its timeout.
@@ -28,41 +38,67 @@ const USER_ERROR_FALLBACK: &str = "berkas tidak dapat diproses";
 const USER_ERROR: i32 = 2;
 
 /// Runs `geohub-ingest <args>` and parses its stdout as one JSON document (`inspect`).
+/// More than [`JSON_CAP`] bytes of output is an internal error.
 pub async fn run_json(cfg: &Config, args: &[String], timeout: Duration) -> Result<Value, AppError> {
+    run_json_with(cfg, args, timeout, JSON_CAP).await
+}
+
+async fn run_json_with(cfg: &Config, args: &[String], timeout: Duration, cap: u64) -> Result<Value, AppError> {
     let mut run = Run::spawn(cfg, args, timeout)?;
     let work = async move {
         let mut out = Vec::new();
-        run.stdout.read_to_end(&mut out).await.map_err(|e| AppError::internal(format!("geohub-ingest stdout: {e}")))?;
+        (&mut run.stdout).take(cap + 1).read_to_end(&mut out).await.map_err(stdout_error)?;
+        if out.len() as u64 > cap {
+            return Err(AppError::internal(format!("geohub-ingest wrote more than {cap} bytes of JSON")));
+        }
         run.finish().await?;
         serde_json::from_slice(&out).map_err(|e| AppError::internal(format!("geohub-ingest printed invalid JSON: {e}")))
     };
     tokio::time::timeout(timeout, work).await.unwrap_or_else(|_| Err(AppError::bad(TIMED_OUT)))
 }
 
-/// Runs `geohub-ingest <args>` (`read`), hands each NDJSON feature line to `on_line` in order,
-/// and returns the **inner object** of the final `{"summary": {...}}` line, which is never
-/// passed to `on_line`.
+/// Runs `geohub-ingest <args>` (`read`), hands its NDJSON feature lines to `on_batch` in order,
+/// in batches of [`BATCH_LINES`] (the last one possibly shorter), and returns the **inner
+/// object** of the final `{"summary": {...}}` line, which is never in a batch. The last partial
+/// batch is awaited before the summary is returned. The timeout covers the whole run, the
+/// callback's awaits included.
 ///
-/// When this returns `Err`, `on_line` may already have seen some lines (the child can fail
+/// When this returns `Err`, `on_batch` may already have seen some lines (the child can fail
 /// after writing, or time out midway): the caller must discard everything it staged from them.
-/// An `Err` from `on_line` stops the run, kills the child and is returned as is. A run that
-/// exits 0 without a summary line is an internal error.
-pub async fn run_lines(
+/// An `Err` from `on_batch` stops the run, kills the child and is returned as is. A line over
+/// [`LINE_CAP`] bytes is a `BadRequest` (one feature of the user's file is too large). A run
+/// that exits 0 without a summary line is an internal error.
+pub async fn run_lines<F, Fut>(cfg: &Config, args: &[String], timeout: Duration, on_batch: F) -> Result<Value, AppError>
+where
+    F: FnMut(Vec<Value>) -> Fut,
+    Fut: Future<Output = Result<(), AppError>>,
+{
+    run_lines_with(cfg, args, timeout, Limits { line_cap: LINE_CAP, batch_lines: BATCH_LINES }, on_batch).await
+}
+
+/// The bounds of [`run_lines`]; tests use small ones.
+struct Limits {
+    line_cap: usize,
+    batch_lines: usize,
+}
+
+async fn run_lines_with<F, Fut>(
     cfg: &Config,
     args: &[String],
     timeout: Duration,
-    mut on_line: impl FnMut(Value) -> Result<(), AppError>,
-) -> Result<Value, AppError> {
+    limits: Limits,
+    mut on_batch: F,
+) -> Result<Value, AppError>
+where
+    F: FnMut(Vec<Value>) -> Fut,
+    Fut: Future<Output = Result<(), AppError>>,
+{
     let mut run = Run::spawn(cfg, args, timeout)?;
     let work = async move {
         let mut summary = None;
+        let mut batch = Vec::with_capacity(limits.batch_lines);
         let mut line = Vec::new();
-        loop {
-            line.clear();
-            let n = run.stdout.read_until(b'\n', &mut line).await.map_err(|e| AppError::internal(format!("geohub-ingest stdout: {e}")))?;
-            if n == 0 {
-                break;
-            }
+        while read_line_capped(&mut run.stdout, &mut line, limits.line_cap).await? {
             if line.trim_ascii().is_empty() {
                 continue;
             }
@@ -73,13 +109,50 @@ pub async fn run_lines(
             }
             match value.as_object().filter(|o| o.len() == 1).and_then(|o| o.get("summary")) {
                 Some(s) => summary = Some(s.clone()),
-                None => on_line(value)?,
+                None => {
+                    batch.push(value);
+                    if batch.len() >= limits.batch_lines {
+                        on_batch(std::mem::replace(&mut batch, Vec::with_capacity(limits.batch_lines))).await?;
+                    }
+                }
             }
+        }
+        if !batch.is_empty() {
+            on_batch(batch).await?;
         }
         run.finish().await?;
         summary.ok_or_else(|| AppError::internal("geohub-ingest exited without a summary line"))
     };
     tokio::time::timeout(timeout, work).await.unwrap_or_else(|_| Err(AppError::bad(TIMED_OUT)))
+}
+
+/// Reads the next `\n`-terminated line (the last may lack it) into `line`, which is cleared
+/// first. Returns `false` at the end of the stream. A line longer than `cap` bytes, newline
+/// included, is refused before more than `cap` bytes plus one buffer are held.
+async fn read_line_capped(reader: &mut (impl AsyncBufRead + Unpin), line: &mut Vec<u8>, cap: usize) -> Result<bool, AppError> {
+    line.clear();
+    loop {
+        let buf = reader.fill_buf().await.map_err(stdout_error)?;
+        if buf.is_empty() {
+            return Ok(!line.is_empty());
+        }
+        let (take, done) = match buf.iter().position(|&b| b == b'\n') {
+            Some(i) => (i + 1, true),
+            None => (buf.len(), false),
+        };
+        if line.len() + take > cap {
+            return Err(AppError::bad(LINE_TOO_LONG));
+        }
+        line.extend_from_slice(&buf[..take]);
+        reader.consume(take);
+        if done {
+            return Ok(true);
+        }
+    }
+}
+
+fn stdout_error(e: std::io::Error) -> AppError {
+    AppError::internal(format!("geohub-ingest stdout: {e}"))
 }
 
 /// A running child. Dropping it kills the child (`kill_on_drop`).
@@ -241,9 +314,9 @@ mod tests {
         let doc = run_json(&cfg, &args(&["inspect", &path]), TIMEOUT).await.unwrap();
         let layer = doc["layers"][0]["name"].as_str().expect("a layer name").to_string();
         let mut lines = Vec::new();
-        let summary = run_lines(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point"]), TIMEOUT, |line| {
-            lines.push(line);
-            Ok(())
+        let summary = run_lines(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point"]), TIMEOUT, |batch| {
+            lines.extend(batch);
+            async { Ok(()) }
         })
         .await
         .unwrap();
@@ -262,11 +335,12 @@ mod tests {
         let doc = run_json(&cfg, &args(&["inspect", &path]), TIMEOUT).await.unwrap();
         let layer = doc["layers"][0]["name"].as_str().expect("a layer name").to_string();
         let mut seen = 0;
-        let result = run_lines(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point", "--max-rows", "1"]), TIMEOUT, |_| {
-            seen += 1;
-            Ok(())
-        })
-        .await;
+        let result =
+            run_lines(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point", "--max-rows", "1"]), TIMEOUT, |batch| {
+                seen += batch.len();
+                async { Ok(()) }
+            })
+            .await;
         assert!(matches!(result, Err(AppError::BadRequest(_))), "{result:?} after {seen} lines");
     }
 
@@ -278,9 +352,73 @@ mod tests {
         let path = fixture("points_wkt_lonlat.csv");
         let doc = run_json(&cfg, &args(&["inspect", &path]), TIMEOUT).await.unwrap();
         let layer = doc["layers"][0]["name"].as_str().expect("a layer name").to_string();
-        let result =
-            run_lines(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point"]), TIMEOUT, |_| Err(AppError::bad("stop"))).await;
+        let result = run_lines(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point"]), TIMEOUT, |_| async {
+            Err(AppError::bad("stop"))
+        })
+        .await;
         assert!(matches!(result, Err(AppError::BadRequest(ref m)) if m == "stop"), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn read_line_capped_splits_lines_and_refuses_a_long_one() {
+        let mut input = BufReader::new(&b"ab\n\ncdef\nlast"[..]);
+        let mut line = Vec::new();
+        let mut lines = Vec::new();
+        while read_line_capped(&mut input, &mut line, 5).await.unwrap() {
+            lines.push(String::from_utf8(line.clone()).unwrap());
+        }
+        assert_eq!(lines, ["ab\n", "\n", "cdef\n", "last"]);
+
+        let mut input = BufReader::new(&b"ok\ntoo long\n"[..]);
+        assert!(read_line_capped(&mut input, &mut line, 5).await.unwrap());
+        match read_line_capped(&mut input, &mut line, 5).await {
+            Err(AppError::BadRequest(msg)) => assert_eq!(msg, LINE_TOO_LONG),
+            other => panic!("expected BadRequest, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn run_lines_refuses_a_line_over_the_cap() {
+        let Some(bin) = ingest_bin() else { return };
+        let mut cfg = config();
+        cfg.ingest_bin = bin;
+        let path = fixture("points_wkt_lonlat.csv");
+        let doc = run_json(&cfg, &args(&["inspect", &path]), TIMEOUT).await.unwrap();
+        let layer = doc["layers"][0]["name"].as_str().expect("a layer name").to_string();
+        let limits = Limits { line_cap: 8, batch_lines: BATCH_LINES };
+        let result =
+            run_lines_with(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point"]), TIMEOUT, limits, |_| async { Ok(()) })
+                .await;
+        assert!(matches!(result, Err(AppError::BadRequest(ref m)) if m == LINE_TOO_LONG), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn run_json_refuses_output_over_the_cap() {
+        let Some(bin) = ingest_bin() else { return };
+        let mut cfg = config();
+        cfg.ingest_bin = bin;
+        let result = run_json_with(&cfg, &args(&["inspect", &fixture("points_wkt_lonlat.csv")]), TIMEOUT, 8).await;
+        assert!(matches!(result, Err(AppError::Internal(_))), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn run_lines_batches_and_flushes_the_last_partial_batch() {
+        let Some(bin) = ingest_bin() else { return };
+        let mut cfg = config();
+        cfg.ingest_bin = bin;
+        let path = fixture("points_wkt_lonlat.csv");
+        let doc = run_json(&cfg, &args(&["inspect", &path]), TIMEOUT).await.unwrap();
+        let layer = doc["layers"][0]["name"].as_str().expect("a layer name").to_string();
+        let mut sizes = Vec::new();
+        let limits = Limits { line_cap: LINE_CAP, batch_lines: 1 };
+        let summary = run_lines_with(&cfg, &args(&["read", &path, "--layer", &layer, "--family", "point"]), TIMEOUT, limits, |batch| {
+            sizes.push(batch.len());
+            async { Ok(()) }
+        })
+        .await
+        .unwrap();
+        assert_eq!(sizes, [1, 1]);
+        assert_eq!(summary["written"], 2, "{summary}");
     }
 
     #[test]

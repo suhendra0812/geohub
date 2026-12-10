@@ -1,0 +1,21 @@
+[package]
+name = "geohub-ingest"
+description = "GeoHub file import reader: inspects and reads uploaded vector files with terrio (pure Rust, no GDAL)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+# terrio 0.13.1 needs Rust 1.90.
+rust-version = "1.90"
+
+[[bin]]
+name = "geohub-ingest"
+path = "src/main.rs"
+
+[dependencies]
+# sqlite: GeoPackage, xlsx: XLSX workbooks, cad: DXF. Shapefile, KML/KMZ, CSV and GeoJSON are in
+# terrio's always-built core.
+terrio = { version = "=0.13.1", default-features = false, features = ["sqlite", "xlsx", "cad"] }
+serde.workspace = true
+serde_json.workspace = true
+clap = { version = "4", features = ["derive"] }

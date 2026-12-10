@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"nama":"Titik","aktif":true},"geometry":{"type":"Point","coordinates":[106.8,-6.2]}},
+{"type":"Feature","properties":{"nama":"Garis","aktif":false},"geometry":{"type":"LineString","coordinates":[[106.8,-6.2],[106.81,-6.21]]}},
+{"type":"Feature","properties":{"nama":"Bidang","aktif":true},"geometry":{"type":"Polygon","coordinates":[[[106.8,-6.2],[106.81,-6.2],[106.81,-6.21],[106.8,-6.2]]]}},
+{"type":"Feature","properties":{"nama":"Bidang ganda","aktif":true},"geometry":{"type":"MultiPolygon","coordinates":[[[[106.8,-6.2],[106.81,-6.2],[106.81,-6.21],[106.8,-6.2]]]]}},
+{"type":"Feature","properties":{"nama":"Tanpa geometri","aktif":false},"geometry":null}
+]}

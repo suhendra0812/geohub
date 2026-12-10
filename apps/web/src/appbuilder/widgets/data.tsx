@@ -8,6 +8,7 @@ import { tx } from '../../i18n';
 import { confirmDialog } from '../../components/dialogs';
 import { PopupBody } from '../../components/FeaturePopup';
 import { isHostedDataset, useLinkedMap } from '../linkedMap';
+import { parseLayerSource } from '../layerSource';
 import { layerFeatures } from '../../lib/layerView';
 import { useMapWidget } from './map';
 
@@ -119,10 +120,12 @@ export function DetailsWidget({ w }: { w: WidgetConfig }) {
   const source = p.source || selection?.source;
   const ds = useDataset(source);
   const f = selection && (!p.source || selection.source === p.source) ? ds.features.find((x) => featureId(x) === selection.id) : undefined;
-  const linkedLayers = useLinkedMap(useMapWidget()?.props.mapId).layers;
+  const mapId = useMapWidget()?.props.mapId as string | undefined;
+  const linkedLayers = useLinkedMap(mapId).layers;
   // A linked dataset layer with an enabled Map Studio pop-up shows that pop-up. The layer
   // gets the dataset's features so its field list and calculated fields resolve.
-  const saved = linkedLayers.find((l) => isHostedDataset(l) && l.assetId === source && l.popup?.enabled);
+  const ref = source ? parseLayerSource(source) : null;
+  const saved = ref && ref.mapId === mapId ? linkedLayers.find((l) => isHostedDataset(l) && l.id === ref.layerId && l.popup?.enabled) : undefined;
   const layer = useMemo(() => saved && { ...saved, data: { type: 'FeatureCollection' as const, features: ds.features as GeoJSON.Feature[] } }, [saved, ds.features]);
   if (!f)
     return (

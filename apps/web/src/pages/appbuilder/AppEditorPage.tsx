@@ -7,6 +7,7 @@ import { ThemeCycleButton } from '../../theme';
 import { AppCanvas, dragging, DRAG_MIME } from '../../appbuilder/Canvas';
 import { AppDataProvider } from '../../appbuilder/data';
 import { isHostedDataset, useLinkedMap } from '../../appbuilder/linkedMap';
+import { layerSourceId } from '../../appbuilder/layerSource';
 import { AppConfigCtx, Num, Pick, Section, Seg, Text, Toggle } from '../../appbuilder/controls';
 import { CATEGORIES, WIDGET_LIST, WIDGETS } from '../../appbuilder/widgets/registry';
 import { deriveSmall, newId, reconcileSmall, type AppConfig, type WidgetConfig, type WidgetType } from '../../appbuilder/types';
@@ -169,8 +170,10 @@ export function AppEditorPage() {
   }, [dirty]);
 
   // First dataset layer of a linked map: the default source for new data widgets.
-  const linked = useLinkedMap(Object.values(app?.widgets ?? {}).find((x) => x.type === 'map')?.props.mapId);
-  const linkedFirst = linked.layers.find(isHostedDataset)?.assetId;
+  const linkedId = Object.values(app?.widgets ?? {}).find((x) => x.type === 'map')?.props.mapId as string | undefined;
+  const linked = useLinkedMap(linkedId);
+  const firstLayer = linked.layers.find(isHostedDataset);
+  const linkedFirst = linkedId && firstLayer ? layerSourceId(linkedId, firstLayer.id) : undefined;
 
   const addWidget = useCallback(
     (type: WidgetType, at?: { x: number; y: number; w: number; h: number }, bp: 'lg' | 'sm' = 'lg') => {

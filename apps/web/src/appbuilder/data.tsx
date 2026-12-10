@@ -6,6 +6,7 @@ import { fetchAsset, fetchFeatures } from '../services/api';
 import type { PortalAsset } from '../types/portal';
 import type { Agg } from './types';
 import { getLocale, tx } from '../i18n';
+import { fetchLayerSource, parseLayerSource } from './layerSource';
 
 export type FieldType = 'number' | 'string' | 'boolean' | 'date';
 export interface FieldInfo {
@@ -205,8 +206,10 @@ export function AppDataProvider({ children, design = false }: { children: ReactN
     inflight.current.add(id);
     setDatasets((d) => ({ ...d, [id]: { ...(d[id] ?? { features: [], fields: [] }), status: d[id]?.status === 'ready' ? 'ready' : 'loading' } }));
     try {
-      const [asset, fc] = await Promise.all([fetchAsset(id).catch(() => undefined), fetchFeatures(id)]);
-      const features = fc.features as Feature[];
+      const ref = parseLayerSource(id);
+      const { features, asset } = ref
+        ? await fetchLayerSource(id)
+        : await Promise.all([fetchAsset(id).catch(() => undefined), fetchFeatures(id)]).then(([asset, fc]) => ({ asset, features: fc.features as Feature[] }));
       setDatasets((d) => ({ ...d, [id]: { status: 'ready', features, fields: inferFields(features), asset } }));
     } catch (e) {
       setDatasets((d) => ({ ...d, [id]: { status: 'error', features: [], fields: [], error: (e as Error).message } }));

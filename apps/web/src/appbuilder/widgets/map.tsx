@@ -14,6 +14,7 @@ import { queryableLayerIds, removeLayerFromMap, resetLayerOrder, syncLayersToMap
 import { baseColor } from '../../lib/layerView';
 import type { LayerItem } from '../../types/map';
 import { isHostedDataset, useLinkedLayers, useLinkedMap } from '../linkedMap';
+import { layerSourceId } from '../layerSource';
 import { LayerLegend } from '../../components/LayerLegend';
 
 export interface MapSourceCfg {
@@ -50,7 +51,8 @@ export function useMapSources(): MapSourceCfg[] {
   const linked = useLinkedMap(m?.props.mapId);
   return useMemo(() => {
     if (!m?.props.mapId) return (m?.props.sources as MapSourceCfg[]) ?? [];
-    return linked.layers.filter(isHostedDataset).map((l) => ({ id: l.assetId!, color: baseColor(l), label: l.name }));
+    const mapId = m.props.mapId as string;
+    return linked.layers.filter(isHostedDataset).map((l) => ({ id: layerSourceId(mapId, l.id), color: baseColor(l), label: l.name }));
   }, [m, linked.layers]);
 }
 

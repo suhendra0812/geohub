@@ -4,6 +4,10 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- File import: upload a zipped Shapefile, GeoPackage, KML/KMZ, CSV, Excel (`.xlsx`), DXF or GeoJSON file and import one layer into a new dataset, or a spreadsheet into a table. The layer, geometry type and CRS are chosen on upload; mixed files are imported one geometry type at a time. Available from Workspace (*Buat → Impor dari berkas*) and the Map Studio add-data panel.
+- `geohub-ingest`, a child process shipped in the API image that reads uploaded files under memory, CPU and time limits. New settings: `GEOHUB_INGEST_TMP`, `GEOHUB_INGEST_BIN`, `GEOHUB_INGEST_MEMORY_MB`.
+
 ## [0.7.0] - 2026-12-10
 
 ### Added

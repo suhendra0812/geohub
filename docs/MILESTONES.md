@@ -71,7 +71,7 @@ In progress outside the code:
 - ArcGIS cut-over of the Jababeka Infrastructure layers, per the runbook in [MIGRATION.md](MIGRATION.md).
 
 Feature candidates, in priority order:
-1. **File import and export** through GDAL: Shapefile, GeoPackage, File Geodatabase, KML/KMZ, CSV/Excel and DXF, with the layer and CRS chosen on upload.
+1. **File export** (Shapefile, GeoPackage, KML, CSV/Excel). File import is done for 0.8.0: see [file import](modules/file-import.md).
 2. **Raster hosting** as Cloud Optimized GeoTIFF (orthophotos, DEM), shown in Map Studio and App Builder.
 3. **Single sign-on and MFA**: OpenID Connect (e.g. Keycloak, Microsoft Entra ID) and TOTP.
 4. **WFS 2.0 output**, for ArcGIS Pro and older systems that cannot read OGC API Features. It must use the same policy layer as `/ogc`.

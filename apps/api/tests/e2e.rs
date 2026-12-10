@@ -491,7 +491,7 @@ async fn history_ctx() -> Option<HistoryCtx> {
     let admin_pw = std::env::var("GEOHUB_E2E_PASSWORD").expect("GEOHUB_E2E_PASSWORD");
     let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
     let mut admin = Api::new(&base);
-    admin.login(&admin_user, &admin_pw).await;
+    login_retry(&mut admin, &admin_user, &admin_pw).await;
     let worker_name = format!("hworker{run}");
     let viewer_name = format!("hviewer{run}");
     let (s, w) = admin.post("/api/organization/members", json!({ "username": worker_name, "email": format!("{worker_name}@test.local"), "display_name": "History Worker", "password": "worker-password-1", "role": "member" })).await;
@@ -504,9 +504,9 @@ async fn history_ctx() -> Option<HistoryCtx> {
     let (s, _) = admin.put(&format!("/api/teams/{team_id}/members"), json!({ "user_id": uid(&w) })).await;
     assert_eq!(s, StatusCode::OK);
     let mut worker = Api::new(&base);
-    worker.login(&worker_name, "worker-password-1").await;
+    login_retry(&mut worker, &worker_name, "worker-password-1").await;
     let mut viewer = Api::new(&base);
-    viewer.login(&viewer_name, "viewer-password-1").await;
+    login_retry(&mut viewer, &viewer_name, "viewer-password-1").await;
     let viewer_id = uid(&v);
     Some(HistoryCtx { admin, admin_user, worker, worker_name, team_id, viewer, viewer_id, run })
 }

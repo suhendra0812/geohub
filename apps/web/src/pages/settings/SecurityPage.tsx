@@ -151,11 +151,16 @@ export function SecurityPage() {
         <h4>{tx('Hubungkan QGIS', 'Connect QGIS')}</h4>
         <ol className="gh-muted small">
           <li>
-            {tx('Di QGIS 4: Plugins → Manage and Install Plugins → Settings → Add, lalu tambahkan repositori', 'In QGIS 4: Plugins → Manage and Install Plugins → Settings → Add, then add the repository')}{' '}
-            <code className="gh-code">{window.location.origin}/qgis/plugins.xml</code>
+            {tx(
+              'Minta berkas ZIP plugin GeoHub (geohub_qgis-<versi>.zip) dari administrator.',
+              'Get the GeoHub plugin ZIP file (geohub_qgis-<version>.zip) from your administrator.'
+            )}
           </li>
           <li>
-            {tx('Pasang plugin', 'Install the plugin')} <b>GeoHub</b>.
+            {tx(
+              'Di QGIS 4: Plugins → Manage and Install Plugins → Install from ZIP, pilih berkas itu lalu Install Plugin.',
+              'In QGIS 4: Plugins → Manage and Install Plugins → Install from ZIP, choose the file and click Install Plugin.'
+            )}
           </li>
           <li>
             {tx(

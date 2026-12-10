@@ -60,25 +60,16 @@ The web UI is in Indonesian; UI labels below are quoted as they appear, with an 
 - **Tables & relations**: a *table* is a dataset without geometry (*Buat → Tabel* / Create → Table). On a spatial dataset, *Pengaturan → Relasi* (Settings → Relations) links it to child tables 1:N, e.g. hydrants → inspections. Each child record stores its parent feature id in a locked key field, and the server checks it on every write. Parent and tables show as one package: tables fold under their parent in Workspace, the parent has a *Tabel terkait* (Related tables) tab and an "Inspeksi (n)" column, and sharing, visibility and delete can be applied to the related tables too. Related records always use the table's own permissions and policies. In GeoHub Field, the parent's form lists its records and adds new ones offline; children wait until their parent has synced.
 - **Data sources & scheduled import**: save a connection to PostgreSQL/PostGIS, MySQL/MariaDB, SQLite, SQL Server, a REST API (JSON or GeoJSON) or an ArcGIS REST service as its own item (*Buat → Sumber data* / Create → Data source; publishers and admins). Credentials are stored encrypted and never shown again. Browse the source, preview a table, endpoint or layer, and import it as a dataset — spatial when it has geometry, a table when it does not. Imported datasets are read-only mirrors refreshed manually (*Perbarui sekarang*) or on a schedule (every 15 minutes to daily); each row keeps a stable id derived from its source key, so history and relations survive refreshes, and a refresh is applied in one transaction (a failed or empty fetch never changes the dataset). Related tables of an imported dataset stay editable, and *Lepaskan dari sumber* (Detach) turns it into an ordinary dataset.
 - **Workspace & folders**: your own content can be grouped into single-level personal folders (like ArcGIS Online My Content). Move items with checkboxes + a dialog or by dragging onto a folder; deleting a folder returns its contents to the root folder. Moving folders does not change the "modified" date.
-- **QGIS**: a QGIS 4 plugin (separate repository) views datasets through OGC API Features Part 1 (read-only, `/ogc`) and edits them through the sync API (clone, edit, push). The web image serves the plugin repository at `/qgis/plugins.xml`; *Pengaturan → Keamanan akun* shows the connection steps and a dataset overview shows its OGC URL.
+- **QGIS**: a QGIS 4 plugin (separate repository) views datasets through OGC API Features Part 1 (read-only, `/ogc`) and edits them through the sync API (clone, edit, push). The plugin is distributed as a zip (*Install from ZIP* in QGIS); *Pengaturan → Keamanan akun* shows the connection steps and a dataset overview shows its OGC URL.
 - **OGC**: import WMS/WFS/WMTS through a proxy hardened against SSRF.
 - **Branding**: admins set the app name, logo and home-page hero (title, description, background image) in *Organisasi → Branding*, with a live preview. The sign-in page, header, browser tab and GeoHub Field use it; empty fields fall back to GeoHub. Images (PNG, JPEG, WebP or SVG; logo up to 512 KB, hero up to 1.5 MB) are checked by content, stored in the database and served from `GET /api/branding/{org}/{logo|hero}`; `GET /api/branding` is public so the sign-in page can show the brand.
 
 ## Quick start
 
-The web image also packages the QGIS plugin, so clone the plugin repository
-**next to** this one (`../geohub-qgis-plugin`; private, needs access):
-
 ```sh
 git clone <geohub-url> geohub
-git clone git@github.com:suhendra0812/geohub-qgis-plugin.git geohub-qgis-plugin
 cd geohub
 ```
-
-If the sibling folder is missing, `docker compose build web` fails with an
-"additional context ... not found" error. The image packages whatever is
-checked out in that folder (branch, uncommitted edits included), so check out
-the plugin release you mean to ship before building.
 
 ```sh
 cp .env.example .env      # change every secret; set GEOHUB_ADMIN_PASSWORD (≥12 characters)
@@ -126,28 +117,13 @@ feature history (per-snapshot policies, `as_of`, restore, stored conflicts),
 anonymous access, read-only API keys, presigned upload/download to object storage,
 the SSRF guard, and the audit log.
 
-### Distribution (QGIS plugin repository)
+### Public URL
 
-With `GEOHUB_PUBLIC_URL` set (e.g. `https://gis.jababeka.com`), the web image
-serves a QGIS plugin repository at `/qgis/plugins.xml` plus the plugin zip at
-`/qgis/geohub_qgis-<version>.zip`. In QGIS: *Plugins → Settings → Add repository*
-with `<GEOHUB_PUBLIC_URL>/qgis/plugins.xml`. Without `GEOHUB_PUBLIC_URL` no index
-is written and `/qgis/plugins.xml` returns 404.
-
-**Production must set `GEOHUB_PUBLIC_URL`.** Without it the OGC API
+**Production must set `GEOHUB_PUBLIC_URL`** (e.g. `https://gis.jababeka.com`). Without it the OGC API
 (`/ogc`, including the OpenAPI `servers` URL) builds its links from the request's
 `Host` and `X-Forwarded-Proto` headers, which a client controls; those responses
 are sent `Cache-Control: private, no-cache` so they are never shared, but the
 links are only trustworthy with a fixed public URL.
-
-Check (set `WEB_PORT` to your web port, default 5173):
-
-```sh
-P=${WEB_PORT:-5173}
-docker compose build web && GEOHUB_PUBLIC_URL=http://localhost:$P docker compose up -d web
-curl -fsS localhost:$P/qgis/plugins.xml | grep -q "download_url>http://localhost:$P/qgis/geohub_qgis-0.1.0.zip" \
-  && curl -fsSI localhost:$P/qgis/geohub_qgis-0.1.0.zip | grep -q '200' && echo OK
-```
 
 ## Repository layout
 
@@ -158,7 +134,7 @@ crates/policy   Pure authorization model (roles, sharing, row/column policies �
 docs/           Architecture & design notes
 ```
 
-The QGIS plugin lives in a separate private repository, `geohub-qgis-plugin`, cloned next to `geohub` (the web image builds it from `../geohub-qgis-plugin`).
+The QGIS plugin lives in a separate private repository, `geohub-qgis`, and is built and released there as a zip; this repository does not build or serve it.
 
 The git history of `geohub-cms-backend` and `geohub-cms-frontend` is preserved
 (imported with `git subtree` into `apps/api` and `apps/web`).

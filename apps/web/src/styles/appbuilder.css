@@ -321,3 +321,7 @@ textarea.ab-input { height: auto; padding: 8px 10px; resize: vertical; font-fami
 .ab-map .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 22px; }
 [data-theme='dark'] .ab-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .ab-map .maplibregl-ctrl-scale { background: var(--map-control-bg); color: var(--text-2); border-color: var(--text-3); }
+
+/* Linked Map Studio map: one block per layer, Map Studio legend underneath. */
+.ab-legend-linked { display: flex; flex-direction: column; gap: 2px; }
+.ab-legend-linked.off { opacity: 0.5; }

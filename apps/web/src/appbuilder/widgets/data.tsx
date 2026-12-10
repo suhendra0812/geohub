@@ -6,6 +6,9 @@ import { featureId, formatValue, useAppData, useDataset, useRows, type Feature, 
 import type { WidgetConfig } from '../types';
 import { tx } from '../../i18n';
 import { confirmDialog } from '../../components/dialogs';
+import { PopupBody } from '../../components/FeaturePopup';
+import { useLinkedMap } from '../linkedMap';
+import { useMapWidget } from './map';
 
 const SYSTEM = /^(_|id$|fid$|objectid$|gid$)/i;
 const visibleFields = (fields: FieldInfo[], pick?: string[]) => (pick?.length ? pick : fields.map((f) => f.name).filter((n) => !SYSTEM.test(n)));
@@ -115,11 +118,26 @@ export function DetailsWidget({ w }: { w: WidgetConfig }) {
   const source = p.source || selection?.source;
   const ds = useDataset(source);
   const f = selection && (!p.source || selection.source === p.source) ? ds.features.find((x) => featureId(x) === selection.id) : undefined;
+  const linkedLayers = useLinkedMap(useMapWidget()?.props.mapId).layers;
   if (!f)
     return (
       <div className="ab-placeholder">
         <MousePointerClick size={18} strokeWidth={1.5} />
         {tx('Pilih fitur di peta, tabel, atau daftar', 'Select a feature on the map, table or list')}
+      </div>
+    );
+  // A linked map layer with a Map Studio pop-up shows that pop-up.
+  const layer = linkedLayers.find((l) => l.assetId === selection?.source && l.popup);
+  if (layer)
+    return (
+      <div className="ab-details">
+        <div className="ab-details-head">
+          <span />
+          <button className="ab-mini" onClick={() => select(null)} aria-label={tx('Tutup', 'Close')}>
+            <X size={14} />
+          </button>
+        </div>
+        <PopupBody layer={layer} props={f.properties ?? {}} />
       </div>
     );
   const cols = visibleFields(ds.fields, p.fields);

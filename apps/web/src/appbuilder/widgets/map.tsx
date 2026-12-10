@@ -14,6 +14,7 @@ import { queryableLayerIds, removeLayerFromMap, syncLayersToMap } from '../../li
 import { baseColor } from '../../lib/layerView';
 import type { LayerItem } from '../../types/map';
 import { useLinkedLayers, useLinkedMap } from '../linkedMap';
+import { LayerLegend } from '../../components/LayerLegend';
 
 export interface MapSourceCfg {
   id: string;
@@ -431,8 +432,34 @@ function SourceRow({ src, toggle }: { src: MapSourceCfg; toggle?: boolean }) {
   );
 }
 
+/** Legend / layer list of a linked map, with Map Studio's own legends. */
+function LinkedLegend({ mapId, toggle }: { mapId: string; toggle?: boolean }) {
+  const layers = useLinkedLayers(mapId);
+  const { hidden, toggleHidden } = useAppData();
+  if (!layers.length) return <div className="ab-placeholder">{tx('Peta tersimpan tidak punya layer', 'The saved map has no layers')}</div>;
+  return (
+    <div className="ab-legend">
+      {layers.map((l) => (
+        <div key={l.id} className={`ab-legend-linked ${hidden[l.id] ? 'off' : ''}`}>
+          <div className="ab-legend-row">
+            <span className="ab-legend-name">{l.name}</span>
+            {toggle && (
+              <button className="ab-mini" title={hidden[l.id] ? tx('Tampilkan', 'Show') : tx('Sembunyikan', 'Hide')} onClick={() => toggleHidden(l.id)}>
+                {hidden[l.id] ? <EyeOff size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />}
+              </button>
+            )}
+          </div>
+          <LayerLegend layer={l} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function LegendWidget() {
+  const mapId = useMapWidget()?.props.mapId;
   const sources = useMapSources();
+  if (mapId) return <LinkedLegend mapId={mapId} />;
   if (!sources.length) return <div className="ab-placeholder">{tx('Belum ada layer di widget Peta', 'The Map widget has no layers yet')}</div>;
   return (
     <div className="ab-legend">
@@ -444,7 +471,9 @@ export function LegendWidget() {
 }
 
 export function LayersWidget() {
+  const mapId = useMapWidget()?.props.mapId;
   const sources = useMapSources();
+  if (mapId) return <LinkedLegend mapId={mapId} toggle />;
   if (!sources.length) return <div className="ab-placeholder">{tx('Belum ada layer di widget Peta', 'The Map widget has no layers yet')}</div>;
   return (
     <div className="ab-legend">

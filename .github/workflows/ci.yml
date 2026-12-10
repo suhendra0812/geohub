@@ -1,9 +1,12 @@
 name: CI
 
 on:
+  # Docs-only changes skip CI; anything else (code, lock files, workflows) runs it.
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**']
 
 concurrency:
   group: ci-${{ github.ref }}

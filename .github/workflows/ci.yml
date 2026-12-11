@@ -76,8 +76,6 @@ jobs:
           GEOHUB_IMPORT_TICK_SECS=2
           ENV
           docker compose up -d --build --wait db storage api
-      # The stack image now ships geohub-ingest; build it on the host too, like the rust job.
-      - run: cargo build -p geohub-ingest --locked
       - name: End-to-end tests
         env:
           GEOHUB_E2E_URL: http://127.0.0.1:8080

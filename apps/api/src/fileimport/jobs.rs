@@ -24,7 +24,7 @@ use crate::audit::{self, Event};
 use crate::auth::ReqMeta;
 use crate::datasource::sync;
 use crate::error::{AppError, Result};
-use crate::routes::schema::valid_existing_name;
+use crate::routes::schema::{valid_existing_name, MAX_FIELDS};
 use crate::state::AppState;
 
 /// The message of a job whose process stopped (Indonesian, shown to the user).
@@ -420,6 +420,16 @@ impl FieldMap {
         json!({ "id": Uuid::new_v4(), "g": g, "p": props })
     }
 
+    /// A user error once the file has more fields than a dataset may hold.
+    pub(crate) fn check_limit(&self) -> Result<()> {
+        if self.fields.len() > MAX_FIELDS {
+            return Err(AppError::BadRequest(format!(
+                "berkas memiliki lebih dari {MAX_FIELDS} kolom; dataset paling banyak {MAX_FIELDS} kolom"
+            )));
+        }
+        Ok(())
+    }
+
     pub(crate) fn schema(&self) -> Vec<Value> {
         self.fields.iter().map(|(name, ty)| json!({ "name": name, "dataType": ty, "nullable": true })).collect()
     }
@@ -473,12 +483,18 @@ async fn import(state: &AppState, job: &Job, plan: &ImportPlan, source: &str, ru
     let cfg = &state.config;
     let args = read_args(source, plan, cfg.import_max_rows);
     let mut fields = FieldMap::new(&plan.fields);
+    fields.check_limit()?;
     let mut bad_values = 0u64;
     let db = state.db.clone();
     let summary = runner::run_lines(cfg, &args, Duration::from_secs(cfg.import_timeout_secs), |batch| {
         let rows: Vec<Value> = batch.into_iter().map(|line| fields.row(line, &mut bad_values)).collect();
+        // Properties the inspection did not list add fields: stop as soon as there are too many.
+        let within = fields.check_limit();
         let db = db.clone();
-        async move { stage(&db, run_id, rows).await }
+        async move {
+            within?;
+            stage(&db, run_id, rows).await
+        }
     })
     .await?;
     let warnings = warnings(&summary, &fields.renames, bad_values);
@@ -628,6 +644,19 @@ mod tests {
         let map = FieldMap::new(&[src("field_1", "text"), src("bad\u{1}", "text")]);
         let names: Vec<_> = map.schema().iter().map(|f| f["name"].as_str().unwrap().to_string()).collect();
         assert_eq!(names, ["field_1", "field_2"]);
+    }
+
+    #[test]
+    fn more_fields_than_a_dataset_holds_is_a_user_error() {
+        let listed: Vec<SourceField> = (0..MAX_FIELDS).map(|i| src(&format!("k{i}"), "text")).collect();
+        let mut map = FieldMap::new(&listed);
+        assert!(map.check_limit().is_ok());
+        // One property the inspection did not list goes over the limit.
+        map.row(json!({ "g": null, "p": { "baru": 1 } }), &mut 0);
+        match map.check_limit() {
+            Err(AppError::BadRequest(msg)) => assert!(msg.contains(&MAX_FIELDS.to_string()), "{msg}"),
+            other => panic!("expected a BadRequest, got {other:?}"),
+        }
     }
 
     #[test]

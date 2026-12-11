@@ -15,7 +15,7 @@ This page is the overview. Each module has its own page under [modules/](README.
 ## Principles
 
 1. **Lightweight.**
-   - 4 containers. The API image holds the API binary and the `geohub-ingest` file reader.
+   - 4 containers. The API image holds the API binary and the `geohub-ingest` file reader and writer. The API container is read-only, with a tmpfs for file imports and the disk-backed `export-tmp` volume for file exports.
    - No separate tile server, queue or cache.
    - GeoJSON and MVT are assembled in PostgreSQL (`jsonb_build_object`, `ST_AsMVT`) and streamed as is; the API does not re-parse them.
 2. **One authorization path.** Every data read goes through `acl::dataset_access` → `geohub_policy::data_access`, then the SQL predicate from `Filter::to_sql`. See [access control](modules/access-control.md).
@@ -34,6 +34,7 @@ This page is the overview. Each module has its own page under [modules/](README.
 | `routes::relations` | Parent → child table relations | [relations](modules/relations.md) |
 | `routes::datasources`, `routes::imports`, `datasource::*`, `secrets`, `net` | Data sources, imports, scheduler, sealed credentials, outbound network guard | [data sources](modules/data-sources.md) |
 | `routes::fileimports`, `fileimport::*` | File uploads, inspect and import jobs, the `geohub-ingest` child process | [file import](modules/file-import.md) |
+| `routes::fileexports`, `fileexport::*` | Export jobs: a policy-filtered snapshot streamed into `geohub-ingest write`, uploads and downloads | [file export](modules/file-export.md) |
 | `routes::ogc`, `routes::ogc_features` | OGC proxy; OGC API Features at `/ogc` | [OGC and QGIS](modules/ogc-qgis.md) |
 | `routes::branding` | Organization branding | [branding](modules/branding.md) |
 | `routes::teams`, `routes::admin` | Teams, organization, users, audit, activity, notifications | [access control](modules/access-control.md) |
@@ -52,6 +53,7 @@ Migrations (`apps/api/migrations/*.sql`) run automatically on start (`sqlx::migr
 | `asset_relations` | Parent dataset → child table links | [relations](modules/relations.md) |
 | `datasource_secrets`, `import_runs`, `import_schedule`, `import_staging` | Sealed credentials; import runs and schedule | [data sources](modules/data-sources.md) |
 | `file_imports` | Uploaded files and their inspect or import job (kept 24 hours) | [file import](modules/file-import.md) |
+| `file_exports` | Export jobs, their files and the access fingerprint (kept 24 hours) | [file export](modules/file-export.md) |
 | `asset_shares`, `asset_policies` | Sharing and row/column policies | [access control](modules/access-control.md) |
 | `sessions`, `api_keys`, `audit_log` | Credentials (hashes only); append-only audit | [access control](modules/access-control.md) |
 | `attachments`, `folders` | Feature files in object storage; personal folders | [datasets](modules/datasets.md), [assets](modules/assets-workspace.md) |

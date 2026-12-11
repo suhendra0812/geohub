@@ -70,10 +70,11 @@ In progress outside the code:
 - QGIS plugin: manual acceptance in QGIS 4.4, which is the plugin's release condition.
 - ArcGIS cut-over of the Jababeka Infrastructure layers, per the runbook in [MIGRATION.md](MIGRATION.md).
 
+Done for 0.8.0 (unreleased): [file import](modules/file-import.md) and [file export](modules/file-export.md).
+
 Feature candidates, in priority order:
-1. **File export** (Shapefile, GeoPackage, KML, CSV/Excel). File import is done for 0.8.0: see [file import](modules/file-import.md).
-2. **Raster hosting** as Cloud Optimized GeoTIFF (orthophotos, DEM), shown in Map Studio and App Builder.
-3. **Single sign-on and MFA**: OpenID Connect (e.g. Keycloak, Microsoft Entra ID) and TOTP.
-4. **WFS 2.0 output**, for ArcGIS Pro and older systems that cannot read OGC API Features. It must use the same policy layer as `/ogc`.
-5. **Map printing, embed codes and signed webhooks**. Webhooks would let other systems react to new Field submissions.
-6. Later: **3D Tiles, BIM (IFC) and LiDAR (COPC)**, for facility and building management.
+1. **Raster hosting** as Cloud Optimized GeoTIFF (orthophotos, DEM), shown in Map Studio and App Builder.
+2. **Single sign-on and MFA**: OpenID Connect (e.g. Keycloak, Microsoft Entra ID) and TOTP.
+3. **WFS 2.0 output**, for ArcGIS Pro and older systems that cannot read OGC API Features. It must use the same policy layer as `/ogc`.
+4. **Map printing, embed codes and signed webhooks**. Webhooks would let other systems react to new Field submissions.
+5. Later: **3D Tiles, BIM (IFC) and LiDAR (COPC)**, for facility and building management.

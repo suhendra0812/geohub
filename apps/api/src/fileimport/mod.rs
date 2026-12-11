@@ -5,7 +5,7 @@ pub mod jobs;
 pub mod runner;
 pub mod unpack;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
 
@@ -54,7 +54,7 @@ pub fn sanitize_filename(filename: &str) -> String {
     }
 }
 
-/// A work directory `<ingest_tmp>/<id>`, removed with everything in it when dropped.
+/// A work directory `<root>/<id>`, removed with everything in it when dropped.
 #[derive(Debug)]
 pub struct Workdir {
     pub dir: PathBuf,
@@ -63,7 +63,12 @@ pub struct Workdir {
 impl Workdir {
     /// Creates `<ingest_tmp>/<id>`. A leftover directory of the same id is reused.
     pub fn new(cfg: &Config, id: Uuid) -> Result<Workdir> {
-        let dir = cfg.ingest_tmp.join(id.to_string());
+        Workdir::new_in(&cfg.ingest_tmp, id)
+    }
+
+    /// Creates `<root>/<id>`, and `root` if needed. A leftover directory of the same id is reused.
+    pub fn new_in(root: &Path, id: Uuid) -> Result<Workdir> {
+        let dir = root.join(id.to_string());
         std::fs::create_dir_all(&dir).map_err(|e| AppError::internal(format!("create {}: {e}", dir.display())))?;
         Ok(Workdir { dir })
     }

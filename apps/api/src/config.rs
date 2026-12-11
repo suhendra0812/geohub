@@ -32,6 +32,9 @@ pub struct Config {
     pub import_max_rows: u64,
     /// `GEOHUB_INGEST_TMP`: root of the per-upload work directories.
     pub ingest_tmp: PathBuf,
+    /// `GEOHUB_EXPORT_TMP`: root of the per-export work directories, on disk (an export can
+    /// outgrow the ingest tmpfs).
+    pub export_tmp: PathBuf,
     /// `GEOHUB_INGEST_BIN`: the `geohub-ingest` executable.
     pub ingest_bin: PathBuf,
     /// `GEOHUB_INGEST_MEMORY_MB`: address-space limit of the child, on Linux.
@@ -167,6 +170,7 @@ impl Config {
             import_timeout_secs: var("GEOHUB_IMPORT_TIMEOUT_SECS").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(600),
             import_max_rows: var("GEOHUB_IMPORT_MAX_ROWS").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(500_000),
             ingest_tmp: var("GEOHUB_INGEST_TMP").map(PathBuf::from).unwrap_or_else(|| env::temp_dir().join("geohub-ingest")),
+            export_tmp: var("GEOHUB_EXPORT_TMP").map(PathBuf::from).unwrap_or_else(|| env::temp_dir().join("geohub-export")),
             ingest_bin: var("GEOHUB_INGEST_BIN").map(PathBuf::from).unwrap_or_else(default_ingest_bin),
             ingest_memory_mb: var("GEOHUB_INGEST_MEMORY_MB").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(1024),
         })

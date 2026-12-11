@@ -77,6 +77,8 @@ async fn main() {
 async fn run() -> Result<(), String> {
     let config = config::Config::from_env()?;
     tracing::info!(version = %config.app_version, production = config.production, "starting GeoHub API");
+    // Fail at start-up, not on the first export, when the scratch volume is not writable.
+    std::fs::create_dir_all(&config.export_tmp).map_err(|e| format!("create {}: {e}", config.export_tmp.display()))?;
 
     let db = connect(&config).await?;
     sqlx::migrate!("./migrations").run(&db).await.map_err(|e| format!("migrations failed: {e}"))?;

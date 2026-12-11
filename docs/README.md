@@ -27,6 +27,7 @@ Each module page has the same sections: purpose, how it works, decisions, limits
 | Branding and theme | 0.5.0 | [branding.md](modules/branding.md) |
 | OGC services and QGIS | 0.1.0 / 0.6.0 | [ogc-qgis.md](modules/ogc-qgis.md) |
 | File import | 0.8.0 (unreleased) | [file-import.md](modules/file-import.md) |
+| File export | 0.8.0 (unreleased) | [file-export.md](modules/file-export.md) |
 
 ## Writing a new module page
 

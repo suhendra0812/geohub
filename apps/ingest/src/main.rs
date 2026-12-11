@@ -1,4 +1,5 @@
-//! `geohub-ingest`: reads uploaded vector files for GeoHub's file import, in pure Rust (terrio).
+//! `geohub-ingest`: reads uploaded vector files for GeoHub's file import, and writes datasets to
+//! files for its file export, in pure Rust (terrio).
 //!
 //! The API runs it as a child process. Exit codes are a contract: `0` on success, `2` on a user
 //! error with one JSON line `{"id": ..., "en": ...}` on stderr, anything else on an internal
@@ -8,6 +9,7 @@ mod inspect;
 mod model;
 mod open;
 mod read;
+mod write;
 
 use clap::{Parser, Subcommand};
 use model::GeometryColumns;
@@ -67,6 +69,9 @@ enum Command {
         #[arg(long = "max-rows")]
         max_rows: Option<u64>,
     },
+    /// Writes a dataset to a file from NDJSON on stdin: a `{"schema": ...}` line, then
+    /// `{"g": <geometry in EPSG:4326>, "p": {...}}` per feature. Prints a `{"summary": ...}` line.
+    Write(write::WriteArgs),
 }
 
 /// Exit code of a user error.
@@ -90,6 +95,7 @@ fn main() -> ExitCode {
             let request = read::Request { path, layer, s_srs, family, columns: GeometryColumns { x, y, wkt }, max_rows };
             read::read(&request, &mut std::io::BufWriter::new(std::io::stdout().lock()))
         }
+        Command::Write(args) => write::run(args, std::io::stdin().lock(), std::io::BufWriter::new(std::io::stdout().lock())),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

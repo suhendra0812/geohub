@@ -7,12 +7,13 @@
 //! a resource limit causes (see [`signal_message`]); any other failure is internal.
 
 use std::future::Future;
+use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
 use serde_json::Value;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader, Take};
-use tokio::process::{Child, ChildStdout, Command};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::task::JoinHandle;
 
 use crate::config::Config;
@@ -55,13 +56,38 @@ pub async fn run_json(cfg: &Config, args: &[String], timeout: Duration) -> Resul
 async fn run_json_with(cfg: &Config, args: &[String], timeout: Duration, cap: u64) -> Result<Value, AppError> {
     let mut run = Run::spawn(cfg, args, timeout)?;
     let work = async move {
-        let mut out = Vec::new();
-        (&mut run.stdout).take(cap + 1).read_to_end(&mut out).await.map_err(stdout_error)?;
-        if out.len() as u64 > cap {
-            return Err(AppError::internal(format!("geohub-ingest wrote more than {cap} bytes of JSON")));
-        }
+        let out = run.read_stdout(cap).await?;
         run.finish().await?;
         serde_json::from_slice(&out).map_err(|e| AppError::internal(format!("geohub-ingest printed invalid JSON: {e}")))
+    };
+    tokio::time::timeout(timeout, work).await.unwrap_or_else(|_| Err(AppError::bad(TIMED_OUT)))
+}
+
+/// Runs `geohub-ingest <args>` (`write`) in `cwd` (also its `TMPDIR`), hands its stdin to
+/// `feed`, and returns the **inner object** of its `{"summary": {...}}` stdout line. The
+/// timeout covers `feed` too.
+///
+/// A child that fails early closes its stdin, so `feed` then sees a broken pipe: the child's
+/// exit status and stderr take precedence over `feed`'s error. `feed`'s error is returned only
+/// when the child succeeded.
+pub async fn run_with_input<F, Fut>(cfg: &Config, args: &[String], timeout: Duration, cwd: &Path, feed: F) -> Result<Value, AppError>
+where
+    F: FnOnce(ChildStdin) -> Fut,
+    Fut: Future<Output = Result<(), AppError>>,
+{
+    let mut run = Run::spawn_in(cfg, args, timeout, cwd, Stdio::piped())?;
+    let stdin = run.child.stdin.take().expect("stdin is piped");
+    let work = async move {
+        // Feed and read together: a child blocked on a full stdout pipe would never drain stdin.
+        let (fed, out) = tokio::join!(feed(stdin), run.read_stdout(JSON_CAP));
+        let finished = run.finish().await;
+        finished?;
+        fed?;
+        let out = out?;
+        let last = out.split(|&b| b == b'\n').rev().find(|l| !l.trim_ascii().is_empty()).unwrap_or_default();
+        let value: Value =
+            serde_json::from_slice(last).map_err(|e| AppError::internal(format!("geohub-ingest printed an invalid summary: {e}")))?;
+        value.get("summary").cloned().ok_or_else(|| AppError::internal("geohub-ingest exited without a summary line"))
     };
     tokio::time::timeout(timeout, work).await.unwrap_or_else(|_| Err(AppError::bad(TIMED_OUT)))
 }
@@ -177,18 +203,23 @@ struct Run {
 }
 
 impl Run {
+    /// Spawns in the ingest temp root, with no stdin.
     fn spawn(cfg: &Config, args: &[String], timeout: Duration) -> Result<Run, AppError> {
+        Run::spawn_in(cfg, args, timeout, &cfg.ingest_tmp, Stdio::null())
+    }
+
+    fn spawn_in(cfg: &Config, args: &[String], timeout: Duration, cwd: &Path, stdin: Stdio) -> Result<Run, AppError> {
         // The working directory holds nothing of value; inputs are passed as absolute paths.
-        std::fs::create_dir_all(&cfg.ingest_tmp).map_err(|e| AppError::internal(format!("create {}: {e}", cfg.ingest_tmp.display())))?;
+        std::fs::create_dir_all(cwd).map_err(|e| AppError::internal(format!("create {}: {e}", cwd.display())))?;
         let mut cmd = Command::new(&cfg.ingest_bin);
         cmd.args(args)
             .env_clear()
             // Bounded decoder threads, so the CPU-time limit is close to the wall-clock timeout,
-            // and temporary files in the ingest temp root rather than the system's.
+            // and temporary files in the work root rather than the system's.
             .env("RAYON_NUM_THREADS", CHILD_THREADS)
-            .env("TMPDIR", &cfg.ingest_tmp)
-            .current_dir(&cfg.ingest_tmp)
-            .stdin(Stdio::null())
+            .env("TMPDIR", cwd)
+            .current_dir(cwd)
+            .stdin(stdin)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
@@ -198,6 +229,16 @@ impl Run {
         let stdout = child.stdout.take().expect("stdout is piped");
         let stderr = child.stderr.take().expect("stderr is piped");
         Ok(Run { child, stdout: BufReader::new(stdout.take(STDOUT_CAP)), stderr: tokio::spawn(drain_stderr(stderr)) })
+    }
+
+    /// Reads stdout to its end, at most `cap` bytes; more is an internal error.
+    async fn read_stdout(&mut self, cap: u64) -> Result<Vec<u8>, AppError> {
+        let mut out = Vec::new();
+        (&mut self.stdout).take(cap + 1).read_to_end(&mut out).await.map_err(stdout_error)?;
+        if out.len() as u64 > cap {
+            return Err(AppError::internal(format!("geohub-ingest wrote more than {cap} bytes of JSON")));
+        }
+        Ok(out)
     }
 
     /// Waits for the exit, after stdout has been read to its end, and maps a failure.
@@ -289,6 +330,7 @@ fn limit_resources(_cmd: &mut Command, _memory_mb: u64, _timeout: Duration) {}
 mod tests {
     use super::*;
     use crate::fileimport::tests::config;
+    use crate::fileimport::Workdir;
     use std::path::PathBuf;
 
     /// The workspace's `geohub-ingest` debug build, if it has been built.
@@ -485,6 +527,67 @@ mod tests {
         // The line count is never reached, so every flush is caused by the byte budget.
         let limits = Limits { line_cap: LINE_CAP, batch_lines: BATCH_LINES, batch_bytes: 1 };
         assert_eq!(batch_sizes(&cfg, &path, limits).await, [1, 1, 1]);
+    }
+
+    /// Writes `lines` as NDJSON to the child's stdin and closes it.
+    async fn feed_lines(mut stdin: ChildStdin, lines: Vec<Value>) -> Result<(), AppError> {
+        use tokio::io::AsyncWriteExt;
+        for line in lines {
+            let mut bytes = serde_json::to_vec(&line).expect("json");
+            bytes.push(b'\n');
+            stdin.write_all(&bytes).await.map_err(|e| AppError::internal(format!("stdin: {e}")))?;
+        }
+        Ok(())
+    }
+
+    fn write_schema(geometry: Value, count: u64) -> Value {
+        serde_json::json!({"schema": {"fields": [{"name": "nama", "type": "text"}], "geometry": geometry, "display": false,
+            "profile": {"count": count, "bbox": null, "has_z": false, "fields": {"nama": {"max_bytes": 1}}}}})
+    }
+
+    fn write_feature(i: u64) -> Value {
+        serde_json::json!({"g": {"type": "Point", "coordinates": [106.8, -6.2]}, "p": {"nama": format!("{}", i % 10)}})
+    }
+
+    #[tokio::test]
+    async fn run_with_input_feeds_stdin_and_returns_summary() {
+        let Some(bin) = ingest_bin() else { return };
+        let mut cfg = config();
+        cfg.ingest_bin = bin;
+        let work = Workdir::new_in(&cfg.ingest_tmp, uuid::Uuid::new_v4()).unwrap();
+        let out = work.dir.join("titik.csv").to_string_lossy().into_owned();
+        let mut lines = vec![write_schema(serde_json::json!("Point"), 3)];
+        lines.extend((0..3).map(write_feature));
+        let a = args(&["write", "--format=csv", &format!("--out={out}"), "--layer-name=titik"]);
+        let summary = run_with_input(&cfg, &a, TIMEOUT, &work.dir, |stdin| feed_lines(stdin, lines)).await.unwrap();
+        assert_eq!(summary["written"], 3, "{summary}");
+        assert!(std::path::Path::new(&out).is_file());
+    }
+
+    #[tokio::test]
+    async fn run_with_input_child_error_beats_broken_pipe() {
+        let Some(bin) = ingest_bin() else { return };
+        let mut cfg = config();
+        cfg.ingest_bin = bin;
+        let work = Workdir::new_in(&cfg.ingest_tmp, uuid::Uuid::new_v4()).unwrap();
+        let out = work.dir.join("tabel.shp").to_string_lossy().into_owned();
+        // A table to Shapefile is refused on the schema line; the rest of the (large) input then
+        // meets a closed pipe.
+        let mut lines = vec![write_schema(Value::Null, 200_000)];
+        lines.extend((0..200_000).map(write_feature));
+        let a = args(&["write", "--format=shp", &format!("--out={out}"), "--layer-name=tabel"]);
+        match run_with_input(&cfg, &a, TIMEOUT, &work.dir, |stdin| feed_lines(stdin, lines)).await {
+            Err(AppError::BadRequest(msg)) => assert!(!msg.is_empty() && !msg.starts_with('{'), "{msg}"),
+            other => panic!("expected the child's BadRequest, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn export_tmp_defaults_under_temp_dir() {
+        let cfg = Config::from_env().expect("config");
+        if std::env::var_os("GEOHUB_EXPORT_TMP").is_none() {
+            assert_eq!(cfg.export_tmp, std::env::temp_dir().join("geohub-export"));
+        }
     }
 
     #[test]

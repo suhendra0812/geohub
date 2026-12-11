@@ -2438,3 +2438,323 @@ async fn file_import_failing_after_staging_leaves_nothing() {
         assert_eq!(staged, 0, "staging is emptied after a failed run");
     }
 }
+
+// ======================================================================== file export
+
+const EXPORT_FORMATS: [&str; 6] = ["shp", "gpkg", "kml", "csv", "xlsx", "dxf"];
+
+/// A line dataset of three roads: `kelas` x, x, y; `rahasia` is meant to be hidden by policies.
+async fn export_roads(api: &Api, run: &str) -> String {
+    let road = |nama: &str, kelas: &str, x: f64| {
+        json!({ "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[x, -6.2], [x + 0.01, -6.21]] },
+                "properties": { "nama": nama, "kelas": kelas, "rahasia": format!("r-{nama}") } })
+    };
+    new_dataset(
+        api,
+        &format!("Jalan Ekspor {run}"),
+        vec![road("Kenari ä", "x", 106.8), road("Melati", "x", 106.9), road("Mawar", "y", 107.0)],
+    )
+    .await
+}
+
+/// Requests an export and returns its id.
+async fn request_export(api: &Api, ds: &str, format: &str) -> String {
+    let (s, r) = api.post(&format!("/api/assets/{ds}/exports"), json!({ "format": format })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{format}: {r}");
+    uid(&r)
+}
+
+/// Polls an export until it is `ok` or `error`.
+async fn wait_export(api: &Api, id: &str) -> Value {
+    for _ in 0..600 {
+        let (s, r) = api.get(&format!("/api/exports/{id}")).await;
+        assert_eq!(s, StatusCode::OK, "{r}");
+        if r["status"] == "ok" || r["status"] == "error" {
+            return r;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    panic!("export {id} did not finish");
+}
+
+/// The download response, without following its redirect.
+async fn download_export(api: &Api, id: &str) -> reqwest::Response {
+    let http = Client::builder().redirect(reqwest::redirect::Policy::none()).build().unwrap();
+    let mut r = http.get(format!("{}/api/exports/{id}/download", api.base));
+    if let Some(t) = &api.token {
+        r = r.bearer_auth(t);
+    }
+    r.send().await.unwrap()
+}
+
+/// Downloads a finished export and reads it back with `geohub-ingest inspect`: the first
+/// layer's feature count and field names.
+async fn read_export(api: &Api, id: &str, format: &str) -> (u64, Vec<String>) {
+    let res = download_export(api, id).await;
+    assert_eq!(res.status(), StatusCode::FOUND, "{format}");
+    let url = res.headers()["location"].to_str().unwrap().to_string();
+    let bytes = Client::new().get(&url).send().await.unwrap().error_for_status().unwrap().bytes().await.unwrap();
+    let dir = std::env::temp_dir().join(format!("geohub-e2e-export-{}", uuid::Uuid::new_v4().simple()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = if format == "shp" {
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).unwrap();
+        zip.extract(&dir).unwrap();
+        let names: Vec<String> = zip.file_names().map(|n| n.unwrap().into_owned()).collect();
+        assert!(names.iter().any(|n| n.ends_with(".shp")) && names.iter().any(|n| n == "fields.txt"), "{names:?}");
+        // inspect reads a Shapefile from its folder, as file import does.
+        dir.clone()
+    } else {
+        let p = dir.join(format!("export.{format}"));
+        std::fs::write(&p, &bytes).unwrap();
+        p
+    };
+    let out = ingest_inspect(&path);
+    assert!(out.status.success(), "{format}: {}", String::from_utf8_lossy(&out.stderr));
+    let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    let layer = &doc["layers"][0];
+    let fields = layer["fields"].as_array().into_iter().flatten().filter_map(|f| f["name"].as_str()).map(str::to_string).collect();
+    (layer["count"].as_u64().unwrap_or(0), fields)
+}
+
+/// `geohub-ingest inspect <path>`: the workspace's debug build when it exists, else the one in
+/// the stack's API container (`GEOHUB_E2E_API_CONTAINER`, default `geohub-api`), after copying
+/// the file into its export scratch volume. CI's e2e job builds no host `geohub-ingest`.
+/// shortcut: the copies stay in the scratch volume (the image has no shell to remove them); they are a few KB per run.
+fn ingest_inspect(path: &std::path::Path) -> std::process::Output {
+    let bin = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/debug")
+        .join(format!("geohub-ingest{}", std::env::consts::EXE_SUFFIX));
+    if bin.is_file() {
+        return std::process::Command::new(&bin).arg("inspect").arg(path).output().expect("run geohub-ingest");
+    }
+    let container = std::env::var("GEOHUB_E2E_API_CONTAINER").unwrap_or_else(|_| "geohub-api".into());
+    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let target = format!("/var/tmp/geohub-export/e2e-{}{ext}", uuid::Uuid::new_v4().simple());
+    let cp = std::process::Command::new("docker").arg("cp").arg(path).arg(format!("{container}:{target}")).output().expect("run docker cp");
+    assert!(cp.status.success(), "docker cp: {}", String::from_utf8_lossy(&cp.stderr));
+    std::process::Command::new("docker")
+        .args(["exec", &container, "/usr/local/bin/geohub-ingest", "inspect", &target])
+        .output()
+        .expect("run docker exec")
+}
+
+#[tokio::test]
+async fn export_each_format() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let admin = &c.admin;
+    let ds = export_roads(admin, &c.run).await;
+    for format in EXPORT_FORMATS {
+        let id = request_export(admin, &ds, format).await;
+        let done = wait_export(admin, &id).await;
+        if done["status"] == "error" && done["message"] == "object storage is not configured" {
+            eprintln!("storage not configured; skipping");
+            return;
+        }
+        assert_eq!(done["status"], "ok", "{format}: {done}");
+        assert_eq!(done["feature_count"], 3, "{format}: {done}");
+        let (count, fields) = read_export(admin, &id, format).await;
+        assert_eq!(count, 3, "{format}");
+        if matches!(format, "shp" | "gpkg" | "csv" | "xlsx") {
+            assert!(fields.iter().any(|f| f == "kelas"), "{format}: {fields:?}");
+        }
+    }
+    // Bad requests.
+    let (s, r) = admin.post(&format!("/api/assets/{ds}/exports"), json!({ "format": "geojson" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+    let (s, r) = admin.post(&format!("/api/assets/{ds}/exports"), json!({ "format": "gpkg", "crs": "+proj=utm" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{r}");
+    // A UTM GeoPackage.
+    let (s, r) = admin.post(&format!("/api/assets/{ds}/exports"), json!({ "format": "gpkg", "crs": "EPSG:32748" })).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{r}");
+    assert_eq!(wait_export(admin, &uid(&r)).await["status"], "ok");
+
+    // A table: no Shapefile or DXF; CSV works.
+    let Some(csv) = upload_file(admin, "points_xy.csv", fixture("points_xy.csv")).await else {
+        delete_asset(admin, &ds).await;
+        return;
+    };
+    let done = inspect_file(admin, &csv, json!({})).await;
+    let layer = done["inspect"]["layers"][0]["name"].as_str().unwrap().to_string();
+    let done = import_file(
+        admin,
+        &csv,
+        json!({ "layer": layer, "geometry": { "mode": "none" }, "title": format!("Tabel Ekspor {}", c.run), "access": "private" }),
+    )
+    .await;
+    let table = done["result"]["dataset_id"].as_str().unwrap().to_string();
+    for format in ["shp", "dxf"] {
+        let (s, r) = admin.post(&format!("/api/assets/{table}/exports"), json!({ "format": format })).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{format}: {r}");
+    }
+    let id = request_export(admin, &table, "csv").await;
+    assert_eq!(wait_export(admin, &id).await["status"], "ok");
+    assert_eq!(read_export(admin, &id, "csv").await.0, 3);
+    for id in [ds, table] {
+        delete_asset(admin, &id).await;
+    }
+}
+
+async fn export_respects_policies(c: &HistoryCtx) {
+    let ds = export_roads(&c.admin, &c.run).await;
+    let (s, v) = c
+        .admin
+        .put(&format!("/api/assets/{ds}/shares"), json!({ "principal_type": "team", "principal_id": c.team_id, "permission": "view" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, pol) = c
+        .admin
+        .post(
+            &format!("/api/assets/{ds}/policies"),
+            json!({ "name": "Kelas x", "rule": { "principal": { "kind": "team", "id": c.team_id },
+                    "row_filter": { "op": "eq", "field": "kelas", "value": "x" }, "fields": ["nama", "kelas"] } }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol}");
+    for format in EXPORT_FORMATS {
+        let id = request_export(&c.worker, &ds, format).await;
+        let done = wait_export(&c.worker, &id).await;
+        if done["message"] == "object storage is not configured" {
+            break;
+        }
+        assert_eq!(done["status"], "ok", "{format}: {done}");
+        assert_eq!(done["feature_count"], 2, "{format}: the y row is hidden");
+        let (count, fields) = read_export(&c.worker, &id, format).await;
+        assert_eq!(count, 2, "{format}");
+        assert!(!fields.iter().any(|f| f.starts_with("rahasia")), "{format}: {fields:?}");
+    }
+    delete_asset(&c.admin, &ds).await;
+}
+
+async fn export_other_user_404(c: &HistoryCtx) {
+    let ds = export_roads(&c.admin, &c.run).await;
+    let id = request_export(&c.admin, &ds, "csv").await;
+    wait_export(&c.admin, &id).await;
+    let (s, _) = c.viewer.get(&format!("/api/exports/{id}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert_eq!(download_export(&c.viewer, &id).await.status(), StatusCode::NOT_FOUND);
+    // A dataset the user cannot read.
+    let (s, r) = c.admin.post("/api/assets", json!({ "title": format!("Privat {}", c.run), "type": "dataset", "access": "private", "config": { "kind": "vector", "data": { "type": "FeatureCollection", "features": [] } } })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let private = uid(&r);
+    let (s, r) = c.viewer.post(&format!("/api/assets/{private}/exports"), json!({ "format": "csv" })).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{r}");
+    for id in [ds, private] {
+        delete_asset(&c.admin, &id).await;
+    }
+}
+
+async fn export_anonymous_401(c: &HistoryCtx) {
+    let ds = export_roads(&c.admin, &c.run).await;
+    let anon = Api::new(&c.admin.base);
+    let (s, _) = anon.post(&format!("/api/assets/{ds}/exports"), json!({ "format": "csv" })).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _) = anon.get(&format!("/api/exports/{}", uuid::Uuid::new_v4())).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    delete_asset(&c.admin, &ds).await;
+}
+
+/// Direct database access for the export checks that age or stall rows.
+async fn export_db() -> Option<sqlx::PgPool> {
+    let Ok(url) = std::env::var("GEOHUB_E2E_DB_URL") else {
+        eprintln!("GEOHUB_E2E_DB_URL not set; skipping");
+        return None;
+    };
+    Some(sqlx::PgPool::connect(&url).await.expect("connect GEOHUB_E2E_DB_URL"))
+}
+
+async fn set_export(db: &sqlx::PgPool, id: &str, sql: &'static str) {
+    sqlx::query(sql).bind(uuid::Uuid::parse_str(id).unwrap()).execute(db).await.unwrap();
+}
+
+async fn export_limit_429(c: &HistoryCtx, db: &sqlx::PgPool) {
+    let ds = export_roads(&c.admin, &c.run).await;
+    let mut ids = Vec::new();
+    for _ in 0..3 {
+        let id = request_export(&c.worker, &ds, "csv").await;
+        wait_export(&c.worker, &id).await;
+        // Held active, as if still running.
+        set_export(db, &id, "UPDATE file_exports SET status = 'running', heartbeat_at = now() WHERE id = $1").await;
+        ids.push(id);
+    }
+    let (s, r) = c.worker.post(&format!("/api/assets/{ds}/exports"), json!({ "format": "csv" })).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{r}");
+    assert_eq!(r["error"]["message"], "tunggu ekspor sebelumnya selesai");
+    for id in &ids {
+        set_export(db, id, "UPDATE file_exports SET status = 'error' WHERE id = $1").await;
+    }
+    delete_asset(&c.admin, &ds).await;
+}
+
+async fn download_refused_after_policy_change(c: &HistoryCtx) {
+    let ds = export_roads(&c.admin, &c.run).await;
+    let (s, v) = c
+        .admin
+        .put(&format!("/api/assets/{ds}/shares"), json!({ "principal_type": "team", "principal_id": c.team_id, "permission": "view" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let id = request_export(&c.worker, &ds, "gpkg").await;
+    let done = wait_export(&c.worker, &id).await;
+    if done["status"] != "ok" {
+        eprintln!("export did not run ({done}); skipping");
+        delete_asset(&c.admin, &ds).await;
+        return;
+    }
+    assert_eq!(download_export(&c.worker, &id).await.status(), StatusCode::FOUND);
+    let (s, pol) = c
+        .admin
+        .post(&format!("/api/assets/{ds}/policies"), json!({ "name": "Kelas y", "rule": { "principal": { "kind": "team", "id": c.team_id }, "row_filter": { "op": "eq", "field": "kelas", "value": "y" } } }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{pol}");
+    let res = download_export(&c.worker, &id).await;
+    assert_eq!(res.status(), StatusCode::GONE);
+    let body: Value = res.json().await.unwrap();
+    assert_eq!(body["error"]["message"], "kebijakan berubah; ekspor ulang");
+    delete_asset(&c.admin, &ds).await;
+}
+
+async fn export_stale_job_is_failed(c: &HistoryCtx, db: &sqlx::PgPool) {
+    let ds = export_roads(&c.admin, &c.run).await;
+    let id = request_export(&c.admin, &ds, "csv").await;
+    wait_export(&c.admin, &id).await;
+    // Its process died: running, with a heartbeat minutes old.
+    set_export(db, &id, "UPDATE file_exports SET status = 'running', heartbeat_at = now() - interval '10 minutes' WHERE id = $1").await;
+    let (s, r) = c.admin.get(&format!("/api/exports/{id}")).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["status"], "error", "{r}");
+    assert_eq!(r["message"], "pemrosesan terhenti; coba lagi");
+    delete_asset(&c.admin, &ds).await;
+}
+
+/// An export older than a day is gone for its owner; hourly housekeeping deletes its row and file.
+async fn export_housekeeping_removes_old(c: &HistoryCtx, db: &sqlx::PgPool) {
+    let ds = export_roads(&c.admin, &c.run).await;
+    let id = request_export(&c.admin, &ds, "csv").await;
+    wait_export(&c.admin, &id).await;
+    set_export(db, &id, "UPDATE file_exports SET created_at = now() - interval '25 hours' WHERE id = $1").await;
+    let (s, _) = c.admin.get(&format!("/api/exports/{id}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert_eq!(download_export(&c.admin, &id).await.status(), StatusCode::NOT_FOUND);
+    delete_asset(&c.admin, &ds).await;
+}
+
+/// The export access checks share one context: each context logs in three users, and the
+/// login rate limit is per IP.
+#[tokio::test]
+async fn file_export_access() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    export_respects_policies(&c).await;
+    export_other_user_404(&c).await;
+    export_anonymous_401(&c).await;
+    download_refused_after_policy_change(&c).await;
+    let Some(db) = export_db().await else { return };
+    export_limit_429(&c, &db).await;
+    export_stale_job_is_failed(&c, &db).await;
+    export_housekeeping_removes_old(&c, &db).await;
+}

@@ -6,6 +6,7 @@ mod auth;
 mod config;
 mod datasource;
 mod error;
+mod fileexport;
 mod fileimport;
 mod net;
 mod ratelimit;
@@ -77,6 +78,8 @@ async fn main() {
 async fn run() -> Result<(), String> {
     let config = config::Config::from_env()?;
     tracing::info!(version = %config.app_version, production = config.production, "starting GeoHub API");
+    // Fail at start-up, not on the first export, when the scratch volume is not writable.
+    std::fs::create_dir_all(&config.export_tmp).map_err(|e| format!("create {}: {e}", config.export_tmp.display()))?;
 
     let db = connect(&config).await?;
     sqlx::migrate!("./migrations").run(&db).await.map_err(|e| format!("migrations failed: {e}"))?;
@@ -189,6 +192,10 @@ fn spawn_housekeeping(state: state::AppState) {
             // File imports: fail jobs without a heartbeat, drop uploads older than a day.
             if let Err(e) = fileimport::jobs::housekeeping(&state).await {
                 tracing::warn!(error = %e, "file import housekeeping failed");
+            }
+            // File exports: the same, for exported files.
+            if let Err(e) = fileexport::jobs::housekeeping(&state).await {
+                tracing::warn!(error = %e, "file export housekeeping failed");
             }
         }
     });

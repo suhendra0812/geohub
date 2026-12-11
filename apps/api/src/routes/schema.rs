@@ -115,7 +115,7 @@ fn normalize_type(t: &str) -> String {
     .to_string()
 }
 
-fn read_schema(config: &Value) -> Vec<FieldDef> {
+pub(crate) fn read_schema(config: &Value) -> Vec<FieldDef> {
     config
         .get("schema")
         .and_then(Value::as_array)

@@ -38,7 +38,7 @@ hex = "0.4"
 aes-gcm = "0.10"
 async-trait = "0.1"
 tiberius = { version = "0.12", default-features = false, features = ["rustls", "tds73"] }
-tokio-util = { version = "0.7", features = ["compat"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
 subtle = "2"
 
 # object storage (S3-compatible, sans-IO presigning) + outbound HTTP

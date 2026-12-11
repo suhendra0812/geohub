@@ -21,12 +21,15 @@ RUN --mount=type=secret,id=extra_ca,required=false \
     --mount=type=cache,target=/src/target \
     if [ -s /run/secrets/extra_ca ]; then cat /run/secrets/extra_ca >> /etc/ssl/certs/ca-certificates.crt; fi && \
     cargo build --release --locked ${BUILD_JOBS:+--jobs "$BUILD_JOBS"} -p geohub-api -p geohub-ingest && \
-    cp target/release/geohub-api target/release/geohub-ingest /
+    cp target/release/geohub-api target/release/geohub-ingest / && mkdir -p /export-tmp
 
 # Small runtime: no shell, no package manager, non-root.
 # geohub-api runs geohub-ingest from its own directory (GEOHUB_INGEST_BIN overrides it).
 FROM gcr.io/distroless/cc-debian12:nonroot
 COPY --from=build /geohub-api /geohub-ingest /usr/local/bin/
+# Scratch for file exports (GEOHUB_EXPORT_TMP): owned by nonroot, so the named volume mounted
+# here starts writable.
+COPY --from=build --chown=nonroot:nonroot /export-tmp /var/tmp/geohub-export
 ENV BIND_ADDR=0.0.0.0:8080 LOG_FORMAT=json
 EXPOSE 8080
 USER nonroot

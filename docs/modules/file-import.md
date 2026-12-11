@@ -1,6 +1,6 @@
 # File import
 
-Since 0.8.0 (unreleased). Related: [datasets](datasets.md), [data sources](data-sources.md) (scheduled imports), [feature history](feature-history.md), [Map Studio](map-studio.md).
+Since 0.8.0 (unreleased). Related: [file export](file-export.md), [datasets](datasets.md), [data sources](data-sources.md) (scheduled imports), [feature history](feature-history.md), [Map Studio](map-studio.md).
 
 ## Purpose
 
@@ -84,7 +84,7 @@ Each upload holds at most one queued or running job (409 otherwise). Importing n
 ## Limits
 
 - No File Geodatabase: terrio has no FileGDB driver. Export a `.gdb` to GeoPackage first. A zip may only hold Shapefiles.
-- No export yet.
+- Export is a separate module: [file export](file-export.md).
 - No import into an existing dataset.
 - Spreadsheets must have a header row.
 - A dataset holds at most 300 fields; a file with more fails with a user error.

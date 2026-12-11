@@ -7,7 +7,7 @@
 .ds-page > .gh-btn {
   justify-self: start;
 }
-.ds-form input:not([type='checkbox']),
+.ds-form input:not([type='checkbox']):not([type='radio']),
 .ds-form select,
 .ds-form textarea,
 .ds-row select,
@@ -76,6 +76,12 @@
   align-items: center;
   justify-content: space-between;
 }
+.ds-form label.ds-radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ds-form label.ds-radio input,
 .ds-form label.ds-check input {
   width: auto;
 }

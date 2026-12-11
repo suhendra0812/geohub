@@ -51,7 +51,7 @@ GeoHub Field uses the choice lists, ranges and defaults in its forms.
 ## Limits
 
 - Vector data only. There is no raster or COG hosting yet.
-- No file export beyond GeoJSON. Files are imported through [file import](file-import.md).
+- Files are imported through [file import](file-import.md) and exported through [file export](file-export.md).
 
 ## Tests
 

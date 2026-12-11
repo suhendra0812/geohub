@@ -63,6 +63,26 @@ impl Storage {
         Ok(res.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()))
     }
 
+    /// Uploads a local file, streamed, from the API itself (file export).
+    pub async fn put_file(&self, http: &reqwest::Client, key: &str, path: &std::path::Path, content_type: &str) -> Result<u64> {
+        let file = tokio::fs::File::open(path).await.map_err(|e| AppError::internal(format!("open {}: {e}", path.display())))?;
+        let size = file.metadata().await.map_err(AppError::internal)?.len();
+        let url = self.internal.put_object(Some(&self.creds), key).sign(UPLOAD_URL_TTL);
+        let body = reqwest::Body::wrap_stream(tokio_util::io::ReaderStream::new(file));
+        let res = http
+            .put(url.as_str())
+            .header("content-type", content_type)
+            .header("content-length", size)
+            .body(body)
+            .send()
+            .await
+            .map_err(|e| AppError::BadGateway(format!("storage: {e}")))?;
+        if !res.status().is_success() {
+            return Err(AppError::BadGateway(format!("storage PUT {}", res.status())));
+        }
+        Ok(size)
+    }
+
     pub async fn delete(&self, http: &reqwest::Client, key: &str) -> Result<()> {
         let url = self.internal.delete_object(Some(&self.creds), key).sign(Duration::from_secs(60));
         let res = http.delete(url.as_str()).send().await.map_err(|e| AppError::BadGateway(format!("storage: {e}")))?;

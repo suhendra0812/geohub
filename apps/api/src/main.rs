@@ -6,6 +6,8 @@ mod auth;
 mod config;
 mod datasource;
 mod error;
+#[cfg_attr(not(test), expect(dead_code, reason = "the export routes use it"))]
+mod fileexport;
 mod fileimport;
 mod net;
 mod ratelimit;

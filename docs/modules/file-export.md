@@ -75,7 +75,7 @@ Each export stores a fingerprint of the dataset's policies and schema at snapsho
 
 - No GeoJSON file export (the features API already returns GeoJSON), no FileGDB.
 - DXF carries no attributes.
-- KML, Excel and DXF are written whole by terrio, so they need memory in proportion to the dataset.
+- KML, Excel and DXF are written whole by terrio, so they need memory in proportion to the dataset. Shapefile, GeoPackage and CSV stream: measured in the API container with the defaults, 480,000 points with three fields export to EPSG:32748 in about 7 s each (GeoPackage 50 MB, zipped Shapefile 13 MB), with the API container's memory peaking under 300 MiB.
 - Cancelling the dialog does not stop the job.
 
 ## Tests

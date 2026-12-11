@@ -19,6 +19,20 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
+/// Marks the process non-dumpable, so that a process of the same user (the `geohub-ingest`
+/// child, which parses untrusted files) cannot read `/proc/<api>/environ` or attach to it.
+/// A failure is logged, not fatal.
+#[cfg(target_os = "linux")]
+fn deny_same_uid_inspection() {
+    // SAFETY: prctl(PR_SET_DUMPABLE, 0) only changes a flag of this process.
+    if unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) } != 0 {
+        tracing::warn!(error = %std::io::Error::last_os_error(), "cannot mark the process non-dumpable");
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn deny_same_uid_inspection() {}
+
 /// `geohub-api healthcheck` — dependency-free probe for distroless images.
 fn healthcheck() -> i32 {
     use std::io::{Read, Write};
@@ -52,6 +66,7 @@ async fn main() {
     } else {
         tracing_subscriber::fmt().with_env_filter(filter).init();
     }
+    deny_same_uid_inspection();
 
     if let Err(e) = run().await {
         tracing::error!("fatal: {e}");

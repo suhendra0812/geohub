@@ -14,6 +14,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileDown,
   FileText,
   Folder as FolderIcon,
   GitMerge,
@@ -68,6 +69,7 @@ import { can, type AssetPolicy, type AssetShare, type OrgMember, type PortalAsse
 import { AccessBadge, AssetTypeIcon, EmptyState, SearchInput, Tabs, formatBytes, timeAgo } from '../../components/ui';
 import { Markdown } from '../../components/Markdown';
 import { SchemaEditor } from '../../components/SchemaEditor';
+import { ExportDialog } from '../../components/ExportDialog';
 import { FilePanel, PoliciesPanel, SharingPanel, errMsg } from '../../components/asset/AssetPanels';
 import { FeatureHistoryPanel } from '../../components/asset/FeatureHistoryPanel';
 import { ConflictsPanel } from '../../components/asset/ConflictsPanel';
@@ -113,6 +115,7 @@ export function AssetDetailsPage() {
   const [asset, setAsset] = useState<PortalAsset | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [folders, setFolders] = useState<ContentFolder[]>([]);
+  const [exporting, setExporting] = useState(false);
 
   const [relations, setRelations] = useState<AssetRelation[]>([]);
   const load = useCallback(async () => {
@@ -228,6 +231,11 @@ export function AssetDetailsPage() {
         </div>
         <div className="ad-hero-actions">
           <PrimaryAction asset={asset} />
+          {user && isData(asset) && (
+            <button className="gh-btn ghost" onClick={() => setExporting(true)}>
+              <FileDown size={15} strokeWidth={1.75} /> {tx('Ekspor', 'Export')}
+            </button>
+          )}
           <button className={`ui-icon-btn fav ${asset.favorited ? 'on' : ''}`} onClick={() => void toggleFav()} title={tx('Favorit', 'Favorite')} aria-pressed={asset.favorited}>
             <Star size={17} strokeWidth={1.75} />
           </button>
@@ -251,6 +259,7 @@ export function AssetDetailsPage() {
           onDeleted={() => navigate('/workspace', { replace: true })}
         />
       )}
+      {exporting && <ExportDialog asset={asset} onClose={() => setExporting(false)} />}
     </div>
   );
 }

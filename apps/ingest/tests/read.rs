@@ -245,3 +245,22 @@ fn columns_on_a_native_layer_exit_2() {
         assert!(msg["en"].as_str().unwrap().contains("CSV"), "{msg}");
     }
 }
+
+/// Empty geometries (and Multi geometries with an empty part) are not written: they count as
+/// `invalid`.
+#[test]
+fn empty_geometries_are_invalid() {
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("empty_geometries.geojson");
+    let feature = |g: Value| json!({"type": "Feature", "properties": {"n": 1}, "geometry": g});
+    let doc = json!({"type": "FeatureCollection", "features": [
+        feature(json!({"type": "LineString", "coordinates": [[106.8, -6.2], [106.81, -6.2]]})),
+        feature(json!({"type": "LineString", "coordinates": []})),
+        feature(json!({"type": "MultiLineString", "coordinates": []})),
+        feature(json!({"type": "MultiLineString", "coordinates": [[[106.8, -6.2], [106.81, -6.2]], []]})),
+    ]});
+    std::fs::write(&path, doc.to_string()).unwrap();
+
+    let out = parse(&run_path(&path, &["--layer", "empty_geometries", "--family", "line"]));
+    assert_eq!(out.summary, json!({"read": 4, "written": 1, "skipped": skipped(0, 0, 0, 3)}));
+    assert_eq!(out.features[0]["g"]["type"], "LineString");
+}

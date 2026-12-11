@@ -122,10 +122,26 @@ fn select(geometry: Option<Geometry>, family: Family, to_wgs84: &Reprojection, s
     match Family::of(&g) {
         None => skipped.collection += 1,
         Some(f) if f != family => skipped.other_family += 1,
-        Some(_) if !to_wgs84.apply(&mut g) => skipped.invalid += 1,
+        Some(_) if has_empty_part(&g) || !to_wgs84.apply(&mut g) => skipped.invalid += 1,
         Some(_) => return Some(geometry_json(&g)),
     }
     None
+}
+
+/// Whether `g` has no coordinates, or a part (a line, a ring, a polygon) without any: GeoJSON
+/// writes such a geometry as `[]` or `[[]]`, which is not a valid geometry to store.
+fn has_empty_part(g: &Geometry) -> bool {
+    let polygon = |exterior: &terrio::vector::Ring, interiors: &[terrio::vector::Ring]| {
+        exterior.0.is_empty() || interiors.iter().any(|r| r.0.is_empty())
+    };
+    match g {
+        Geometry::Point(_) => false,
+        Geometry::LineString(cs) | Geometry::MultiPoint(cs) => cs.is_empty(),
+        Geometry::Polygon { exterior, interiors } => polygon(exterior, interiors),
+        Geometry::MultiLineString(ls) => ls.is_empty() || ls.iter().any(|l| l.is_empty()),
+        Geometry::MultiPolygon(ps) => ps.is_empty() || ps.iter().any(|(e, h)| polygon(e, h)),
+        Geometry::GeometryCollection(gs) => gs.iter().all(has_empty_part),
+    }
 }
 
 /// Opens the layer; a CSV or XLSX sheet with its geometry in the requested (or guessed) columns.

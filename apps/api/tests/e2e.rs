@@ -2394,3 +2394,47 @@ async fn file_import_stale_job_is_failed() {
     let done = inspect_file(&c.admin, &id, json!({ "s_srs": "EPSG:4326" })).await;
     assert_eq!(done["status"], "ok", "{done}");
 }
+
+/// A run that fails after some batches were staged (one row over `GEOHUB_IMPORT_MAX_ROWS`, which
+/// the child only finds at its end) creates no dataset and leaves the staging table empty.
+#[tokio::test]
+async fn file_import_failing_after_staging_leaves_nothing() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    // The stack's limit (docker-compose.yml default).
+    let max_rows: usize = std::env::var("GEOHUB_E2E_IMPORT_MAX_ROWS").ok().and_then(|v| v.parse().ok()).unwrap_or(500_000);
+    let mut csv = String::with_capacity((max_rows + 1) * 24 + 16);
+    csv.push_str("lon,lat\n");
+    for i in 0..=max_rows {
+        csv.push_str(&format!("106.{:06},-6.2\n", i % 1_000_000));
+    }
+    let Some(id) = upload_file(&c.admin, "terlalu_banyak.csv", csv.into_bytes()).await else {
+        eprintln!("storage not configured; skipping");
+        return;
+    };
+    let done = inspect_file(&c.admin, &id, json!({})).await;
+    assert_eq!(done["status"], "ok", "{done}");
+    let layer = done["inspect"]["layers"][0]["name"].as_str().unwrap().to_string();
+    let title = format!("Terlalu banyak {}", c.run);
+    let done = import_file(
+        &c.admin,
+        &id,
+        json!({ "layer": layer, "s_srs": "EPSG:4326", "geometry": { "mode": "xy", "x": "lon", "y": "lat" }, "title": title, "access": "private" }),
+    )
+    .await;
+    assert_eq!(done["status"], "error", "{done}");
+    assert!(done["message"].as_str().unwrap_or_default().contains(&max_rows.to_string()), "{done}");
+    let (_, list) = c.admin.get(&format!("/api/assets?q={}", title.replace(' ', "%20"))).await;
+    assert!(list.as_array().unwrap().is_empty(), "no dataset after a failed run: {list}");
+    if let Ok(db_url) = std::env::var("GEOHUB_E2E_DB_URL") {
+        let db = sqlx::PgPool::connect(&db_url).await.expect("connect GEOHUB_E2E_DB_URL");
+        let (staged,): (i64,) = sqlx::query_as("SELECT count(*) FROM import_staging WHERE run_id = $1")
+            .bind(uuid::Uuid::parse_str(&id).unwrap())
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(staged, 0, "staging is emptied after a failed run");
+    }
+}

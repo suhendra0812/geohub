@@ -44,6 +44,12 @@ impl Storage {
         action.sign(DOWNLOAD_URL_TTL).to_string()
     }
 
+    /// Presigned GET on the internal endpoint, for the API itself to read an object (file
+    /// import); `presign_get` signs for browsers on the public endpoint.
+    pub fn presign_get_internal(&self, key: &str) -> String {
+        self.internal.get_object(Some(&self.creds), key).sign(DOWNLOAD_URL_TTL).to_string()
+    }
+
     /// Size of an uploaded object, or `None` if it does not exist.
     pub async fn head(&self, http: &reqwest::Client, key: &str) -> Result<Option<u64>> {
         let url = self.internal.head_object(Some(&self.creds), key).sign(Duration::from_secs(60));

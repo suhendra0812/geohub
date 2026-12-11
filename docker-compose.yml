@@ -76,6 +76,8 @@ services:
       GEOHUB_IMPORT_CONCURRENCY: ${GEOHUB_IMPORT_CONCURRENCY:-2}
       GEOHUB_IMPORT_TIMEOUT_SECS: ${GEOHUB_IMPORT_TIMEOUT_SECS:-600}
       GEOHUB_IMPORT_MAX_ROWS: ${GEOHUB_IMPORT_MAX_ROWS:-500000}
+      GEOHUB_INGEST_TMP: ${GEOHUB_INGEST_TMP:-/tmp/geohub-ingest}
+      GEOHUB_INGEST_MEMORY_MB: ${GEOHUB_INGEST_MEMORY_MB:-1024}
       S3_ENDPOINT: http://storage:9000
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
       S3_BUCKET: ${S3_BUCKET:-geohub}
@@ -90,6 +92,8 @@ services:
       GEOHUB_ADMIN_PASSWORD: ${GEOHUB_ADMIN_PASSWORD:-}
       RUST_LOG: ${RUST_LOG:-info,tower_http=warn}
     read_only: true
+    # Writable scratch for file imports (GEOHUB_INGEST_TMP); the root filesystem is read-only.
+    tmpfs: ["/tmp/geohub-ingest:size=4g,mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     ports:

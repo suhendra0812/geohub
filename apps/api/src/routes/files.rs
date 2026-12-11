@@ -42,7 +42,7 @@ fn check_upload(state: &AppState, b: &UploadReq) -> Result<&'static str> {
     Ok(ext)
 }
 
-async fn check_quota(state: &AppState, org_id: Uuid, extra: i64) -> Result<()> {
+pub(crate) async fn check_quota(state: &AppState, org_id: Uuid, extra: i64) -> Result<()> {
     let (used, quota): (i64, i64) = sqlx::query_as("SELECT storage_used_bytes, storage_quota_bytes FROM organizations WHERE id = $1")
         .bind(org_id)
         .fetch_one(&state.db)

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Database,
   Eye,
+  FileUp,
   Folder as FolderIcon,
   FolderInput,
   FolderOpen,
@@ -343,6 +344,12 @@ export function WorkspacePage() {
                   </button>
                   <button onClick={() => navigate('/workspace/asset/add-vector')}>
                     <Database size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
+                  </button>
+                  <button
+                    onClick={() => navigate('/workspace/asset/import-file')}
+                    title={tx('Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON menjadi dataset baru', 'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset')}
+                  >
+                    <FileUp size={16} strokeWidth={1.75} /> {tx('Impor dari berkas', 'Import from file')}
                   </button>
                   <button onClick={() => void createTable()} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
                     <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}

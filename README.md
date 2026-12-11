@@ -52,6 +52,7 @@ Current version: **0.7.0** (see [CHANGELOG.md](CHANGELOG.md) and [docs/MILESTONE
 | [Feature history](docs/modules/feature-history.md) | Every change recorded, view as of a date, restore, stored sync conflicts |
 | [Tables & relations](docs/modules/relations.md) | Tables without geometry linked 1:N to spatial datasets, shown as one package, offline in Field |
 | [Data sources](docs/modules/data-sources.md) | PostgreSQL, MySQL, SQLite, SQL Server, REST and ArcGIS imported as read-only mirrors on a schedule |
+| [File import](docs/modules/file-import.md) | Shapefile, GeoPackage, KML/KMZ, CSV/Excel, DXF and GeoJSON uploaded into new datasets, with the layer, geometry type and CRS chosen on upload |
 | [OGC & QGIS](docs/modules/ogc-qgis.md) | OGC proxy for WMS/WFS/WMTS; read-only OGC API Features at `/ogc`; QGIS plugin editing over sync |
 | [Branding](docs/modules/branding.md) | Organization name, logo, favicon and home hero; light, dark and topographic themes |
 

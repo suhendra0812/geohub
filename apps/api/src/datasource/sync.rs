@@ -110,7 +110,7 @@ pub fn run_message(e: &AppError) -> String {
 }
 
 /// Converts a value to the field's schema type; `None` when it does not fit.
-fn coerce(v: &Value, data_type: &str) -> Option<Value> {
+pub(crate) fn coerce(v: &Value, data_type: &str) -> Option<Value> {
     if v.is_null() {
         return Some(Value::Null);
     }

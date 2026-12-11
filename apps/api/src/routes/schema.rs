@@ -33,7 +33,7 @@ use crate::error::{AppError, Result};
 use crate::state::AppState;
 
 pub const DATA_TYPES: &[&str] = &["text", "integer", "decimal", "boolean", "date"];
-const MAX_FIELDS: usize = 300;
+pub(crate) const MAX_FIELDS: usize = 300;
 const MAX_CODES: usize = 500;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -231,7 +231,7 @@ pub(crate) fn valid_new_name(n: &str) -> bool {
         && !n.starts_with("__")
 }
 
-fn valid_existing_name(n: &str) -> bool {
+pub(crate) fn valid_existing_name(n: &str) -> bool {
     !n.trim().is_empty() && n.len() <= MAX_FIELD_LEN && !n.chars().any(|c| c.is_control())
 }
 

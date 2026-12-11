@@ -1,4 +1,4 @@
-use std::{env, net::SocketAddr, time::Duration};
+use std::{env, net::SocketAddr, path::PathBuf, time::Duration};
 
 /// Runtime configuration, read once from the environment at startup.
 #[derive(Clone, Debug)]
@@ -25,11 +25,17 @@ pub struct Config {
     /// `GEOHUB_DATASOURCE_PRIVATE_HOSTS`: private hosts/CIDRs data sources may reach.
     pub datasource_private_hosts: String,
     /// `GEOHUB_DATASOURCE_SQLITE_DIR`: SQLite sources are confined here; unset disables SQLite.
-    pub datasource_sqlite_dir: Option<std::path::PathBuf>,
+    pub datasource_sqlite_dir: Option<PathBuf>,
     pub import_concurrency: usize,
     pub import_tick_secs: u64,
     pub import_timeout_secs: u64,
     pub import_max_rows: u64,
+    /// `GEOHUB_INGEST_TMP`: root of the per-upload work directories.
+    pub ingest_tmp: PathBuf,
+    /// `GEOHUB_INGEST_BIN`: the `geohub-ingest` executable.
+    pub ingest_bin: PathBuf,
+    /// `GEOHUB_INGEST_MEMORY_MB`: address-space limit of the child, on Linux.
+    pub ingest_memory_mb: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -60,6 +66,12 @@ fn var(name: &str) -> Option<String> {
 
 fn list(name: &str) -> Vec<String> {
     var(name).map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default()
+}
+
+/// `geohub-ingest` next to the running executable, or looked up on `PATH` if that is unknown.
+fn default_ingest_bin() -> PathBuf {
+    let name = format!("geohub-ingest{}", env::consts::EXE_SUFFIX);
+    env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join(&name))).unwrap_or_else(|| name.into())
 }
 
 fn secs(name: &str, default: u64) -> Duration {
@@ -149,11 +161,14 @@ impl Config {
             app_version: var("APP_VERSION").unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
             secrets_key: var("GEOHUB_SECRETS_KEY"),
             datasource_private_hosts: var("GEOHUB_DATASOURCE_PRIVATE_HOSTS").unwrap_or_default(),
-            datasource_sqlite_dir: var("GEOHUB_DATASOURCE_SQLITE_DIR").map(std::path::PathBuf::from),
+            datasource_sqlite_dir: var("GEOHUB_DATASOURCE_SQLITE_DIR").map(PathBuf::from),
             import_concurrency: var("GEOHUB_IMPORT_CONCURRENCY").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(2),
             import_tick_secs: var("GEOHUB_IMPORT_TICK_SECS").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(60),
             import_timeout_secs: var("GEOHUB_IMPORT_TIMEOUT_SECS").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(600),
             import_max_rows: var("GEOHUB_IMPORT_MAX_ROWS").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(500_000),
+            ingest_tmp: var("GEOHUB_INGEST_TMP").map(PathBuf::from).unwrap_or_else(|| env::temp_dir().join("geohub-ingest")),
+            ingest_bin: var("GEOHUB_INGEST_BIN").map(PathBuf::from).unwrap_or_else(default_ingest_bin),
+            ingest_memory_mb: var("GEOHUB_INGEST_MEMORY_MB").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(1024),
         })
     }
 }

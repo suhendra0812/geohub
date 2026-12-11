@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"nama":"Puncak"},"geometry":{"type":"Point","coordinates":[106.8271,-6.1754,120.5]}},
+{"type":"Feature","properties":{"nama":"Lembah"},"geometry":{"type":"Point","coordinates":[106.8313,-6.1702,15.0]}}
+]}

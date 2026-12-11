@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document id="root_doc">
+<Folder><name>places</name>
+  <Placemark id="places.1">
+	<name>Monas</name>
+      <Point><coordinates>106.8271,-6.1754</coordinates></Point>
+  </Placemark>
+  <Placemark id="places.2">
+	<name>Istiqlal</name>
+      <Point><coordinates>106.8313,-6.1702</coordinates></Point>
+  </Placemark>
+  <Placemark id="places.3">
+	<name>Jalur</name>
+	<Style><LineStyle><color>ff0000ff</color></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
+      <LineString><coordinates>106.8271,-6.1754 106.8313,-6.1702</coordinates></LineString>
+  </Placemark>
+</Folder>
+</Document></kml>

@@ -15,7 +15,7 @@ This page is the overview. Each module has its own page under [modules/](README.
 ## Principles
 
 1. **Lightweight.**
-   - 4 containers and one Rust binary (~50 MB image).
+   - 4 containers. The API image holds the API binary and the `geohub-ingest` file reader.
    - No separate tile server, queue or cache.
    - GeoJSON and MVT are assembled in PostgreSQL (`jsonb_build_object`, `ST_AsMVT`) and streamed as is; the API does not re-parse them.
 2. **One authorization path.** Every data read goes through `acl::dataset_access` → `geohub_policy::data_access`, then the SQL predicate from `Filter::to_sql`. See [access control](modules/access-control.md).
@@ -33,6 +33,7 @@ This page is the overview. Each module has its own page under [modules/](README.
 | `routes::history`, `routes::conflicts` | Feature history, restore, stored sync conflicts | [feature history](modules/feature-history.md) |
 | `routes::relations` | Parent → child table relations | [relations](modules/relations.md) |
 | `routes::datasources`, `routes::imports`, `datasource::*`, `secrets`, `net` | Data sources, imports, scheduler, sealed credentials, outbound network guard | [data sources](modules/data-sources.md) |
+| `routes::fileimports`, `fileimport::*` | File uploads, inspect and import jobs, the `geohub-ingest` child process | [file import](modules/file-import.md) |
 | `routes::ogc`, `routes::ogc_features` | OGC proxy; OGC API Features at `/ogc` | [OGC and QGIS](modules/ogc-qgis.md) |
 | `routes::branding` | Organization branding | [branding](modules/branding.md) |
 | `routes::teams`, `routes::admin` | Teams, organization, users, audit, activity, notifications | [access control](modules/access-control.md) |
@@ -50,6 +51,7 @@ Migrations (`apps/api/migrations/*.sql`) run automatically on start (`sqlx::migr
 | `feature_history`, `history_meta`, `sync_conflicts` | Snapshots per change; conflicting sync edits | [feature history](modules/feature-history.md) |
 | `asset_relations` | Parent dataset → child table links | [relations](modules/relations.md) |
 | `datasource_secrets`, `import_runs`, `import_schedule`, `import_staging` | Sealed credentials; import runs and schedule | [data sources](modules/data-sources.md) |
+| `file_imports` | Uploaded files and their inspect or import job (kept 24 hours) | [file import](modules/file-import.md) |
 | `asset_shares`, `asset_policies` | Sharing and row/column policies | [access control](modules/access-control.md) |
 | `sessions`, `api_keys`, `audit_log` | Credentials (hashes only); append-only audit | [access control](modules/access-control.md) |
 | `attachments`, `folders` | Feature files in object storage; personal folders | [datasets](modules/datasets.md), [assets](modules/assets-workspace.md) |

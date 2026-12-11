@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["apps/api", "crates/policy"]
+members = ["apps/api", "apps/ingest", "crates/policy"]
 
 [workspace.package]
 version = "0.7.0"
@@ -21,6 +21,11 @@ lto = "thin"
 codegen-units = 1
 strip = true
 panic = "abort"
+
+[profile.release.package.terrio]
+# terrio is one very large crate: as a single LLVM module rustc needs more than 7 GB and is
+# OOM-killed on a 4 GB builder. Split it; thin LTO still optimises across the modules.
+codegen-units = 16
 
 [profile.dev.package."*"]
 # Optimise dependencies even in dev: argon2/MVT-heavy paths stay fast locally.

@@ -78,6 +78,7 @@ services:
       GEOHUB_IMPORT_MAX_ROWS: ${GEOHUB_IMPORT_MAX_ROWS:-500000}
       GEOHUB_INGEST_TMP: ${GEOHUB_INGEST_TMP:-/tmp/geohub-ingest}
       GEOHUB_INGEST_MEMORY_MB: ${GEOHUB_INGEST_MEMORY_MB:-1024}
+      GEOHUB_EXPORT_TMP: ${GEOHUB_EXPORT_TMP:-/var/tmp/geohub-export}
       S3_ENDPOINT: http://storage:9000
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
       S3_BUCKET: ${S3_BUCKET:-geohub}
@@ -94,6 +95,8 @@ services:
     read_only: true
     # Writable scratch for file imports (GEOHUB_INGEST_TMP); the root filesystem is read-only.
     tmpfs: ["/tmp/geohub-ingest:size=4g,mode=1777"]
+    # Disk-backed scratch for file exports (GEOHUB_EXPORT_TMP): an export can outgrow the tmpfs.
+    volumes: ["export-tmp:/var/tmp/geohub-export"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     ports:
@@ -114,6 +117,7 @@ services:
 volumes:
   pgdata:
   objects:
+  export-tmp:
 
 # Optional CA bundle for builds behind TLS-inspecting proxies (EXTRA_CA_FILE in .env).
 secrets:

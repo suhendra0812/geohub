@@ -3,7 +3,8 @@
 //! The child gets an empty environment, the ingest temp root as its working directory, and on
 //! Linux an address-space and CPU-time limit. It is killed when the run times out, when the
 //! caller's callback fails, or when the future is dropped. Exit code `2` is a user error whose
-//! stderr line `{"id", "en"}` becomes `AppError::BadRequest`; any other failure is internal.
+//! stderr line `{"id", "en"}` becomes `AppError::BadRequest`, as does a death by a signal that
+//! a resource limit causes (see [`signal_message`]); any other failure is internal.
 
 use std::future::Future;
 use std::process::Stdio;
@@ -23,14 +24,14 @@ const STDOUT_CAP: u64 = 4 << 30;
 const JSON_CAP: u64 = 16 << 20;
 /// The largest single NDJSON line of `run_lines`, newline included. It bounds the memory one
 /// feature of an uploaded file can take in the API process, which has no memory limit.
-const LINE_CAP: usize = 128 << 20;
+const LINE_CAP: usize = 32 << 20;
 /// The user-facing message of a line over [`LINE_CAP`].
 const LINE_TOO_LONG: &str = "satu fitur dalam berkas terlalu besar";
 /// Feature lines per `run_lines` callback.
 const BATCH_LINES: usize = 1000;
 /// Raw bytes per `run_lines` callback, counted from the line lengths before parsing. A batch is
 /// flushed once it reaches this, so its parsed `Value`s stay bounded even when lines are large.
-const BATCH_BYTES: usize = 64 << 20;
+const BATCH_BYTES: usize = 16 << 20;
 /// Stderr kept for the error message and the log; the rest is drained and dropped.
 const STDERR_KEEP: u64 = 64 * 1024;
 /// The user-facing message of a run that exceeds its timeout.
@@ -39,6 +40,11 @@ const TIMED_OUT: &str = "pemrosesan berkas melebihi batas waktu";
 const USER_ERROR_FALLBACK: &str = "berkas tidak dapat diproses";
 /// The exit code of a user error.
 const USER_ERROR: i32 = 2;
+/// The user-facing message of a child killed by a resource limit (or crashing on the file).
+#[cfg(target_os = "linux")]
+const RESOURCE_LIMIT: &str = "berkas terlalu besar atau rumit untuk diproses; batas memori/CPU tercapai";
+/// Threads terrio's decoders use in the child: `RLIMIT_CPU` counts the CPU time of all of them.
+const CHILD_THREADS: &str = "2";
 
 /// Runs `geohub-ingest <args>` and parses its stdout as one JSON document (`inspect`).
 /// More than [`JSON_CAP`] bytes of output is an internal error.
@@ -177,6 +183,10 @@ impl Run {
         let mut cmd = Command::new(&cfg.ingest_bin);
         cmd.args(args)
             .env_clear()
+            // Bounded decoder threads, so the CPU-time limit is close to the wall-clock timeout,
+            // and temporary files in the ingest temp root rather than the system's.
+            .env("RAYON_NUM_THREADS", CHILD_THREADS)
+            .env("TMPDIR", &cfg.ingest_tmp)
             .current_dir(&cfg.ingest_tmp)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -203,6 +213,10 @@ impl Run {
         if status.code() == Some(USER_ERROR) {
             return Err(AppError::BadRequest(user_message(&stderr)));
         }
+        if let Some(message) = signal_message(&status) {
+            tracing::warn!(%status, stderr = %stderr.trim(), "geohub-ingest was killed by a signal");
+            return Err(AppError::BadRequest(message.to_string()));
+        }
         tracing::error!(%status, stderr = %stderr.trim(), "geohub-ingest failed");
         Err(AppError::internal(format!("geohub-ingest exited with {status}")))
     }
@@ -224,6 +238,23 @@ fn user_message(stderr: &str) -> String {
         .filter_map(|line| serde_json::from_str::<Value>(line.trim()).ok())
         .find_map(|v| ["id", "en"].iter().find_map(|k| v.get(k).and_then(Value::as_str).filter(|m| !m.is_empty()).map(str::to_string)))
         .unwrap_or_else(|| USER_ERROR_FALLBACK.to_string())
+}
+
+/// The user message of a child killed by a signal that a resource limit or the file itself
+/// causes: `SIGABRT` (an allocation over `RLIMIT_AS` aborts), `SIGKILL` (the kernel's OOM
+/// killer, or the hard CPU limit), `SIGXCPU` (`RLIMIT_CPU`), `SIGSEGV` (a stack overflow on a
+/// deeply nested file) and `SIGBUS` (a mapped file that shrinks or cannot be paged in).
+#[cfg(target_os = "linux")]
+fn signal_message(status: &std::process::ExitStatus) -> Option<&'static str> {
+    use std::os::unix::process::ExitStatusExt;
+    let signal = status.signal()?;
+    [libc::SIGABRT, libc::SIGKILL, libc::SIGXCPU, libc::SIGSEGV, libc::SIGBUS].contains(&signal).then_some(RESOURCE_LIMIT)
+}
+
+/// The resource limits, and so these signals, are Linux-only.
+#[cfg(not(target_os = "linux"))]
+fn signal_message(_status: &std::process::ExitStatus) -> Option<&'static str> {
+    None
 }
 
 /// Sets `RLIMIT_AS` to `memory_mb` MiB and `RLIMIT_CPU` to the timeout in the child, between
@@ -469,6 +500,46 @@ mod tests {
         cfg.ingest_bin = std::env::temp_dir().join("geohub-no-such-binary");
         let result = run_json(&cfg, &args(&["inspect", "x"]), TIMEOUT).await;
         assert!(matches!(result, Err(AppError::Internal(_))), "{result:?}");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn resource_signals_are_user_errors() {
+        use std::os::unix::process::ExitStatusExt;
+        use std::process::ExitStatus;
+        // A raw wait status of a signal number alone is a death by that signal.
+        for signal in [libc::SIGABRT, libc::SIGKILL, libc::SIGXCPU, libc::SIGSEGV, libc::SIGBUS] {
+            assert_eq!(signal_message(&ExitStatus::from_raw(signal)), Some(RESOURCE_LIMIT), "signal {signal}");
+        }
+        assert_eq!(signal_message(&ExitStatus::from_raw(libc::SIGTERM)), None);
+        // Exit code 1 (status 1 << 8) is not a signal.
+        assert_eq!(signal_message(&ExitStatus::from_raw(1 << 8)), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn runner_maps_a_cpu_limit_kill_to_bad_request() {
+        let mut cfg = config();
+        cfg.ingest_bin = PathBuf::from("/bin/sh");
+        match run_json(&cfg, &args(&["-c", "kill -XCPU $$"]), TIMEOUT).await {
+            Err(AppError::BadRequest(msg)) => assert_eq!(msg, RESOURCE_LIMIT),
+            other => panic!("expected the resource-limit BadRequest, got {other:?}"),
+        }
+        let result = run_json(&cfg, &args(&["-c", "kill -TERM $$"]), TIMEOUT).await;
+        assert!(matches!(result, Err(AppError::Internal(_))), "{result:?}");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn child_gets_bounded_threads_and_the_ingest_tmpdir() {
+        let mut cfg = config();
+        cfg.ingest_bin = PathBuf::from("/bin/sh");
+        cfg.ingest_tmp = std::env::temp_dir().join("geohub-runner-env");
+        let doc = run_json(&cfg, &args(&["-c", r#"printf '{"threads":"%s","tmp":"%s"}' "$RAYON_NUM_THREADS" "$TMPDIR""#]), TIMEOUT)
+            .await
+            .unwrap();
+        assert_eq!(doc["threads"], CHILD_THREADS);
+        assert_eq!(doc["tmp"], cfg.ingest_tmp.to_string_lossy().as_ref());
     }
 
     #[cfg(unix)]

@@ -191,7 +191,7 @@ fn source_crs(handle: &LayerHandle, stream: &Stream, s_srs: Option<SpatialRef>) 
     }
 }
 
-fn wgs84() -> SpatialRef {
+pub fn wgs84() -> SpatialRef {
     SpatialRef::from_epsg(4326).expect("EPSG:4326 is in terrio's registry")
 }
 

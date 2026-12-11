@@ -173,7 +173,6 @@ export default function MapStudioApp() {
     onPersistNotice
   });
 
-  // One feature edit (Edit panel or attribute table). Hosted datasets are
   // `?add=<dataset id>` (back from "Impor dari berkas"): add that dataset as a layer, once.
   const [searchParams] = useSearchParams();
   const addParam = searchParams.get('add');
@@ -196,6 +195,7 @@ export default function MapStudioApp() {
       });
   }, [addParam, handleAddDataset]);
 
+  // One feature edit (Edit panel or attribute table). Hosted datasets are
   // saved per feature through the versioned sync API; other layers are
   // updated in memory and saved the usual way (map / OGC snapshot).
   const applyFeatureEdit = useCallback(

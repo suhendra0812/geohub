@@ -97,7 +97,7 @@ export function ExportDialog({ asset, onClose }: { asset: PortalAsset; onClose: 
               {FORMATS.map((f) => {
                 const reason = disabledReason(f.value, table, count);
                 return (
-                  <label key={f.value} className="ds-check">
+                  <label key={f.value} className="ds-radio">
                     <input type="radio" name="export-format" value={f.value} checked={format === f.value} disabled={!!reason} onChange={() => pickFormat(f.value)} />
                     {f.label}
                     {reason && <small className="gh-muted"> — {reason}</small>}
@@ -109,12 +109,12 @@ export function ExportDialog({ asset, onClose }: { asset: PortalAsset; onClose: 
               <fieldset>
                 <legend>{tx('Sistem koordinat', 'Coordinate system')}</legend>
                 {PRESET_CRS.map((c) => (
-                  <label key={c} className="ds-check">
+                  <label key={c} className="ds-radio">
                     <input type="radio" name="export-crs" checked={crs === c} onChange={() => setCrs(c)} />
                     {c === 'EPSG:4326' ? 'EPSG:4326 (WGS 84)' : 'EPSG:32748 (UTM 48S)'}
                   </label>
                 ))}
-                <label className="ds-check">
+                <label className="ds-radio">
                   <input type="radio" name="export-crs" checked={crs === 'other'} onChange={() => setCrs('other')} />
                   {tx('Lainnya', 'Other')}
                 </label>

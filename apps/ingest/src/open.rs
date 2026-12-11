@@ -1,5 +1,5 @@
-//! Finding the layers of an uploaded file, and reading one of them with terrio: whole, or as a
-//! stream of chunks.
+//! Finding the layers of an uploaded file, and reading one of them with terrio as a stream of
+//! chunks.
 
 use crate::model::{GeometryColumns, UserError};
 use std::collections::HashSet;
@@ -33,19 +33,9 @@ pub struct LayerHandle {
 }
 
 impl LayerHandle {
-    /// Reads the layer into memory with `options` (its layer selection is set here).
-    pub fn read(&self, options: &VectorOpenOptions) -> Result<Layer, UserError> {
-        let mut ds = terrio::open_vector(&self.source, &self.options(options)).map_err(|e| self.unreadable(&e))?;
-        if ds.layers.is_empty() {
-            return Err(layer_not_found(&self.name));
-        }
-        let mut layer = ds.layers.swap_remove(0);
-        self.recode_text(&mut layer);
-        Ok(layer)
-    }
-
     /// Opens the layer as a stream of chunks of [`CHUNK`] features. terrio streams GeoPackage,
-    /// Shapefile (in a folder), GeoJSON and CSV files; it reads the other formats whole first.
+    /// Shapefile (in a folder), GeoJSON (`.geojson`) and CSV files; it reads the other formats
+    /// (KML, KMZ, DXF, XLSX, `.json`, Shapefiles inside a zip) whole first.
     pub fn stream(&self, options: &VectorOpenOptions) -> Result<Stream<'_>, UserError> {
         let mut readers = terrio::stream::open_layers(&self.source, &self.options(options), CHUNK).map_err(|e| self.unreadable(&e))?;
         if readers.is_empty() {
@@ -162,7 +152,7 @@ pub fn layer_not_found(name: &str) -> UserError {
 
 /// One handle per layer terrio lists in `source`.
 fn named_layers(source: String, tabular: bool) -> Result<Vec<LayerHandle>, UserError> {
-    let names = terrio::list_layers(&source).map_err(|e| unreadable(&source, &stem(&source), &e))?;
+    let names = layer_names(&source).map_err(|e| unreadable(&source, &stem(&source), &e))?;
     if names.is_empty() {
         return Err(no_layers());
     }
@@ -170,6 +160,17 @@ fn named_layers(source: String, tabular: bool) -> Result<Vec<LayerHandle>, UserE
         .into_iter()
         .map(|n| LayerHandle { name: n.clone(), tabular, source: source.clone(), layer: Some(n), dbf_without_cpg: false })
         .collect())
+}
+
+/// The layer names of `source`. `terrio::list_layers` parses a GeoJSON document whole (about
+/// 16 bytes of memory per byte of file), so a GeoJSON layer is named by opening it as a stream,
+/// which scans the file in bounded memory.
+fn layer_names(source: &str) -> terrio::Result<Vec<String>> {
+    if extension(source) == "geojson" {
+        let readers = terrio::stream::open_layers(source, &VectorOpenOptions::default(), 1)?;
+        return Ok(readers.iter().map(|r| r.layer().name.clone()).collect());
+    }
+    terrio::list_layers(source)
 }
 
 fn directory_layers(dir: &Path) -> Result<Vec<LayerHandle>, UserError> {

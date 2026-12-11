@@ -273,3 +273,48 @@ fn csv_wkt_wins_over_lon_lat() {
     assert_eq!(l["families"]["point"], 2);
     assert_eq!(sample_coords(l)[0], (106.8271, -6.1754));
 }
+
+/// A layer of several stream chunks is counted whole; its sample is its first features, and an
+/// integer beyond 32 bits seen in a later chunk still makes its field `Integer64`.
+#[test]
+fn many_rows_are_counted_across_chunks() {
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("many_rows.csv");
+    let mut csv = String::from("id,big,lon,lat\n");
+    for i in 0..2500 {
+        let big = if i == 2400 { 5_000_000_000_i64 } else { i };
+        csv.push_str(&format!("{i},{big},106.{i:04},-6.2\n"));
+    }
+    std::fs::write(&path, csv).unwrap();
+
+    let doc = inspect(path.to_str().unwrap(), &[]);
+    let layer = &layers(&doc)[0];
+    assert_eq!(layer["count"], 2500);
+    assert_eq!(layer["families"]["point"], 2500);
+    let sample = layer["sample"].as_array().unwrap();
+    assert_eq!(sample.len(), 5);
+    assert_eq!(sample[0]["properties"]["id"], 0);
+    assert_eq!(sample[4]["properties"]["id"], 4);
+    let big = layer["fields"].as_array().unwrap().iter().find(|f| f["name"] == "big").unwrap();
+    assert_eq!(big["source_type"], "Integer64", "{big}");
+}
+
+/// A GeoJSON layer is named by its `name` member (else the file stem), as `terrio::list_layers`
+/// names it, although it is listed from a stream rather than a whole parse.
+#[test]
+fn geojson_layer_is_named_by_its_name_member() {
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("named_member.geojson");
+    let doc = json!({"type": "FeatureCollection", "name": "jalan", "features": [
+        {"type": "Feature", "properties": {"n": 1}, "geometry": {"type": "Point", "coordinates": [106.8, -6.2]}},
+    ]});
+    std::fs::write(&path, doc.to_string()).unwrap();
+
+    let doc = inspect(path.to_str().unwrap(), &[]);
+    let layer = &layers(&doc)[0];
+    assert_eq!(layer["name"], "jalan");
+    assert_eq!(layer["count"], 1);
+    assert_eq!(terrio_layers(&path), ["jalan"]);
+}
+
+fn terrio_layers(path: &std::path::Path) -> Vec<String> {
+    terrio::list_layers(path.to_str().unwrap()).unwrap()
+}

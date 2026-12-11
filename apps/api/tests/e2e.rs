@@ -2508,17 +2508,35 @@ async fn read_export(api: &Api, id: &str, format: &str) -> (u64, Vec<String>) {
         std::fs::write(&p, &bytes).unwrap();
         p
     };
-    let bin = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/debug")
-        .join(format!("geohub-ingest{}", std::env::consts::EXE_SUFFIX));
-    let out =
-        std::process::Command::new(&bin).arg("inspect").arg(&path).output().expect("run geohub-ingest (cargo build -p geohub-ingest)");
+    let out = ingest_inspect(&path);
     assert!(out.status.success(), "{format}: {}", String::from_utf8_lossy(&out.stderr));
     let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
     std::fs::remove_dir_all(&dir).ok();
     let layer = &doc["layers"][0];
     let fields = layer["fields"].as_array().into_iter().flatten().filter_map(|f| f["name"].as_str()).map(str::to_string).collect();
     (layer["count"].as_u64().unwrap_or(0), fields)
+}
+
+/// `geohub-ingest inspect <path>`: the workspace's debug build when it exists, else the one in
+/// the stack's API container (`GEOHUB_E2E_API_CONTAINER`, default `geohub-api`), after copying
+/// the file into its export scratch volume. CI's e2e job builds no host `geohub-ingest`.
+/// shortcut: the copies stay in the scratch volume (the image has no shell to remove them); they are a few KB per run.
+fn ingest_inspect(path: &std::path::Path) -> std::process::Output {
+    let bin = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/debug")
+        .join(format!("geohub-ingest{}", std::env::consts::EXE_SUFFIX));
+    if bin.is_file() {
+        return std::process::Command::new(&bin).arg("inspect").arg(path).output().expect("run geohub-ingest");
+    }
+    let container = std::env::var("GEOHUB_E2E_API_CONTAINER").unwrap_or_else(|_| "geohub-api".into());
+    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let target = format!("/var/tmp/geohub-export/e2e-{}{ext}", uuid::Uuid::new_v4().simple());
+    let cp = std::process::Command::new("docker").arg("cp").arg(path).arg(format!("{container}:{target}")).output().expect("run docker cp");
+    assert!(cp.status.success(), "docker cp: {}", String::from_utf8_lossy(&cp.stderr));
+    std::process::Command::new("docker")
+        .args(["exec", &container, "/usr/local/bin/geohub-ingest", "inspect", &target])
+        .output()
+        .expect("run docker exec")
 }
 
 #[tokio::test]
@@ -2580,12 +2598,7 @@ async fn export_each_format() {
     }
 }
 
-#[tokio::test]
-async fn export_respects_policies() {
-    let Some(c) = history_ctx().await else {
-        eprintln!("GEOHUB_E2E_URL not set; skipping");
-        return;
-    };
+async fn export_respects_policies(c: &HistoryCtx) {
     let ds = export_roads(&c.admin, &c.run).await;
     let (s, v) = c
         .admin
@@ -2616,12 +2629,7 @@ async fn export_respects_policies() {
     delete_asset(&c.admin, &ds).await;
 }
 
-#[tokio::test]
-async fn export_other_user_404() {
-    let Some(c) = history_ctx().await else {
-        eprintln!("GEOHUB_E2E_URL not set; skipping");
-        return;
-    };
+async fn export_other_user_404(c: &HistoryCtx) {
     let ds = export_roads(&c.admin, &c.run).await;
     let id = request_export(&c.admin, &ds, "csv").await;
     wait_export(&c.admin, &id).await;
@@ -2639,12 +2647,7 @@ async fn export_other_user_404() {
     }
 }
 
-#[tokio::test]
-async fn export_anonymous_401() {
-    let Some(c) = history_ctx().await else {
-        eprintln!("GEOHUB_E2E_URL not set; skipping");
-        return;
-    };
+async fn export_anonymous_401(c: &HistoryCtx) {
     let ds = export_roads(&c.admin, &c.run).await;
     let anon = Api::new(&c.admin.base);
     let (s, _) = anon.post(&format!("/api/assets/{ds}/exports"), json!({ "format": "csv" })).await;
@@ -2667,37 +2670,26 @@ async fn set_export(db: &sqlx::PgPool, id: &str, sql: &'static str) {
     sqlx::query(sql).bind(uuid::Uuid::parse_str(id).unwrap()).execute(db).await.unwrap();
 }
 
-#[tokio::test]
-async fn export_limit_429() {
-    let Some(db) = export_db().await else { return };
-    let Some(c) = history_ctx().await else {
-        eprintln!("GEOHUB_E2E_URL not set; skipping");
-        return;
-    };
+async fn export_limit_429(c: &HistoryCtx, db: &sqlx::PgPool) {
     let ds = export_roads(&c.admin, &c.run).await;
     let mut ids = Vec::new();
     for _ in 0..3 {
         let id = request_export(&c.worker, &ds, "csv").await;
         wait_export(&c.worker, &id).await;
         // Held active, as if still running.
-        set_export(&db, &id, "UPDATE file_exports SET status = 'running', heartbeat_at = now() WHERE id = $1").await;
+        set_export(db, &id, "UPDATE file_exports SET status = 'running', heartbeat_at = now() WHERE id = $1").await;
         ids.push(id);
     }
     let (s, r) = c.worker.post(&format!("/api/assets/{ds}/exports"), json!({ "format": "csv" })).await;
     assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{r}");
     assert_eq!(r["error"]["message"], "tunggu ekspor sebelumnya selesai");
     for id in &ids {
-        set_export(&db, id, "UPDATE file_exports SET status = 'error' WHERE id = $1").await;
+        set_export(db, id, "UPDATE file_exports SET status = 'error' WHERE id = $1").await;
     }
     delete_asset(&c.admin, &ds).await;
 }
 
-#[tokio::test]
-async fn download_refused_after_policy_change() {
-    let Some(c) = history_ctx().await else {
-        eprintln!("GEOHUB_E2E_URL not set; skipping");
-        return;
-    };
+async fn download_refused_after_policy_change(c: &HistoryCtx) {
     let ds = export_roads(&c.admin, &c.run).await;
     let (s, v) = c
         .admin
@@ -2724,18 +2716,12 @@ async fn download_refused_after_policy_change() {
     delete_asset(&c.admin, &ds).await;
 }
 
-#[tokio::test]
-async fn export_stale_job_is_failed() {
-    let Some(db) = export_db().await else { return };
-    let Some(c) = history_ctx().await else {
-        eprintln!("GEOHUB_E2E_URL not set; skipping");
-        return;
-    };
+async fn export_stale_job_is_failed(c: &HistoryCtx, db: &sqlx::PgPool) {
     let ds = export_roads(&c.admin, &c.run).await;
     let id = request_export(&c.admin, &ds, "csv").await;
     wait_export(&c.admin, &id).await;
     // Its process died: running, with a heartbeat minutes old.
-    set_export(&db, &id, "UPDATE file_exports SET status = 'running', heartbeat_at = now() - interval '10 minutes' WHERE id = $1").await;
+    set_export(db, &id, "UPDATE file_exports SET status = 'running', heartbeat_at = now() - interval '10 minutes' WHERE id = $1").await;
     let (s, r) = c.admin.get(&format!("/api/exports/{id}")).await;
     assert_eq!(s, StatusCode::OK, "{r}");
     assert_eq!(r["status"], "error", "{r}");
@@ -2744,19 +2730,31 @@ async fn export_stale_job_is_failed() {
 }
 
 /// An export older than a day is gone for its owner; hourly housekeeping deletes its row and file.
-#[tokio::test]
-async fn export_housekeeping_removes_old() {
-    let Some(db) = export_db().await else { return };
-    let Some(c) = history_ctx().await else {
-        eprintln!("GEOHUB_E2E_URL not set; skipping");
-        return;
-    };
+async fn export_housekeeping_removes_old(c: &HistoryCtx, db: &sqlx::PgPool) {
     let ds = export_roads(&c.admin, &c.run).await;
     let id = request_export(&c.admin, &ds, "csv").await;
     wait_export(&c.admin, &id).await;
-    set_export(&db, &id, "UPDATE file_exports SET created_at = now() - interval '25 hours' WHERE id = $1").await;
+    set_export(db, &id, "UPDATE file_exports SET created_at = now() - interval '25 hours' WHERE id = $1").await;
     let (s, _) = c.admin.get(&format!("/api/exports/{id}")).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
     assert_eq!(download_export(&c.admin, &id).await.status(), StatusCode::NOT_FOUND);
     delete_asset(&c.admin, &ds).await;
+}
+
+/// The export access checks share one context: each context logs in three users, and the
+/// login rate limit is per IP.
+#[tokio::test]
+async fn file_export_access() {
+    let Some(c) = history_ctx().await else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    export_respects_policies(&c).await;
+    export_other_user_404(&c).await;
+    export_anonymous_401(&c).await;
+    download_refused_after_policy_change(&c).await;
+    let Some(db) = export_db().await else { return };
+    export_limit_429(&c, &db).await;
+    export_stale_job_is_failed(&c, &db).await;
+    export_housekeeping_removes_old(&c, &db).await;
 }

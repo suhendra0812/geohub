@@ -1,6 +1,6 @@
 # File import
 
-Since 0.8.0 (unreleased). Related: [file export](file-export.md), [datasets](datasets.md), [data sources](data-sources.md) (scheduled imports), [feature history](feature-history.md), [Map Studio](map-studio.md).
+Since 0.8.0. Related: [file export](file-export.md), [datasets](datasets.md), [data sources](data-sources.md) (scheduled imports), [feature history](feature-history.md), [Map Studio](map-studio.md).
 
 ## Purpose
 

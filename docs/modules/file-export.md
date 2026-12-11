@@ -1,6 +1,6 @@
 # File export
 
-Since 0.8.0 (unreleased). Related: [file import](file-import.md), [datasets](datasets.md), [access control](access-control.md).
+Since 0.8.0. Related: [file import](file-import.md), [datasets](datasets.md), [access control](access-control.md).
 
 ## Purpose
 

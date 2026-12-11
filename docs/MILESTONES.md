@@ -11,6 +11,7 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 | 0.5.0 | 2026-12-02 | Theme & organization branding | [branding](modules/branding.md) | #4, #5 |
 | 0.6.0 | 2026-12-10 | OGC API Features & QGIS editing | [OGC & QGIS](modules/ogc-qgis.md) | #9 |
 | 0.7.0 | 2026-12-10 | App Builder linked maps & map-layer sources | [App Builder](modules/app-builder.md) | #10, #11, #12 |
+| 0.8.0 | 2026-12-11 | File import & export | [file import](modules/file-import.md), [file export](modules/file-export.md) | #15, #16 |
 
 ## Before 0.1.0
 
@@ -62,6 +63,12 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 - **CI**: E2E tests run serially.
 - **Docs**: reorganized per module and milestone, plus versioning.
 
+## 0.8.0 — File import & export
+
+- **File import**: zipped Shapefile, GeoPackage, KML/KMZ, CSV, Excel, DXF and GeoJSON uploaded into new datasets or tables, with the layer, geometry type and CRS chosen on upload.
+- **File export**: datasets downloaded as Shapefile, GeoPackage, KML, CSV, Excel or DXF in a chosen CRS, holding only the rows and fields the user may read.
+- **`geohub-ingest`**: a sandboxed child process (terrio, no GDAL) that reads and writes the files.
+
 ## Next
 
 These are candidates, not commitments.
@@ -69,8 +76,6 @@ These are candidates, not commitments.
 In progress outside the code:
 - QGIS plugin: manual acceptance in QGIS 4.4, which is the plugin's release condition.
 - ArcGIS cut-over of the Jababeka Infrastructure layers, per the runbook in [MIGRATION.md](MIGRATION.md).
-
-Done for 0.8.0 (unreleased): [file import](modules/file-import.md) and [file export](modules/file-export.md).
 
 Feature candidates, in priority order:
 1. **Raster hosting** as Cloud Optimized GeoTIFF (orthophotos, DEM), shown in Map Studio and App Builder.

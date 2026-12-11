@@ -34,9 +34,10 @@ Each upload holds at most one queued or running job (409 otherwise). Importing n
 ### The `geohub-ingest` child (`apps/ingest`)
 
 - Format parsing runs in a separate binary, `geohub-ingest`, shipped next to `geohub-api` in the API image. It uses terrio (pure Rust, no GDAL).
-- The API unpacks the upload into a per-upload work directory under `GEOHUB_INGEST_TMP`, then starts the child with a cleared environment. On Linux the child runs under `RLIMIT_AS` (`GEOHUB_INGEST_MEMORY_MB`) and `RLIMIT_CPU`, and it is killed after `GEOHUB_IMPORT_TIMEOUT_SECS`.
+- The API unpacks the upload into a per-upload work directory under `GEOHUB_INGEST_TMP`, then starts the child with a cleared environment. On Linux the child runs under `RLIMIT_AS` (`GEOHUB_INGEST_MEMORY_MB`) and `RLIMIT_CPU`, and it is killed after `GEOHUB_IMPORT_TIMEOUT_SECS`. It gets `RAYON_NUM_THREADS=2` (the CPU limit counts every thread) and `TMPDIR` set to the work root. A child killed by a resource-limit signal (`SIGABRT`, `SIGKILL`, `SIGXCPU`, `SIGSEGV`, `SIGBUS`) is reported to the user as a file too large or complex to process, not as an internal error.
+- The API process marks itself non-dumpable (`PR_SET_DUMPABLE`) at start-up, so the child, which runs as the same user, cannot read the API's environment through `/proc`.
 - Unzipping is guarded: entries that escape the directory (zip-slip) and symlinks are rejected, and a zip may hold at most 10,000 entries and 2 GiB unpacked.
-- Inspect output is one JSON document. Import output is NDJSON features, read with a cap per line and in total (4 GiB).
+- Inspect reads each layer as a stream and keeps only a five-feature sample. Inspect output is one JSON document. Import output is NDJSON features, read with a cap per line and in total (4 GiB).
 
 ### Import
 
@@ -86,13 +87,16 @@ Each upload holds at most one queued or running job (409 otherwise). Importing n
 - No export yet.
 - No import into an existing dataset.
 - Spreadsheets must have a header row.
+- A dataset holds at most 300 fields; a file with more fails with a user error.
+- Empty geometries are skipped and counted as invalid.
+- File size versus child memory (`GEOHUB_INGEST_MEMORY_MB`, default 1024): CSV, GeoJSON (`.geojson`), GeoPackage and unzipped Shapefiles are read as streams, so a file up to the 512 MB upload limit fits. KML, KMZ, DXF, XLSX and `.json` files are parsed whole and need several times their size in memory; past the limit the run fails with a user error. Measured in the API container with the defaults: a 332 MB CSV and a 284 MB GeoJSON (480,000 points each) inspect in 10 s and 6 s and import in 95 s and 80 s.
 - No raster files.
 
 ## Tests
 
 - **`apps/ingest/tests/inspect.rs` and `read.rs`**, with fixtures in `apps/ingest/tests/fixtures`: every format, several Shapefiles in one zip, Latin-1 DBF without `.cpg`, CSV coordinate checks, mixed geometry.
 - **Unit tests** in `apps/api/src/fileimport/`: extensions and key sanitizing, safe unzip, the runner (caps, batches, timeout, missing binary), field renames and geometry modes.
-- **E2E** in `apps/api/tests/e2e.rs`: `file_import` (upload, inspect, import, permissions, Unicode file names) and `file_import_stale_job_is_failed`.
+- **E2E** in `apps/api/tests/e2e.rs`: `file_import` (upload, inspect, import, permissions, Unicode file names), `file_import_stale_job_is_failed`, and `file_import_failing_after_staging_leaves_nothing` (a run over `GEOHUB_IMPORT_MAX_ROWS` after batches were staged leaves no dataset and an empty staging table).
 
 ## Code
 

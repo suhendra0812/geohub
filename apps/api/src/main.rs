@@ -6,7 +6,6 @@ mod auth;
 mod config;
 mod datasource;
 mod error;
-#[cfg_attr(not(test), expect(dead_code, reason = "the export routes use it"))]
 mod fileexport;
 mod fileimport;
 mod net;
@@ -193,6 +192,10 @@ fn spawn_housekeeping(state: state::AppState) {
             // File imports: fail jobs without a heartbeat, drop uploads older than a day.
             if let Err(e) = fileimport::jobs::housekeeping(&state).await {
                 tracing::warn!(error = %e, "file import housekeeping failed");
+            }
+            // File exports: the same, for exported files.
+            if let Err(e) = fileexport::jobs::housekeeping(&state).await {
+                tracing::warn!(error = %e, "file export housekeeping failed");
             }
         }
     });

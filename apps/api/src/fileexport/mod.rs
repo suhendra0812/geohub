@@ -1,5 +1,6 @@
 //! File export: a dataset, as the caller may read it, written to a file by `geohub-ingest write`.
 
+pub mod jobs;
 pub mod source;
 
 use std::str::FromStr;

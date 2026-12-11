@@ -70,7 +70,6 @@ async fn run_json_with(cfg: &Config, args: &[String], timeout: Duration, cap: u6
 /// A child that fails early closes its stdin, so `feed` then sees a broken pipe: the child's
 /// exit status and stderr take precedence over `feed`'s error. `feed`'s error is returned only
 /// when the child succeeded.
-#[cfg_attr(not(test), expect(dead_code, reason = "the export job calls it"))]
 pub async fn run_with_input<F, Fut>(cfg: &Config, args: &[String], timeout: Duration, cwd: &Path, feed: F) -> Result<Value, AppError>
 where
     F: FnOnce(ChildStdin) -> Fut,

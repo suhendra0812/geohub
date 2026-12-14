@@ -1,52 +1,29 @@
 /* Data sources and imported datasets */
 .ds-page {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   max-width: 760px;
 }
 .ds-page > .gh-btn {
   justify-self: start;
 }
-.ds-form input:not([type='checkbox']):not([type='radio']),
-.ds-form select,
-.ds-form textarea,
-.ds-row select,
-.ds-card > label input {
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md, 8px);
-  background: var(--surface-2);
-  color: var(--text);
-}
-.ds-form input:focus,
-.ds-form select:focus,
-.ds-form textarea:focus,
-.ds-card > label input:focus {
-  outline: 2px solid var(--accent-soft);
-  border-color: var(--accent);
-}
-.ds-form input:disabled,
-.ds-form select:disabled,
-.ds-form textarea:disabled {
-  opacity: 0.75;
-}
 .ds-view {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .ds-card {
   display: grid;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--space-3);
+  padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .ds-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .ds-card-head .ad-h {
@@ -54,14 +31,14 @@
 }
 .ds-form {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 .ds-form label,
 .ds-row label,
 .ds-card > label {
   display: grid;
-  gap: 4px;
-  font-size: 13px;
+  gap: var(--space-1);
+  font-size: var(--text-base);
 }
 .ds-form input,
 .ds-form select,
@@ -76,24 +53,81 @@
   align-items: center;
   justify-content: space-between;
 }
+/* Option groups (export format / CRS): a quiet label, then each choice as a full-row target. */
+.ds-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1-5);
+  min-width: 0;
+  border: 0;
+}
+.ds-form fieldset + fieldset {
+  margin-top: var(--space-2);
+}
+.ds-form legend {
+  margin-bottom: var(--space-1-5);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-2);
+}
+.ds-form fieldset > input {
+  grid-column: 1 / -1;
+}
 .ds-form label.ds-radio {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 8px;
+  column-gap: var(--space-2);
+  min-height: var(--control-h-md);
+  padding: var(--space-1-5) var(--space-2-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--text-base);
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.ds-form label.ds-radio:hover {
+  background: var(--surface-hover);
+}
+.ds-form label.ds-radio:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+}
+.ds-form label.ds-radio:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ds-form label.ds-radio:has(input:disabled):hover {
+  background: var(--surface);
+}
+.ds-form label.ds-radio small {
+  grid-column: 2;
+  font-size: var(--text-xs);
+}
+.ds-form label.ds-radio input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+@media (max-width: 480px) {
+  .ds-form fieldset {
+    grid-template-columns: 1fr;
+  }
 }
 .ds-form label.ds-radio input,
 .ds-form label.ds-check input {
   width: auto;
 }
 .ds-stored {
-  margin-left: 6px;
+  margin-left: var(--space-1-5);
   font-style: normal;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--accent);
 }
 .ds-row {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
   align-items: flex-end;
 }
@@ -102,21 +136,21 @@
 }
 .ds-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 .ds-kinds {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 .ds-kind {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: inherit;
   cursor: pointer;
@@ -132,16 +166,16 @@
   padding-left: 0;
 }
 .ds-tree .ds-tree {
-  padding-left: 18px;
+  padding-left: var(--space-5);
 }
 .ds-node {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   width: 100%;
-  padding: 4px 6px;
+  padding: var(--space-1) var(--space-1-5);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: none;
   color: inherit;
   cursor: pointer;
@@ -166,13 +200,13 @@
 .ds-runs {
   border-collapse: collapse;
   width: 100%;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .ds-grid th,
 .ds-grid td,
 .ds-runs th,
 .ds-runs td {
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--border);
   text-align: left;
   white-space: nowrap;
@@ -189,24 +223,24 @@
   z-index: 50;
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: var(--space-4);
   background: rgba(0, 0, 0, 0.35);
 }
 .ds-modal-box {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   width: min(480px, 100%);
   max-height: calc(100vh - 32px);
   overflow: auto;
-  padding: 20px;
-  border-radius: 12px;
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
   background: var(--surface);
 }
 .ad-import-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
 }
 .spin {
   animation: ds-spin 1s linear infinite;

@@ -100,7 +100,7 @@ export function ExportDialog({ asset, onClose }: { asset: PortalAsset; onClose: 
                   <label key={f.value} className="ds-radio">
                     <input type="radio" name="export-format" value={f.value} checked={format === f.value} disabled={!!reason} onChange={() => pickFormat(f.value)} />
                     {f.label}
-                    {reason && <small className="gh-muted"> — {reason}</small>}
+                    {reason && <small className="gh-muted">{reason}</small>}
                   </label>
                 );
               })}

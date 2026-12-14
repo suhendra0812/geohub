@@ -7,12 +7,12 @@
   width: min(420px, 100%);
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 4px 14px;
-  padding: 20px 20px 16px;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-5) var(--space-5) var(--space-4);
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: var(--radius-xl, 16px);
+  border-radius: var(--radius-xl, var(--radius-xl));
   box-shadow: var(--shadow-lg);
   animation: gh-pop 160ms var(--ease);
 }
@@ -37,16 +37,16 @@
 }
 .gh-dialog-text {
   min-width: 0;
-  padding-right: 20px;
+  padding-right: var(--space-5);
 }
 .gh-dialog-text h2 {
-  margin: 2px 0 6px;
-  font-size: 16px;
+  margin: var(--space-0-5) 0 var(--space-1-5);
+  font-size: var(--text-lg);
   font-weight: 650;
   line-height: 1.35;
 }
 .gh-dialog-msg {
-  font-size: 13.5px;
+  font-size: var(--text-base);
   line-height: 1.5;
   color: var(--text-2);
   white-space: pre-line;
@@ -59,8 +59,8 @@
   grid-column: 1 / -1;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 .gh-btn.danger {
   background: var(--danger);

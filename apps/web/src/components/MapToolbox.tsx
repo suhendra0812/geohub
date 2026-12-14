@@ -27,6 +27,7 @@ import type { BasemapOption, MeasurementMode, SpatialBookmark } from '../types/m
 import { BASEMAPS } from '../services/basemaps';
 import { useLanguage, tx } from '../i18n';
 import '../styles/map-toolbox.css';
+import { WIDE_QUERY } from '../lib/breakpoints';
 
 const BOOKMARKS: SpatialBookmark[] = [
   { id: 'indonesia-ikn', name: 'Nusantara (IKN)', flag: '🇮🇩', center: [116.75, -1.05], zoom: 10.5, pitch: 45, bearing: -15 },
@@ -235,7 +236,6 @@ export const MapToolbox: React.FC<MapToolboxProps> = (p) => {
   );
 };
 
-const WIDE_QUERY = '(min-width: 1280px) and (min-height: 640px)';
 
 /** True on widescreen viewports (≥ 1280 px wide), kept in sync with resizes. */
 export function useWidescreen(): boolean {

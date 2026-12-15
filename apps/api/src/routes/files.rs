@@ -103,7 +103,7 @@ pub async fn upload_complete(
         sqlx::query_as("SELECT storage_key, size_bytes FROM assets WHERE id = $1 FOR UPDATE").bind(id).fetch_one(&mut *tx).await?;
     sqlx::query(
         "UPDATE assets SET storage_key = $2, size_bytes = $3, content_type = $4,
-                config = config || jsonb_build_object('filename', $5::text) WHERE id = $1",
+                config = (config - 'raster') || jsonb_build_object('filename', $5::text) WHERE id = $1",
     )
     .bind(id)
     .bind(&b.key)

@@ -262,7 +262,7 @@ async fn execute(state: &AppState, job: &Job) -> Result<Outcome> {
 }
 
 /// Streams an object into `dest`, refusing more than `max_upload_bytes`.
-async fn download(state: &AppState, key: &str, dest: &Path) -> Result<()> {
+pub(crate) async fn download(state: &AppState, key: &str, dest: &Path) -> Result<()> {
     let s = state.storage.as_ref().ok_or(AppError::Unavailable("object storage is not configured"))?;
     let gateway = |e: reqwest::Error| AppError::BadGateway(format!("storage: {e}"));
     let mut res = state

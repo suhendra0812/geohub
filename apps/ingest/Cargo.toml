@@ -15,7 +15,7 @@ path = "src/main.rs"
 [dependencies]
 # sqlite: GeoPackage, xlsx: XLSX workbooks, cad: DXF. Shapefile, KML/KMZ, CSV and GeoJSON are in
 # terrio's always-built core.
-terrio = { version = "=0.13.1", default-features = false, features = ["sqlite", "xlsx", "cad"] }
+terrio = { version = "=0.13.1", default-features = false, features = ["sqlite", "xlsx", "cad", "geotiff"] }
 serde.workspace = true
 serde_json.workspace = true
 clap = { version = "4", features = ["derive"] }

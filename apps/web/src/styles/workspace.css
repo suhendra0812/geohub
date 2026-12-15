@@ -3,7 +3,7 @@
 .ws-layout {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--space-5);
   align-items: start;
 }
 .ws-main {
@@ -16,18 +16,18 @@
   top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 8px;
+  gap: var(--space-0-5);
+  padding: var(--space-2-5) var(--space-2);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--surface);
 }
 .ws-folders-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px 8px 8px;
-  font-size: 12px;
+  padding: var(--space-0-5) var(--space-1) var(--space-2) var(--space-2);
+  font-size: var(--text-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -36,16 +36,16 @@
 .ws-folder-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
-  padding-top: 6px;
+  gap: var(--space-0-5);
+  margin-top: var(--space-1);
+  padding-top: var(--space-1-5);
   border-top: 1px solid var(--border);
 }
 .ws-folder {
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   transition: background var(--dur) var(--ease);
 }
 .ws-folder:hover {
@@ -63,13 +63,13 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 8px;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
   border: 0;
   background: none;
   color: var(--text-2);
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--text-base);
   text-align: left;
   cursor: pointer;
 }
@@ -85,13 +85,13 @@
   white-space: nowrap;
 }
 .ws-folder-count {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
 .ws-folder-menu {
   opacity: 0;
-  margin-right: 2px;
+  margin-right: var(--space-0-5);
 }
 .ws-folder:hover .ws-folder-menu,
 .ws-folder-menu:focus-within {
@@ -105,8 +105,8 @@
 .ws-folder-edit {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 4px 4px 8px;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
   color: var(--text-3);
 }
 .ws-folder-edit .input {
@@ -115,8 +115,8 @@
   height: 30px;
 }
 .ws-folders-hint {
-  margin: 8px 8px 2px;
-  font-size: 12px;
+  margin: var(--space-2) var(--space-2) var(--space-0-5);
+  font-size: var(--text-sm);
   line-height: 1.45;
   color: var(--text-3);
 }
@@ -125,9 +125,9 @@
 .ws-crumb {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  font-size: 14px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2-5);
+  font-size: var(--text-md);
 }
 .ws-crumb-link {
   padding: 0;
@@ -148,13 +148,13 @@
 .ws-selbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   flex-wrap: wrap;
   min-height: 40px;
-  margin: -4px 0 12px;
-  padding: 6px 12px;
+  margin: -4px 0 var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
   border: 1px dashed var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 .ws-selbar.on {
   border-style: solid;
@@ -164,8 +164,8 @@
 .ws-check {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: var(--space-2);
+  font-size: var(--text-base);
   font-weight: 550;
   cursor: pointer;
 }
@@ -178,7 +178,7 @@
   cursor: pointer;
 }
 .ws-tile-check {
-  margin-right: 2px;
+  margin-right: var(--space-0-5);
 }
 .ws-col-check {
   width: 1%;
@@ -198,16 +198,16 @@
 .ws-in-folder {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   max-width: 100%;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .cell-title .ws-in-folder {
-  margin-left: 6px;
+  margin-left: var(--space-1-5);
   font-weight: 400;
 }
 
@@ -218,22 +218,22 @@
 .ws-move-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   max-height: 320px;
   overflow-y: auto;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 .ws-move-opt {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-md);
   text-align: left;
   cursor: pointer;
 }
@@ -262,7 +262,7 @@
   color: var(--accent);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1024px) {
   .ws-layout {
     grid-template-columns: 1fr;
   }
@@ -289,7 +289,7 @@
 }
 .menu-sep {
   height: 1px;
-  margin: 4px 2px;
+  margin: var(--space-1) var(--space-0-5);
   background: var(--border);
 }
 .asset-tile-actions {
@@ -301,8 +301,8 @@
 }
 
 /* ---- package view: related tables folded under their parent */
-.ws-related-toggle { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.ws-related-toggle { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); padding: var(--space-0-5) var(--space-1-5); border: 1px solid var(--border); border-radius: var(--radius-full); background: transparent; color: var(--text-2); font-size: var(--text-sm); cursor: pointer; }
 .ws-related-toggle:hover { color: var(--text); background: var(--bg-subtle); }
-.ws-related-chip, .ws-related-hint { display: inline-block; margin-top: 4px; padding: 1px 6px; border-radius: 999px; background: var(--bg-subtle); color: var(--text-2); font-size: 11px; }
-.asset-tile.ws-related { border-style: dashed; margin-left: 12px; }
-tr.ws-related > td:first-child, tr.ws-related .cell-title { padding-left: 24px; }
+.ws-related-chip, .ws-related-hint { display: inline-block; margin-top: var(--space-1); padding: 1px var(--space-1-5); border-radius: var(--radius-full); background: var(--bg-subtle); color: var(--text-2); font-size: var(--text-xs); }
+.asset-tile.ws-related { border-style: dashed; margin-left: var(--space-3); }
+tr.ws-related > td:first-child, tr.ws-related .cell-title { padding-left: var(--space-6); }

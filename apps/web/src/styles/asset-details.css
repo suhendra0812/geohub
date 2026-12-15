@@ -2,7 +2,7 @@
 .ad {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-5);
 }
 .ad-loading {
   color: var(--text-3);
@@ -10,8 +10,8 @@
 .ad-crumb {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: var(--space-1-5);
+  font-size: var(--text-base);
   color: var(--text-3);
 }
 .ad-crumb a {
@@ -26,8 +26,8 @@
 .ad-hero {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 20px 22px;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   background:
@@ -71,8 +71,8 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  font-size: 11.5px;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -83,8 +83,8 @@
   letter-spacing: 0;
 }
 .ad-hero h1 {
-  margin: 6px 0 4px;
-  font-size: 24px;
+  margin: var(--space-1-5) 0 var(--space-1);
+  font-size: var(--text-2xl);
   line-height: 1.25;
   font-weight: 650;
   letter-spacing: -0.015em;
@@ -92,13 +92,13 @@
 }
 .ad-hero p {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--text-2);
 }
 .ad-hero-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex: none;
 }
 .ad-hero-actions a.gh-btn {
@@ -113,42 +113,42 @@
   box-shadow: var(--shadow-xs);
 }
 .ad-card h3 {
-  margin: 0 0 12px;
-  font-size: 12px;
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-3);
 }
 .ad-pad {
-  padding: 18px 20px;
+  padding: var(--space-5) var(--space-5);
 }
 .ad-pad-x {
-  padding: 0 16px 12px;
+  padding: 0 var(--space-4) var(--space-3);
   margin: 0;
 }
 .ad-h {
-  margin: 0 0 14px;
-  font-size: 16px;
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-lg);
   font-weight: 650;
 }
 .ad-inline {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
 }
 
 /* overview */
 .ad-overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
+  gap: var(--space-5);
   align-items: start;
 }
 .ad-main {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--space-6);
   min-width: 0;
 }
 .ad-preview {
@@ -180,29 +180,29 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: var(--space-2-5);
+  margin-bottom: var(--space-2-5);
 }
 .ad-section-head h2 {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-lg);
   font-weight: 650;
 }
 .ad-count {
   min-width: 22px;
-  padding: 1px 7px;
+  padding: 1px var(--space-1-5);
   border-radius: var(--radius-full);
   background: var(--bg-subtle);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-2);
   text-align: center;
 }
 .ad-prose {
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.65;
   color: var(--text);
 }
@@ -221,8 +221,8 @@
 .ad-layers li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
 }
 .ad-layers li + li {
   border-top: 1px solid var(--border);
@@ -233,9 +233,9 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
@@ -245,10 +245,10 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 .ad-layer-title {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 550;
   color: var(--text);
   text-decoration: none;
@@ -261,27 +261,27 @@ a.ad-layer-title:hover {
   text-decoration: underline;
 }
 .ad-layer-sub {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-3);
 }
 .ad-chip {
   flex: none;
-  padding: 2px 9px;
+  padding: var(--space-0-5) var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   font-weight: 550;
   color: var(--text-2);
 }
 .ad-side {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-4);
   position: sticky;
   top: 16px;
 }
 .ad-side .ad-card {
-  padding: 16px 18px;
+  padding: var(--space-4) var(--space-5);
 }
 .ad-facts dl {
   margin: 0;
@@ -291,9 +291,9 @@ a.ad-layer-title:hover {
 .ad-facts dl > div {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 7px 0;
-  font-size: 13px;
+  gap: var(--space-3);
+  padding: var(--space-1-5) 0;
+  font-size: var(--text-base);
 }
 .ad-facts dl > div + div {
   border-top: 1px dashed var(--border);
@@ -313,9 +313,9 @@ a.ad-layer-title:hover {
 .ad-id {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-  padding: 6px 6px 6px 10px;
+  gap: var(--space-1-5);
+  margin-top: var(--space-3);
+  padding: var(--space-1-5) var(--space-1-5) var(--space-1-5) var(--space-2-5);
   border-radius: var(--radius-md);
   background: var(--bg-subtle);
 }
@@ -323,7 +323,7 @@ a.ad-layer-title:hover {
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -334,7 +334,7 @@ a.ad-layer-title:hover {
 .ad-data {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-4);
 }
 .ad-data-bar {
   display: flex;
@@ -347,9 +347,9 @@ a.ad-layer-title:hover {
 .ad-table-tools {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   flex-wrap: wrap;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border);
 }
 .ad-table-scroll {
@@ -360,7 +360,7 @@ a.ad-layer-title:hover {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 .ad-table th {
   position: sticky;
@@ -377,9 +377,9 @@ a.ad-layer-title:hover {
 .ad-table th button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   width: 100%;
-  padding: 9px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
   background: none;
   font: inherit;
@@ -395,10 +395,10 @@ a.ad-layer-title:hover {
   color: var(--accent);
 }
 .ad-table thead th:not(:has(button)) {
-  padding: 9px 12px;
+  padding: var(--space-2) var(--space-3);
 }
 .ad-table td {
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
   max-width: 320px;
   overflow: hidden;
@@ -417,13 +417,13 @@ a.ad-layer-title:hover {
 }
 .ad-table code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .ad-table .ad-rownum {
   position: sticky;
   left: 0;
   width: 1%;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-2-5);
   background: var(--surface);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
@@ -437,9 +437,9 @@ a.ad-layer-title:hover {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 10px 14px;
-  font-size: 13px;
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-4);
+  font-size: var(--text-base);
   color: var(--text-2);
 }
 
@@ -447,26 +447,26 @@ a.ad-layer-title:hover {
 .ad-settings {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--space-5);
   align-items: start;
 }
 .ad-subnav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   position: sticky;
   top: 16px;
 }
 .ad-subnav button {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--text-base);
   color: var(--text-2);
   text-align: left;
   cursor: pointer;
@@ -481,7 +481,7 @@ a.ad-layer-title:hover {
   font-weight: 600;
 }
 .ad-subnav button.danger {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   color: var(--danger);
 }
 .ad-subnav button.danger.active {
@@ -491,37 +491,37 @@ a.ad-layer-title:hover {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 .ad-settings-body .gh-alert {
   margin: 0;
 }
 .ad-settings-body h4 {
-  margin: 18px 0 8px;
-  font-size: 13px;
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-base);
   font-weight: 650;
 }
 .ad-settings-body h4:first-of-type {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .ad-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-4);
   max-width: 680px;
 }
 .ad-form label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
+  gap: var(--space-1-5);
+  font-size: var(--text-base);
 }
 .ad-form label > span {
   font-weight: 550;
   color: var(--text-2);
 }
 .ad-form small {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-3);
 }
 .ad-form .input {
@@ -530,17 +530,17 @@ a.ad-layer-title:hover {
 .ad-form-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .ad-danger {
   border-left: 3px solid var(--danger);
-  padding-left: 14px;
+  padding-left: var(--space-4);
 }
 .ad-danger p {
   max-width: 620px;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
   .ad-overview {
     grid-template-columns: 1fr;
   }
@@ -563,18 +563,18 @@ a.ad-layer-title:hover {
     margin-top: 0;
   }
 }
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .ad-hero {
     flex-wrap: wrap;
-    padding: 16px;
+    padding: var(--space-4);
   }
   .ad-hero-icon {
     width: 48px;
     height: 48px;
-    border-radius: 13px;
+    border-radius: var(--radius-xl);
   }
   .ad-hero h1 {
-    font-size: 20px;
+    font-size: var(--text-xl);
   }
   .ad-hero-actions {
     width: 100%;
@@ -588,7 +588,7 @@ a.ad-layer-title:hover {
 .ad-table-wrap {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--space-4);
   align-items: start;
 }
 .ad-table-wrap.with-history {
@@ -596,7 +596,7 @@ a.ad-layer-title:hover {
 }
 .ad-rowact {
   width: 36px;
-  padding: 0 4px !important;
+  padding: 0 var(--space-1) !important;
 }
 .ad-table tr.selected td {
   background: var(--accent-soft, var(--surface-hover));
@@ -604,15 +604,15 @@ a.ad-layer-title:hover {
 .ad-asof {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
+  gap: var(--space-1-5);
+  font-size: var(--text-base);
   color: var(--text-2);
 }
 .ad-asof input {
   height: 30px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -621,34 +621,34 @@ a.ad-layer-title:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
-  padding: 9px 14px;
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border);
   background: var(--warning-soft);
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 .ad-history {
   position: sticky;
   top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2-5);
   max-height: calc(100vh - 120px);
   overflow-y: auto;
-  padding: 14px 16px;
+  padding: var(--space-4) var(--space-4);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   background: var(--surface);
 }
 .ad-history header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .ad-history header h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-lg);
 }
 .ad-history header .ui-icon-btn {
   margin-left: auto;
@@ -656,17 +656,17 @@ a.ad-layer-title:hover {
 .ad-history-list {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 14px;
+  padding: 0 0 0 var(--space-4);
   border-left: 2px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-4);
 }
 .ad-history-list > li {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-items: flex-start;
 }
 .ad-history-list > li::before {
@@ -687,13 +687,13 @@ a.ad-layer-title:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 8px;
-  font-size: 13px;
+  gap: var(--space-1-5) var(--space-2);
+  font-size: var(--text-base);
 }
 .ad-op-badge {
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 11px;
+  padding: 1px var(--space-1-5);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
   font-weight: 600;
   background: var(--surface-hover);
 }
@@ -707,17 +707,17 @@ a.ad-layer-title:hover {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--text-base);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   overflow-wrap: anywhere;
 }
 .ad-history-diff .from {
   color: var(--text-3, var(--text-2));
   text-decoration: line-through;
 }
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .ad-table-wrap.with-history {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -731,11 +731,11 @@ a.ad-layer-title:hover {
 .ad-count-badge {
   margin-left: auto;
   min-width: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-full);
   background: var(--danger);
   color: var(--danger-fg);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
   line-height: 18px;
   text-align: center;
@@ -743,13 +743,13 @@ a.ad-layer-title:hover {
 .ad-conflicts {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .ad-conflicts-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .ad-conflicts-head h3 {
@@ -758,39 +758,39 @@ a.ad-layer-title:hover {
 .ad-conflict {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
 }
 .ad-conflict header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 10px;
-  font-size: 13px;
+  gap: var(--space-1-5) var(--space-2-5);
+  font-size: var(--text-base);
 }
 .ad-conflict-table tr.diff td {
   background: var(--warning-soft);
 }
 .ad-conflict-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 /* ---- relations */
-.ad-rel-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
-.ad-rel-list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
-.ad-rel-list li > div { flex: 1; display: grid; gap: 2px; min-width: 0; }
-.ad-rel-list code { font-size: 12px; }
-.ad-rel-form { display: grid; gap: 10px; max-width: 420px; margin-top: 8px; }
-.ad-rel-form label { display: grid; gap: 4px; font-size: 13px; }
-.ad-rel-actions { display: flex; gap: 8px; }
-.ad-part-of { margin: 2px 0 0; font-size: 13px; color: var(--text-2); }
-.ad-package-check { margin-bottom: 10px; }
-.ad-related-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.ad-related-list li { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
-.ad-related-list dl { margin: 0; display: grid; gap: 2px; font-size: 13px; }
-.ad-related-list dl > div { display: grid; grid-template-columns: minmax(80px, 40%) 1fr; gap: 8px; }
+.ad-rel-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
+.ad-rel-list li { display: flex; align-items: flex-start; gap: var(--space-2-5); padding: var(--space-2-5) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.ad-rel-list li > div { flex: 1; display: grid; gap: var(--space-0-5); min-width: 0; }
+.ad-rel-list code { font-size: var(--text-sm); }
+.ad-rel-form { display: grid; gap: var(--space-2-5); max-width: 420px; margin-top: var(--space-2); }
+.ad-rel-form label { display: grid; gap: var(--space-1); font-size: var(--text-base); }
+.ad-rel-actions { display: flex; gap: var(--space-2); }
+.ad-part-of { margin: var(--space-0-5) 0 0; font-size: var(--text-base); color: var(--text-2); }
+.ad-package-check { margin-bottom: var(--space-2-5); }
+.ad-related-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2-5); }
+.ad-related-list li { padding: var(--space-2) var(--space-2-5); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.ad-related-list dl { margin: 0; display: grid; gap: var(--space-0-5); font-size: var(--text-base); }
+.ad-related-list dl > div { display: grid; grid-template-columns: minmax(80px, 40%) 1fr; gap: var(--space-2); }
 .ad-related-list dt { color: var(--text-3); }
 .ad-related-list dd { margin: 0; word-break: break-word; }

@@ -10,6 +10,7 @@ import { LayerLegend, LayerSymbol } from './LayerLegend';
 import { filterActive, layerFeatures } from '../lib/layerView';
 import type { LayerTab } from './layer-panel/LayerPanel';
 import { alertDialog } from './dialogs';
+import { MOBILE_QUERY } from '../lib/breakpoints';
 
 interface SidebarProps {
   layers: LayerItem[];
@@ -63,7 +64,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [userDatasets, setUserDatasets] = useState<GeoDataset[]>([]);
   const [assetsVersion, setAssetsVersion] = useState(0);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
-    typeof window !== 'undefined' && window.matchMedia('(max-width: 768px), (max-height: 620px)').matches
+    typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
   );
   const { t } = useLanguage();
   const navigate = useNavigate();

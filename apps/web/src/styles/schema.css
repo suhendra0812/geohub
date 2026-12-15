@@ -2,20 +2,20 @@
 .sc {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .sc-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  font-size: 13px;
+  gap: var(--space-2-5);
+  font-size: var(--text-base);
   color: var(--text-2);
 }
 .sc-unreg {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   flex-wrap: wrap;
 }
 .sc-unreg span {
@@ -25,27 +25,27 @@
 .sc-unreg code,
 .sc-name code,
 .sc-sample code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
 }
 .sc-table {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 .sc-tr {
   display: grid;
   grid-template-columns: 32px minmax(150px, 1.4fr) minmax(90px, 1fr) minmax(110px, 0.9fr) 80px 96px;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 42px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
 }
 .sc-th {
   min-height: 34px;
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-3);
 }
@@ -69,7 +69,7 @@
 .sc-name {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -79,7 +79,7 @@
 }
 .sc-alias,
 .sc-fill {
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -90,10 +90,10 @@
 }
 .sc-tag {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 999px;
+  padding: 1px var(--space-1-5);
+  border-radius: var(--radius-full);
   background: var(--bg-subtle);
   color: var(--text-2);
 }
@@ -106,14 +106,14 @@
   color: var(--warning);
 }
 .sc-tag.warn {
-  margin-left: 6px;
+  margin-left: var(--space-1-5);
   background: var(--warning-soft);
   color: var(--warning);
 }
 .sc-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 .sc-actions .danger:hover {
   color: var(--danger);
@@ -123,27 +123,27 @@
   cursor: help;
 }
 .sc-err {
-  padding: 0 12px 8px 48px;
-  font-size: 12px;
+  padding: 0 var(--space-3) var(--space-2) var(--space-12);
+  font-size: var(--text-sm);
   color: var(--danger);
 }
 .sc-edit {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 4px 14px 16px 48px;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-4) var(--space-4) var(--space-12);
 }
 .sc-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .sc-edit label,
 .sc-full {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  font-size: 12.5px;
+  gap: var(--space-1);
+  font-size: var(--text-base);
 }
 .sc-edit label > span,
 .sc-label {
@@ -151,7 +151,7 @@
   color: var(--text-2);
 }
 .sc-edit small {
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   color: var(--text-3);
 }
 .sc-edit small.warn {
@@ -161,8 +161,8 @@
   flex-direction: row !important;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px !important;
-  font-size: 13px !important;
+  gap: var(--space-2) !important;
+  font-size: var(--text-base) !important;
 }
 .sc-check input {
   width: 16px;
@@ -172,19 +172,19 @@
 .sc-seg {
   display: inline-flex;
   align-self: flex-start;
-  padding: 2px;
+  padding: var(--space-0-5);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--bg-subtle);
 }
 .sc-seg button {
-  padding: 5px 12px;
+  padding: var(--space-1) var(--space-3);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text-2);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--text-base);
   cursor: pointer;
 }
 .sc-seg button.on {
@@ -196,26 +196,26 @@
 .sc-domain {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .sc-codes {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
   max-height: 240px;
   overflow-y: auto;
 }
 .sc-code {
   display: grid;
   grid-template-columns: 1fr 1.4fr 30px;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-items: center;
 }
 .sc-code .input.sm {
   width: 100%;
 }
 .sc-code.head {
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   color: var(--text-3);
 }
 .sc-codes > .gh-btn {
@@ -224,7 +224,7 @@
 .sc-range {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 .sc-range .input.sm {
   width: 100%;
@@ -232,23 +232,23 @@
 .sc-sample {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-items: center;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-3);
 }
 .sc-sample code {
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 1px var(--space-1-5);
+  border-radius: var(--radius-sm);
   background: var(--bg-subtle);
   color: var(--text-2);
 }
 .sc-empty {
-  padding: 18px;
+  padding: var(--space-5);
   margin: 0;
   text-align: center;
 }
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .sc-tr {
     grid-template-columns: 28px 1fr 84px;
   }
@@ -261,14 +261,14 @@
     grid-template-columns: 1fr;
   }
   .sc-edit {
-    padding-left: 14px;
+    padding-left: var(--space-4);
   }
 }
 .sc-tr:not(.sc-th) > span {
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 .sc-code-actions {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-wrap: wrap;
 }

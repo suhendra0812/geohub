@@ -1,17 +1,17 @@
 /* Map Studio Edit panel (shares .lp-panel chrome with the layer panel) */
 .ep .lp-body {
-  gap: 14px;
+  gap: var(--space-4);
 }
 .ep-select-hint {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 11px 12px;
+  gap: var(--space-2-5);
+  padding: var(--space-3) var(--space-3);
   border: 1px dashed var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--bg-subtle);
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--text-base);
   line-height: 1.45;
 }
 .ep-select-hint svg {
@@ -20,24 +20,24 @@
   color: var(--accent);
 }
 .ep-error {
-  padding: 9px 11px;
-  border-radius: 8px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
   background: var(--danger-soft);
   color: var(--danger);
-  font-size: 12.5px;
+  font-size: var(--text-base);
   line-height: 1.4;
 }
 .ep-create {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 .ep-create-head h4 {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -46,11 +46,11 @@
 .ep-search {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-1-5);
   height: 32px;
-  padding: 0 9px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   color: var(--text-3);
 }
 .ep-search:focus-within {
@@ -65,11 +65,11 @@
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 .ep-group {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 .ep-group.focus {
@@ -79,11 +79,11 @@
 .ep-group-head {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 10px;
+  gap: var(--space-1-5);
+  padding: var(--space-2) var(--space-2-5);
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--text-2);
 }
@@ -97,30 +97,30 @@
 .ep-group-head em {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-1);
   font-style: normal;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--text-3);
 }
 .ep-tpls {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 4px;
-  padding: 6px;
+  gap: var(--space-1);
+  padding: var(--space-1-5);
 }
 .ep-tpl {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
-  padding: 7px 8px;
+  padding: var(--space-1-5) var(--space-2);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--text-base);
   text-align: left;
   cursor: pointer;
 }
@@ -149,22 +149,22 @@
 /* drawing */
 .ep-drawing {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: flex-start;
-  padding: 14px;
-  border-radius: 10px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
   background: var(--accent-soft);
   color: var(--accent-soft-text);
 }
 .ep-drawing div {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 12.5px;
+  gap: var(--space-1);
+  font-size: var(--text-base);
   line-height: 1.45;
 }
 .ep-drawing strong {
-  font-size: 13.5px;
+  font-size: var(--text-base);
   color: var(--text);
 }
 
@@ -172,16 +172,16 @@
 .ep-context {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px 0 14px;
+  gap: var(--space-1-5);
+  padding: var(--space-2) var(--space-2-5) 0 var(--space-4);
 }
 .ep-layer-pill {
   flex: 1;
   min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: var(--space-1-5);
+  font-size: var(--text-sm);
   color: var(--text-2);
   overflow: hidden;
   white-space: nowrap;
@@ -189,13 +189,13 @@
 }
 .ep-geom-hint {
   display: flex;
-  gap: 7px;
+  gap: var(--space-1-5);
   align-items: flex-start;
-  margin: 8px 14px 0;
-  padding: 8px 10px;
-  border-radius: 8px;
+  margin: var(--space-2) var(--space-4) 0;
+  padding: var(--space-2) var(--space-2-5);
+  border-radius: var(--radius-lg);
   background: var(--bg-subtle);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--text-3);
 }
@@ -204,18 +204,18 @@
   margin-top: 1px;
 }
 .ep-form {
-  gap: 12px !important;
+  gap: var(--space-3) !important;
 }
 .ep-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-1);
 }
 .ep-field label {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  font-size: 12.5px;
+  gap: var(--space-1-5);
+  font-size: var(--text-base);
   font-weight: 550;
   color: var(--text-2);
 }
@@ -225,7 +225,7 @@
 .ep-field label code {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   font-weight: 400;
   color: var(--text-3);
 }
@@ -233,23 +233,23 @@
   border-color: var(--danger);
 }
 .ep-err {
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   color: var(--danger);
 }
 .ep-desc {
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   color: var(--text-3);
 }
 .ep-textarea {
   height: auto;
-  padding: 7px 9px;
+  padding: var(--space-1-5) var(--space-2);
   resize: vertical;
 }
 .ep-foot {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-4);
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
@@ -278,7 +278,7 @@
   margin: 0;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 .ep-picklist li + li {
@@ -287,9 +287,9 @@
 .ep-picklist button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   width: 100%;
-  padding: 10px 12px;
+  padding: var(--space-2-5) var(--space-3);
   border: 0;
   background: none;
   color: var(--text);
@@ -308,14 +308,14 @@
   gap: 1px;
 }
 .ep-picklist strong {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 550;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ep-picklist small {
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   color: var(--text-3);
 }
 .ep-picklist svg {
@@ -327,6 +327,6 @@
 .lp-strip-sep {
   width: 60%;
   height: 1px;
-  margin: 4px auto;
+  margin: var(--space-1) auto;
   background: var(--border);
 }

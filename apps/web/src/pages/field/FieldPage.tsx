@@ -97,7 +97,9 @@ export function FieldPage() {
       <header className="field-header">
         <Link to="/" className="field-brand">
           <Logo compact />
-          {appName} <span>Field</span>
+          <span className="field-brand-name">
+            {appName} <span>Field</span>
+          </span>
         </Link>
         <div className="field-status">
           <span className={`field-dot ${online ? 'on' : 'off'}`} title={online ? 'Online' : 'Offline'} />

@@ -16,6 +16,7 @@ import type { LayerItem } from '../../types/map';
 import { isHostedDataset, useLinkedLayers, useLinkedMap } from '../linkedMap';
 import { layerSourceId } from '../layerSource';
 import { LayerLegend } from '../../components/LayerLegend';
+import { BP } from '../../lib/breakpoints';
 
 export interface MapSourceCfg {
   id: string;
@@ -187,7 +188,7 @@ export function MapWidget({ w }: { w: WidgetConfig }) {
       pitch: iv?.pitch ?? 0,
       attributionControl: { compact: true },
       // On small touch screens let one-finger drags scroll the page.
-      cooperativeGestures: !!p.cooperative || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 760),
+      cooperativeGestures: !!p.cooperative || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= BP.mobile),
     });
     if (tools.zoom !== false) m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     if (tools.locate) m.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 'top-right');

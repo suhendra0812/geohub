@@ -53,11 +53,9 @@
   align-items: center;
   justify-content: space-between;
 }
-/* Option groups (export format / CRS): a quiet label, then each choice as a full-row target. */
+/* Fieldsets group fields (or just disable them together); never the browser's groove border. */
+fieldset.ds-form,
 .ds-form fieldset {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1-5);
   min-width: 0;
   border: 0;
 }
@@ -70,7 +68,13 @@
   font-weight: var(--weight-semibold);
   color: var(--text-2);
 }
-.ds-form fieldset > input {
+/* Short choices laid out two per row (export format / CRS); long ones stay one per row. */
+.ds-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1-5);
+}
+.ds-options > input {
   grid-column: 1 / -1;
 }
 .ds-form label.ds-radio {
@@ -111,7 +115,7 @@
   accent-color: var(--accent);
 }
 @media (max-width: 480px) {
-  .ds-form fieldset {
+  .ds-options {
     grid-template-columns: 1fr;
   }
 }

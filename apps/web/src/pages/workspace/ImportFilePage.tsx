@@ -383,9 +383,9 @@ export function ImportFilePage() {
             </div>
 
             <fieldset className="ds-form" disabled={busy || reinspecting}>
-              <span>{tx('Lapisan', 'Layer')}</span>
+              <legend>{tx('Lapisan', 'Layer')}</legend>
               {layers.map((l) => (
-                <label key={l.name} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
+                <label key={l.name} className="ds-radio">
                   <input type="radio" name="layer" checked={l.name === layerName} onChange={() => selectLayer(l, upload.filename, layers.length > 1, imported)} />
                   <span>
                     <strong>{l.name}</strong>{' '}
@@ -405,8 +405,8 @@ export function ImportFilePage() {
               <div className="ds-form">
                 {tabular && (
                   <fieldset className="ds-form" disabled={busy}>
-                    <span>{tx('Geometri', 'Geometry')}</span>
-                    <label style={{ display: 'flex', gap: 8 }}>
+                    <legend>{tx('Geometri', 'Geometry')}</legend>
+                    <label className="ds-radio">
                       <input type="radio" name="tabmode" checked={tabMode === 'xy'} onChange={() => setTabMode('xy')} />
                       {tx('Kolom X/Y (titik)', 'X/Y columns (points)')}
                     </label>
@@ -428,7 +428,7 @@ export function ImportFilePage() {
                         </label>
                       </div>
                     )}
-                    <label style={{ display: 'flex', gap: 8 }}>
+                    <label className="ds-radio">
                       <input type="radio" name="tabmode" checked={tabMode === 'wkt'} onChange={() => setTabMode('wkt')} />
                       {tx('Kolom WKT', 'WKT column')}
                     </label>
@@ -440,7 +440,7 @@ export function ImportFilePage() {
                         </select>
                       </div>
                     )}
-                    <label style={{ display: 'flex', gap: 8 }}>
+                    <label className="ds-radio">
                       <input type="radio" name="tabmode" checked={tabMode === 'none'} onChange={() => setTabMode('none')} />
                       {tx('Tanpa geometri (tabel)', 'No geometry (table)')}
                     </label>
@@ -478,12 +478,14 @@ export function ImportFilePage() {
 
                 {familyPicker && (
                   <fieldset className="ds-form" disabled={busy}>
-                    <span>{tx('Jenis geometri yang diimpor', 'Geometry type to import')} *</span>
+                    <legend>{tx('Jenis geometri yang diimpor', 'Geometry type to import')} *</legend>
                     {familyOptions.map((f) => (
-                      <label key={f} style={{ display: 'flex', gap: 8 }}>
+                      <label key={f} className="ds-radio">
                         <input type="radio" name="family" checked={family === f} onChange={() => setFamily(f)} />
-                        {familyLabel(f)} ({layer.families[f]})
-                        {(imported[layer.name] ?? []).includes(f) && <span className="gh-muted small"> · {tx('sudah diimpor', 'already imported')}</span>}
+                        <span>
+                          {familyLabel(f)} ({layer.families[f]})
+                        </span>
+                        {(imported[layer.name] ?? []).includes(f) && <small className="gh-muted">{tx('sudah diimpor', 'already imported')}</small>}
                       </label>
                     ))}
                     <span className="gh-muted small">

@@ -1,4 +1,4 @@
-export type AssetType = 'map' | 'dataset' | 'service' | 'tile' | 'file' | 'app' | 'form' | 'datasource';
+export type AssetType = 'map' | 'dataset' | 'service' | 'tile' | 'file' | 'app' | 'form' | 'datasource' | 'raster';
 export type Access = 'private' | 'org' | 'public';
 export type Permission = 'none' | 'view' | 'edit' | 'manage';
 

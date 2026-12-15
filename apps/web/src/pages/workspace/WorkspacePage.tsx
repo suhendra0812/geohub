@@ -11,6 +11,7 @@ import {
   FolderInput,
   FolderOpen,
   Globe2,
+  Image as ImageIcon,
   LayoutGrid,
   LayoutTemplate,
   List,
@@ -49,7 +50,7 @@ import '../../styles/workspace.css';
 import { confirmDialog, errorDialog } from '../../components/dialogs';
 
 type TabId = 'all' | 'mine' | 'shared' | 'favorites';
-const TYPES = ['map', 'dataset', 'service', 'tile', 'file', 'app', 'form', 'datasource'] as const;
+const TYPES = ['map', 'dataset', 'service', 'tile', 'file', 'app', 'form', 'datasource', 'raster'] as const;
 
 export function WorkspacePage() {
   const { t, lang } = useLanguage();
@@ -350,6 +351,12 @@ export function WorkspacePage() {
                     title={tx('Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON menjadi dataset baru', 'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset')}
                   >
                     <FileUp size={16} strokeWidth={1.75} /> {tx('Impor dari berkas', 'Import from file')}
+                  </button>
+                  <button
+                    onClick={() => navigate('/workspace/asset/add-raster')}
+                    title={tx('GeoTIFF (orthophoto, DEM) menjadi layer raster', 'A GeoTIFF (orthophoto, DEM) as a raster layer')}
+                  >
+                    <ImageIcon size={16} strokeWidth={1.75} /> {tx('Raster', 'Raster')}
                   </button>
                   <button onClick={() => void createTable()} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
                     <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}

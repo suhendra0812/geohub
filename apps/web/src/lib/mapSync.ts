@@ -1,6 +1,7 @@
 import * as maplibregl from 'maplibre-gl';
 import { LayerItem } from '../types/map';
 import { buildRenderData, colorExpression, layerLabels, sizeExpression } from './layerView';
+import { cogSourceUrl, isCogLayer, registerCogProtocol } from './cog';
 
 /** Sub-layers per map layer, bottom to top. */
 const GEOMETRY_SUFFIXES = ['raster', 'fill', 'stroke', 'line', 'circle', 'hl', 'label'] as const;
@@ -40,6 +41,19 @@ export function syncLayersToMap(map: maplibregl.Map, layers: LayerItem[], highli
       const srcId = sourceId(layer.id);
       const visibility: 'visible' | 'none' = layer.visible ? 'visible' : 'none';
       const srcLayer = layer.sourceType === 'vector' ? layer.sourceLayer : undefined;
+
+      // Hosted raster (Cloud Optimized GeoTIFF)
+      if (isCogLayer(layer)) {
+        registerCogProtocol();
+        if (!map.getSource(srcId)) {
+          map.addSource(srcId, { type: 'raster', url: cogSourceUrl(layer.url as string), tileSize: 256 } as any);
+        }
+        syncPaintLayer(map, styledLayerId(layer.id, 'raster'), srcId, undefined, 'raster', visibility, {
+          'raster-opacity': layer.opacity,
+          'raster-fade-duration': 0
+        });
+        return;
+      }
 
       // 0. Raster (WMS / WMTS) layers
       if (layer.itemType === 'raster' && layer.ogc?.tiles?.length) {

@@ -61,7 +61,7 @@ export function useMapProject(options: {
         setLayers(normalizeLayers(config.layers));
         // Hydrate referenced hosted datasets (policy-filtered by the API).
         config.layers
-          .filter((l: any) => l?.assetId && !l.data)
+          .filter((l: any) => l?.assetId && !l.data && l.itemType !== 'raster')
           .forEach((l: any) => {
             fetchFeatures(l.assetId)
               .then((fc) => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: fc, featureCount: fc.features.length } : x))))
@@ -203,6 +203,7 @@ export function useMapProject(options: {
         tileUrl: l.tileUrl,
         sourceLayer: l.sourceLayer,
         url: l.url,
+        bounds: l.bounds,
         isLive: l.isLive,
         lastUpdated: l.lastUpdated,
         serviceType: l.serviceType,

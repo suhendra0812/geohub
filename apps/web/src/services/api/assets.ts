@@ -235,3 +235,25 @@ export const fetchSchema = (id: string) => request<DatasetSchema>(`/api/assets/$
 
 export const saveSchema = (id: string, body: { fields: SchemaField[]; renames: { from: string; to: string }[]; drops: string[] }) =>
   send<DatasetSchema>('PUT', `/api/assets/${id}/schema`, body);
+
+// ---- hosted rasters (apps/api/src/routes/rasters.rs)
+
+export interface RasterInfo {
+  status: 'processing' | 'ready' | 'error';
+  message?: string;
+  width?: number;
+  height?: number;
+  bands?: number;
+  data_type?: string;
+  nodata?: number | null;
+  bounds?: [number, number, number, number];
+  source_epsg?: number | null;
+  overviews?: number;
+  /** Approximate range of the first band. */
+  min?: number | null;
+  max?: number | null;
+}
+
+/** Converts the asset's uploaded GeoTIFF to a COG in the background; poll the asset for the outcome. */
+export const processRaster = (id: string, sSrs?: string) =>
+  send<{ status: string }>('POST', `/api/assets/${id}/raster`, { s_srs: sSrs?.trim() || undefined });

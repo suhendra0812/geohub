@@ -1,3 +1,4 @@
+import { isCogLayer } from '../lib/cogUrl';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as FilterIcon } from 'lucide-react';
@@ -251,6 +252,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ) : (
                 <div className="layers-list">
                   {layers.map((layer, index) => {
+                    const isCog = isCogLayer(layer);
                     const featureCount = layer.data?.features?.length || 0;
                     const filtered = filterActive(layer.filter);
                     const shownCount = filtered ? layerFeatures(layer).shown.length : featureCount;
@@ -287,9 +289,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             <div className="layer-name">{layer.name}</div>
                             <div className="layer-meta">
                               <span className={`geom-badge badge-${layer.geometryType.toLowerCase()}`}>
-                                {layer.geometryType}
+                                {isCog ? 'RASTER' : layer.geometryType}
                               </span>
-                              <span className="feat-count">{filtered ? tx('{a}/{b} fitur', '{a}/{b} features', { a: shownCount, b: featureCount }) : t('sidebar.featureCount', { n: featureCount })}</span>
+                              {!isCog && <span className="feat-count">{filtered ? tx('{a}/{b} fitur', '{a}/{b} features', { a: shownCount, b: featureCount }) : t('sidebar.featureCount', { n: featureCount })}</span>}
                               {filtered && (
                                 <button className="layer-flag" title={tx('Filter aktif — klik untuk mengatur', 'Filter active — click to adjust')} onClick={(e) => { e.stopPropagation(); onOpenSettings(layer.id, 'filter'); }}>
                                   <FilterIcon size={11} strokeWidth={2} />
@@ -436,7 +438,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <div className="catalog-badge-row">
                           <span className="cat-badge">{ds.category}</span>
                           <span className={`geom-badge badge-${ds.geometryType.toLowerCase()}`}>
-                            {ds.geometryType}
+                            {ds.itemType === 'raster' && ds.url ? 'RASTER' : ds.geometryType}
                           </span>
                           {ds.itemType === 'live' && <span className="live-pulse">LIVE</span>}
                         </div>

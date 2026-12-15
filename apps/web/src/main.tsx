@@ -25,6 +25,7 @@ const AddVectorAssetPage = lazy(() => import('./pages/workspace/AddVectorAssetPa
 const AssetDetailsPage = lazy(() => import('./pages/workspace/AssetDetailsPage').then((m) => ({ default: m.AssetDetailsPage })));
 const AddDataSourcePage = lazy(() => import('./pages/workspace/AddDataSourcePage').then((m) => ({ default: m.AddDataSourcePage })));
 const ImportFilePage = lazy(() => import('./pages/workspace/ImportFilePage').then((m) => ({ default: m.ImportFilePage })));
+const AddRasterAssetPage = lazy(() => import('./pages/workspace/AddRasterAssetPage').then((m) => ({ default: m.AddRasterAssetPage })));
 const AddOgcAssetPage = lazy(() => import('./pages/workspace/AddOgcAssetPage').then((m) => ({ default: m.AddOgcAssetPage })));
 const TeamsPage = lazy(() => import('./pages/teams/TeamsPage').then((m) => ({ default: m.TeamsPage })));
 const OrganizationPage = lazy(() => import('./pages/organization/OrganizationPage').then((m) => ({ default: m.OrganizationPage })));
@@ -97,6 +98,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                 <Route path="/workspace/asset/add-ogc" element={portal(<AddOgcAssetPage />)} />
                 <Route path="/workspace/asset/add-datasource" element={portal(<AddDataSourcePage />)} />
                 <Route path="/workspace/asset/import-file" element={portal(<ImportFilePage />)} />
+                <Route path="/workspace/asset/add-raster" element={portal(<AddRasterAssetPage />)} />
                 <Route path="/teams" element={portal(<TeamsPage />)} />
                 <Route path="/organization" element={portal(<OrganizationPage />)} />
                 <Route path="/apps/app-builder" element={portal(<AppBuilderPage />)} />

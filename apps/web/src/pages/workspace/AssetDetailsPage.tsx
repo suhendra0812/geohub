@@ -75,6 +75,7 @@ import { FeatureHistoryPanel } from '../../components/asset/FeatureHistoryPanel'
 import { ConflictsPanel } from '../../components/asset/ConflictsPanel';
 import { RelationsPanel } from '../../components/asset/RelationsPanel';
 import { RelatedRecordsPanel } from '../../components/asset/RelatedRecordsPanel';
+import { RasterPanel } from '../../components/asset/RasterPanel';
 import { DataSourceView } from '../../components/datasource/ResourceBrowser';
 import { ImportPanel } from '../../components/datasource/ImportPanel';
 import { isImported } from '../../services/api';
@@ -244,7 +245,7 @@ export function AssetDetailsPage() {
 
       <Tabs value={tab} onChange={setTab} items={tabs} />
 
-      {tab === 'overview' && <Overview asset={asset} folderTitle={folderTitle} canEdit={canEdit} onEdit={() => setTab('settings')} />}
+      {tab === 'overview' && <Overview asset={asset} folderTitle={folderTitle} canEdit={canEdit} onEdit={() => setTab('settings')} onChanged={() => void load()} />}
       {tab === 'data' && isData(asset) && <DataView asset={asset} relations={relations} onSchemaSaved={() => void load()} />}
       {tab === 'related' && <RelatedTablesView asset={asset} relations={relations} />}
       {tab === 'source' && asset.type === 'datasource' && <DataSourceView asset={asset} onChanged={() => void load()} />}
@@ -310,6 +311,12 @@ function layersOf(a: PortalAsset): LayerRow[] {
       }
     ];
   }
+  if (a.type === 'raster') {
+    const r = c.raster as { status?: string; width?: number; height?: number; bands?: number } | undefined;
+    if (r?.status !== 'ready') return [];
+    const detail = tx('{w} × {h} px · {b} band', '{w} × {h} px · {b} band(s)', { w: fmtNum(r.width ?? 0), h: fmtNum(r.height ?? 0), b: r.bands ?? 0 });
+    return [{ key: a.id, title: a.title, kind: 'Raster', detail }];
+  }
   const raw = Array.isArray(c.layers) ? (c.layers as Record<string, unknown>[]) : [];
   if (a.type === 'map')
     return raw
@@ -329,7 +336,7 @@ function layersOf(a: PortalAsset): LayerRow[] {
   }));
 }
 
-function Overview({ asset, folderTitle, canEdit, onEdit }: { asset: PortalAsset; folderTitle?: string; canEdit: boolean; onEdit: () => void }) {
+function Overview({ asset, folderTitle, canEdit, onEdit, onChanged }: { asset: PortalAsset; folderTitle?: string; canEdit: boolean; onEdit: () => void; onChanged: () => void }) {
   const { t } = useLanguage();
   const c = cfg(asset);
   const layers = layersOf(asset);
@@ -409,7 +416,9 @@ function Overview({ asset, folderTitle, canEdit, onEdit }: { asset: PortalAsset;
           )}
         </section>
 
-        {(layers.length > 0 || ['map', 'service', 'tile', 'dataset', 'form'].includes(asset.type)) && (
+        {asset.type === 'raster' && <RasterPanel asset={asset} canEdit={canEdit} onChanged={onChanged} />}
+
+        {(layers.length > 0 || ['map', 'service', 'tile', 'dataset', 'form', 'raster'].includes(asset.type)) && (
           <section className="ad-section">
             <div className="ad-section-head">
               <h2>

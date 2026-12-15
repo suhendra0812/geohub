@@ -4,6 +4,9 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- Hosted rasters: upload a GeoTIFF from *Buat → Raster*; it is converted to a Cloud Optimized GeoTIFF in EPSG:3857 and added as a layer in Map Studio, read in the browser from storage through an access-checked range proxy. A single-band numeric raster gets a color ramp. New asset type `raster`, `geohub-ingest raster`, and migration `0012`.
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

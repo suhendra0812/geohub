@@ -19,7 +19,7 @@ An editor for maps (`map` assets) similar to ArcGIS Map Viewer: it composes laye
   - *Expressions*: computed fields;
   - *Source*.
 - **Attribute table**: opens from a layer and docks below the map.
-- **Layer sources**: hosted datasets (GeoJSON or tiles), WMS/WFS/WMTS through the [OGC proxy](ogc-qgis.md), external tiles, and inline GeoJSON.
+- **Layer sources**: hosted datasets (GeoJSON or tiles), [hosted rasters](raster.md) (COG), WMS/WFS/WMTS through the [OGC proxy](ogc-qgis.md), external tiles, and inline GeoJSON.
 - **Rendering**: `lib/mapSync.ts` (`syncLayersToMap`) draws a normalized layer list (`lib/mapProject.ts`). App Builder's linked Map widget uses the same functions, so a linked map looks identical.
 - **Edit panel** (`components/edit-panel/`, right bar):
   - create features from templates, one per style category;

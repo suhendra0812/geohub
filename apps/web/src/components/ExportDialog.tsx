@@ -92,7 +92,7 @@ export function ExportDialog({ asset, onClose }: { asset: PortalAsset; onClose: 
 
         {phase.kind === 'choose' && (
           <div className="ds-form">
-            <fieldset>
+            <fieldset className="ds-options">
               <legend>{tx('Format', 'Format')}</legend>
               {FORMATS.map((f) => {
                 const reason = disabledReason(f.value, table, count);
@@ -106,7 +106,7 @@ export function ExportDialog({ asset, onClose }: { asset: PortalAsset; onClose: 
               })}
             </fieldset>
             {showCrs && (
-              <fieldset>
+              <fieldset className="ds-options">
                 <legend>{tx('Sistem koordinat', 'Coordinate system')}</legend>
                 {PRESET_CRS.map((c) => (
                   <label key={c} className="ds-radio">

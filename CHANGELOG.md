@@ -4,8 +4,17 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-16
+
 ### Added
 - Hosted rasters: upload a GeoTIFF from *Buat → Raster*; it is converted to a Cloud Optimized GeoTIFF in EPSG:3857 and added as a layer in Map Studio, read in the browser from storage through an access-checked range proxy. A single-band numeric raster gets a color ramp. New asset type `raster`, `geohub-ingest raster`, and migration `0012`.
+
+### Changed
+- Web design system: sizes, spacing, breakpoints and controls come from shared tokens (`docs/design-system.md`); touch screens get taller controls and 16px inputs.
+- Uploading a new asset file clears the raster processing state.
+
+### Fixed
+- Choices on the *Impor dari berkas* page are laid out like the export dialog.
 
 ## [0.8.0] - 2026-12-11
 
@@ -105,7 +114,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - App Builder with templates and 21 widgets.
 - Light and dark themes.
 
-[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/suhendra0812/geohub/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/suhendra0812/geohub/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/suhendra0812/geohub/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/suhendra0812/geohub/compare/v0.5.0...v0.6.0

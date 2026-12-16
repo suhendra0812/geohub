@@ -1,6 +1,6 @@
 # Hosted rasters
 
-Since 0.9.0 (unreleased). Related: [Map Studio](map-studio.md), [file import](file-import.md), [access control](access-control.md).
+Since 0.9.0. Related: [Map Studio](map-studio.md), [file import](file-import.md), [access control](access-control.md).
 
 ## Purpose
 

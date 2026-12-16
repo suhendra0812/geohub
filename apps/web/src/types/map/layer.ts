@@ -65,6 +65,8 @@ export interface LayerItem extends LayerItemConfig {
   config?: Record<string, unknown>;
   serviceType?: OgcServiceType;
   ogc?: OgcLayerSource;
+  /** Hosted raster extent `[west, south, east, north]` in EPSG:4326. */
+  bounds?: [number, number, number, number];
 }
 
 /* ------------------------------------------------------------------ *

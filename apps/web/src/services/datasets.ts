@@ -1,8 +1,9 @@
 import { GeoDataset } from '../types/map';
 import { PortalAsset } from '../types/portal';
 import { buildLayerFromOgcConfig, buildWmsLayer, buildWmtsLayer, OgcServiceType } from './ogc';
-import { fetchFeatures } from './api/assets';
+import { fetchFeatures, type RasterInfo } from './api/assets';
 import type { LayerItem } from '../types/map';
+import { cogPath } from '../lib/cogUrl';
 
 // Newly created vector assets belong to the "dataset saya" (my datasets) category,
 // while the built-in samples belong to "dataset sample".
@@ -932,5 +933,43 @@ export const EMPTY_FEATURE_COLLECTION: GeoJSON.FeatureCollection = {
 
 /** Map any portal asset into a catalog dataset (vector, OGC service, etc.). */
 export function assetToDataset(asset: PortalAsset): GeoDataset | null {
-  return userDatasetFromAsset(asset) ?? ogcAssetFromAsset(asset);
+  return userDatasetFromAsset(asset) ?? ogcAssetFromAsset(asset) ?? rasterAssetFromAsset(asset);
+}
+
+/** A hosted raster (a Cloud Optimized GeoTIFF) that finished processing. */
+export function rasterAssetFromAsset(asset: PortalAsset): GeoDataset | null {
+  const raster = (asset.config as { raster?: RasterInfo } | undefined)?.raster;
+  if (asset.type !== 'raster' || raster?.status !== 'ready') return null;
+  const b = raster.bounds;
+  return {
+    id: 'raster-' + asset.id,
+    title: asset.title,
+    description: asset.description,
+    category: CATEGORY_MY_DATASETS,
+    itemType: 'raster',
+    geometryType: 'Polygon',
+    tags: [...asset.tags, 'raster'],
+    featureCount: 0,
+    assetId: asset.id,
+    url: cogPath(asset.id) + rampOf(raster),
+    bounds: b?.length === 4 ? (b as [number, number, number, number]) : undefined,
+    defaultStyle: {
+      fillColor: '#0ea5e9',
+      fillOpacity: 1,
+      strokeColor: '#0284c7',
+      strokeWidth: 1,
+      circleColor: '#0ea5e9',
+      circleRadius: 5,
+      circleStrokeColor: '#ffffff',
+      circleStrokeWidth: 1,
+      showLabels: false,
+    },
+    fetchData: () => EMPTY_FEATURE_COLLECTION,
+  };
+}
+
+/** A color ramp for a single-band numeric raster (a DEM, say); imagery draws as it is. */
+function rampOf(r: RasterInfo): string {
+  const numeric = r.bands === 1 && r.data_type !== 'U8' && typeof r.min === 'number' && typeof r.max === 'number' && r.min < r.max;
+  return numeric ? `#color:BrewerSpectral9,${r.min},${r.max},c` : '';
 }

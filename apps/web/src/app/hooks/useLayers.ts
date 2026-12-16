@@ -156,6 +156,8 @@ export function useLayers(options: {
     (layerId: string) => {
       const layer = layersRef.current.find((l) => l.id === layerId);
       if (!layer) return;
+      if (layer.bounds) return fitBounds(boundsBox(layer.bounds), 80, 18);
+      if (layer.itemType === 'raster') return;
       fitBounds(layer.data, 80, 14);
     },
     [fitBounds]
@@ -196,11 +198,15 @@ export function useLayers(options: {
         config: dataset.config ? { ...(dataset.config as object) } as Record<string, unknown> : undefined,
         serviceType: dataset.serviceType,
         ogc: dataset.ogc ? { ...dataset.ogc } : undefined,
+        url: dataset.url,
+        bounds: dataset.bounds,
         isUserDataset: dataset.category === 'dataset saya' || !!dataset.assetId
       };
       setLayers((prev) => [newLayer, ...prev]);
       setSelectedTableLayerId(newLayer.id);
-      if (data && Array.isArray(data.features) && data.features.length > 0) {
+      if (dataset.bounds) {
+        fitBounds(boundsBox(dataset.bounds), 80, 18);
+      } else if (data && Array.isArray(data.features) && data.features.length > 0) {
         fitBounds(data, 80, 12);
       }
     },
@@ -359,4 +365,9 @@ export function useLayers(options: {
     handleUpdateFeature,
     handleDeleteFeature
   };
+}
+/** A rectangle for `[west, south, east, north]`, to fit the map to. */
+function boundsBox([w, s, e, n]: [number, number, number, number]): GeoJSON.FeatureCollection {
+  const box: GeoJSON.Feature = { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } };
+  return { type: 'FeatureCollection', features: [box] };
 }

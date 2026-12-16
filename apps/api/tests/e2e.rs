@@ -2741,8 +2741,8 @@ async fn export_housekeeping_removes_old(c: &HistoryCtx, db: &sqlx::PgPool) {
     delete_asset(&c.admin, &ds).await;
 }
 
-/// The export access checks share one context: each context logs in three users, and the
-/// login rate limit is per IP.
+/// The export and raster access checks share one context: each context logs in three users, and
+/// the login rate limit is per IP.
 #[tokio::test]
 async fn file_export_access() {
     let Some(c) = history_ctx().await else {
@@ -2753,8 +2753,109 @@ async fn file_export_access() {
     export_other_user_404(&c).await;
     export_anonymous_401(&c).await;
     download_refused_after_policy_change(&c).await;
+    raster_cog_flow(&c).await;
     let Some(db) = export_db().await else { return };
     export_limit_429(&c, &db).await;
     export_stale_job_is_failed(&c, &db).await;
     export_housekeeping_removes_old(&c, &db).await;
+}
+
+/// A GeoTIFF becomes a COG in EPSG:3857 that range requests read, under the asset's access.
+async fn raster_cog_flow(c: &HistoryCtx) {
+    let admin = &c.admin;
+    let tif = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/utm48s-64.tif")).unwrap();
+    let (s, a) = admin.post("/api/assets", json!({ "title": format!("Raster {}", c.run), "type": "raster", "access": "private" })).await;
+    assert_eq!(s, StatusCode::OK, "{a}");
+    let id = uid(&a);
+    // Not processed yet: nothing to serve, and nothing to process.
+    let (s, _) = admin.post(&format!("/api/assets/{id}/raster"), json!({})).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, slot) = admin
+        .post(&format!("/api/assets/{id}/upload"), json!({ "filename": "ortho.tif", "content_type": "image/tiff", "size": tif.len() }))
+        .await;
+    if s == StatusCode::SERVICE_UNAVAILABLE {
+        eprintln!("storage not configured; skipping");
+        return;
+    }
+    assert_eq!(s, StatusCode::OK, "{slot}");
+    let res = Client::new().put(slot["upload_url"].as_str().unwrap()).header("content-type", "image/tiff").body(tif).send().await.unwrap();
+    assert!(res.status().is_success(), "presigned PUT: {}", res.status());
+    let (s, r) = admin
+        .post(
+            &format!("/api/assets/{id}/upload/complete"),
+            json!({ "key": slot["key"], "content_type": "image/tiff", "filename": "ortho.tif" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (s, _) = admin.get(&format!("/api/assets/{id}/raster/cog")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "an unprocessed upload is not served");
+
+    let (s, r) = admin.post(&format!("/api/assets/{id}/raster"), json!({})).await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{r}");
+    let mut raster = Value::Null;
+    for _ in 0..300 {
+        let (_, a) = admin.get(&format!("/api/assets/{id}")).await;
+        raster = a["config"]["raster"].clone();
+        if raster["status"] != "processing" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    assert_eq!(raster["status"], "ready", "{raster}");
+    assert!(raster["width"].as_u64().unwrap() > 0);
+    assert_eq!(raster["source_epsg"], 32748);
+
+    // A range of the COG: a TIFF header, 206 with Content-Range.
+    let res = admin.req(reqwest::Method::GET, &format!("/api/assets/{id}/raster/cog")).header("range", "bytes=0-7").send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::PARTIAL_CONTENT);
+    assert!(res.headers().get("content-range").unwrap().to_str().unwrap().starts_with("bytes 0-7/"));
+    let head = res.bytes().await.unwrap();
+    assert!(head.starts_with(b"II") || head.starts_with(b"MM"), "{head:?}");
+
+    // Access follows the asset: the viewer has none while it is private, anonymous neither.
+    let (s, _) = c.viewer.get(&format!("/api/assets/{id}/raster/cog")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let anon = Api::new(&admin.base);
+    let (s, _) = anon.get(&format!("/api/assets/{id}/raster/cog")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, r) = admin.call(reqwest::Method::PATCH, &format!("/api/assets/{id}"), Some(json!({ "access": "org" }))).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let res =
+        c.viewer.req(reqwest::Method::GET, &format!("/api/assets/{id}/raster/cog")).header("range", "bytes=0-7").send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::PARTIAL_CONTENT);
+
+    // A file that is not a raster ends in `error`, not a hung `processing`.
+    let (s, a) = admin.post("/api/assets", json!({ "title": format!("Bukan raster {}", c.run), "type": "raster" })).await;
+    assert_eq!(s, StatusCode::OK, "{a}");
+    let bad = uid(&a);
+    let (_, slot) =
+        admin.post(&format!("/api/assets/{bad}/upload"), json!({ "filename": "x.tif", "content_type": "image/tiff", "size": 17 })).await;
+    Client::new()
+        .put(slot["upload_url"].as_str().unwrap())
+        .header("content-type", "image/tiff")
+        .body("not a tiff at all")
+        .send()
+        .await
+        .unwrap();
+    admin
+        .post(
+            &format!("/api/assets/{bad}/upload/complete"),
+            json!({ "key": slot["key"], "content_type": "image/tiff", "filename": "x.tif" }),
+        )
+        .await;
+    let (s, _) = admin.post(&format!("/api/assets/{bad}/raster"), json!({})).await;
+    assert_eq!(s, StatusCode::ACCEPTED);
+    let mut raster = Value::Null;
+    for _ in 0..300 {
+        let (_, a) = admin.get(&format!("/api/assets/{bad}")).await;
+        raster = a["config"]["raster"].clone();
+        if raster["status"] != "processing" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    assert_eq!(raster["status"], "error", "{raster}");
+    for a in [&id, &bad] {
+        admin.call(reqwest::Method::DELETE, &format!("/api/assets/{a}"), None).await;
+    }
 }

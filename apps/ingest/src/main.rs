@@ -8,6 +8,7 @@
 mod inspect;
 mod model;
 mod open;
+mod raster;
 mod read;
 mod write;
 
@@ -72,6 +73,8 @@ enum Command {
     /// Writes a dataset to a file from NDJSON on stdin: a `{"schema": ...}` line, then
     /// `{"g": <geometry in EPSG:4326>, "p": {...}}` per feature. Prints a `{"summary": ...}` line.
     Write(write::WriteArgs),
+    /// Converts a raster to a Cloud Optimized GeoTIFF in EPSG:3857 and prints a `{...}` report.
+    Raster(raster::RasterArgs),
 }
 
 /// Exit code of a user error.
@@ -96,6 +99,7 @@ fn main() -> ExitCode {
             read::read(&request, &mut std::io::BufWriter::new(std::io::stdout().lock()))
         }
         Command::Write(args) => write::run(args, std::io::stdin().lock(), std::io::BufWriter::new(std::io::stdout().lock())),
+        Command::Raster(args) => raster::run(args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

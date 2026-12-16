@@ -19,5 +19,9 @@ export interface GeoDataset {
   config?: Record<string, unknown>;
   serviceType?: OgcServiceType;
   ogc?: OgcLayerSource;
+  /** Hosted raster: the API path of its COG. */
+  url?: string;
+  /** Extent `[west, south, east, north]` in EPSG:4326, to zoom to. */
+  bounds?: [number, number, number, number];
   fetchData: () => Promise<GeoJSON.FeatureCollection> | GeoJSON.FeatureCollection;
 }

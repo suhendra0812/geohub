@@ -18,7 +18,7 @@ use crate::error::{AppError, Result};
 use crate::routes::{features, relations};
 use crate::state::AppState;
 
-pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form", "datasource"];
+pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form", "datasource", "raster"];
 const MAX_CONFIG_BYTES: usize = 1024 * 1024;
 const IMPORT_ONLY_VIA_ROUTE: &str = "config.import is set by importing from a data source, not through this API";
 

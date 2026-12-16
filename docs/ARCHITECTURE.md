@@ -35,6 +35,7 @@ This page is the overview. Each module has its own page under [modules/](README.
 | `routes::datasources`, `routes::imports`, `datasource::*`, `secrets`, `net` | Data sources, imports, scheduler, sealed credentials, outbound network guard | [data sources](modules/data-sources.md) |
 | `routes::fileimports`, `fileimport::*` | File uploads, inspect and import jobs, the `geohub-ingest` child process | [file import](modules/file-import.md) |
 | `routes::fileexports`, `fileexport::*` | Export jobs: a policy-filtered snapshot streamed into `geohub-ingest write`, uploads and downloads | [file export](modules/file-export.md) |
+| `routes::rasters` | Raster assets: `geohub-ingest raster` to a COG in EPSG:3857, and the range proxy the map reads | [hosted rasters](modules/raster.md) |
 | `routes::ogc`, `routes::ogc_features` | OGC proxy; OGC API Features at `/ogc` | [OGC and QGIS](modules/ogc-qgis.md) |
 | `routes::branding` | Organization branding | [branding](modules/branding.md) |
 | `routes::teams`, `routes::admin` | Teams, organization, users, audit, activity, notifications | [access control](modules/access-control.md) |

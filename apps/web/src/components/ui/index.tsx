@@ -3,6 +3,7 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
 import {
   Plug,
+  Image as ImageIcon,
   LayoutTemplate,
   ClipboardList,
   Database,
@@ -34,6 +35,7 @@ export const ASSET_ICONS: Record<string, IconType> = {
   app: LayoutDashboard,
   form: ClipboardList,
   datasource: Plug,
+  raster: ImageIcon,
 };
 
 export function AssetTypeIcon({ type, size = 18 }: { type: string; size?: number }) {

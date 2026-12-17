@@ -39,6 +39,29 @@ pub struct Config {
     pub ingest_bin: PathBuf,
     /// `GEOHUB_INGEST_MEMORY_MB`: address-space limit of the child, on Linux.
     pub ingest_memory_mb: u64,
+    /// Single sign-on with one OpenID Connect provider; `None` when not configured.
+    pub oidc: Option<OidcConfig>,
+}
+
+/// `GEOHUB_OIDC_*`: one OpenID Connect provider (authorization code flow with PKCE).
+#[derive(Clone)]
+pub struct OidcConfig {
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret: String,
+    pub scopes: String,
+    /// Text of the sign-in button.
+    pub label: String,
+    /// Slug of the organization that new accounts join as `viewer`; unknown people are refused when unset.
+    pub provision_org: Option<String>,
+    /// Attach a sign-in to the existing account with the same email (the provider must be the organization's own).
+    pub link_by_email: bool,
+}
+
+impl std::fmt::Debug for OidcConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OidcConfig").field("issuer", &self.issuer).field("client_id", &self.client_id).finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -146,6 +169,28 @@ impl Config {
             }
         }
 
+        let oidc = match (var("GEOHUB_OIDC_ISSUER"), var("GEOHUB_OIDC_CLIENT_ID"), var("GEOHUB_OIDC_CLIENT_SECRET")) {
+            (Some(issuer), Some(client_id), Some(client_secret)) => {
+                if public_url.is_none() {
+                    return Err("GEOHUB_PUBLIC_URL is required for single sign-on (it builds the redirect URI)".into());
+                }
+                if !issuer.starts_with("https://") && !(issuer.starts_with("http://") && !production) {
+                    return Err("GEOHUB_OIDC_ISSUER must be an https:// URL".into());
+                }
+                Some(OidcConfig {
+                    issuer: issuer.trim_end_matches('/').to_string(),
+                    client_id,
+                    client_secret,
+                    scopes: var("GEOHUB_OIDC_SCOPES").unwrap_or_else(|| "openid email profile".into()),
+                    label: var("GEOHUB_OIDC_LABEL").unwrap_or_else(|| "Single sign-on".into()),
+                    provision_org: var("GEOHUB_OIDC_PROVISION_ORG"),
+                    link_by_email: var("GEOHUB_OIDC_LINK_BY_EMAIL").map(|v| v != "false" && v != "0").unwrap_or(true),
+                })
+            }
+            (None, None, None) => None,
+            _ => return Err("GEOHUB_OIDC_ISSUER, GEOHUB_OIDC_CLIENT_ID and GEOHUB_OIDC_CLIENT_SECRET must be set together".into()),
+        };
+
         Ok(Self {
             bind: var("BIND_ADDR").unwrap_or_else(|| "0.0.0.0:8080".into()).parse().map_err(|e| format!("BIND_ADDR: {e}"))?,
             database_url: var("DATABASE_URL").unwrap_or_else(|| "postgres://geohub:geohub@localhost:5432/geohub".into()),
@@ -173,6 +218,7 @@ impl Config {
             export_tmp: var("GEOHUB_EXPORT_TMP").map(PathBuf::from).unwrap_or_else(|| env::temp_dir().join("geohub-export")),
             ingest_bin: var("GEOHUB_INGEST_BIN").map(PathBuf::from).unwrap_or_else(default_ingest_bin),
             ingest_memory_mb: var("GEOHUB_INGEST_MEMORY_MB").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(1024),
+            oidc,
         })
     }
 }

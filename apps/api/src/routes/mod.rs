@@ -12,8 +12,10 @@ pub mod folders;
 pub mod health;
 pub mod history;
 pub mod imports;
+pub mod mfa;
 pub mod ogc;
 pub mod ogc_features;
+pub mod oidc;
 pub mod rasters;
 pub mod relations;
 pub mod schema;
@@ -64,9 +66,17 @@ pub fn router(state: AppState) -> Router {
         .route("/api/branding/{org}/{slot}", get(branding::image))
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/refresh", post(auth::refresh))
+        .route("/api/auth/mfa", post(mfa::verify))
+        .route("/api/auth/providers", get(oidc::providers))
+        .route("/api/auth/oidc/login", get(oidc::start))
+        .route("/api/auth/oidc/callback", get(oidc::callback))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/me", get(auth::me).patch(auth::update_me))
         .route("/api/me/password", post(auth::change_password))
+        .route("/api/me/mfa", get(mfa::status))
+        .route("/api/me/mfa/setup", post(mfa::setup))
+        .route("/api/me/mfa/enable", post(mfa::enable))
+        .route("/api/me/mfa/disable", post(mfa::disable))
         .route("/api/me/sessions", get(auth::list_sessions))
         .route("/api/me/sessions/{id}", delete(auth::revoke_session))
         .route("/api/me/api-keys", get(auth::list_api_keys).post(auth::create_api_key))

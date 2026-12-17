@@ -40,6 +40,8 @@ async-trait = "0.1"
 tiberius = { version = "0.12", default-features = false, features = ["rustls", "tds73"] }
 tokio-util = { version = "0.7", features = ["compat", "io"] }
 subtle = "2"
+hmac = "0.12"
+sha1 = "0.10"
 
 # object storage (S3-compatible, sans-IO presigning) + outbound HTTP
 rusty-s3 = "0.8"

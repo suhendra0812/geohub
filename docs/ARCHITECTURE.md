@@ -36,6 +36,7 @@ This page is the overview. Each module has its own page under [modules/](README.
 | `routes::fileimports`, `fileimport::*` | File uploads, inspect and import jobs, the `geohub-ingest` child process | [file import](modules/file-import.md) |
 | `routes::fileexports`, `fileexport::*` | Export jobs: a policy-filtered snapshot streamed into `geohub-ingest write`, uploads and downloads | [file export](modules/file-export.md) |
 | `routes::rasters` | Raster assets: `geohub-ingest raster` to a COG in EPSG:3857, and the range proxy the map reads | [hosted rasters](modules/raster.md) |
+| `routes::mfa`, `mfa`, `routes::oidc`, `oidc` | Authenticator-app codes and recovery codes; sign-in through an OpenID Connect provider | [single sign-on and two-step verification](modules/sso-mfa.md) |
 | `routes::ogc`, `routes::ogc_features` | OGC proxy; OGC API Features at `/ogc` | [OGC and QGIS](modules/ogc-qgis.md) |
 | `routes::branding` | Organization branding | [branding](modules/branding.md) |
 | `routes::teams`, `routes::admin` | Teams, organization, users, audit, activity, notifications | [access control](modules/access-control.md) |
@@ -55,6 +56,7 @@ Migrations (`apps/api/migrations/*.sql`) run automatically on start (`sqlx::migr
 | `datasource_secrets`, `import_runs`, `import_schedule`, `import_staging` | Sealed credentials; import runs and schedule | [data sources](modules/data-sources.md) |
 | `file_imports` | Uploaded files and their inspect or import job (kept 24 hours) | [file import](modules/file-import.md) |
 | `file_exports` | Export jobs, their files and the access fingerprint (kept 24 hours) | [file export](modules/file-export.md) |
+| `recovery_codes`, `user_identities` | One-time recovery codes (hashed) and the provider accounts linked to users; the TOTP secret is sealed in `users` | [single sign-on and two-step verification](modules/sso-mfa.md) |
 | `asset_shares`, `asset_policies` | Sharing and row/column policies | [access control](modules/access-control.md) |
 | `sessions`, `api_keys`, `audit_log` | Credentials (hashes only); append-only audit | [access control](modules/access-control.md) |
 | `attachments`, `folders` | Feature files in object storage; personal folders | [datasets](modules/datasets.md), [assets](modules/assets-workspace.md) |

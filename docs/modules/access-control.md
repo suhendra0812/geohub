@@ -12,6 +12,7 @@ Decide, in one place, what each caller may see and change. That covers every ass
   - Argon2id passwords, with lockout after repeated failures;
   - a 15-minute JWT access token, plus a per-device rotating refresh token in an HttpOnly cookie;
   - personal API keys (`ghk_…`), optionally read-only and expiring; only the hash is stored.
+  - optional [two-step verification and single sign-on](sso-mfa.md): a TOTP code after the password, or sign-in through an OpenID Connect provider.
 - **Login rate limit**: 10 per minute per IP and per user (`state.rs`, fixed window in `ratelimit.rs`).
 - **Roles and privileges**: `viewer` · `member` · `publisher` · `admin` grant default privileges, and admins add or revoke them per user. See SECURITY.md §2.
 - **Asset permissions**:

@@ -12,6 +12,7 @@ import {
 } from '../../services/api';
 import { useAuth } from '../../auth';
 import { tx } from '../../i18n';
+import { MfaCard } from '../../components/MfaCard';
 
 const fmt = (s: string | null) => (s ? new Date(s).toLocaleString() : '—');
 const err = (e: unknown) => (e instanceof ApiError ? e.message : String((e as Error)?.message ?? e));
@@ -174,6 +175,8 @@ export function SecurityPage() {
           </li>
         </ol>
       </section>
+
+      <MfaCard />
 
       <section className="gh-card">
         <h3>{tx('Ganti kata sandi', 'Change password')}</h3>

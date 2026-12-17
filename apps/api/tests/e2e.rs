@@ -1889,7 +1889,7 @@ async fn data_sources(c: &HistoryCtx) {
 /// Logs in, retrying while the shared rate limiter is busy. Other tests in this
 /// file log in as the same admin, so a single attempt can hit 429.
 async fn login_retry(api: &mut Api, u: &str, pw: &str) -> Value {
-    for _ in 0..20 {
+    for _ in 0..30 {
         let (s, v) = api.post("/api/auth/login", json!({ "username": u, "password": pw })).await;
         if s == StatusCode::OK {
             api.token = v["access_token"].as_str().map(String::from);
@@ -2858,4 +2858,162 @@ async fn raster_cog_flow(c: &HistoryCtx) {
     for a in [&id, &bad] {
         admin.call(reqwest::Method::DELETE, &format!("/api/assets/{a}"), None).await;
     }
+}
+
+// ---------------------------------------------------------------- two-step verification
+
+/// POST that waits out the shared login rate limit (the sign-in calls count per IP).
+async fn post_retry(api: &Api, path: &str, body: Value) -> (StatusCode, Value) {
+    for _ in 0..25 {
+        let (s, v) = api.post(path, body.clone()).await;
+        if s != StatusCode::TOO_MANY_REQUESTS {
+            return (s, v);
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    }
+    panic!("{path}: still rate limited after retries");
+}
+
+fn base32_decode(s: &str) -> Vec<u8> {
+    let (mut out, mut buf, mut bits) = (Vec::new(), 0u32, 0u32);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'2'..=b'7' => c - b'2' + 26,
+            _ => continue,
+        };
+        buf = (buf << 5) | v as u32;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    out
+}
+
+/// The 6-digit code of `step` (30-second windows since the epoch), as an authenticator app computes it.
+fn totp_code(secret: &[u8], step: i64) -> String {
+    use hmac::{Hmac, Mac};
+    let mut mac = Hmac::<sha1::Sha1>::new_from_slice(secret).unwrap();
+    mac.update(&(step as u64).to_be_bytes());
+    let h = mac.finalize().into_bytes();
+    let o = (h[19] & 0xf) as usize;
+    let n = u32::from_be_bytes([h[o] & 0x7f, h[o + 1], h[o + 2], h[o + 3]]);
+    format!("{:06}", n % 1_000_000)
+}
+
+fn now_step() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64 / 30
+}
+
+#[tokio::test]
+async fn mfa_flow() {
+    let Ok(base) = std::env::var("GEOHUB_E2E_URL") else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let admin_user = std::env::var("GEOHUB_E2E_ADMIN").unwrap_or_else(|_| "admin".into());
+    let admin_pw = std::env::var("GEOHUB_E2E_PASSWORD").expect("GEOHUB_E2E_PASSWORD");
+    let run = uuid::Uuid::new_v4().simple().to_string()[..8].to_string();
+    let mut admin = Api::new(&base);
+    login_retry(&mut admin, &admin_user, &admin_pw).await;
+
+    let (s, provs) = admin.get("/api/auth/providers").await;
+    assert_eq!(s, StatusCode::OK, "{provs}");
+    assert!(provs.get("oidc").is_some(), "{provs}");
+
+    let name = format!("mfa{run}");
+    let pw = "mfa-password-12345";
+    let (s, m) = admin
+        .post("/api/organization/members", json!({ "username": name, "email": format!("{name}@test.local"), "display_name": "Two Step", "password": pw, "role": "member" }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{m}");
+    let user_id = uid(&m);
+
+    let mut user = Api::new(&base);
+    login_retry(&mut user, &name, pw).await;
+    let (s, st) = user.get("/api/me/mfa").await;
+    assert_eq!(s, StatusCode::OK, "{st}");
+    if st["available"] != true {
+        eprintln!("GEOHUB_SECRETS_KEY not set on the stack; skipping the two-step checks");
+        return;
+    }
+    assert_eq!(st["enabled"], false);
+
+    // Enrollment: the secret is not active until a code from the app proves it.
+    let (s, setup) = user.post("/api/me/mfa/setup", json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{setup}");
+    let secret = base32_decode(setup["secret"].as_str().unwrap());
+    assert!(setup["otpauth_url"].as_str().unwrap().starts_with("otpauth://totp/"), "{setup}");
+    let (s, _) = user.post("/api/me/mfa/enable", json!({ "code": "000000" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, on) = user.post("/api/me/mfa/enable", json!({ "code": totp_code(&secret, now_step()) })).await;
+    assert_eq!(s, StatusCode::OK, "{on}");
+    let recovery: Vec<String> = on["recovery_codes"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
+    assert_eq!(recovery.len(), 10);
+    let (s, _) = user.post("/api/me/mfa/setup", json!({})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "setup again while on");
+    let (_, me) = user.get("/api/me").await;
+    assert_eq!(me["mfa_enabled"], true);
+
+    // Sign in: the password alone gives no session.
+    let anon = Api::new(&base);
+    let (s, step1) = post_retry(&anon, "/api/auth/login", json!({ "username": name, "password": pw })).await;
+    assert_eq!(s, StatusCode::OK, "{step1}");
+    assert_eq!(step1["mfa_required"], true);
+    assert!(step1.get("access_token").is_none(), "{step1}");
+    let mfa_token = step1["mfa_token"].as_str().unwrap().to_string();
+    let mut probe = Api::new(&base);
+    probe.token = Some(mfa_token.clone());
+    assert_eq!(probe.get("/api/me").await.0, StatusCode::UNAUTHORIZED, "the step-one token is not an access token");
+
+    let (s, _) = post_retry(&anon, "/api/auth/mfa", json!({ "mfa_token": mfa_token, "code": "000000" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "a wrong code");
+    // The enrollment used this step; the next one is inside the accepted window.
+    let next = totp_code(&secret, now_step() + 1);
+    let (s, ok) = post_retry(&anon, "/api/auth/mfa", json!({ "mfa_token": mfa_token, "code": next })).await;
+    assert_eq!(s, StatusCode::OK, "{ok}");
+    assert_eq!(ok["user"]["username"], name);
+    let (s, _) = post_retry(&anon, "/api/auth/mfa", json!({ "mfa_token": mfa_token, "code": next })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "a code works once");
+
+    // A recovery code works once too.
+    let anon2 = Api::new(&base);
+    let (_, step1) = post_retry(&anon2, "/api/auth/login", json!({ "username": name, "password": pw })).await;
+    let t2 = step1["mfa_token"].as_str().unwrap().to_string();
+    let (s, r) = post_retry(&anon2, "/api/auth/mfa", json!({ "mfa_token": t2, "code": recovery[0].to_uppercase() })).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    let (s, _) = post_retry(&anon2, "/api/auth/mfa", json!({ "mfa_token": t2, "code": recovery[0] })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "a recovery code works once");
+    let (_, st) = user.get("/api/me/mfa").await;
+    assert_eq!(st["recovery_codes_left"], 9);
+
+    // Turning it off needs the password and a code.
+    let (s, _) = user.post("/api/me/mfa/disable", json!({ "password": "wrong-password-1", "code": recovery[1] })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, d) = user.post("/api/me/mfa/disable", json!({ "password": pw, "code": recovery[1] })).await;
+    assert_eq!(s, StatusCode::OK, "{d}");
+    let (s, plain) = post_retry(&anon, "/api/auth/login", json!({ "username": name, "password": pw })).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(plain["access_token"].is_string(), "no second step once off: {plain}");
+
+    // An admin can clear it for someone who lost the device.
+    let (s, setup) = user.post("/api/me/mfa/setup", json!({})).await;
+    assert_eq!(s, StatusCode::OK, "{setup}");
+    let secret = base32_decode(setup["secret"].as_str().unwrap());
+    let (s, _) = user.post("/api/me/mfa/enable", json!({ "code": totp_code(&secret, now_step()) })).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = admin.patch(&format!("/api/organization/members/{user_id}"), json!({ "reset_mfa": true })).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, after) = post_retry(&anon, "/api/auth/login", json!({ "username": name, "password": pw })).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(after["access_token"].is_string(), "reset by an admin: {after}");
+    let (s, _) = user.get("/api/me").await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED, "the reset signs the user out");
+
+    // Members cannot be deleted; deactivate the test user.
+    let (s, _) = admin.patch(&format!("/api/organization/members/{user_id}"), json!({ "is_active": false })).await;
+    assert_eq!(s, StatusCode::OK);
+    eprintln!("mfa_flow OK");
 }

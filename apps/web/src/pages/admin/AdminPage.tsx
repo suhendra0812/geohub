@@ -142,6 +142,21 @@ export function AdminPage() {
                       <button className="gh-btn ghost small" onClick={() => setEditing(m)}>
                         {tx('Hak akses', 'Privileges')}
                       </button>
+                      {m.mfaEnabled && (
+                        <button
+                          className="gh-btn ghost small"
+                          onClick={() =>
+                            window.confirm(
+                              tx(
+                                `Hapus verifikasi dua langkah ${m.name}? Pengguna keluar dari semua perangkat.`,
+                                `Remove ${m.name}'s two-step verification? They are signed out everywhere.`,
+                              ),
+                            ) && act(() => updateMember(m.id, { reset_mfa: true }), tx('Verifikasi dua langkah dihapus.', 'Two-step verification removed.'))
+                          }
+                        >
+                          {tx('Reset 2FA', 'Reset 2FA')}
+                        </button>
+                      )}
                       {m.status === 'locked' && (
                         <button className="gh-btn ghost small" onClick={() => act(() => updateMember(m.id, { unlock: true }), tx('Akun dibuka.', 'Account unlocked.'))}>
                           {tx('Buka kunci', 'Unlock')}

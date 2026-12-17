@@ -5,6 +5,7 @@ export interface OrgMember {
   email: string;
   accessLevel: 'admin' | 'publisher' | 'member' | 'viewer';
   status: 'active' | 'disabled' | 'locked' | 'invited';
+  mfaEnabled?: boolean;
   lastLogin: string;
   joinedAt: string;
   privilegesGranted?: string[];

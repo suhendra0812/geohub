@@ -66,9 +66,9 @@ export function PublicHomePage() {
           <div className="section-head">
             <h2>{tx('Jelajahi', 'Explore')}</h2>
           </div>
-          <div className="gh-row" style={{ marginBottom: 'var(--space-3)' }}>
+          <div className="toolbar">
             <SearchInput value={q} onChange={setQ} placeholder={tx('Cari konten publik…', 'Search public content…')} />
-            <select value={type} onChange={(e) => setType(e.target.value as AssetType | '')} aria-label={tx('Jenis', 'Type')}>
+            <select className="select" value={type} onChange={(e) => setType(e.target.value as AssetType | '')} aria-label={tx('Jenis', 'Type')}>
               <option value="">{tx('Semua jenis', 'All types')}</option>
               {TYPES.map((k) => (
                 <option key={k} value={k}>

@@ -3,6 +3,7 @@
 .small, .gh-muted.small { font-size: var(--text-sm); }
 
 /* ---- Buttons: one family. Older class names (.btn-*, .lp-btn, .field-btn) share these rules. ---- */
+a.gh-btn { text-decoration: none; }
 .gh-btn, .btn-primary, .btn-secondary, .btn-danger, .lp-btn, .field-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1-5);
   height: var(--control-h-md); padding: 0 var(--control-px); border: 1px solid transparent; border-radius: var(--radius-md);

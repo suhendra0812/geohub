@@ -15,6 +15,8 @@ module.
 | Refresh token | 256-bit random, rotated on every use, only its SHA-256 is stored. Sent as an `HttpOnly; SameSite=Strict; Path=/api/auth` cookie (+`Secure` in production). The web app keeps the access token **in memory**, not in `localStorage`. |
 | API keys | `ghk_` + 256 bits, shown once, only the hash is stored, expiry required (1–365 days), can be **read-only**. A key cannot create or revoke keys, change the password, or manage sessions. Deactivating an account revokes all its keys. |
 | Brute force | Login rate limit per IP and per username; account locked for 15 minutes after 10 failures; dummy verification for unknown usernames (no user enumeration through timing). |
+| Two-step verification | Optional TOTP (RFC 6238) with 10 one-time recovery codes (hashed). The secret is sealed with AES-256-GCM. Sign-in answers a 5-minute step-one token (its own issuer, never an access token) until the code passes; wrong codes count toward the same lockout as wrong passwords; a used step is rejected. Turning it off needs the password and a code; an admin can reset it. API keys are not affected. |
+| Single sign-on | One OpenID Connect provider, authorization code flow with PKCE. The ID token is verified (signature from the provider's keys, issuer, audience, expiry, nonce) before any account is touched. `state`, `nonce` and the PKCE verifier travel in a signed HttpOnly cookie; `next` is restricted to paths on this site. Accounts are linked by provider subject, then by email (unless disabled), else created as `viewer` when provisioning is on. See [sso-mfa](docs/modules/sso-mfa.md). |
 | Bootstrap | The first admin is created from env only when the DB is empty. There are no built-in credentials. |
 
 ## 2. Roles & privileges

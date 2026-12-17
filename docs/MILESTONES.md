@@ -13,6 +13,7 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 | 0.7.0 | 2026-12-10 | App Builder linked maps & map-layer sources | [App Builder](modules/app-builder.md) | #10, #11, #12 |
 | 0.8.0 | 2026-12-11 | File import & export | [file import](modules/file-import.md), [file export](modules/file-export.md) | #15, #16 |
 | 0.9.0 | 2026-12-16 | Hosted rasters & design system | [hosted rasters](modules/raster.md), [design system](design-system.md) | #18, #19, #20 |
+| 0.10.0 | 2026-12-17 | Single sign-on, two-step verification & public home | [SSO and MFA](modules/sso-mfa.md), [public home](modules/public-home.md) | #22, #23 |
 
 ## Before 0.1.0
 
@@ -75,6 +76,12 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 - **Hosted rasters**: a GeoTIFF becomes a Cloud Optimized GeoTIFF in EPSG:3857 that Map Studio reads in the browser under the asset's access.
 - **Design system**: shared tokens and controls for the web app.
 
+## 0.10.0 — Single sign-on, two-step verification & public home
+
+- **Single sign-on**: sign in through one OpenID Connect provider (Keycloak, Entra ID), verified on the server with PKCE.
+- **Two-step verification**: an authenticator-app code with recovery codes for password accounts; an admin can reset it.
+- **Public home**: visitors who are not signed in see public content at the root URL, with Sign in at the top right.
+
 ## Next
 
 These are candidates, not commitments.
@@ -85,7 +92,7 @@ In progress outside the code:
 
 Follow-ups to [hosted rasters](modules/raster.md): raster layers in App Builder's Map widget and a color ramp chooser remain.
 
-Done, unreleased: [single sign-on and two-step verification](modules/sso-mfa.md). Forced MFA by role, WebAuthn and per-organization providers remain.
+Follow-ups to [single sign-on and two-step verification](modules/sso-mfa.md): forced MFA by role, WebAuthn and per-organization providers remain.
 
 Feature candidates, in priority order:
 1. **WFS 2.0 output**, for ArcGIS Pro and older systems that cannot read OGC API Features. It must use the same policy layer as `/ogc`.

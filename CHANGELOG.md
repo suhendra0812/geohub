@@ -4,6 +4,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-17
+
 ### Added
 - Public home: visitors who are not signed in see the organization's public content at the root URL, with a Sign in button at the top right; a public item opens on a read-only page (`/p/:id`). Signed-in users still get the portal home.
 - Two-step verification: password accounts can turn on an authenticator-app code (TOTP) with 10 one-time recovery codes from *Keamanan akun*. Sign-in then asks for the code (`POST /api/auth/mfa`); turning it off needs the password and a code; admins can reset it for a member who lost the device.
@@ -123,7 +125,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - App Builder with templates and 21 widgets.
 - Light and dark themes.
 
-[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/suhendra0812/geohub/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/suhendra0812/geohub/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/suhendra0812/geohub/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/suhendra0812/geohub/compare/v0.6.0...v0.7.0

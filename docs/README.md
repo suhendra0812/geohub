@@ -30,6 +30,7 @@ Each module page has the same sections: purpose, how it works, decisions, limits
 | File export | 0.8.0 | [file-export.md](modules/file-export.md) |
 | Hosted rasters | 0.9.0 | [raster.md](modules/raster.md) |
 | Public home | 0.10.0 (unreleased) | [public-home.md](modules/public-home.md) |
+| Single sign-on and two-step verification | 0.10.0 (unreleased) | [sso-mfa.md](modules/sso-mfa.md) |
 
 ## Writing a new module page
 

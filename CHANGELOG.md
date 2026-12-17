@@ -6,6 +6,12 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ### Added
 - Public home: visitors who are not signed in see the organization's public content at the root URL, with a Sign in button at the top right; a public item opens on a read-only page (`/p/:id`). Signed-in users still get the portal home.
+- Two-step verification: password accounts can turn on an authenticator-app code (TOTP) with 10 one-time recovery codes from *Keamanan akun*. Sign-in then asks for the code (`POST /api/auth/mfa`); turning it off needs the password and a code; admins can reset it for a member who lost the device.
+- Single sign-on with one OpenID Connect provider (Keycloak, Entra ID and the like): authorization code flow with PKCE, ID token verified against the provider's keys, accounts linked by email or created as viewers. New settings `GEOHUB_OIDC_*`.
+- Migration `0013`: `recovery_codes`, `user_identities` and the TOTP columns of `users`.
+
+### Changed
+- Sign-in answers `{"mfa_required": true, "mfa_token": …}` instead of a session for an account with two-step verification on.
 
 ## [0.9.0] - 2026-12-16
 

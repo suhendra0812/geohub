@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { cachedProfile, login as apiLogin, logout as apiLogout, restoreSession, LoginPayload } from './services/api';
+import { cachedProfile, login as apiLogin, verifyMfa as apiVerifyMfa, logout as apiLogout, restoreSession, LoginPayload, MfaChallenge, needsMfa } from './services/api';
 import { onRefresh } from './services/api/http';
 import { mapUser } from './services/api/auth';
 import { UserProfile } from './types/portal';
@@ -11,7 +11,9 @@ interface AuthContextValue {
   loading: boolean;
   /** True when the user was restored from cache because the network is down. */
   offline: boolean;
-  login: (username: string, password: string) => Promise<LoginPayload>;
+  /** Resolves with an MfaChallenge when the account asks for a second step; finish it with `verifyMfa`. */
+  login: (username: string, password: string) => Promise<LoginPayload | MfaChallenge>;
+  verifyMfa: (mfaToken: string, code: string) => Promise<LoginPayload>;
   logout: () => Promise<void>;
 }
 
@@ -70,6 +72,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (username: string, password: string) => {
     const payload = await apiLogin(username, password);
+    if (needsMfa(payload)) return payload;
+    setUser(payload.user);
+    setOffline(false);
+    return payload;
+  }, []);
+
+  const verifyMfa = useCallback(async (mfaToken: string, code: string) => {
+    const payload = await apiVerifyMfa(mfaToken, code);
     setUser(payload.user);
     setOffline(false);
     return payload;
@@ -80,7 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, offline, login, logout }), [user, loading, offline, login, logout]);
+  const value = useMemo(() => ({ user, loading, offline, login, verifyMfa, logout }), [user, loading, offline, login, verifyMfa, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

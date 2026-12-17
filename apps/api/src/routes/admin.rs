@@ -84,12 +84,14 @@ pub struct MemberOut {
     privileges_revoked: Vec<String>,
     is_active: bool,
     locked: bool,
+    mfa_enabled: bool,
     last_login_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
     asset_count: i64,
 }
 
 const MEMBER_COLUMNS: &str = "u.id, u.username, u.display_name, u.email, u.role, u.privileges_granted, u.privileges_revoked, u.is_active,
+    (u.totp_enabled_at IS NOT NULL) AS mfa_enabled,
     COALESCE(u.locked_until > now(), FALSE) AS locked, u.last_login_at, u.created_at,
     (SELECT count(*) FROM assets a WHERE a.owner_id = u.id) AS asset_count";
 
@@ -171,6 +173,8 @@ pub struct MemberUpdate {
     privileges_revoked: Option<Vec<String>>,
     unlock: Option<bool>,
     password: Option<String>,
+    /// For a user who lost the device and the recovery codes: removes two-step verification and signs them out.
+    reset_mfa: Option<bool>,
 }
 
 pub async fn update_member(
@@ -246,13 +250,18 @@ pub async fn update_member(
         sqlx::query("UPDATE api_keys SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL").bind(id).execute(&mut *tx).await?;
     }
     tx.commit().await?;
+    if b.reset_mfa == Some(true) {
+        super::mfa::clear(&state, id).await?;
+        sqlx::query("UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL").bind(id).execute(&state.db).await?;
+        audit::record(&state, Some(&p), Some(&meta), Event::new("auth.mfa_reset").target("user", id, Some(&username))).await;
+    }
     audit::record(
         &state,
         Some(&p),
         Some(&meta),
         Event::new("user.updated").target("user", id, Some(&username)).details(json!({
             "role": b.role, "is_active": b.is_active, "granted": b.privileges_granted, "revoked": b.privileges_revoked,
-            "unlock": b.unlock, "password_reset": hash.is_some()
+            "unlock": b.unlock, "password_reset": hash.is_some(), "reset_mfa": b.reset_mfa
         })),
     )
     .await;

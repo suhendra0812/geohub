@@ -47,6 +47,7 @@ pub struct Me {
     teams: serde_json::Value,
     created_at: DateTime<Utc>,
     last_login_at: Option<DateTime<Utc>>,
+    mfa_enabled: bool,
 }
 
 pub async fn load_me(state: &AppState, user_id: Uuid) -> Result<Me> {
@@ -54,7 +55,7 @@ pub async fn load_me(state: &AppState, user_id: Uuid) -> Result<Me> {
         "SELECT u.id, u.username, u.display_name, u.email, u.role, u.org_id, o.slug AS org_slug, o.name AS org_name,
                 COALESCE((SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'role', tm.role) ORDER BY t.name)
                             FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = u.id), '[]'::jsonb) AS teams,
-                u.created_at, u.last_login_at
+                u.created_at, u.last_login_at, (u.totp_enabled_at IS NOT NULL) AS mfa_enabled
            FROM users u JOIN organizations o ON o.id = u.org_id WHERE u.id = $1",
     )
     .bind(user_id)
@@ -67,7 +68,7 @@ pub async fn load_me(state: &AppState, user_id: Uuid) -> Result<Me> {
     Ok(me)
 }
 
-async fn start_session(state: &AppState, user_id: Uuid, meta: &ReqMeta) -> Result<(String, String)> {
+pub(crate) async fn start_session(state: &AppState, user_id: Uuid, meta: &ReqMeta) -> Result<(String, String)> {
     let refresh = auth::random_token();
     let expires = Utc::now() + Duration::seconds(state.config.refresh_ttl.as_secs() as i64);
     let (sid,): (Uuid,) =
@@ -83,7 +84,7 @@ async fn start_session(state: &AppState, user_id: Uuid, meta: &ReqMeta) -> Resul
     Ok((access, refresh))
 }
 
-fn with_cookie(state: &AppState, body: impl IntoResponse, refresh: Option<&str>) -> Response {
+pub(crate) fn with_cookie(state: &AppState, body: impl IntoResponse, refresh: Option<&str>) -> Response {
     let mut res = body.into_response();
     let cookie = match refresh {
         Some(v) => auth::refresh_cookie(v, state.config.refresh_ttl.as_secs() as i64, state.config.production),
@@ -106,14 +107,15 @@ pub async fn login(State(state): State<AppState>, meta: ReqMeta, Json(req): Json
         return Err(AppError::RateLimited);
     }
 
-    let row: Option<(Uuid, String, bool, i32, Option<DateTime<Utc>>)> = sqlx::query_as(
-        "SELECT id, password_hash, is_active, failed_logins, locked_until FROM users WHERE lower(username) = $1 OR lower(email) = $1",
+    let row: Option<(Uuid, String, bool, i32, Option<DateTime<Utc>>, bool)> = sqlx::query_as(
+        "SELECT id, password_hash, is_active, failed_logins, locked_until, totp_enabled_at IS NOT NULL
+           FROM users WHERE lower(username) = $1 OR lower(email) = $1",
     )
     .bind(&username)
     .fetch_optional(&state.db)
     .await?;
 
-    let Some((user_id, hash, active, failed, locked_until)) = row else {
+    let Some((user_id, hash, active, failed, locked_until, mfa)) = row else {
         auth::dummy_verify(&req.password);
         return Err(AppError::InvalidCredentials);
     };
@@ -122,22 +124,7 @@ pub async fn login(State(state): State<AppState>, meta: ReqMeta, Json(req): Json
     }
     let (ok, needs_rehash) = auth::verify_password(&req.password, &hash);
     if !ok || !active {
-        let failed = failed + 1;
-        let lock = (failed >= MAX_FAILED_LOGINS).then(|| Utc::now() + Duration::minutes(LOCKOUT_MINUTES));
-        sqlx::query("UPDATE users SET failed_logins = CASE WHEN $2::timestamptz IS NULL THEN $3 ELSE 0 END, locked_until = COALESCE($2, locked_until) WHERE id = $1")
-            .bind(user_id)
-            .bind(lock)
-            .bind(failed)
-            .execute(&state.db)
-            .await?;
-        let actor_name = username.clone();
-        audit::record(
-            &state,
-            None,
-            Some(&meta),
-            Event::new("auth.login_failed").target("user", user_id, Some(&actor_name)).details(json!({ "locked": lock.is_some() })),
-        )
-        .await;
+        record_failure(&state, &meta, user_id, &username, "auth.login_failed", failed).await?;
         return Err(AppError::InvalidCredentials);
     }
 
@@ -145,16 +132,54 @@ pub async fn login(State(state): State<AppState>, meta: ReqMeta, Json(req): Json
         let new_hash = auth::hash_password(&req.password)?;
         sqlx::query("UPDATE users SET password_hash = $2 WHERE id = $1").bind(user_id).bind(new_hash).execute(&state.db).await?;
     }
+    if mfa {
+        // The password alone opens nothing. Failed attempts keep counting until the second factor passes.
+        let token = super::mfa::issue_mfa_token(&state.config.jwt_secret, user_id)?;
+        let mut res = Json(json!({ "mfa_required": true, "mfa_token": token, "expires_in": super::mfa::MFA_TOKEN_SECS })).into_response();
+        res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        return Ok(res);
+    }
+    finish_login(&state, &meta, user_id, None).await
+}
+
+/// Counters reset, session started, audit written. `via` names the second factor when one was used.
+pub(crate) async fn finish_login(state: &AppState, meta: &ReqMeta, user_id: Uuid, via: Option<&str>) -> Result<Response> {
     sqlx::query("UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1")
         .bind(user_id)
         .execute(&state.db)
         .await?;
 
-    let (access, refresh) = start_session(&state, user_id, &meta).await?;
-    let user = load_me(&state, user_id).await?;
-    audit::record(&state, None, Some(&meta), Event::new("auth.login").target("user", user_id, Some(&user.username))).await;
+    let (access, refresh) = start_session(state, user_id, meta).await?;
+    let user = load_me(state, user_id).await?;
+    audit::record(
+        state,
+        None,
+        Some(meta),
+        Event::new("auth.login").target("user", user_id, Some(&user.username)).details(json!({ "mfa": via })),
+    )
+    .await;
     let body = Json(TokenRes { access_token: access, token_type: "Bearer", expires_in: state.config.access_ttl.as_secs(), user });
-    Ok(with_cookie(&state, body, Some(&refresh)))
+    Ok(with_cookie(state, body, Some(&refresh)))
+}
+
+/// A failed password or second factor: count it, and lock the account after too many.
+pub(crate) async fn record_failure(state: &AppState, meta: &ReqMeta, user_id: Uuid, name: &str, action: &str, failed: i32) -> Result<()> {
+    let failed = failed + 1;
+    let lock = (failed >= MAX_FAILED_LOGINS).then(|| Utc::now() + Duration::minutes(LOCKOUT_MINUTES));
+    sqlx::query("UPDATE users SET failed_logins = CASE WHEN $2::timestamptz IS NULL THEN $3 ELSE 0 END, locked_until = COALESCE($2, locked_until) WHERE id = $1")
+        .bind(user_id)
+        .bind(lock)
+        .bind(failed)
+        .execute(&state.db)
+        .await?;
+    audit::record(
+        state,
+        None,
+        Some(meta),
+        Event::new(action).target("user", user_id, Some(name)).details(json!({ "locked": lock.is_some() })),
+    )
+    .await;
+    Ok(())
 }
 
 pub async fn refresh(State(state): State<AppState>, headers: HeaderMap) -> Result<Response> {

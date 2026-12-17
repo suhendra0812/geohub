@@ -31,6 +31,7 @@ function mapMember(m: Record<string, unknown>): OrgMember {
     privilegesGranted: (m.privileges_granted as string[]) ?? [],
     privilegesRevoked: (m.privileges_revoked as string[]) ?? [],
     assetCount: Number(m.asset_count ?? 0),
+    mfaEnabled: m.mfa_enabled === true,
   };
 }
 
@@ -65,7 +66,7 @@ export const createMember = (m: { username: string; email: string; display_name:
 
 export const updateMember = (
   id: string,
-  patch: Partial<{ role: string; is_active: boolean; privileges_granted: string[]; privileges_revoked: string[]; unlock: boolean; password: string }>,
+  patch: Partial<{ role: string; is_active: boolean; privileges_granted: string[]; privileges_revoked: string[]; unlock: boolean; password: string; reset_mfa: boolean }>,
 ) => send('PATCH', `/api/organization/members/${id}`, patch);
 
 export const fetchPrivilegeCatalog = () =>

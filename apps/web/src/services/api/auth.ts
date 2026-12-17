@@ -6,6 +6,14 @@ export interface LoginPayload {
   user: UserProfile;
 }
 
+/** The password was right but the account asks for a second step. */
+export interface MfaChallenge {
+  mfaRequired: true;
+  mfaToken: string;
+}
+
+export const needsMfa = (r: LoginPayload | MfaChallenge): r is MfaChallenge => 'mfaRequired' in r;
+
 const PROFILE_CACHE = 'geohub_profile';
 
 export function mapUser(raw: Record<string, unknown>): UserProfile {
@@ -43,17 +51,32 @@ function cacheProfile(u: UserProfile | null) {
   }
 }
 
-export async function login(username: string, password: string): Promise<LoginPayload> {
-  const res = await fetch(`${BASE}/api/auth/login`, {
+async function postAuth(path: string, payload: unknown): Promise<Record<string, any>> {
+  const res = await fetch(`${BASE}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify(payload),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new ApiError(res.status, body?.error?.code ?? 'error', body?.error?.message ?? `Login failed (${res.status})`);
   }
+  return body;
+}
+
+export async function login(username: string, password: string): Promise<LoginPayload | MfaChallenge> {
+  const body = await postAuth('/api/auth/login', { username, password });
+  if (body.mfa_required) return { mfaRequired: true, mfaToken: String(body.mfa_token) };
+  return signedIn(body);
+}
+
+/** The second step: a code from the authenticator app, or a recovery code. */
+export async function verifyMfa(mfaToken: string, code: string): Promise<LoginPayload> {
+  return signedIn(await postAuth('/api/auth/mfa', { mfa_token: mfaToken, code }));
+}
+
+function signedIn(body: Record<string, any>): LoginPayload {
   setToken(body.access_token);
   const user = mapUser(body.user);
   cacheProfile(user);
@@ -111,3 +134,20 @@ export const createApiKey = (name: string, readOnly: boolean, days: number) =>
 export const revokeApiKey = (id: string) => send('DELETE', `/api/me/api-keys/${id}`);
 export const changePassword = (current: string, next: string) =>
   send('POST', '/api/me/password', { current_password: current, new_password: next });
+
+// ---- single sign-on and two-step verification
+
+export interface Providers {
+  oidc: { label: string } | null;
+}
+export const fetchProviders = () => get<Providers>('/api/auth/providers');
+
+export interface MfaStatus {
+  available: boolean;
+  enabled: boolean;
+  recovery_codes_left: number;
+}
+export const getMfa = () => get<MfaStatus>('/api/me/mfa');
+export const setupMfa = () => send<{ secret: string; otpauth_url: string }>('POST', '/api/me/mfa/setup', {});
+export const enableMfa = (code: string) => send<{ recovery_codes: string[] }>('POST', '/api/me/mfa/enable', { code });
+export const disableMfa = (password: string, code: string) => send('POST', '/api/me/mfa/disable', { password, code });

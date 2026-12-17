@@ -1,6 +1,6 @@
 export { getToken, isTokenExpired, withToken, ApiError } from './api/http';
 
-export type { LoginPayload, SessionInfo, ApiKeyInfo } from './api/auth';
+export type { LoginPayload, MfaChallenge, MfaStatus, Providers, SessionInfo, ApiKeyInfo } from './api/auth';
 export {
   login,
   logout,
@@ -13,6 +13,13 @@ export {
   createApiKey,
   revokeApiKey,
   changePassword,
+  needsMfa,
+  verifyMfa,
+  fetchProviders,
+  getMfa,
+  setupMfa,
+  enableMfa,
+  disableMfa,
 } from './api/auth';
 
 export type { AssetCreatePayload, AssetQuery, EffectiveAccess, ContentFolder, DatasetSchema, SchemaField, SchemaFieldStats, FieldDataType, FieldDomain } from './api/assets';

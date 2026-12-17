@@ -28,7 +28,7 @@ Each module page has the same sections: purpose, how it works, decisions, limits
 | OGC services and QGIS | 0.1.0 / 0.6.0 | [ogc-qgis.md](modules/ogc-qgis.md) |
 | File import | 0.8.0 | [file-import.md](modules/file-import.md) |
 | File export | 0.8.0 | [file-export.md](modules/file-export.md) |
-| Hosted rasters | 0.9.0 (unreleased) | [raster.md](modules/raster.md) |
+| Hosted rasters | 0.9.0 | [raster.md](modules/raster.md) |
 
 ## Writing a new module page
 

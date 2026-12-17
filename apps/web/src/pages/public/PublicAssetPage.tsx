@@ -7,6 +7,7 @@ import { useAuth } from '../../auth';
 import { useLanguage, tx } from '../../i18n';
 import { PublicLayout } from '../../layouts/PublicLayout';
 import { AssetTypeIcon, EmptyState, timeAgo } from '../../components/ui';
+import '../../styles/asset-details.css';
 
 const AssetPreviewMap = lazy(() => import('../../components/asset/AssetPreviewMap'));
 

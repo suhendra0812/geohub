@@ -4,6 +4,9 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- Public home: visitors who are not signed in see the organization's public content at the root URL, with a Sign in button at the top right; a public item opens on a read-only page (`/p/:id`). Signed-in users still get the portal home.
+
 ## [0.9.0] - 2026-12-16
 
 ### Added

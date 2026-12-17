@@ -24,6 +24,8 @@ pub struct Inner {
     pub import_notify: tokio::sync::Notify,
     /// Running file import jobs (`geohub-ingest` children), apart from data source imports.
     pub ingest_permits: Arc<tokio::sync::Semaphore>,
+    /// The identity provider's endpoints and keys (single sign-on).
+    pub oidc_cache: crate::oidc::Cache,
 }
 
 impl Inner {
@@ -50,6 +52,7 @@ impl Inner {
             secrets,
             import_notify: tokio::sync::Notify::new(),
             ingest_permits,
+            oidc_cache: Default::default(),
         })
     }
 }

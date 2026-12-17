@@ -14,7 +14,7 @@ import { BrandingProvider } from './branding';
 import { HomePage } from './pages/workspace/HomePage';
 import { WorkspacePage } from './pages/workspace/WorkspacePage';
 import { LanguageProvider, tx } from './i18n';
-import { AuthProvider, RequireAuth } from './auth';
+import { AuthProvider, RequireAuth, useAuth } from './auth';
 import { LoginPage } from './pages/auth/LoginPage';
 import { registerServiceWorker } from './pwa';
 import { ThemeProvider } from './theme';
@@ -32,6 +32,8 @@ const OrganizationPage = lazy(() => import('./pages/organization/OrganizationPag
 const AppBuilderPage = lazy(() => import('./pages/appbuilder/AppBuilderPage').then((m) => ({ default: m.AppBuilderPage })));
 const AppEditorPage = lazy(() => import('./pages/appbuilder/AppEditorPage').then((m) => ({ default: m.AppEditorPage })));
 const AppViewerPage = lazy(() => import('./pages/appbuilder/AppViewerPage').then((m) => ({ default: m.AppViewerPage })));
+const PublicHomePage = lazy(() => import('./pages/public/PublicHomePage').then((m) => ({ default: m.PublicHomePage })));
+const PublicAssetPage = lazy(() => import('./pages/public/PublicAssetPage').then((m) => ({ default: m.PublicAssetPage })));
 const SecurityPage = lazy(() => import('./pages/settings/SecurityPage').then((m) => ({ default: m.SecurityPage })));
 const AdminPage = lazy(() => import('./pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 const MapStudio = lazy(() => import('./pages/MapStudioRoute'));
@@ -69,6 +71,13 @@ class ErrorBoundary extends React.Component<
   }
 }
 
+/** `/`: the portal home when signed in, the public page otherwise. */
+function HomeRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <Loading />;
+  return user ? portal(<HomePage />) : <Suspense fallback={<Loading />}><PublicHomePage /></Suspense>;
+}
+
 const Loading = () => <div className="app-loading">{tx('Memuat…', 'Loading…')}</div>;
 const portal = (el: React.ReactNode) => (
   <RequireAuth>
@@ -91,7 +100,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
 
-                <Route path="/" element={portal(<HomePage />)} />
+                <Route path="/" element={<HomeRoute />} />
+                <Route path="/p/:id" element={<Suspense fallback={<Loading />}><PublicAssetPage /></Suspense>} />
                 <Route path="/workspace" element={portal(<WorkspacePage />)} />
                 <Route path="/workspace/item/:id" element={portal(<AssetDetailsPage />)} />
                 <Route path="/workspace/asset/add-vector" element={portal(<AddVectorAssetPage />)} />

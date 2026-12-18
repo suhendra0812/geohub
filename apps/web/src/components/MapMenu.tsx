@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useLanguage, tx } from '../i18n';
 import { useAuth } from '../auth';
 import { useTheme } from '../theme';
+import { Avatar } from './ui';
 import { Building2, FolderOpen, Home, LogOut, Moon, Sun, Users } from 'lucide-react';
 
 // Same icons as the portal navigation (PortalLayout).
@@ -74,17 +75,16 @@ export const MapMenu: React.FC<{
         </div>
 
         <div className="map-nav-footer">
+          {user && (
+            <div className="map-menu-user" title={user.name}>
+              {user.avatar ? <img className="map-menu-avatar" src={user.avatar} alt="" /> : <Avatar name={user.name} size={32} />}
+              <strong>{user.name}</strong>
+            </div>
+          )}
           <button className="map-nav-link" onClick={() => setMode(theme === 'dark' ? 'light' : 'dark')} title={themeLabel}>
             <span className="map-nav-icon">{theme === 'dark' ? <Sun size={18} strokeWidth={1.75} /> : <Moon size={18} strokeWidth={1.75} />}</span>
             <span className="map-nav-label">{themeLabel}</span>
           </button>
-          {user && (
-            <div className="map-menu-user" title={user.email || user.username}>
-              <span className="map-menu-user-label">{tx('Masuk sebagai', 'Signed in as')}</span>
-              <strong>{user.name}</strong>
-              <span className="map-menu-user-sub">@{user.username}</span>
-            </div>
-          )}
           <button className="map-nav-link map-nav-exit" onClick={logout} title={t('nav.logout')}>
             <span className="map-nav-icon"><LogOut {...ICON} /></span>
             <span className="map-nav-label">{t('nav.logout')}</span>

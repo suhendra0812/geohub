@@ -1,4 +1,4 @@
-/* Map toolbox: the map tools in a grid, four across, in the top-left corner of the map */
+/* Map toolbox: the 12 map tools in an even 4 × 3 grid (the show/hide button spans the top), in the top-left corner of the map */
 .map-toolbox {
   position: absolute;
   top: 12px;
@@ -14,7 +14,7 @@
   grid-template-columns: repeat(4, max-content);
   justify-items: center;
   align-content: start;
-  gap: var(--space-0-5);
+  gap: var(--space-1);
   padding: var(--space-1);
   max-height: 100%;
   overflow-y: auto;
@@ -101,4 +101,17 @@
   .map-toolbox .mt-readout {
     width: min(248px, calc(100vw - 80px));
   }
+}
+
+/* Even grid: no separators; the show/hide button is a full-width bar above the tools. */
+.map-toolbox .mt-col .mt-sep {
+  display: none;
+}
+.map-toolbox .mt-toggle {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.map-toolbox .mt-toggle.active {
+  background: var(--surface-hover);
+  color: var(--text);
 }

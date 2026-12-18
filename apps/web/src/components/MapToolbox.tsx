@@ -83,7 +83,7 @@ export const MapToolbox: React.FC<MapToolboxProps> = (p) => {
     <button
       key={key}
       type="button"
-      className={`mt-btn ${active ? 'active' : ''}`}
+      className={`mt-btn ${key === 'toggle' ? 'mt-toggle' : ''} ${active ? 'active' : ''}`}
       onClick={(e) => onClick(e.currentTarget)}
       title={title}
       aria-label={title}

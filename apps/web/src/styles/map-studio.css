@@ -2420,25 +2420,21 @@
 }
 .map-menu-user {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
+  align-items: center;
+  gap: var(--space-2-5);
   padding: var(--space-2) var(--space-2-5);
   min-width: 0;
 }
-.map-menu-user strong,
-.map-menu-user-sub {
+.map-menu-user strong {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.map-menu-user-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-3);
-}
-.map-menu-user-sub {
-  font-size: var(--text-sm);
-  color: var(--text-3);
+.map-menu-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
 }

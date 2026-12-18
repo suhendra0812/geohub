@@ -23,7 +23,18 @@ Let an organization sign people in with its own identity provider (OpenID Connec
 
 ### Single sign-on (OpenID Connect)
 
-One provider, set in the environment. When it is set, the sign-in page shows a button (`GET /api/auth/providers`).
+One provider, set **in the admin UI or in the environment**. When one is in force, the sign-in page shows a button (`GET /api/auth/providers`).
+
+**Admin UI** (*Administrasi → Single sign-on*, organization admins): issuer, client ID and secret, button text, scopes, the organization for new accounts and link-by-email. It shows the **redirect URI** to register at the provider (with a copy button), has **Uji koneksi** (reads the provider's discovery document and keys, so a wrong issuer shows before anyone signs in), and can turn the button off. `GET`/`PUT`/`DELETE /api/organization/sso` and `POST /api/organization/sso/test` back it.
+
+- **Which one wins:** settings saved in the UI (table `sso_settings`, one row) replace the `GEOHUB_OIDC_*` environment; *Hapus pengaturan tersimpan* deletes the row and falls back to the environment. A saved row with the button turned off means no single sign-on at all, even when the environment is set.
+- **The client secret** is sealed with AES-256-GCM like data source credentials, so saving needs `GEOHUB_SECRETS_KEY` (development derives one). It is never returned by the API; leaving the field empty keeps the stored one.
+- **`GEOHUB_PUBLIC_URL` stays in the environment:** it builds the redirect URI, and the page says so while it is missing.
+- **Audit:** `sso.updated` (issuer, client ID, enabled, whether the secret changed; never the secret) and `sso.removed`.
+
+Because an admin can type the issuer, every request to the provider (discovery, keys, token) goes through the same network guard as data sources: cloud metadata is refused; private hosts only in development or when listed in `GEOHUB_DATASOURCE_PRIVATE_HOSTS`; plain http never to a public host in production. See [runtime modes](runtime-modes.md). An identity provider on a private network therefore needs to be listed in production.
+
+The environment settings below still work and are the starting point when nothing is saved.
 
 | Setting | |
 |---|---|
@@ -58,7 +69,8 @@ GET /api/auth/oidc/callback?code&state
 
 - **The API is the OpenID Connect client,** not the browser, and the code is exchanged on the server with PKCE. The browser holds no provider token and the existing refresh-cookie session stays the only session mechanism. A client library in the browser was rejected: it would add a second token to protect.
 - **Link by email is on by default,** so existing accounts keep their data. That is safe only when the provider is the organization's own and checks emails; turn it off otherwise and let an admin link accounts, or use provisioning.
-- **One provider, from the environment.** A per-organization provider table (several tenants, one deployment) was left out until it is needed.
+- **One provider, chosen in the UI or the environment.** The UI exists so the provider can be set up and tried without editing server files and restarting. A per-organization provider table (several tenants, one deployment) was left out until it is needed.
+- **The discovery cache is keyed by issuer,** so changing the issuer in the UI never answers from the old provider's cached keys.
 - **TOTP stays a GeoHub feature, SSO users are not asked twice.** The provider is the better place for its own policy.
 - **The second step is a token in the response, not a half-open session,** so nothing authenticated exists before both steps pass.
 

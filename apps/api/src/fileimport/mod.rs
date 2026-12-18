@@ -90,6 +90,7 @@ pub(crate) mod tests {
 
     /// A configuration whose temp root is a fresh directory under the system temp dir.
     pub(crate) fn config() -> Config {
+        std::env::set_var("APP_ENV", "development");
         let mut cfg = Config::from_env().expect("config");
         cfg.ingest_tmp = std::env::temp_dir().join(format!("geohub-ingest-test-{}", Uuid::new_v4().simple()));
         cfg

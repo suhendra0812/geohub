@@ -80,6 +80,9 @@ async fn main() {
 async fn run() -> Result<(), String> {
     let config = config::Config::from_env()?;
     tracing::info!(version = %config.app_version, production = config.production, "starting GeoHub API");
+    if !config.production {
+        tracing::warn!("development mode (APP_ENV=development): private and loopback hosts are reachable, plain http is allowed and weak secrets are accepted. Never use it for a deployment people sign in to.");
+    }
     // Fail at start-up, not on the first export, when the scratch volume is not writable.
     std::fs::create_dir_all(&config.export_tmp).map_err(|e| format!("create {}: {e}", config.export_tmp.display()))?;
 

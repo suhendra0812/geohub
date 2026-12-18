@@ -41,34 +41,117 @@ struct Discovery {
     jwks_uri: String,
 }
 
+/// A client pinned to the vetted address of `url`. The issuer can be typed in by an admin and the
+/// discovery document names further URLs, so every request goes through the same network guard as
+/// data sources: no cloud metadata; private hosts only in development or when the allowlist opens
+/// them; plain http only where that policy allows it (never to a public host in production).
+async fn guarded(state: &AppState, url: &str) -> Result<(reqwest::Client, url::Url)> {
+    let url = url::Url::parse(url).map_err(|_| AppError::bad("identity provider: invalid url"))?;
+    if url.scheme() != "http" && url.scheme() != "https" {
+        return Err(AppError::bad("identity provider: only http(s) urls are allowed"));
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(AppError::bad("identity provider: credentials in a url are not allowed"));
+    }
+    let host = url.host_str().ok_or_else(|| AppError::bad("identity provider: url must have a host"))?.to_ascii_lowercase();
+    let port = url.port_or_known_default().unwrap_or(443);
+    let policy = crate::net::NetPolicy::from_config(&state.config).map_err(AppError::internal)?;
+    let addrs = crate::net::resolve_checked(&policy, &host, port).await?;
+    policy.check_scheme(url.scheme(), &addrs)?;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .user_agent(concat!("geohub/", env!("CARGO_PKG_VERSION")))
+        .redirect(reqwest::redirect::Policy::none())
+        .resolve(host.trim_matches(['[', ']']), addrs[0])
+        .build()
+        .map_err(AppError::internal)?;
+    Ok((client, url))
+}
+
 async fn get_json(state: &AppState, url: &str) -> Result<Vec<u8>> {
-    let res = state.http.get(url).send().await.map_err(|e| AppError::BadGateway(format!("identity provider: {e}")))?;
+    let (client, url) = guarded(state, url).await?;
+    let res = client.get(url).send().await.map_err(|e| AppError::BadGateway(format!("identity provider: {}", e.without_url())))?;
     if !res.status().is_success() {
         return Err(AppError::BadGateway(format!("identity provider answered {}", res.status())));
     }
     res.bytes().await.map(|b| b.to_vec()).map_err(|e| AppError::BadGateway(e.to_string()))
 }
 
+/// Reads the discovery document and key set of `issuer` (no cache): what the settings page tests with.
+pub async fn discover(state: &AppState, issuer: &str) -> Result<Meta> {
+    let d: Discovery = serde_json::from_slice(&get_json(state, &format!("{issuer}/.well-known/openid-configuration")).await?)
+        .map_err(|_| AppError::BadGateway("identity provider: bad discovery document".into()))?;
+    if d.issuer.trim_end_matches('/') != issuer {
+        return Err(AppError::BadGateway("identity provider: the issuer in its discovery document does not match".into()));
+    }
+    let jwks: JwkSet = serde_json::from_slice(&get_json(state, &d.jwks_uri).await?)
+        .map_err(|_| AppError::BadGateway("identity provider: bad key set".into()))?;
+    Ok(Meta { issuer: d.issuer, authorization_endpoint: d.authorization_endpoint, token_endpoint: d.token_endpoint, jwks })
+}
+
 /// The provider's endpoints and keys, cached for ten minutes. `refresh` forces a fetch (a key we do not know yet).
+/// The cache holds one provider; a different issuer (an admin changed it) is never answered from it.
 pub async fn meta(state: &AppState, cfg: &OidcConfig, refresh: bool) -> Result<Arc<Meta>> {
     let mut slot = state.oidc_cache.0.lock().await;
     if let Some((at, m)) = slot.as_ref() {
         // A forced refresh is still limited to one fetch a minute, so unknown key ids cannot make us hammer the provider.
         let max_age = if refresh { Duration::from_secs(60) } else { META_TTL };
-        if at.elapsed() < max_age {
+        if at.elapsed() < max_age && m.issuer.trim_end_matches('/') == cfg.issuer {
             return Ok(m.clone());
         }
     }
-    let d: Discovery = serde_json::from_slice(&get_json(state, &format!("{}/.well-known/openid-configuration", cfg.issuer)).await?)
-        .map_err(|_| AppError::BadGateway("identity provider: bad discovery document".into()))?;
-    if d.issuer.trim_end_matches('/') != cfg.issuer {
-        return Err(AppError::BadGateway("identity provider: issuer does not match GEOHUB_OIDC_ISSUER".into()));
-    }
-    let jwks: JwkSet = serde_json::from_slice(&get_json(state, &d.jwks_uri).await?)
-        .map_err(|_| AppError::BadGateway("identity provider: bad key set".into()))?;
-    let m = Arc::new(Meta { issuer: d.issuer, authorization_endpoint: d.authorization_endpoint, token_endpoint: d.token_endpoint, jwks });
+    let m = Arc::new(discover(state, &cfg.issuer).await?);
     *slot = Some((Instant::now(), m.clone()));
     Ok(m)
+}
+
+/// Forget the cached discovery document (the settings changed).
+pub async fn clear_cache(state: &AppState) {
+    *state.oidc_cache.0.lock().await = None;
+}
+
+/// The provider in force: the settings saved in the admin UI when there are any (a disabled row means
+/// no single sign-on at all), else the `GEOHUB_OIDC_*` environment.
+pub async fn effective(state: &AppState) -> Result<Option<OidcConfig>> {
+    let row: Option<StoredSso> = sqlx::query_as(
+        "SELECT enabled, issuer, client_id, client_secret, client_secret_nonce, scopes, label, provision_org, link_by_email
+           FROM sso_settings",
+    )
+    .fetch_optional(&state.db)
+    .await?;
+    let Some(r) = row else { return Ok(state.config.oidc.clone()) };
+    if !r.enabled {
+        return Ok(None);
+    }
+    let secrets = state.secrets.as_ref().ok_or_else(|| AppError::internal("single sign-on settings need GEOHUB_SECRETS_KEY"))?;
+    let sealed = secrets.open(&r.client_secret_nonce, &r.client_secret)?;
+    let client_secret = sealed
+        .get("client_secret")
+        .and_then(Value::as_str)
+        .ok_or_else(|| AppError::internal("stored client secret is unreadable"))?
+        .to_string();
+    Ok(Some(OidcConfig {
+        issuer: r.issuer,
+        client_id: r.client_id,
+        client_secret,
+        scopes: r.scopes,
+        label: r.label,
+        provision_org: r.provision_org,
+        link_by_email: r.link_by_email,
+    }))
+}
+
+#[derive(sqlx::FromRow)]
+struct StoredSso {
+    enabled: bool,
+    issuer: String,
+    client_id: String,
+    client_secret: Vec<u8>,
+    client_secret_nonce: Vec<u8>,
+    scopes: String,
+    label: String,
+    provision_org: Option<String>,
+    link_by_email: bool,
 }
 
 /// Kept in a signed, HttpOnly cookie between the redirect out and the callback.
@@ -131,9 +214,9 @@ pub async fn exchange(state: &AppState, meta: &Meta, cfg: &OidcConfig, redirect_
     struct Tokens {
         id_token: Option<String>,
     }
-    let res = state
-        .http
-        .post(&meta.token_endpoint)
+    let (client, token_url) = guarded(state, &meta.token_endpoint).await?;
+    let res = client
+        .post(token_url)
         .form(&[
             ("grant_type", "authorization_code"),
             ("code", code),
@@ -144,7 +227,7 @@ pub async fn exchange(state: &AppState, meta: &Meta, cfg: &OidcConfig, redirect_
         ])
         .send()
         .await
-        .map_err(|e| AppError::BadGateway(format!("identity provider: {e}")))?;
+        .map_err(|e| AppError::BadGateway(format!("identity provider: {}", e.without_url())))?;
     if !res.status().is_success() {
         return Err(AppError::BadGateway(format!("identity provider refused the code ({})", res.status())));
     }

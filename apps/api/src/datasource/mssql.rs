@@ -64,7 +64,25 @@ fn map_err(e: tiberius::error::Error) -> ConnectorError {
     match &e {
         tiberius::error::Error::Server(t) if t.code() == 18456 => ConnectorError::Auth,
         tiberius::error::Error::Server(t) => ConnectorError::Source(t.message().to_string()),
-        tiberius::error::Error::Io { .. } => ConnectorError::Network("connection failed".into()),
+        tiberius::error::Error::Io { kind, message } => {
+            // The driver text names the failing step (prelogin, TLS, login) and holds no credentials.
+            tracing::warn!(?kind, %message, "sql server connection failed");
+            // SQL Server usually presents a self-signed or internal-CA certificate; rustls reports it as an I/O error.
+            if message.contains("UnknownIssuer") {
+                ConnectorError::Network(
+                    "the server's TLS certificate is not trusted: paste its CA certificate (ca_pem), or turn TLS off for a private host"
+                        .into(),
+                )
+            } else if message.contains("NotValidForName") {
+                ConnectorError::Network(
+                    "the server's TLS certificate does not match the host name: connect by the name on the certificate".into(),
+                )
+            } else if message.contains("Expired") || message.contains("NotValidYet") {
+                ConnectorError::Network("the server's TLS certificate has expired or is not valid yet".into())
+            } else {
+                super::io_reason(*kind)
+            }
+        }
         tiberius::error::Error::Tls(_) => ConnectorError::Network("TLS handshake failed".into()),
         _ => {
             tracing::warn!(error = %e, "sql server source error");
@@ -94,7 +112,7 @@ impl Mssql {
     async fn connect(&self) -> Result<Conn, ConnectorError> {
         let addrs = crate::net::resolve_checked(&self.ctx.net, &self.host, self.port).await?;
         if self.tls_off && !self.ctx.net.is_listed_private(&self.host) {
-            return Err(ConnectorError::Config("TLS can only be off for an allowlisted private host".into()));
+            return Err(ConnectorError::Config("TLS can only be off for a private host (in production, one on the allowlist)".into()));
         }
         let mut cfg = Config::new();
         cfg.host(&self.host);
@@ -114,7 +132,19 @@ impl Mssql {
             None => None,
         };
         let fut = async {
-            let tcp = TcpStream::connect(addrs[0]).await.map_err(|_| ConnectorError::Network("connection failed".into()))?;
+            // Try every address the name resolved to: IPv6 can come first while the server listens on IPv4 only.
+            let mut last = std::io::ErrorKind::Other;
+            let mut stream = None;
+            for a in &addrs {
+                match TcpStream::connect(a).await {
+                    Ok(s) => {
+                        stream = Some(s);
+                        break;
+                    }
+                    Err(e) => last = e.kind(),
+                }
+            }
+            let tcp = stream.ok_or_else(|| super::io_reason(last))?;
             tcp.set_nodelay(true).ok();
             Client::connect(cfg, tcp.compat_write()).await.map_err(map_err)
         };

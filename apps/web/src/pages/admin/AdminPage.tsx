@@ -11,13 +11,14 @@ import {
 import { useAuth } from '../../auth';
 import { can, type OrgMember } from '../../types/portal';
 import { tx } from '../../i18n';
+import { SsoSettings } from '../../components/SsoSettings';
 
 const ROLES = ['viewer', 'member', 'publisher', 'admin'] as const;
 const err = (e: unknown) => (e instanceof ApiError ? e.message : String((e as Error)?.message ?? e));
 
 export function AdminPage() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<'users' | 'audit'>('users');
+  const [tab, setTab] = useState<'users' | 'sso' | 'audit'>('users');
   const [members, setMembers] = useState<OrgMember[]>([]);
   const [catalog, setCatalog] = useState<{ privileges: string[]; roles: { role: string; privileges: string[] }[] } | null>(null);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
@@ -74,6 +75,9 @@ export function AdminPage() {
       <div className="gh-tabs">
         <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>
           {tx('Pengguna', 'Users')}
+        </button>
+        <button className={tab === 'sso' ? 'active' : ''} onClick={() => setTab('sso')}>
+          Single sign-on
         </button>
         <button className={tab === 'audit' ? 'active' : ''} onClick={() => setTab('audit')}>
           {tx('Audit log', tx('Audit log', 'Audit log'))}
@@ -205,6 +209,8 @@ export function AdminPage() {
           )}
         </>
       )}
+
+      {tab === 'sso' && <SsoSettings />}
 
       {tab === 'audit' && (
         <section className="gh-card">

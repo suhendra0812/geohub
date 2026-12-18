@@ -43,7 +43,12 @@ async fn vet(state: &AppState, raw: &str) -> Result<(url::Url, String, SocketAdd
     if !allow.is_empty() && !allow.iter().any(|a| host == *a || host.ends_with(&format!(".{a}"))) {
         return Err(AppError::Forbidden("host not in OGC proxy allowlist"));
     }
-    if host == "localhost" || host.ends_with(".localhost") || host.ends_with(".internal") || host.ends_with(".local") {
+    // Development reaches this machine and the office network; production reaches public hosts over https only.
+    let production = state.config.production;
+    if production && url.scheme() == "http" {
+        return Err(AppError::Forbidden("plain http is not allowed in production; use https"));
+    }
+    if production && (host == "localhost" || host.ends_with(".localhost") || host.ends_with(".internal") || host.ends_with(".local")) {
         return Err(AppError::Forbidden("internal hosts are not allowed"));
     }
     let port = url.port_or_known_default().unwrap_or(80);
@@ -51,7 +56,7 @@ async fn vet(state: &AppState, raw: &str) -> Result<(url::Url, String, SocketAdd
         .await
         .map_err(|_| AppError::BadGateway("could not resolve host".into()))?
         .collect();
-    if addrs.is_empty() || addrs.iter().any(|a| !is_public_ip(a.ip())) {
+    if addrs.is_empty() || addrs.iter().any(|a| crate::net::always_blocked(a.ip()) || (production && !is_public_ip(a.ip()))) {
         return Err(AppError::Forbidden("url resolves to a non-public address"));
     }
     Ok((url, host, addrs[0]))

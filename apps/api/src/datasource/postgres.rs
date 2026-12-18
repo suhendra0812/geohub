@@ -105,7 +105,7 @@ impl Postgres {
     async fn connect(&self) -> Result<PgConnection, ConnectorError> {
         let addrs = crate::net::resolve_checked(&self.ctx.net, &self.host, self.port).await?;
         if self.tls_off && !self.ctx.net.is_listed_private(&self.host) {
-            return Err(ConnectorError::Config("TLS can only be off for an allowlisted private host".into()));
+            return Err(ConnectorError::Config("TLS can only be off for a private host (in production, one on the allowlist)".into()));
         }
         let mut o = PgConnectOptions::new_without_pgpass()
             .host(&self.host)
@@ -133,7 +133,7 @@ fn map_err(e: sqlx::Error) -> ConnectorError {
     match &e {
         sqlx::Error::Database(d) if matches!(d.code().as_deref(), Some("28P01") | Some("28000")) => ConnectorError::Auth,
         sqlx::Error::Database(d) => ConnectorError::Source(d.message().to_string()),
-        sqlx::Error::Io(_) => ConnectorError::Network("connection failed".into()),
+        sqlx::Error::Io(e) => super::io_reason(e.kind()),
         sqlx::Error::Tls(_) => ConnectorError::Network("TLS handshake failed".into()),
         _ => {
             tracing::warn!(error = %e, "postgres source error");

@@ -19,6 +19,7 @@ pub mod oidc;
 pub mod rasters;
 pub mod relations;
 pub mod schema;
+pub mod sso;
 pub mod teams;
 pub mod tiles;
 
@@ -121,6 +122,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/organization/members/{id}", axum::routing::patch(admin::update_member))
         .route("/api/organization/privileges", get(admin::privileges_catalog))
         .route("/api/organization/audit", get(admin::audit_log))
+        .route("/api/organization/sso", get(sso::get).put(sso::put).delete(sso::remove))
+        .route("/api/organization/sso/test", post(sso::test))
         // integrations
         .route("/api/ogc/proxy", get(ogc::proxy))
         // read-only OGC API - Features

@@ -100,13 +100,24 @@ fn default_ingest_bin() -> PathBuf {
     env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join(&name))).unwrap_or_else(|| name.into())
 }
 
+/// `http://localhost`, `127.0.0.1` or `[::1]`: the one plain-http address production still accepts.
+fn is_local_url(u: &str) -> bool {
+    url::Url::parse(u).ok().and_then(|p| p.host_str().map(|h| matches!(h, "localhost" | "127.0.0.1" | "[::1]" | "::1"))).unwrap_or(false)
+}
+
 fn secs(name: &str, default: u64) -> Duration {
     Duration::from_secs(var(name).and_then(|v| v.parse().ok()).unwrap_or(default))
 }
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
-        let production = matches!(var("APP_ENV").as_deref(), Some("production"));
+        // Unset means production: the safe mode is the default, so a missing variable can never open
+        // private hosts or plain http. A typo is an error, not a quiet fall-back to development.
+        let production = match var("APP_ENV").as_deref() {
+            None | Some("production") => true,
+            Some("development") => false,
+            Some(other) => return Err(format!("APP_ENV must be 'production' or 'development', got {other:?}")),
+        };
 
         let jwt_secret = match var("JWT_SECRET") {
             Some(s) if s.len() >= 32 => s,
@@ -166,6 +177,9 @@ impl Config {
         if let Some(u) = &public_url {
             if !u.starts_with("http://") && !u.starts_with("https://") {
                 return Err("GEOHUB_PUBLIC_URL must start with http:// or https://".into());
+            }
+            if production && u.starts_with("http://") && !is_local_url(u) {
+                return Err("GEOHUB_PUBLIC_URL must be an https:// URL in production".into());
             }
         }
 

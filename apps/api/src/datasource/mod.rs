@@ -237,7 +237,7 @@ pub struct ConnectorCtx {
 impl ConnectorCtx {
     pub fn from_state(state: &AppState) -> Result<Self, AppError> {
         Ok(Self {
-            net: NetPolicy::parse(&state.config.datasource_private_hosts).map_err(AppError::internal)?,
+            net: NetPolicy::from_config(&state.config).map_err(AppError::internal)?,
             sqlite_dir: state.config.datasource_sqlite_dir.clone(),
             max_page_bytes: 50 * 1024 * 1024,
         })
@@ -246,14 +246,18 @@ impl ConnectorCtx {
 
 // ------------------------------------------------------------------ registry
 
-const TLS: &[(&str, &str)] = &[("verify-full", "TLS (verified)"), ("off", "Off (allowlisted private hosts only)")];
+/// Production keeps the reminder: there, TLS can be off only for a host on the allowlist. Development has no such limit on private hosts.
+const TLS_PRODUCTION: &[(&str, &str)] = &[("verify-full", "TLS (verified)"), ("off", "Off (allowlisted private hosts only)")];
+const TLS_DEVELOPMENT: &[(&str, &str)] = &[("verify-full", "TLS (verified)"), ("off", "Off")];
 
-fn db_fields(port: i64) -> Vec<ConfigField> {
+fn db_fields(port: i64, production: bool) -> Vec<ConfigField> {
     vec![
         field("host", "Host", "Host", "text").required(),
         field("port", "Port", "Port", "number").default(json!(port)),
         field("database", "Database", "Database", "text").required(),
-        field("tls", "TLS", "TLS", "select").options(TLS).default(json!("verify-full")),
+        field("tls", "TLS", "TLS", "select")
+            .options(if production { TLS_PRODUCTION } else { TLS_DEVELOPMENT })
+            .default(json!("verify-full")),
         field("ca_pem", "Sertifikat CA (PEM, opsional)", "CA certificate (PEM, optional)", "textarea"),
         field("username", "Username", "Username", "text").required().secret(),
         field("password", "Password", "Password", "password"),
@@ -267,10 +271,22 @@ pub fn kinds(cfg: &Config) -> Vec<KindInfo> {
             label: "PostgreSQL / PostGIS",
             category: "database",
             supports_geometry: true,
-            config_schema: db_fields(5432),
+            config_schema: db_fields(5432, cfg.production),
         },
-        KindInfo { kind: "mysql", label: "MySQL / MariaDB", category: "database", supports_geometry: true, config_schema: db_fields(3306) },
-        KindInfo { kind: "mssql", label: "SQL Server", category: "database", supports_geometry: true, config_schema: db_fields(1433) },
+        KindInfo {
+            kind: "mysql",
+            label: "MySQL / MariaDB",
+            category: "database",
+            supports_geometry: true,
+            config_schema: db_fields(3306, cfg.production),
+        },
+        KindInfo {
+            kind: "mssql",
+            label: "SQL Server",
+            category: "database",
+            supports_geometry: true,
+            config_schema: db_fields(1433, cfg.production),
+        },
         KindInfo {
             kind: "rest",
             label: "REST API",
@@ -359,9 +375,9 @@ pub fn validate_config(cfg: &Config, config: &Value) -> Result<String, AppError>
     }
     if settings.get("tls").and_then(Value::as_str) == Some("off") {
         let host = settings.get("host").and_then(Value::as_str).unwrap_or_default();
-        let policy = NetPolicy::parse(&cfg.datasource_private_hosts).map_err(AppError::internal)?;
+        let policy = NetPolicy::from_config(cfg).map_err(AppError::internal)?;
         if !policy.is_listed_private(host) {
-            return Err(AppError::bad("TLS can only be off for an allowlisted private host"));
+            return Err(AppError::bad("TLS can only be off for a private host (in production, one on the allowlist)"));
         }
     }
     Ok(kind.to_string())
@@ -480,4 +496,22 @@ pub fn build(kind: &str, settings: &Value, secrets: &Map<String, Value>, ctx: &C
         "arcgis" => Ok(Box::new(arcgis::ArcGis::new(settings, secrets, ctx)?)),
         other => Err(ConnectorError::Config(format!("unknown data source kind {other:?}"))),
     }
+}
+
+/// Why a connection could not be made, in words that help the person fixing the host or port.
+/// Nothing from the driver's own message is passed on: it can carry connection details.
+pub fn io_reason(kind: std::io::ErrorKind) -> ConnectorError {
+    use std::io::ErrorKind as K;
+    let m = match kind {
+        K::ConnectionRefused => {
+            "connection refused: nothing is listening on that host and port. Inside Docker, localhost is the API container itself; use host.docker.internal for a service on this machine"
+        }
+        K::TimedOut => "connection timed out: check the address, the port and any firewall",
+        K::HostUnreachable | K::NetworkUnreachable => "host unreachable: check the address and any firewall",
+        K::ConnectionReset | K::ConnectionAborted | K::UnexpectedEof | K::BrokenPipe => {
+            "the server closed the connection while connecting: check the port and the TLS setting (an older server may need its CA certificate)"
+        }
+        _ => "connection failed",
+    };
+    ConnectorError::Network(m.into())
 }

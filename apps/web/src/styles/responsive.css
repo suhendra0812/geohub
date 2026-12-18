@@ -321,6 +321,10 @@
   .map-studio-sidebar .sidebar-content {
     padding-bottom: var(--space-4);
   }
+  /* Sheet header with the X, like the properties panel (hidden on wide screens) */
+  .map-studio-app .map-studio-sidebar .sidebar-sheet-head {
+    display: flex;
+  }
   .map-studio-sidebar .tab-btn.active {
     color: var(--accent-soft-text, var(--accent));
   }

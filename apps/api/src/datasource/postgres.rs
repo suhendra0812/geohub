@@ -133,7 +133,7 @@ fn map_err(e: sqlx::Error) -> ConnectorError {
     match &e {
         sqlx::Error::Database(d) if matches!(d.code().as_deref(), Some("28P01") | Some("28000")) => ConnectorError::Auth,
         sqlx::Error::Database(d) => ConnectorError::Source(d.message().to_string()),
-        sqlx::Error::Io(_) => ConnectorError::Network("connection failed".into()),
+        sqlx::Error::Io(e) => super::io_reason(e.kind()),
         sqlx::Error::Tls(_) => ConnectorError::Network("TLS handshake failed".into()),
         _ => {
             tracing::warn!(error = %e, "postgres source error");

@@ -481,3 +481,21 @@ pub fn build(kind: &str, settings: &Value, secrets: &Map<String, Value>, ctx: &C
         other => Err(ConnectorError::Config(format!("unknown data source kind {other:?}"))),
     }
 }
+
+/// Why a connection could not be made, in words that help the person fixing the host or port.
+/// Nothing from the driver's own message is passed on: it can carry connection details.
+pub fn io_reason(kind: std::io::ErrorKind) -> ConnectorError {
+    use std::io::ErrorKind as K;
+    let m = match kind {
+        K::ConnectionRefused => {
+            "connection refused: nothing is listening on that host and port. Inside Docker, localhost is the API container itself; use host.docker.internal for a service on this machine"
+        }
+        K::TimedOut => "connection timed out: check the address, the port and any firewall",
+        K::HostUnreachable | K::NetworkUnreachable => "host unreachable: check the address and any firewall",
+        K::ConnectionReset | K::ConnectionAborted | K::UnexpectedEof | K::BrokenPipe => {
+            "the server closed the connection while connecting: check the port and the TLS setting (an older server may need its CA certificate)"
+        }
+        _ => "connection failed",
+    };
+    ConnectorError::Network(m.into())
+}

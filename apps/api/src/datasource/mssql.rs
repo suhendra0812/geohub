@@ -64,7 +64,7 @@ fn map_err(e: tiberius::error::Error) -> ConnectorError {
     match &e {
         tiberius::error::Error::Server(t) if t.code() == 18456 => ConnectorError::Auth,
         tiberius::error::Error::Server(t) => ConnectorError::Source(t.message().to_string()),
-        tiberius::error::Error::Io { .. } => ConnectorError::Network("connection failed".into()),
+        tiberius::error::Error::Io { kind, .. } => super::io_reason(*kind),
         tiberius::error::Error::Tls(_) => ConnectorError::Network("TLS handshake failed".into()),
         _ => {
             tracing::warn!(error = %e, "sql server source error");
@@ -114,7 +114,19 @@ impl Mssql {
             None => None,
         };
         let fut = async {
-            let tcp = TcpStream::connect(addrs[0]).await.map_err(|_| ConnectorError::Network("connection failed".into()))?;
+            // Try every address the name resolved to: IPv6 can come first while the server listens on IPv4 only.
+            let mut last = std::io::ErrorKind::Other;
+            let mut stream = None;
+            for a in &addrs {
+                match TcpStream::connect(a).await {
+                    Ok(s) => {
+                        stream = Some(s);
+                        break;
+                    }
+                    Err(e) => last = e.kind(),
+                }
+            }
+            let tcp = stream.ok_or_else(|| super::io_reason(last))?;
             tcp.set_nodelay(true).ok();
             Client::connect(cfg, tcp.compat_write()).await.map_err(map_err)
         };

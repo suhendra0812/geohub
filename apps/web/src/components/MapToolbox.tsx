@@ -95,25 +95,24 @@ export const MapToolbox: React.FC<MapToolboxProps> = (p) => {
 
   return (
     <div className="map-toolbox" onMouseLeave={() => setMenu(null)}>
-      <div className="mt-col">
-        {!wide && (
-          <>
-            {btn(
-              'toggle',
-              isOpen ? tx('Sembunyikan alat peta', 'Hide map tools') : tx('Tampilkan alat peta', 'Show map tools'),
-              isOpen ? <X {...I} /> : <Wrench {...I} />,
-              () => {
-                setIsOpen((v) => !v);
-                setMenu(null);
-              },
-              isOpen
-            )}
-            {shown && <i className="mt-sep" aria-hidden />}
-          </>
-        )}
+      {/* The show/hide button sits on its own; the tools open to its right */}
+      {!wide && (
+        <div className="mt-toggle-box">
+          {btn(
+            'toggle',
+            isOpen ? tx('Sembunyikan alat peta', 'Hide map tools') : tx('Tampilkan alat peta', 'Show map tools'),
+            isOpen ? <X {...I} /> : <Wrench {...I} />,
+            () => {
+              setIsOpen((v) => !v);
+              setMenu(null);
+            },
+            isOpen
+          )}
+        </div>
+      )}
 
-        {shown && (
-          <>
+      {shown && (
+        <div className="mt-col">
             {btn('zin', tx('Perbesar', 'Zoom in'), <Plus {...I} />, p.onZoomIn)}
             {btn('zout', tx('Perkecil', 'Zoom out'), <Minus {...I} />, p.onZoomOut)}
             {btn('loc', tx('Lokasi saya', 'My location'), <LocateFixed {...I} />, p.onLocate)}
@@ -132,9 +131,8 @@ export const MapToolbox: React.FC<MapToolboxProps> = (p) => {
             {btn('3d', t('tools.pitchTitle'), <span className="mt-3d">3D</span>, p.onToggle3d, p.is3d)}
             {btn('north', t('tools.northTitle'), <Compass {...I} />, p.onResetBearing)}
             {btn('extent', t('tools.resetTitle'), <Globe {...I} />, p.onResetExtent)}
-          </>
-        )}
-      </div>
+        </div>
+      )}
 
       {shown && menu === 'bookmarks' && (
         <div className="map-tool-dropdown mt-menu" role="menu" style={{ marginTop: menuTop }}>

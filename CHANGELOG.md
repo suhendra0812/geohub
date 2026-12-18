@@ -12,6 +12,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Map Studio on a phone: the layers and properties panels are bottom sheets of the same height, opened from two buttons at the bottom centre and closed with X only (no drag handle). The map toolbox sits in the top-left corner. Only one panel is open at a time: the menu, layers, properties, Edit panel and attribute table close each other (on a wide screen the layers and properties panels can stay open together).
 - Map Studio top bar: the *Map Studio* title is gone; the map name is shown instead (default *Untitled map*). The menu shows who is signed in above *Sign out*. On a wide screen opening the menu keeps the layers panel open. The map toolbox is a grid of four columns. On a phone the sheets rise from the bottom, fill down to the bottom edge with the two panel buttons inside, and the properties tabs have a visible scroll bar.
 - Saving a map: the "N layers added" line is gone and a new map can be saved into one of my folders.
+- Map Studio toolbox: the tools open to the right of the show/hide button, which has its own box on the left.
+- Map Studio only offers what a layer supports: a raster or tile service layer has no *Table* button and its properties panel shows only *Source*; a vector layer drawn from tiles hides *Filter*, *Fields* and *Expressions*.
 
 ### Removed
 - Map Studio no longer imports data itself: the *Import* tab (GeoJSON upload, import from file, OGC import) is gone, so data is added from the Catalogue.

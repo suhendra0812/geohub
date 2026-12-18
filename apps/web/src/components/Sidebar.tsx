@@ -1,4 +1,3 @@
-import { isCogLayer } from '../lib/cogUrl';
 import React, { useState, useEffect } from 'react';
 import { Layers, Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as FilterIcon } from 'lucide-react';
 import { LayerItem, GeoDataset } from '../types/map';
@@ -47,6 +46,11 @@ function catalogKindLabel(k: CatalogKind): string {
     case 'service': return tx('Layanan Eksternal', 'External Service');
     case 'tile': return 'Tile Service';
   }
+}
+
+/** Only layers with features have an attribute table: not rasters or tile services. */
+function supportsTable(layer: LayerItem): boolean {
+  return layer.itemType !== 'raster' && !!layer.data;
 }
 
 function isEditable(layer: LayerItem): boolean {
@@ -212,7 +216,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ) : (
                 <div className="layers-list">
                   {layers.map((layer, index) => {
-                    const isCog = isCogLayer(layer);
+                    const isCog = layer.itemType === 'raster';
                     const featureCount = layer.data?.features?.length || 0;
                     const filtered = filterActive(layer.filter);
                     const shownCount = filtered ? layerFeatures(layer).shown.length : featureCount;
@@ -304,7 +308,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             <span>{tx('Properti', 'Properties')}</span>
                           </button>
 
-                          {layer.data && (
+                          {supportsTable(layer) && (
                             <button
                               className={`card-action-btn ${tableLayerId === layer.id ? 'editing-target-active' : ''}`}
                               onClick={() => onOpenTable(layer.id)}

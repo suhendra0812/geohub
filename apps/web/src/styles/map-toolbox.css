@@ -93,23 +93,35 @@
   .map-toolbox .mt-sep {
     width: 26px;
   }
+  .map-toolbox .map-tool-dropdown.mt-menu,
+  .map-toolbox .mt-readout {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    left: 0;
+    margin-top: 0 !important;
+  }
   .map-toolbox .map-tool-dropdown.mt-menu {
-    width: min(240px, calc(100vw - 80px));
+    width: min(240px, calc(100vw - 16px));
     min-width: 0;
     max-height: calc(100vh - 140px);
   }
   .map-toolbox .mt-readout {
-    width: min(248px, calc(100vw - 80px));
+    width: min(248px, calc(100vw - 16px));
   }
 }
 
-/* Even grid: no separators; the show/hide button is a full-width bar above the tools. */
+/* Even grid: no separators. The show/hide button has its own box, to the left. */
 .map-toolbox .mt-col .mt-sep {
   display: none;
 }
-.map-toolbox .mt-toggle {
-  grid-column: 1 / -1;
-  width: 100%;
+.map-toolbox .mt-toggle-box {
+  flex: none;
+  padding: var(--space-1);
+  background: var(--surface-overlay);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
 }
 .map-toolbox .mt-toggle.active {
   background: var(--surface-hover);

@@ -36,8 +36,9 @@ How some kinds behave:
 
 - Every connection resolves the host and checks the address before connecting:
   - public addresses are allowed;
-  - private and loopback addresses only if they match `GEOHUB_DATASOURCE_PRIVATE_HOSTS` (names, `.suffix` domains, CIDRs);
+  - private and loopback addresses only if they match `GEOHUB_DATASOURCE_PRIVATE_HOSTS` (names, `.suffix` domains, CIDRs) in production, or always in development (`APP_ENV=development`, see [runtime modes](runtime-modes.md));
   - link-local and metadata addresses never.
+- In production, plain `http://` is refused for a public host; a private host the allowlist opened may stay on http.
 - HTTP and SQL Server connect to the checked IP. sqlx Postgres/MySQL connect by name after a re-check, which leaves a small DNS-rebinding window; SECURITY.md documents it.
 - Redirects are re-checked. TLS verification is never disabled.
 - The allowlist is read at start-up and is not editable in the UI, because it is the server's boundary against SSRF.

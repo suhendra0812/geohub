@@ -56,6 +56,7 @@ Current version: **0.7.0** (see [CHANGELOG.md](CHANGELOG.md) and [docs/MILESTONE
 | [File export](docs/modules/file-export.md) | Datasets downloaded as Shapefile, GeoPackage, KML, CSV, Excel or DXF in a chosen CRS, holding only the rows and fields the user may read |
 | [Hosted rasters](docs/modules/raster.md) | A GeoTIFF becomes a Cloud Optimized GeoTIFF that Map Studio reads from storage in the browser, under the asset's access |
 | [Public home](docs/modules/public-home.md) | The root URL shows public content to visitors who are not signed in, with Sign in at the top right |
+| [Development and production modes](docs/modules/runtime-modes.md) | `APP_ENV` opens private hosts and plain http for trying external services in development; production stays closed and https-only |
 | [Single sign-on and two-step verification](docs/modules/sso-mfa.md) | Sign in through the organization's OpenID Connect provider (Keycloak, Entra ID), and protect password accounts with an authenticator-app code and recovery codes |
 | [OGC & QGIS](docs/modules/ogc-qgis.md) | OGC proxy for WMS/WFS/WMTS; read-only OGC API Features at `/ogc`; QGIS plugin editing over sync |
 | [Branding](docs/modules/branding.md) | Organization name, logo, favicon and home hero; light, dark and topographic themes |

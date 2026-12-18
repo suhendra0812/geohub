@@ -4,6 +4,16 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- Single sign-on settings in the admin UI (*Administrasi → Single sign-on*): provider, client secret (stored encrypted), connection test and the redirect URI to register. They replace the `GEOHUB_OIDC_*` environment until removed. Migration `0014`.
+- `APP_ENV=development` opens private and loopback hosts and plain http for data sources, the OGC proxy and single sign-on, so external services can be tried without listing them. See [runtime modes](docs/modules/runtime-modes.md).
+
+### Changed
+- An unset `APP_ENV` now means production (it meant development), and a value other than `production` or `development` stops the API.
+- Production refuses plain http to public hosts for data sources, the OGC proxy and single sign-on, and requires an https `GEOHUB_PUBLIC_URL` (plain `http://localhost` still passes).
+- Single sign-on requests to the provider go through the outbound network guard: in production an identity provider on a private network must be listed in `GEOHUB_DATASOURCE_PRIVATE_HOSTS`.
+- CI: dependencies build unoptimised and the end-to-end job runs alongside `rust`.
+
 ## [0.10.0] - 2026-12-17
 
 ### Added

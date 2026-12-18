@@ -1,6 +1,7 @@
 import { GeoDataset } from '../types/map';
 import { PortalAsset } from '../types/portal';
-import { buildLayerFromOgcConfig, buildWmsLayer, buildWmtsLayer, OgcServiceType } from './ogc';
+import { buildLayerFromOgcConfig, buildTileUrlLayer, buildWmsLayer, buildWmtsLayer, isTileUrlType, OgcServiceType } from './ogc';
+import type { ExternalServiceType } from '../types/map';
 import { fetchFeatures, type RasterInfo } from './api/assets';
 import type { LayerItem } from '../types/map';
 import { cogPath } from '../lib/cogUrl';
@@ -773,7 +774,7 @@ export function ogcAssetFromAsset(asset: PortalAsset): GeoDataset | null {
   const config = (asset.config ?? {}) as Record<string, unknown>;
   if (config.kind !== 'ogc') return null;
 
-  const serviceType = (config.service_type as OgcServiceType) || 'WMS';
+  const serviceType = (config.service_type as ExternalServiceType) || 'WMS';
   const layerCfg = (Array.isArray(config.layers) ? config.layers[0] : undefined) as
     | Record<string, unknown>
     | undefined;
@@ -827,10 +828,7 @@ export function ogcAssetFromAsset(asset: PortalAsset): GeoDataset | null {
   }
 
   // WMS / WMTS raster
-  const rasterLayer =
-    serviceType === 'WMTS'
-      ? buildWmtsLayer2(config)
-      : buildWmsLayer2(config);
+  const rasterLayer = isTileUrlType(serviceType) ? buildTileUrlLayer(config) : serviceType === 'WMTS' ? buildWmtsLayer2(config) : buildWmsLayer2(config);
 
   return {
     id: 'ogc-' + asset.id,

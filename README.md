@@ -25,8 +25,10 @@ GeoHub uses its own terms. Rough ArcGIS Online equivalents:
 | **Asset** | Item | One model for all content |
 | `dataset` | Hosted Feature Layer | Vector data in the `features` table |
 | `map` | Web Map | Map configuration (layers, basemap, view) |
-| `service` | Map/Feature Service (external) | WMS/WFS/WMTS |
-| `tile`, `file`, `app`, `form` | Tile layer, file, app, Survey | |
+| `service` | Map/Feature Service (external), shown as *Layanan Eksternal* | WMS/WFS |
+| `tile` | Tile layer (*Tile Service*) | WMTS, XYZ, TMS |
+| `datasource` | Connection to a database or external service, shown as *Database* | read-only |
+| `file`, `app`, `form` | File, app, Survey | |
 | **Workspace** | My Content | Single-level personal folders, like My Content |
 | **Team** | Group | Member roles: `member` / `manager` |
 | **Organization** | Organization | |

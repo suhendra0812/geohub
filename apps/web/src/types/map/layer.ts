@@ -1,9 +1,12 @@
 import type { GeometryType } from './geometry';
 
 export type OgcServiceType = 'WFS' | 'WMS' | 'WMTS';
+/** Plain raster tile URL templates: `XYZ` (top-left origin) and `TMS` (bottom-left origin, flipped Y). */
+export type TileUrlType = 'XYZ' | 'TMS';
+export type ExternalServiceType = OgcServiceType | TileUrlType;
 
 export interface OgcLayerSource {
-  serviceType: OgcServiceType;
+  serviceType: ExternalServiceType;
   url: string;
   layerName: string;
   version?: string;
@@ -15,6 +18,8 @@ export interface OgcLayerSource {
   maxZoom?: number;
   tiles?: string[];
   tileMatrixSet?: string;
+  /** `tms` flips the Y axis of the tile template. */
+  scheme?: 'xyz' | 'tms';
 }
 
 export interface LayerStyle {
@@ -63,7 +68,7 @@ export interface LayerItem extends LayerItemConfig {
   schema?: DatasetFieldSchema[];
   isUserDataset?: boolean;
   config?: Record<string, unknown>;
-  serviceType?: OgcServiceType;
+  serviceType?: ExternalServiceType;
   ogc?: OgcLayerSource;
   /** Hosted raster extent `[west, south, east, north]` in EPSG:4326. */
   bounds?: [number, number, number, number];

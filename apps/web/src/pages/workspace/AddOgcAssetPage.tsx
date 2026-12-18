@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useLanguage, tx } from '../../i18n';
 import { TranslationKey } from '../../i18n/translations';
@@ -12,17 +12,21 @@ import '../../components/datasource/datasource.css';
 
 const SERVICE_OPTIONS: { value: OgcServiceType; desc: TranslationKey }[] = [
   { value: 'WFS', desc: 'addOgc.wfsDesc' },
-  { value: 'WMS', desc: 'addOgc.wmsDesc' },
-  { value: 'WMTS', desc: 'addOgc.wmtsDesc' }
+  { value: 'WMS', desc: 'addOgc.wmsDesc' }
 ];
 
-/** Workspace → Buat aset → Layanan eksternal → Layanan OGC: a live, read-only layer from a WMS/WFS/WMTS server; same layout as the other new-asset pages. */
+/**
+ * Workspace → Buat aset → Layanan eksternal → Layanan OGC (WMS/WFS), or → Tile Service → Layanan WMTS (`?service=wmts`):
+ * a live, read-only layer from the server; same layout as the other new-asset pages. WMTS is saved as a Tile Service item.
+ */
 export function AddOgcAssetPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const tile = params.get('service') === 'wmts';
   const basics = useAssetBasics();
 
-  const [serviceType, setServiceType] = useState<OgcServiceType>('WMS');
+  const [serviceType, setServiceType] = useState<OgcServiceType>(tile ? 'WMTS' : 'WMS');
   const [url, setUrl] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [caps, setCaps] = useState<OgcCapabilities | null>(null);
@@ -38,7 +42,9 @@ export function AddOgcAssetPage() {
     setSelectedLayer(null);
     try {
       if (!/^https?:\/\//i.test(url.trim())) throw new Error(t('addOgc.notConnected'));
-      const detected = detectServiceType(url) || serviceType;
+      const found = detectServiceType(url);
+      if (!tile && found === 'WMTS') throw new Error(tx('Ini layanan WMTS. Tambahkan lewat Buat aset → Tile Service → Layanan WMTS.', 'This is a WMTS service. Add it via Create asset → Tile Service → WMTS service.'));
+      const detected = tile ? 'WMTS' : found || serviceType;
       const result = await fetchCapabilities(url, detected);
       setCaps(result);
       setSelectedLayer(result.layers[0] || null);
@@ -85,8 +91,8 @@ export function AddOgcAssetPage() {
       const a = await createAsset({
         title: basics.title.trim(),
         description: basics.description.trim(),
-        tags: ['ogc', caps.serviceType.toLowerCase()],
-        type: 'service',
+        tags: [tile ? 'tile' : 'ogc', caps.serviceType.toLowerCase()],
+        type: tile ? 'tile' : 'service',
         access: basics.access,
         folder: basics.folder || undefined,
         config
@@ -104,18 +110,25 @@ export function AddOgcAssetPage() {
         <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Kembali', 'Back')}
       </button>
       <PageHeader
-        title={tx('Layanan OGC baru', 'New OGC service')}
-        subtitle={tx(
-          'Hubungkan WMS, WFS atau WMTS lalu pilih satu layer. Layer dibaca langsung dari server; tidak ada data yang disalin.',
-          'Connect a WMS, WFS or WMTS server and pick a layer. The layer is read live from the server; no data is copied.'
-        )}
+        title={tile ? tx('Layanan WMTS baru', 'New WMTS service') : tx('Layanan OGC baru', 'New OGC service')}
+        subtitle={
+          tile
+            ? tx(
+                'Hubungkan server WMTS lalu pilih satu layer. Tile dibaca langsung dari server; tidak ada data yang disalin.',
+                'Connect a WMTS server and pick a layer. Tiles are read live from the server; no data is copied.'
+              )
+            : tx(
+                'Hubungkan server WMS atau WFS lalu pilih satu layer. Layer dibaca langsung dari server; tidak ada data yang disalin.',
+                'Connect a WMS or WFS server and pick a layer. The layer is read live from the server; no data is copied.'
+              )
+        }
       />
       {error && <div className="gh-alert err">{error}</div>}
 
       <div className="ds-card">
         <fieldset className="ds-form" disabled={saving}>
-          <legend>{t('sidebar.ogc.serviceType')}</legend>
-          {SERVICE_OPTIONS.map((opt) => (
+          {!tile && <legend>{t('sidebar.ogc.serviceType')}</legend>}
+          {(tile ? [] : SERVICE_OPTIONS).map((opt) => (
             <label key={opt.value} className="ds-radio">
               <input type="radio" name="ogc-type" checked={serviceType === opt.value} onChange={() => setServiceType(opt.value)} />
               <span>

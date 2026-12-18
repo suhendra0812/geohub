@@ -11,6 +11,7 @@ import {
   FolderInput,
   FolderOpen,
   Globe2,
+  Grid3x3,
   Image as ImageIcon,
   Layers,
   LayoutGrid,
@@ -349,17 +350,27 @@ export function WorkspacePage() {
                     )}
                     <div className="menu-label">{tx('Layanan eksternal', 'External services')}</div>
                     {can(user, 'content:publish') && (
-                      <>
-                        <button onClick={() => go('/workspace/asset/add-datasource?kind=arcgis')} title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}>
-                          <Layers size={16} strokeWidth={1.75} /> ArcGIS REST
-                        </button>
-                        <button onClick={() => go('/workspace/asset/add-datasource?kind=rest')} title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}>
-                          <Server size={16} strokeWidth={1.75} /> API (REST/JSON)
-                        </button>
-                      </>
+                      <button onClick={() => go('/workspace/asset/add-datasource?kind=arcgis')} title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}>
+                        <Layers size={16} strokeWidth={1.75} /> {tx('Layanan ArcGIS REST', 'ArcGIS REST service')}
+                      </button>
                     )}
-                    <button onClick={() => go('/workspace/asset/add-ogc')}>
-                      <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC (WMS/WFS/WMTS)', 'OGC service (WMS/WFS/WMTS)')}
+                    <button onClick={() => go('/workspace/asset/add-ogc')} title={tx('WMS dan WFS; hanya-baca', 'WMS and WFS; read-only')}>
+                      <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC', 'OGC service')}
+                    </button>
+                    {can(user, 'content:publish') && (
+                      <button onClick={() => go('/workspace/asset/add-datasource?kind=rest')} title={tx('REST/JSON; hanya-baca, tanpa menyalin data', 'REST/JSON; read-only, no data copied')}>
+                        <Server size={16} strokeWidth={1.75} /> {tx('Layanan API', 'API service')}
+                      </button>
+                    )}
+                    <div className="menu-label">Tile Service</div>
+                    <button onClick={() => go('/workspace/asset/add-ogc?service=wmts')} title={tx('Tile dari server WMTS; hanya-baca', 'Tiles from a WMTS server; read-only')}>
+                      <Grid3x3 size={16} strokeWidth={1.75} /> {tx('Layanan WMTS', 'WMTS service')}
+                    </button>
+                    <button onClick={() => go('/workspace/asset/add-tile?kind=xyz')} title={tx('Tile raster dari URL {z}/{x}/{y}', 'Raster tiles from a {z}/{x}/{y} URL')}>
+                      <Grid3x3 size={16} strokeWidth={1.75} /> XYZ Tiles
+                    </button>
+                    <button onClick={() => go('/workspace/asset/add-tile?kind=tms')} title={tx('Tile raster dengan sumbu Y dari bawah', 'Raster tiles with a bottom-origin Y axis')}>
+                      <Grid3x3 size={16} strokeWidth={1.75} /> TMS
                     </button>
                     <div className="menu-label">{tx('Unggah file', 'Upload file')}</div>
                     <button onClick={() => go('/workspace/asset/add-file')}>

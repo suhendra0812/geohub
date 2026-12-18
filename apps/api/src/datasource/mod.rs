@@ -246,14 +246,18 @@ impl ConnectorCtx {
 
 // ------------------------------------------------------------------ registry
 
-const TLS: &[(&str, &str)] = &[("verify-full", "TLS (verified)"), ("off", "Off (allowlisted private hosts only)")];
+/// Production keeps the reminder: there, TLS can be off only for a host on the allowlist. Development has no such limit on private hosts.
+const TLS_PRODUCTION: &[(&str, &str)] = &[("verify-full", "TLS (verified)"), ("off", "Off (allowlisted private hosts only)")];
+const TLS_DEVELOPMENT: &[(&str, &str)] = &[("verify-full", "TLS (verified)"), ("off", "Off")];
 
-fn db_fields(port: i64) -> Vec<ConfigField> {
+fn db_fields(port: i64, production: bool) -> Vec<ConfigField> {
     vec![
         field("host", "Host", "Host", "text").required(),
         field("port", "Port", "Port", "number").default(json!(port)),
         field("database", "Database", "Database", "text").required(),
-        field("tls", "TLS", "TLS", "select").options(TLS).default(json!("verify-full")),
+        field("tls", "TLS", "TLS", "select")
+            .options(if production { TLS_PRODUCTION } else { TLS_DEVELOPMENT })
+            .default(json!("verify-full")),
         field("ca_pem", "Sertifikat CA (PEM, opsional)", "CA certificate (PEM, optional)", "textarea"),
         field("username", "Username", "Username", "text").required().secret(),
         field("password", "Password", "Password", "password"),
@@ -267,10 +271,22 @@ pub fn kinds(cfg: &Config) -> Vec<KindInfo> {
             label: "PostgreSQL / PostGIS",
             category: "database",
             supports_geometry: true,
-            config_schema: db_fields(5432),
+            config_schema: db_fields(5432, cfg.production),
         },
-        KindInfo { kind: "mysql", label: "MySQL / MariaDB", category: "database", supports_geometry: true, config_schema: db_fields(3306) },
-        KindInfo { kind: "mssql", label: "SQL Server", category: "database", supports_geometry: true, config_schema: db_fields(1433) },
+        KindInfo {
+            kind: "mysql",
+            label: "MySQL / MariaDB",
+            category: "database",
+            supports_geometry: true,
+            config_schema: db_fields(3306, cfg.production),
+        },
+        KindInfo {
+            kind: "mssql",
+            label: "SQL Server",
+            category: "database",
+            supports_geometry: true,
+            config_schema: db_fields(1433, cfg.production),
+        },
         KindInfo {
             kind: "rest",
             label: "REST API",
@@ -361,7 +377,7 @@ pub fn validate_config(cfg: &Config, config: &Value) -> Result<String, AppError>
         let host = settings.get("host").and_then(Value::as_str).unwrap_or_default();
         let policy = NetPolicy::from_config(cfg).map_err(AppError::internal)?;
         if !policy.is_listed_private(host) {
-            return Err(AppError::bad("TLS can only be off for an allowlisted private host"));
+            return Err(AppError::bad("TLS can only be off for a private host (in production, one on the allowlist)"));
         }
     }
     Ok(kind.to_string())

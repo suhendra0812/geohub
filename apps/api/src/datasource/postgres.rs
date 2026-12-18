@@ -105,7 +105,7 @@ impl Postgres {
     async fn connect(&self) -> Result<PgConnection, ConnectorError> {
         let addrs = crate::net::resolve_checked(&self.ctx.net, &self.host, self.port).await?;
         if self.tls_off && !self.ctx.net.is_listed_private(&self.host) {
-            return Err(ConnectorError::Config("TLS can only be off for an allowlisted private host".into()));
+            return Err(ConnectorError::Config("TLS can only be off for a private host (in production, one on the allowlist)".into()));
         }
         let mut o = PgConnectOptions::new_without_pgpass()
             .host(&self.host)

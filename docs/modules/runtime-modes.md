@@ -1,6 +1,6 @@
 # Development and production modes
 
-Since 0.11.0 (unreleased). Related: [data sources](data-sources.md), [single sign-on](sso-mfa.md), [SECURITY.md](../../SECURITY.md).
+Since 0.11.0. Related: [data sources](data-sources.md), [single sign-on](sso-mfa.md), [SECURITY.md](../../SECURITY.md).
 
 ## Purpose
 

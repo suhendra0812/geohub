@@ -4,14 +4,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
-### Changed
-- Type names: *Sumber data* is now *Database* and *Layanan (OGC)* is *Layanan Eksternal*. In *Buat aset*, *Layanan eksternal* lists Layanan ArcGIS REST, Layanan OGC (WMS/WFS) and Layanan API, and a new *Tile Service* category holds Layanan WMTS, XYZ Tiles and TMS (new raster tile-URL services, saved as `tile` items).
-- Workspace: creating is split into two buttons. *Buat aset* groups the entries as Buat baru (vector dataset, table), Impor file, Raster, Database, Layanan eksternal (ArcGIS REST, API, OGC) and Unggah file; *Buat aplikasi* holds Map Studio and App Builder.
-- The new-asset pages share one layout, the one of the file-import flow: the source-specific part first, then a card with title, description, folder and access. Table and file upload now have their own pages instead of a browser prompt and a file picker; the admin "Reset 2FA" confirmation is an in-app dialog too. The folder being viewed is the default folder.
-- Database and external-service items are read-only for now: the *Impor sebagai dataset* action is hidden, so data is browsed and previewed live and not copied. Datasets imported earlier keep working.
-
-### Fixed
-- Previewing a SQL Server table or view could crash the API (a typed-NULL column was read as text), and a view or table without a primary key could not be previewed ("no usable key field"). A preview now falls back to the first column for ordering and shows rows with an empty key.
+## [0.11.0] - 2026-12-18
 
 ### Added
 - Single sign-on settings in the admin UI (*Administrasi → Single sign-on*): provider, client secret (stored encrypted), connection test and the redirect URI to register. They replace the `GEOHUB_OIDC_*` environment until removed. Migration `0014`.
@@ -22,6 +15,13 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Production refuses plain http to public hosts for data sources, the OGC proxy and single sign-on, and requires an https `GEOHUB_PUBLIC_URL` (plain `http://localhost` still passes).
 - Single sign-on requests to the provider go through the outbound network guard: in production an identity provider on a private network must be listed in `GEOHUB_DATASOURCE_PRIVATE_HOSTS`.
 - CI: dependencies build unoptimised and the end-to-end job runs alongside `rust`.
+- Type names: *Sumber data* is now *Database* and *Layanan (OGC)* is *Layanan Eksternal*. In *Buat aset*, *Layanan eksternal* lists Layanan ArcGIS REST, Layanan OGC (WMS/WFS) and Layanan API, and a new *Tile Service* category holds Layanan WMTS, XYZ Tiles and TMS (new raster tile-URL services, saved as `tile` items).
+- Workspace: creating is split into two buttons. *Buat aset* groups the entries as Buat baru (vector dataset, table), Impor file, Raster, Database, Layanan eksternal (ArcGIS REST, API, OGC) and Unggah file; *Buat aplikasi* holds Map Studio and App Builder.
+- The new-asset pages share one layout, the one of the file-import flow: the source-specific part first, then a card with title, description, folder and access. Table and file upload now have their own pages instead of a browser prompt and a file picker; the admin "Reset 2FA" confirmation is an in-app dialog too. The folder being viewed is the default folder.
+- Database and external-service items are read-only for now: the *Impor sebagai dataset* action is hidden, so data is browsed and previewed live and not copied. Datasets imported earlier keep working.
+
+### Fixed
+- Previewing a SQL Server table or view could crash the API (a typed-NULL column was read as text), and a view or table without a primary key could not be previewed ("no usable key field"). A preview now falls back to the first column for ordering and shows rows with an empty key.
 
 ## [0.10.0] - 2026-12-17
 
@@ -144,7 +144,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - App Builder with templates and 21 widgets.
 - Light and dark themes.
 
-[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/suhendra0812/geohub/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/suhendra0812/geohub/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/suhendra0812/geohub/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/suhendra0812/geohub/compare/v0.7.0...v0.8.0

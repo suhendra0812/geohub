@@ -14,6 +14,7 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 | 0.8.0 | 2026-12-11 | File import & export | [file import](modules/file-import.md), [file export](modules/file-export.md) | #15, #16 |
 | 0.9.0 | 2026-12-16 | Hosted rasters & design system | [hosted rasters](modules/raster.md), [design system](design-system.md) | #18, #19, #20 |
 | 0.10.0 | 2026-12-17 | Single sign-on, two-step verification & public home | [SSO and MFA](modules/sso-mfa.md), [public home](modules/public-home.md) | #22, #23 |
+| 0.11.0 | 2026-12-18 | Runtime modes, SSO settings & asset creation menu | [runtime modes](modules/runtime-modes.md), [assets & Workspace](modules/assets-workspace.md), [data sources](modules/data-sources.md) | #26, #27, #28, #29 |
 
 ## Before 0.1.0
 
@@ -81,6 +82,15 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 - **Single sign-on**: sign in through one OpenID Connect provider (Keycloak, Entra ID), verified on the server with PKCE.
 - **Two-step verification**: an authenticator-app code with recovery codes for password accounts; an admin can reset it.
 - **Public home**: visitors who are not signed in see public content at the root URL, with Sign in at the top right.
+
+## 0.11.0 — Runtime modes, SSO settings & asset creation menu
+
+- **Runtime modes**: `APP_ENV` development opens private hosts and plain http; production (the default) refuses plain http and needs an https public URL.
+- **Single sign-on settings**: configure the identity provider in Administration instead of the environment.
+- **Create menu**: *Buat aset* and *Buat aplikasi* are separate; asset types are grouped (Buat baru, Impor file, Raster, Database, Layanan eksternal, Tile Service, Unggah file) and every new-asset page shares one layout. Database and external services are read-only for now.
+- **Tile Service**: WMTS, XYZ and TMS tile-URL layers.
+- **Fixes**: SQL Server preview no longer crashes the API, and views or tables without a key can be previewed.
+- **Version** shown at the bottom of the home page.
 
 ## Next
 

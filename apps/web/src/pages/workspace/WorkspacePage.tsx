@@ -12,11 +12,13 @@ import {
   FolderOpen,
   Globe2,
   Image as ImageIcon,
+  Layers,
   LayoutGrid,
   LayoutTemplate,
   List,
   Map as MapIcon,
   Plus,
+  Server,
   Share2,
   Star,
   Table2,
@@ -72,7 +74,11 @@ export function WorkspacePage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const details = (a: PortalAsset) => navigate('/workspace/item/' + a.id);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState<'asset' | 'app' | null>(null);
+  const go = (path: string) => {
+    setCreateOpen(null);
+    navigate(path);
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -175,7 +181,7 @@ export function WorkspacePage() {
   };
 
   const createTable = async () => {
-    setCreateOpen(false);
+    setCreateOpen(null);
     const title = window.prompt(tx('Nama tabel (data tanpa geometri, misalnya catatan inspeksi)', 'Table name (data without geometry, e.g. inspection records)'))?.trim();
     if (!title) return;
     try {
@@ -334,59 +340,88 @@ export function WorkspacePage() {
         subtitle={tx('Semua peta, dataset, layanan, dan file yang dapat Anda akses.', 'All maps, datasets, services and files you can access.')}
         actions={
           canCreate && (
-            <div className="menu-anchor">
-              <button className="gh-btn" onClick={() => setCreateOpen((v) => !v)}>
-                <Plus size={16} strokeWidth={1.75} /> {tx('Buat', 'Create')} <ChevronDown size={14} strokeWidth={1.75} />
-              </button>
-              {createOpen && (
-                <div className="menu" onMouseLeave={() => setCreateOpen(false)}>
-                  <button onClick={() => navigate('/apps/map-studio')}>
-                    <MapIcon size={16} strokeWidth={1.75} /> {tx('Peta baru', 'New map')}
-                  </button>
-                  <button onClick={() => navigate('/workspace/asset/add-vector')}>
-                    <Database size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
-                  </button>
-                  <button
-                    onClick={() => navigate('/workspace/asset/import-file')}
-                    title={tx('Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON menjadi dataset baru', 'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset')}
-                  >
-                    <FileUp size={16} strokeWidth={1.75} /> {tx('Impor dari berkas', 'Import from file')}
-                  </button>
-                  <button
-                    onClick={() => navigate('/workspace/asset/add-raster')}
-                    title={tx('GeoTIFF (orthophoto, DEM) menjadi layer raster', 'A GeoTIFF (orthophoto, DEM) as a raster layer')}
-                  >
-                    <ImageIcon size={16} strokeWidth={1.75} /> {tx('Raster', 'Raster')}
-                  </button>
-                  <button onClick={() => void createTable()} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
-                    <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
-                  </button>
-                  {can(user, 'content:publish') && (
-                    <button
-                      onClick={() => navigate('/workspace/asset/add-datasource')}
-                      title={tx('Koneksi ke database, REST API atau ArcGIS; datanya bisa diimpor dan diperbarui berkala', 'A connection to a database, REST API or ArcGIS; its data can be imported and refreshed on a schedule')}
-                    >
-                      <Plug size={16} strokeWidth={1.75} /> {tx('Sumber data', 'Data source')}
+            <>
+              <div className="menu-anchor">
+                <button className="gh-btn" onClick={() => setCreateOpen((v) => (v === 'asset' ? null : 'asset'))}>
+                  <Plus size={16} strokeWidth={1.75} /> {tx('Buat aset', 'Create asset')} <ChevronDown size={14} strokeWidth={1.75} />
+                </button>
+                {createOpen === 'asset' && (
+                  <div className="menu menu--left" onMouseLeave={() => setCreateOpen(null)}>
+                    <div className="menu-label">{tx('Buat baru', 'Create new')}</div>
+                    <button onClick={() => go('/workspace/asset/add-vector')}>
+                      <Database size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
                     </button>
-                  )}
-                  <button onClick={() => navigate('/workspace/asset/add-ogc')}>
-                    <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC (WMS/WFS/WMTS)', 'OGC service (WMS/WFS/WMTS)')}
-                  </button>
-                  <button onClick={() => navigate('/apps/app-builder')}>
-                    <LayoutTemplate size={16} strokeWidth={1.75} /> {tx('Aplikasi (App Builder)', 'App (App Builder)')}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setCreateOpen(false);
-                      fileInput.current?.click();
-                    }}
-                  >
-                    <Upload size={16} strokeWidth={1.75} /> {tx('Unggah file', 'Upload file')}
-                  </button>
-                </div>
-              )}
-              <input ref={fileInput} type="file" hidden onChange={(e) => e.target.files?.[0] && void uploadFile(e.target.files[0])} />
-            </div>
+                    <button onClick={() => void createTable()} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
+                      <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
+                    </button>
+                    <div className="menu-label">{tx('Impor file', 'Import file')}</div>
+                    <button
+                      onClick={() => go('/workspace/asset/import-file')}
+                      title={tx('Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON menjadi dataset baru', 'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset')}
+                    >
+                      <FileUp size={16} strokeWidth={1.75} /> {tx('Impor dari berkas', 'Import from file')}
+                    </button>
+                    <div className="menu-label">Raster</div>
+                    <button
+                      onClick={() => go('/workspace/asset/add-raster')}
+                      title={tx('GeoTIFF (orthophoto, DEM) menjadi layer raster', 'A GeoTIFF (orthophoto, DEM) as a raster layer')}
+                    >
+                      <ImageIcon size={16} strokeWidth={1.75} /> {tx('Raster (GeoTIFF)', 'Raster (GeoTIFF)')}
+                    </button>
+                    {can(user, 'content:publish') && (
+                      <>
+                        <div className="menu-label">Database</div>
+                        <button
+                          onClick={() => go('/workspace/asset/add-datasource?group=database')}
+                          title={tx('PostgreSQL, MySQL, SQL Server; hanya-baca, tanpa menyalin data', 'PostgreSQL, MySQL, SQL Server; read-only, no data copied')}
+                        >
+                          <Plug size={16} strokeWidth={1.75} /> {tx('Koneksi database', 'Database connection')}
+                        </button>
+                      </>
+                    )}
+                    <div className="menu-label">{tx('Layanan eksternal', 'External services')}</div>
+                    {can(user, 'content:publish') && (
+                      <>
+                        <button onClick={() => go('/workspace/asset/add-datasource?kind=arcgis')} title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}>
+                          <Layers size={16} strokeWidth={1.75} /> ArcGIS REST
+                        </button>
+                        <button onClick={() => go('/workspace/asset/add-datasource?kind=rest')} title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}>
+                          <Server size={16} strokeWidth={1.75} /> API (REST/JSON)
+                        </button>
+                      </>
+                    )}
+                    <button onClick={() => go('/workspace/asset/add-ogc')}>
+                      <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC (WMS/WFS/WMTS)', 'OGC service (WMS/WFS/WMTS)')}
+                    </button>
+                    <div className="menu-label">{tx('Unggah file', 'Upload file')}</div>
+                    <button
+                      onClick={() => {
+                        setCreateOpen(null);
+                        fileInput.current?.click();
+                      }}
+                    >
+                      <Upload size={16} strokeWidth={1.75} /> {tx('Unggah file', 'Upload file')}
+                    </button>
+                  </div>
+                )}
+                <input ref={fileInput} type="file" hidden onChange={(e) => e.target.files?.[0] && void uploadFile(e.target.files[0])} />
+              </div>
+              <div className="menu-anchor">
+                <button className="gh-btn" onClick={() => setCreateOpen((v) => (v === 'app' ? null : 'app'))}>
+                  <LayoutTemplate size={16} strokeWidth={1.75} /> {tx('Buat aplikasi', 'Create app')} <ChevronDown size={14} strokeWidth={1.75} />
+                </button>
+                {createOpen === 'app' && (
+                  <div className="menu" onMouseLeave={() => setCreateOpen(null)}>
+                    <button onClick={() => go('/apps/map-studio')}>
+                      <MapIcon size={16} strokeWidth={1.75} /> {tx('Peta baru (Map Studio)', 'New map (Map Studio)')}
+                    </button>
+                    <button onClick={() => go('/apps/app-builder')}>
+                      <LayoutTemplate size={16} strokeWidth={1.75} /> {tx('Aplikasi (App Builder)', 'App (App Builder)')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
           )
         }
       />

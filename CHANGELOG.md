@@ -4,6 +4,10 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+- Workspace: creating is split into two buttons. *Buat aset* groups the entries as Buat baru (vector dataset, table), Impor file, Raster, Database, Layanan eksternal (ArcGIS REST, API, OGC) and Unggah file; *Buat aplikasi* holds Map Studio and App Builder.
+- Database and external-service items are read-only for now: the *Impor sebagai dataset* action is hidden, so data is browsed and previewed live and not copied. Datasets imported earlier keep working.
+
 ### Fixed
 - Previewing a SQL Server table or view could crash the API (a typed-NULL column was read as text), and a view or table without a primary key could not be previewed ("no usable key field"). A preview now falls back to the first column for ordering and shows rows with an empty key.
 

@@ -9,6 +9,7 @@ import { useAuth } from '../../auth';
 import { useBranding } from '../../branding';
 import { brandingAsset } from '../../services/api/branding';
 import { HomeHero } from '../../components/HomeHero';
+import { HomeFooter } from '../../components/HomeFooter';
 import { APP_ICONS, AccessBadge, AssetTypeIcon, Avatar, EmptyState, StatCard, timeAgo } from '../../components/ui';
 
 export function HomePage() {
@@ -179,6 +180,7 @@ export function HomePage() {
           </section>
         </aside>
       </div>
+      <HomeFooter />
     </div>
   );
 }

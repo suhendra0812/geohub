@@ -8,6 +8,7 @@ import { useBranding } from '../../branding';
 import { brandingAsset } from '../../services/api/branding';
 import { PublicLayout } from '../../layouts/PublicLayout';
 import { HomeHero } from '../../components/HomeHero';
+import { HomeFooter } from '../../components/HomeFooter';
 import { AssetTypeIcon, EmptyState, SearchInput, timeAgo } from '../../components/ui';
 
 const PAGE = 24;
@@ -118,6 +119,7 @@ export function PublicHomePage() {
           )}
         </section>
       </div>
+      <HomeFooter />
     </PublicLayout>
   );
 }

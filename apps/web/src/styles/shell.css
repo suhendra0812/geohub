@@ -145,6 +145,8 @@
 
 /* ---------- home ---------- */
 .home-hero { position: relative; isolation: isolate; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-6); flex-wrap: wrap; padding: var(--space-6) var(--space-6) var(--space-6); margin-bottom: var(--space-6); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.home-footer { display: flex; align-items: center; justify-content: center; gap: var(--space-2); margin-top: var(--space-8); padding-top: var(--space-4); border-top: 1px solid var(--border); font-size: var(--text-xs); color: var(--text-3); }
+.home-footer-version { font-variant-numeric: tabular-nums; }
 .home-hero::before { content: ''; position: absolute; inset: 0 0 0 38%; z-index: -1; pointer-events: none; background: var(--contour); opacity: 0.32;
   -webkit-mask: var(--contour-pattern) right center / 560px 280px repeat-y; mask: var(--contour-pattern) right center / 560px 280px repeat-y; }
 .home-hero-text { min-width: 0; max-width: 640px; }

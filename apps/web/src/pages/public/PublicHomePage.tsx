@@ -9,7 +9,7 @@ import { brandingAsset } from '../../services/api/branding';
 import { PublicLayout } from '../../layouts/PublicLayout';
 import { HomeHero } from '../../components/HomeHero';
 import { HomeFooter } from '../../components/HomeFooter';
-import { AssetTypeIcon, EmptyState, SearchInput, timeAgo } from '../../components/ui';
+import { AssetTypeIcon, EmptyState, SearchInput, timeAgo, assetFacet } from '../../components/ui';
 
 const PAGE = 24;
 /** What a visitor can meet: sources of data (`datasource`) stay internal. */
@@ -93,12 +93,12 @@ export function PublicHomePage() {
                   <button key={a.id} className="asset-tile" onClick={() => open(a)}>
                     <div className="asset-tile-top">
                       <span className="ui-icon-box">
-                        <AssetTypeIcon type={a.type} />
+                        <AssetTypeIcon type={assetFacet(a)} />
                       </span>
-                      <span className="asset-tile-type">{t('typeLabel.' + a.type)}</span>
+                      <span className="asset-tile-type">{t('typeLabel.' + assetFacet(a))}</span>
                     </div>
                     <div className="asset-tile-title">{a.title}</div>
-                    <div className="asset-tile-desc">{a.description || t('typeLabel.' + a.type)}</div>
+                    <div className="asset-tile-desc">{a.description || t('typeLabel.' + assetFacet(a))}</div>
                     <div className="asset-tile-meta">
                       <span className="meta-dim">
                         <Eye size={13} strokeWidth={1.75} /> {a.viewCount}

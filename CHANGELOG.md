@@ -15,6 +15,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Map Studio toolbox: the tools open to the right of the show/hide button, which has its own box on the left.
 - Map Studio only offers what a layer supports: a raster or tile service layer has no *Table* button and its properties panel shows only *Source*; a vector layer drawn from tiles hides *Filter*, *Fields* and *Expressions*.
 - Map Studio Catalogue tab follows the search order of the Catalogue: pick *My assets* or *Shared with me*, then the type, then search; a sort menu (last modified, newest, title, most viewed) sits beside the type filter.
+- Catalogue: an ArcGIS REST or API data source is labelled *Service* instead of *Database*, the type filter reads *Databases & Services*, and datasets, databases and services each have their own icon (also in the *Create asset* menu).
 
 ### Removed
 - Map Studio no longer imports data itself: the *Import* tab (GeoJSON upload, import from file, OGC import) is gone, so data is added from the Catalogue.

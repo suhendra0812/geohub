@@ -43,6 +43,7 @@ const idDict = {
   'typeLabel.file': 'File',
   'typeLabel.app': 'Aplikasi',
   'typeLabel.datasource': 'Database',
+  'typeLabel.datasource_service': 'Layanan',
   'typeLabel.raster': 'Raster',
   'typeLabel.form': 'Formulir',
   'access.private': 'Privat',

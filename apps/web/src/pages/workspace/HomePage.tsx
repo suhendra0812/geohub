@@ -10,7 +10,7 @@ import { useBranding } from '../../branding';
 import { brandingAsset } from '../../services/api/branding';
 import { HomeHero } from '../../components/HomeHero';
 import { HomeFooter } from '../../components/HomeFooter';
-import { APP_ICONS, AccessBadge, AssetTypeIcon, Avatar, EmptyState, StatCard, timeAgo } from '../../components/ui';
+import { APP_ICONS, AccessBadge, AssetTypeIcon, Avatar, EmptyState, StatCard, timeAgo, assetFacet } from '../../components/ui';
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -99,12 +99,12 @@ export function HomePage() {
                   <button key={a.id} className="asset-tile" onClick={() => open(a)}>
                     <div className="asset-tile-top">
                       <span className="ui-icon-box">
-                        <AssetTypeIcon type={a.type} />
+                        <AssetTypeIcon type={assetFacet(a)} />
                       </span>
                       {a.favorited && <Star size={14} strokeWidth={1.75} className="asset-tile-star" />}
                     </div>
                     <div className="asset-tile-title">{a.title}</div>
-                    <div className="asset-tile-desc">{a.description || t('typeLabel.' + a.type)}</div>
+                    <div className="asset-tile-desc">{a.description || t('typeLabel.' + assetFacet(a))}</div>
                     <div className="asset-tile-meta">
                       <AccessBadge access={a.access} label={t('access.' + a.access)} />
                       <span className="meta-dim">

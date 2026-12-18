@@ -66,7 +66,7 @@ import {
 import { useAuth } from '../../auth';
 import { getLocale, tx, useLanguage } from '../../i18n';
 import { can, type AssetPolicy, type AssetShare, type OrgMember, type PortalAsset, type PortalTeam } from '../../types/portal';
-import { AccessBadge, AssetTypeIcon, EmptyState, SearchInput, Tabs, formatBytes, timeAgo } from '../../components/ui';
+import { AccessBadge, AssetTypeIcon, EmptyState, SearchInput, Tabs, formatBytes, timeAgo, assetFacet } from '../../components/ui';
 import { Markdown } from '../../components/Markdown';
 import { SchemaEditor } from '../../components/SchemaEditor';
 import { ExportDialog } from '../../components/ExportDialog';
@@ -195,11 +195,11 @@ export function AssetDetailsPage() {
 
       <header className="ad-hero">
         <span className={`ad-hero-icon t-${asset.type}`}>
-          <AssetTypeIcon type={asset.type} size={26} />
+          <AssetTypeIcon type={assetFacet(asset)} size={26} />
         </span>
         <div className="ad-hero-text">
           <div className="ad-hero-kicker">
-            <span>{t('typeLabel.' + asset.type)}</span>
+            <span>{t('typeLabel.' + assetFacet(asset))}</span>
             <AccessBadge access={asset.access} label={t('access.' + asset.access)} />
             {isImported(asset) && (
               <Link className="ui-badge ad-import-badge" to={`?tab=settings&section=import`} title={tx('Hanya-baca; isinya mengikuti sumber data', 'Read-only; its content follows the data source')}>
@@ -347,7 +347,7 @@ function Overview({ asset, folderTitle, canEdit, onEdit, onChanged }: { asset: P
   const ogcUrl = `${window.location.origin}/ogc/collections/${asset.id}`;
 
   const facts: [string, ReactNode][] = [
-    [tx('Tipe', 'Type'), t('typeLabel.' + asset.type)],
+    [tx('Tipe', 'Type'), t('typeLabel.' + assetFacet(asset))],
     [tx('Pemilik', 'Owner'), asset.owner],
     ...(folderTitle ? ([[tx('Folder', 'Folder'), <span className="ad-inline" key="f"><FolderIcon size={13} strokeWidth={1.75} /> {folderTitle}</span>]] as [string, ReactNode][]) : []),
     [tx('Dibuat', 'Created'), fmtDate(asset.created)],
@@ -393,7 +393,7 @@ function Overview({ asset, folderTitle, canEdit, onEdit, onChanged }: { asset: P
             </Suspense>
           ) : (
             <div className={`ad-placeholder t-${asset.type}`}>
-              <AssetTypeIcon type={asset.type} size={40} />
+              <AssetTypeIcon type={assetFacet(asset)} size={40} />
             </div>
           )}
         </section>

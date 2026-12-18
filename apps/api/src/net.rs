@@ -10,6 +10,7 @@
 
 use std::net::{IpAddr, SocketAddr};
 
+use crate::config::Config;
 use crate::error::AppError;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +23,11 @@ pub enum HostRule {
 #[derive(Debug, Clone, Default)]
 pub struct NetPolicy {
     pub private: Vec<HostRule>,
+    /// Development: every private and loopback address is reachable, so a service on this machine or
+    /// the office network can be tried without listing it. Blocked addresses stay blocked.
+    pub open_private: bool,
+    /// Production: plain `http` only to a private address that the allowlist opened.
+    pub https_only: bool,
 }
 
 #[derive(Debug)]
@@ -42,6 +48,23 @@ impl From<NetError> for AppError {
 }
 
 impl NetPolicy {
+    /// The policy of this deployment: the allowlist plus the mode (`APP_ENV`).
+    pub fn from_config(cfg: &Config) -> Result<Self, String> {
+        let mut p = Self::parse(&cfg.datasource_private_hosts)?;
+        p.open_private = !cfg.production;
+        p.https_only = cfg.production;
+        Ok(p)
+    }
+
+    /// Refuses plain `http` to a public address in production. Private addresses reach this point
+    /// only when the allowlist opened them, so they may stay on http (inside the network).
+    pub fn check_scheme(&self, scheme: &str, addrs: &[SocketAddr]) -> Result<(), NetError> {
+        if self.https_only && scheme == "http" && addrs.iter().any(|a| is_public_ip(a.ip())) {
+            return Err(NetError::NotAllowed("plain http is not allowed in production; use https"));
+        }
+        Ok(())
+    }
+
     pub fn parse(s: &str) -> Result<Self, String> {
         let mut private = Vec::new();
         for item in s.split(',').map(str::trim).filter(|i| !i.is_empty()) {
@@ -65,17 +88,18 @@ impl NetPolicy {
                 return Err(format!("invalid host rule {item:?}"));
             }
         }
-        Ok(Self { private })
+        Ok(Self { private, ..Self::default() })
     }
 
     fn allows_private(&self, host: &str, ip: IpAddr) -> bool {
-        self.private.iter().any(|r| match r {
-            HostRule::Name(n) => match n.strip_prefix('.') {
-                Some(suffix) => host == suffix || host.ends_with(n.as_str()),
-                None => host == n,
-            },
-            HostRule::Cidr(net, bits) => in_cidr(ip, *net, *bits),
-        })
+        self.open_private
+            || self.private.iter().any(|r| match r {
+                HostRule::Name(n) => match n.strip_prefix('.') {
+                    Some(suffix) => host == suffix || host.ends_with(n.as_str()),
+                    None => host == n,
+                },
+                HostRule::Cidr(net, bits) => in_cidr(ip, *net, *bits),
+            })
     }
 
     /// True when `host` itself is on the private allowlist (a name rule, or an
@@ -85,15 +109,24 @@ impl NetPolicy {
         let h = host.trim().trim_matches(['[', ']']).to_ascii_lowercase();
         match h.parse::<IpAddr>() {
             Ok(ip) => !is_public_ip(ip) && self.allows_private(&h, ip),
-            Err(_) => self.private.iter().any(|r| match r {
-                HostRule::Name(n) => match n.strip_prefix('.') {
-                    Some(suffix) => h == suffix || h.ends_with(n.as_str()),
-                    None => h == *n,
-                },
-                HostRule::Cidr(..) => false,
-            }),
+            Err(_) => {
+                (self.open_private && looks_local(&h))
+                    || self.private.iter().any(|r| match r {
+                        HostRule::Name(n) => match n.strip_prefix('.') {
+                            Some(suffix) => h == suffix || h.ends_with(n.as_str()),
+                            None => h == *n,
+                        },
+                        HostRule::Cidr(..) => false,
+                    })
+            }
         }
     }
+}
+
+/// A name that can only be local: one label (`db`, `localhost`) or a local suffix. Development lets TLS be
+/// turned off for these without listing them; a dotted public name such as `example.org` never counts.
+fn looks_local(h: &str) -> bool {
+    !h.contains('.') || [".local", ".localhost", ".internal", ".lan"].iter().any(|s| h.ends_with(s))
 }
 
 fn in_cidr(ip: IpAddr, net: IpAddr, bits: u8) -> bool {
@@ -138,7 +171,7 @@ pub fn is_public_ip(ip: IpAddr) -> bool {
 
 /// Addresses no rule can open: link-local (cloud metadata), unspecified,
 /// multicast, broadcast and the AWS IPv6 metadata address.
-fn always_blocked(ip: IpAddr) -> bool {
+pub(crate) fn always_blocked(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => v4.is_link_local() || v4.is_unspecified() || v4.is_multicast() || v4.is_broadcast() || v4.octets()[0] == 0,
         IpAddr::V6(v6) => {
@@ -261,6 +294,31 @@ mod tests {
         assert!(resolve_checked_with(&p, "meta", 80, fake(&[("meta", "169.254.169.254")])).is_err());
         assert!(resolve_checked_with(&p, "fd00:ec2::254", 80, fake(&[])).is_err());
         assert!(resolve_checked_with(&p, "0.0.0.0", 80, fake(&[])).is_err());
+    }
+
+    #[test]
+    fn development_opens_private_hosts_but_never_metadata() {
+        let p = NetPolicy { open_private: true, ..Default::default() };
+        assert!(resolve_checked_with(&p, "localhost", 80, fake(&[("localhost", "127.0.0.1")])).is_ok());
+        assert!(resolve_checked_with(&p, "gis.office", 443, fake(&[("gis.office", "192.168.1.10")])).is_ok());
+        assert!(resolve_checked_with(&p, "10.0.0.5", 5432, fake(&[])).is_ok());
+        assert!(resolve_checked_with(&p, "169.254.169.254", 80, fake(&[])).is_err());
+        assert!(resolve_checked_with(&p, "0.0.0.0", 80, fake(&[])).is_err());
+        assert!(p.is_listed_private("db"), "development may turn TLS off for a local database");
+        assert!(p.is_listed_private("gis.office.local"));
+        assert!(!p.is_listed_private("example.org"), "a public name is never local");
+    }
+
+    #[test]
+    fn production_keeps_private_closed_and_wants_https() {
+        let p = NetPolicy { https_only: true, ..NetPolicy::parse("10.20.0.0/16").unwrap() };
+        assert!(resolve_checked_with(&p, "localhost", 80, fake(&[("localhost", "127.0.0.1")])).is_err());
+        let public: Vec<SocketAddr> = vec!["8.8.8.8:80".parse().unwrap()];
+        let inside: Vec<SocketAddr> = vec!["10.20.3.4:80".parse().unwrap()];
+        assert!(p.check_scheme("http", &public).is_err());
+        assert!(p.check_scheme("https", &public).is_ok());
+        assert!(p.check_scheme("http", &inside).is_ok(), "a listed private host may stay on http");
+        assert!(NetPolicy::default().check_scheme("http", &public).is_ok(), "development allows http");
     }
 
     #[test]

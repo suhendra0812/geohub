@@ -23,11 +23,13 @@ use crate::state::AppState;
 
 /// What the sign-in page offers besides the password form.
 pub async fn providers(State(state): State<AppState>) -> Json<Value> {
-    Json(json!({ "oidc": state.config.oidc.as_ref().map(|c| json!({ "label": c.label })) }))
+    // A broken stored setting hides the button rather than failing the sign-in page.
+    let provider = oidc::effective(&state).await.ok().flatten();
+    Json(json!({ "oidc": provider.map(|c| json!({ "label": c.label })) }))
 }
 
-fn cfg(state: &AppState) -> Result<&OidcConfig> {
-    state.config.oidc.as_ref().ok_or(AppError::NotFound)
+async fn cfg(state: &AppState) -> Result<OidcConfig> {
+    oidc::effective(state).await?.ok_or(AppError::NotFound)
 }
 
 fn public(state: &AppState) -> &str {
@@ -68,13 +70,13 @@ pub struct StartQuery {
 }
 
 pub async fn start(State(state): State<AppState>, meta: ReqMeta, Query(q): Query<StartQuery>) -> Result<Response> {
-    let cfg = cfg(&state)?;
+    let cfg = cfg(&state).await?;
     if !state.login_limiter.check(&format!("ip:{}", meta.ip)) {
         return Err(AppError::RateLimited);
     }
-    let provider = oidc::meta(&state, cfg, false).await?;
+    let provider = oidc::meta(&state, &cfg, false).await?;
     let flow = FlowState::new(&safe_next(q.next.as_deref()));
-    let url = oidc::authorize_url(&provider, cfg, &redirect_uri(&state), &flow)?;
+    let url = oidc::authorize_url(&provider, &cfg, &redirect_uri(&state), &flow)?;
     let cookie = flow_cookie(&flow.seal(&state.config.jwt_secret)?, 600, state.config.production);
     Ok(with_flow_cookie(Redirect::to(&url).into_response(), &cookie))
 }
@@ -97,7 +99,7 @@ pub async fn callback(State(state): State<AppState>, meta: ReqMeta, headers: Hea
 
 /// `Err` is the short code the sign-in page turns into a message.
 async fn run(state: &AppState, meta: &ReqMeta, headers: &HeaderMap, q: CallbackQuery) -> std::result::Result<Response, &'static str> {
-    let cfg = state.config.oidc.as_ref().ok_or("unavailable")?;
+    let cfg = &oidc::effective(state).await.map_err(|_| "unavailable")?.ok_or("unavailable")?;
     if !state.login_limiter.check(&format!("ip:{}", meta.ip)) {
         return Err("rate_limited");
     }

@@ -584,6 +584,7 @@ mod tests {
 
     #[test]
     fn export_tmp_defaults_under_temp_dir() {
+        std::env::set_var("APP_ENV", "development");
         let cfg = Config::from_env().expect("config");
         if std::env::var_os("GEOHUB_EXPORT_TMP").is_none() {
             assert_eq!(cfg.export_tmp, std::env::temp_dir().join("geohub-export"));

@@ -237,7 +237,7 @@ pub struct ConnectorCtx {
 impl ConnectorCtx {
     pub fn from_state(state: &AppState) -> Result<Self, AppError> {
         Ok(Self {
-            net: NetPolicy::parse(&state.config.datasource_private_hosts).map_err(AppError::internal)?,
+            net: NetPolicy::from_config(&state.config).map_err(AppError::internal)?,
             sqlite_dir: state.config.datasource_sqlite_dir.clone(),
             max_page_bytes: 50 * 1024 * 1024,
         })
@@ -359,7 +359,7 @@ pub fn validate_config(cfg: &Config, config: &Value) -> Result<String, AppError>
     }
     if settings.get("tls").and_then(Value::as_str) == Some("off") {
         let host = settings.get("host").and_then(Value::as_str).unwrap_or_default();
-        let policy = NetPolicy::parse(&cfg.datasource_private_hosts).map_err(AppError::internal)?;
+        let policy = NetPolicy::from_config(cfg).map_err(AppError::internal)?;
         if !policy.is_listed_private(host) {
             return Err(AppError::bad("TLS can only be off for an allowlisted private host"));
         }

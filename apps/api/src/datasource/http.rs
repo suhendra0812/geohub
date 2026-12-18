@@ -51,6 +51,7 @@ pub async fn send(
         let host = url.host_str().ok_or_else(|| ConnectorError::Config("url must have a host".into()))?.to_ascii_lowercase();
         let port = url.port_or_known_default().unwrap_or(80);
         let addrs = crate::net::resolve_checked(&ctx.net, &host, port).await?;
+        ctx.net.check_scheme(url.scheme(), &addrs)?;
         // Every header the caller set (auth, API key, extra headers, Referer)
         // is ours to protect: none of them leaves the configured origin.
         if origin_of(&url) != origin {

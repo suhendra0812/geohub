@@ -376,8 +376,17 @@ async fn end_to_end() {
     }
 
     // ---- OGC proxy SSRF guard
+    let (s, _) = admin.get("/api/ogc/proxy?url=http://169.254.169.254/latest/meta-data/").await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "cloud metadata is refused in every mode");
+    // Loopback is closed in production and open in development (nothing listens on this port, so a
+    // development request is let through and fails upstream).
+    let (_, mode) = admin.get("/api/organization/sso").await;
     let (s, _) = admin.get("/api/ogc/proxy?url=http://127.0.0.1:5432/").await;
-    assert_eq!(s, StatusCode::FORBIDDEN);
+    if mode["environment"] == "production" {
+        assert_eq!(s, StatusCode::FORBIDDEN);
+    } else {
+        assert_eq!(s, StatusCode::BAD_GATEWAY, "development reaches loopback");
+    }
     let (s, _) = anon.get("/api/ogc/proxy?url=https://example.com/").await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
 
@@ -1536,9 +1545,14 @@ async fn data_sources(c: &HistoryCtx) {
         .await;
     assert_eq!(s, StatusCode::OK, "{far}");
     let far = uid(&far);
-    let (s, r) = admin.post(&format!("/api/assets/{far}/datasource/test"), json!({})).await;
-    assert_eq!(s, StatusCode::BAD_REQUEST, "private host not allowlisted: {r}");
-    assert!(r.to_string().contains("not allowed"), "{r}");
+    // Only production keeps private hosts closed unless listed; development (CI runs in it) opens them,
+    // which the unit tests of `net` cover from both sides.
+    let (_, mode) = admin.get("/api/organization/sso").await;
+    if mode["environment"] == "production" {
+        let (s, r) = admin.post(&format!("/api/assets/{far}/datasource/test"), json!({})).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "private host not allowlisted: {r}");
+        assert!(r.to_string().contains("not allowed"), "{r}");
+    }
     let (s, r) = admin
         .post("/api/assets", json!({ "title": "x", "type": "datasource", "config": pg_cfg("example.org", "off"), "secrets": pg_secrets }))
         .await;
@@ -3016,4 +3030,83 @@ async fn mfa_flow() {
     let (s, _) = admin.patch(&format!("/api/organization/members/{user_id}"), json!({ "is_active": false })).await;
     assert_eq!(s, StatusCode::OK);
     eprintln!("mfa_flow OK");
+}
+
+/// Single sign-on settings in the admin UI: validation, a secret that never comes back, the effect on
+/// the sign-in page, and the way back to the environment.
+#[tokio::test]
+async fn sso_settings() {
+    let Ok(base) = std::env::var("GEOHUB_E2E_URL") else {
+        eprintln!("GEOHUB_E2E_URL not set; skipping");
+        return;
+    };
+    let admin_user = std::env::var("GEOHUB_E2E_ADMIN").unwrap_or_else(|_| "admin".into());
+    let admin_pw = std::env::var("GEOHUB_E2E_PASSWORD").expect("GEOHUB_E2E_PASSWORD");
+    let mut admin = Api::new(&base);
+    login_retry(&mut admin, &admin_user, &admin_pw).await;
+
+    let (s, before) = admin.get("/api/organization/sso").await;
+    assert_eq!(s, StatusCode::OK, "{before}");
+    if before["source"] == "database" {
+        eprintln!("single sign-on is already set up here; leaving it alone");
+        return;
+    }
+    if before["secrets_available"] != true || before["redirect_uri"].is_null() {
+        eprintln!("needs GEOHUB_SECRETS_KEY and GEOHUB_PUBLIC_URL; skipping");
+        return;
+    }
+    let anon = Api::new(&base);
+    assert_eq!(anon.get("/api/organization/sso").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(anon.put("/api/organization/sso", json!({})).await.0, StatusCode::UNAUTHORIZED);
+
+    let good = |extra: Value| {
+        let mut b = json!({
+            "enabled": true, "issuer": "https://idp.example.invalid/realms/org", "client_id": "geohub",
+            "client_secret": "s3cret-value-42", "scopes": "openid email profile", "label": "Akun kantor",
+            "provision_org": "", "link_by_email": true
+        });
+        for (k, v) in extra.as_object().unwrap() {
+            b[k] = v.clone();
+        }
+        b
+    };
+
+    // Rejected: no secret the first time, bad issuers, no openid scope, an unknown organization.
+    let (s, _) = admin.put("/api/organization/sso", good(json!({ "client_secret": "" }))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "the first save needs a secret");
+    for issuer in ["javascript:alert(1)", "https://user:pw@idp.example.invalid", "https://idp.example.invalid/?x=1", "not a url"] {
+        let (s, v) = admin.put("/api/organization/sso", good(json!({ "issuer": issuer }))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{issuer}: {v}");
+    }
+    assert_eq!(admin.put("/api/organization/sso", good(json!({ "scopes": "email profile" }))).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(admin.put("/api/organization/sso", good(json!({ "provision_org": "no-such-org" }))).await.0, StatusCode::BAD_REQUEST);
+
+    // Saved: the secret is never returned, and the sign-in page now offers the button.
+    let (s, v) = admin.put("/api/organization/sso", good(json!({}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["source"], "database");
+    assert_eq!(v["has_secret"], true);
+    assert!(!v.to_string().contains("s3cret"), "the client secret must never be returned: {v}");
+    let (_, p) = anon.get("/api/auth/providers").await;
+    assert_eq!(p["oidc"]["label"], "Akun kantor");
+
+    // Changing something else keeps the stored secret; turning it off hides the button.
+    let (s, v) = admin.put("/api/organization/sso", good(json!({ "client_secret": "", "enabled": false, "label": "Lain" }))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["enabled"], false);
+    assert_eq!(v["has_secret"], true);
+    let (_, p) = anon.get("/api/auth/providers").await;
+    assert!(p["oidc"].is_null(), "a disabled provider is not offered: {p}");
+
+    // The connection test never reaches cloud metadata, whatever the mode.
+    let (s, v) = admin.post("/api/organization/sso/test", json!({ "issuer": "http://169.254.169.254/latest" })).await;
+    assert!(s == StatusCode::FORBIDDEN || s == StatusCode::BAD_REQUEST, "{s}: {v}");
+
+    // Removing the saved settings goes back to the environment.
+    let (s, v) = admin.call(reqwest::Method::DELETE, "/api/organization/sso", None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, after) = admin.get("/api/organization/sso").await;
+    assert_eq!(after["source"], before["source"], "back to where it was");
+    let (_, p) = anon.get("/api/auth/providers").await;
+    assert_eq!(p["oidc"].is_null(), before["source"] == "none");
 }

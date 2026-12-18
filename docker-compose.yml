@@ -54,6 +54,7 @@ services:
       secrets: [extra_ca]
       args:
         APP_VERSION: ${APP_VERSION:-}
+        CARGO_PROFILE: ${CARGO_PROFILE:-release}
     image: geohub/api:${APP_VERSION:-latest}
     <<: *restart
     depends_on:

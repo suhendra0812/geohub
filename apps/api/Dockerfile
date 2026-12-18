@@ -10,6 +10,8 @@ ENV APP_VERSION=${APP_VERSION}
 # If the builder still runs out of memory, lower the parallelism, e.g. --build-arg BUILD_JOBS=1.
 # Empty = one job per CPU.
 ARG BUILD_JOBS=""
+# Cargo profile of the image. CI passes "ci", a much faster build for the end-to-end run.
+ARG CARGO_PROFILE=release
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY apps/api ./apps/api
@@ -20,8 +22,8 @@ RUN --mount=type=secret,id=extra_ca,required=false \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     if [ -s /run/secrets/extra_ca ]; then cat /run/secrets/extra_ca >> /etc/ssl/certs/ca-certificates.crt; fi && \
-    cargo build --release --locked ${BUILD_JOBS:+--jobs "$BUILD_JOBS"} -p geohub-api -p geohub-ingest && \
-    cp target/release/geohub-api target/release/geohub-ingest / && mkdir -p /export-tmp
+    cargo build --profile "$CARGO_PROFILE" --locked ${BUILD_JOBS:+--jobs "$BUILD_JOBS"} -p geohub-api -p geohub-ingest && \
+    cp "target/$CARGO_PROFILE/geohub-api" "target/$CARGO_PROFILE/geohub-ingest" / && mkdir -p /export-tmp
 
 # Small runtime: no shell, no package manager, non-root.
 # geohub-api runs geohub-ingest from its own directory (GEOHUB_INGEST_BIN overrides it).

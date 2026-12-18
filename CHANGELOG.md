@@ -7,7 +7,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ## [0.11.0] - 2026-12-18
 
 ### Added
-- Single sign-on settings in the admin UI (*Administrasi → Single sign-on*): provider, client secret (stored encrypted), connection test and the redirect URI to register. They replace the `GEOHUB_OIDC_*` environment until removed. Migration `0014`.
+- Single sign-on settings in the admin UI (*Administration → Single sign-on*): provider, client secret (stored encrypted), connection test and the redirect URI to register. They replace the `GEOHUB_OIDC_*` environment until removed. Migration `0014`.
 - `APP_ENV=development` opens private and loopback hosts and plain http for data sources, the OGC proxy and single sign-on, so external services can be tried without listing them. See [runtime modes](docs/modules/runtime-modes.md).
 
 ### Changed
@@ -15,10 +15,10 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Production refuses plain http to public hosts for data sources, the OGC proxy and single sign-on, and requires an https `GEOHUB_PUBLIC_URL` (plain `http://localhost` still passes).
 - Single sign-on requests to the provider go through the outbound network guard: in production an identity provider on a private network must be listed in `GEOHUB_DATASOURCE_PRIVATE_HOSTS`.
 - CI: dependencies build unoptimised and the end-to-end job runs alongside `rust`.
-- Type names: *Sumber data* is now *Database* and *Layanan (OGC)* is *Layanan Eksternal*. In *Buat aset*, *Layanan eksternal* lists Layanan ArcGIS REST, Layanan OGC (WMS/WFS) and Layanan API, and a new *Tile Service* category holds Layanan WMTS, XYZ Tiles and TMS (new raster tile-URL services, saved as `tile` items).
-- Workspace: creating is split into two buttons. *Buat aset* groups the entries as Buat baru (vector dataset, table), Impor file, Raster, Database, Layanan eksternal (ArcGIS REST, API, OGC) and Unggah file; *Buat aplikasi* holds Map Studio and App Builder.
+- Type names: *Data source* is now *Database* and *Service (OGC)* is *External Service*. In *Create asset*, *External services* lists ArcGIS REST service, OGC service (WMS/WFS) and API service, and a new *Tile Service* category holds WMTS service, XYZ Tiles and TMS (new raster tile-URL services, saved as `tile` items).
+- Workspace: creating is split into two buttons. *Create asset* groups the entries as Create new (vector dataset, table), Import file, Raster, Database, External services (ArcGIS REST, API, OGC) and Upload file; *Create app* holds Map Studio and App Builder.
 - The new-asset pages share one layout, the one of the file-import flow: the source-specific part first, then a card with title, description, folder and access. Table and file upload now have their own pages instead of a browser prompt and a file picker; the admin "Reset 2FA" confirmation is an in-app dialog too. The folder being viewed is the default folder.
-- Database and external-service items are read-only for now: the *Impor sebagai dataset* action is hidden, so data is browsed and previewed live and not copied. Datasets imported earlier keep working.
+- Database and external-service items are read-only for now: the *Import as dataset* action is hidden, so data is browsed and previewed live and not copied. Datasets imported earlier keep working.
 
 ### Fixed
 - Previewing a SQL Server table or view could crash the API (a typed-NULL column was read as text), and a view or table without a primary key could not be previewed ("no usable key field"). A preview now falls back to the first column for ordering and shows rows with an empty key.
@@ -27,7 +27,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ### Added
 - Public home: visitors who are not signed in see the organization's public content at the root URL, with a Sign in button at the top right; a public item opens on a read-only page (`/p/:id`). Signed-in users still get the portal home.
-- Two-step verification: password accounts can turn on an authenticator-app code (TOTP) with 10 one-time recovery codes from *Keamanan akun*. Sign-in then asks for the code (`POST /api/auth/mfa`); turning it off needs the password and a code; admins can reset it for a member who lost the device.
+- Two-step verification: password accounts can turn on an authenticator-app code (TOTP) with 10 one-time recovery codes from *Account security*. Sign-in then asks for the code (`POST /api/auth/mfa`); turning it off needs the password and a code; admins can reset it for a member who lost the device.
 - Single sign-on with one OpenID Connect provider (Keycloak, Entra ID and the like): authorization code flow with PKCE, ID token verified against the provider's keys, accounts linked by email or created as viewers. New settings `GEOHUB_OIDC_*`.
 - Migration `0013`: `recovery_codes`, `user_identities` and the TOTP columns of `users`.
 
@@ -37,21 +37,21 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ## [0.9.0] - 2026-12-16
 
 ### Added
-- Hosted rasters: upload a GeoTIFF from *Buat → Raster*; it is converted to a Cloud Optimized GeoTIFF in EPSG:3857 and added as a layer in Map Studio, read in the browser from storage through an access-checked range proxy. A single-band numeric raster gets a color ramp. New asset type `raster`, `geohub-ingest raster`, and migration `0012`.
+- Hosted rasters: upload a GeoTIFF from *Create → Raster*; it is converted to a Cloud Optimized GeoTIFF in EPSG:3857 and added as a layer in Map Studio, read in the browser from storage through an access-checked range proxy. A single-band numeric raster gets a color ramp. New asset type `raster`, `geohub-ingest raster`, and migration `0012`.
 
 ### Changed
 - Web design system: sizes, spacing, breakpoints and controls come from shared tokens (`docs/design-system.md`); touch screens get taller controls and 16px inputs.
 - Uploading a new asset file clears the raster processing state.
 
 ### Fixed
-- Choices on the *Impor dari berkas* page are laid out like the export dialog.
+- Choices on the *Import from file* page are laid out like the export dialog.
 
 ## [0.8.0] - 2026-12-11
 
 ### Added
-- File import: upload a zipped Shapefile, GeoPackage, KML/KMZ, CSV, Excel (`.xlsx`), DXF or GeoJSON file and import one layer into a new dataset, or a spreadsheet into a table. The layer, geometry type and CRS are chosen on upload; mixed files are imported one geometry type at a time. Available from Workspace (*Buat → Impor dari berkas*) and the Map Studio add-data panel.
+- File import: upload a zipped Shapefile, GeoPackage, KML/KMZ, CSV, Excel (`.xlsx`), DXF or GeoJSON file and import one layer into a new dataset, or a spreadsheet into a table. The layer, geometry type and CRS are chosen on upload; mixed files are imported one geometry type at a time. Available from Workspace (*Create → Import from file*) and the Map Studio add-data panel.
 - `geohub-ingest`, a child process shipped in the API image that reads uploaded files under memory, CPU and time limits. New settings: `GEOHUB_INGEST_TMP`, `GEOHUB_INGEST_BIN`, `GEOHUB_INGEST_MEMORY_MB`.
-- File export: signed-in users export a dataset to Shapefile (zip), GeoPackage, KML, CSV, Excel or DXF in EPSG:4326, EPSG:32748 or another EPSG code, from *Ekspor* on the dataset page. The file holds only the rows and fields the user may read; a download is refused once the dataset's policies or schema changed. CSV, Excel and KML use domain labels and field aliases.
+- File export: signed-in users export a dataset to Shapefile (zip), GeoPackage, KML, CSV, Excel or DXF in EPSG:4326, EPSG:32748 or another EPSG code, from *Export* on the dataset page. The file holds only the rows and fields the user may read; a download is refused once the dataset's policies or schema changed. CSV, Excel and KML use domain labels and field aliases.
 - `geohub-ingest write`, and the `export-tmp` volume for export scratch files (`GEOHUB_EXPORT_TMP`).
 
 ### Changed
@@ -82,7 +82,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ### Added
 - OGC API Features Part 1, read-only, at `/ogc`: landing page, conformance, an OpenAPI description, collections and items. It reads under the same permissions and row/column policies as REST.
 - GeoHub QGIS plugin (separate repository): view datasets over OGC, and clone, edit and push over the sync API.
-- Web: a *Hubungkan QGIS* (Connect QGIS) block in account security settings, and the OGC URL on dataset overviews.
+- Web: a *Connect QGIS* (Connect QGIS) block in account security settings, and the OGC URL on dataset overviews.
 - An ArcGIS layer cut-over runbook in `docs/MIGRATION.md`.
 
 ### Fixed
@@ -94,7 +94,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ### Added
 - A topographic-sheet visual theme.
-- Organization branding: app name, logo, favicon and home-page hero, in *Organisasi → Branding*.
+- Organization branding: app name, logo, favicon and home-page hero, in *Organization → Branding*.
 
 ### Fixed
 - Only active API keys count toward the 20-key limit.

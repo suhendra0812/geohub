@@ -55,7 +55,7 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 
 - **OGC API Features**: Part 1, read-only at `/ogc`, under the same policies as REST.
 - **QGIS plugin** (separate repository `geohub-qgis`): view datasets over OGC, and clone, edit and push over `/sync`.
-- **Web**: a *Hubungkan QGIS* (Connect QGIS) block, the OGC URL on dataset overviews, and an ArcGIS cut-over runbook.
+- **Web**: a *Connect QGIS* (Connect QGIS) block, the OGC URL on dataset overviews, and an ArcGIS cut-over runbook.
 
 ## 0.7.0 — App Builder linked maps & map-layer sources
 
@@ -87,7 +87,7 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 
 - **Runtime modes**: `APP_ENV` development opens private hosts and plain http; production (the default) refuses plain http and needs an https public URL.
 - **Single sign-on settings**: configure the identity provider in Administration instead of the environment.
-- **Create menu**: *Buat aset* and *Buat aplikasi* are separate; asset types are grouped (Buat baru, Impor file, Raster, Database, Layanan eksternal, Tile Service, Unggah file) and every new-asset page shares one layout. Database and external services are read-only for now.
+- **Create menu**: *Create asset* and *Create app* are separate; asset types are grouped (Create new, Import file, Raster, Database, External services, Tile Service, Upload file) and every new-asset page shares one layout. Database and external services are read-only for now.
 - **Tile Service**: WMTS, XYZ and TMS tile-URL layers.
 - **Fixes**: SQL Server preview no longer crashes the API, and views or tables without a key can be previewed.
 - **Version** shown at the bottom of the home page.

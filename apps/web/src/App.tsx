@@ -32,7 +32,9 @@ import { AttributeTable } from './components/AttributeTable';
 import { FeaturePopup, type PopupHit } from './components/FeaturePopup';
 import { LayerPanel, LayerSettingsStrip, type LayerTab } from './components/layer-panel/LayerPanel';
 import { layerPopup } from './lib/layerView';
-import { MapNavSidebar } from './components/MapNavSidebar';
+import { MapMenu } from './components/MapMenu';
+import { MapDock } from './components/MapDock';
+import { useMobile } from './lib/useMobile';
 
 const backendUrl = (path: string): string => {
   const base = import.meta.env.VITE_BACKEND_URL as string | undefined;
@@ -344,6 +346,64 @@ export default function MapStudioApp() {
     [editOpen, editFocus, openEdit, closeEdit]
   );
 
+  // ---- one panel at a time ----
+  // The menu, the layers panel, the properties panel, the Edit panel and the attribute
+  // table never pile up: opening one closes the ones it would cover. On a phone every
+  // panel is a bottom sheet, so all of them exclude each other; on a wide screen the
+  // layers panel (left) and the properties panel (right) can stay open together.
+  const isMobile = useMobile();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(() => !isMobile);
+  /* eslint-disable react-hooks/exhaustive-deps -- each effect reacts to one panel opening */
+  useEffect(() => {
+    if (!menuOpen) return;
+    setLayersOpen(false);
+    setPanelOpen(false);
+    closeEdit();
+    if (isMobile) setTableLayerId(null);
+  }, [menuOpen]);
+  useEffect(() => {
+    if (!layersOpen) return;
+    setMenuOpen(false);
+    if (isMobile) {
+      setPanelOpen(false);
+      closeEdit();
+      setTableLayerId(null);
+    }
+  }, [layersOpen]);
+  useEffect(() => {
+    if (!panelOpen) return;
+    setMenuOpen(false);
+    if (isMobile) {
+      setLayersOpen(false);
+      setTableLayerId(null);
+    }
+  }, [panelOpen]);
+  useEffect(() => {
+    if (!editOpen) return;
+    setMenuOpen(false);
+    if (isMobile) {
+      setLayersOpen(false);
+      setTableLayerId(null);
+    }
+  }, [editOpen]);
+  useEffect(() => {
+    if (!tableLayerId || !isMobile) return;
+    setMenuOpen(false);
+    setLayersOpen(false);
+    setPanelOpen(false);
+    closeEdit();
+  }, [tableLayerId]);
+  /* eslint-enable react-hooks/exhaustive-deps */
+  const propertiesShown = !editOpen && panelOpen && !!selectedLayer;
+  const toggleProperties = useCallback(() => {
+    if (propertiesShown) setPanelOpen(false);
+    else if (selectedLayer) {
+      closeEdit();
+      openLayerSettings(selectedLayer.id, panelTab);
+    }
+  }, [propertiesShown, selectedLayer, closeEdit, openLayerSettings, panelTab]);
+
   // Feed the map click handler with the latest interactive context.
   useEffect(() => {
     const layerNamesBySuffixId: Record<string, string> = {};
@@ -430,15 +490,17 @@ export default function MapStudioApp() {
 
   return (
     <div className="map-studio-app">
-      <MapNavSidebar onBeforeNavigate={handleBeforeNavigate} />
-
       <div className="map-studio-content">
         <Navbar
           projectName={projectName}
           hasUnsavedChanges={hasUnsavedChanges}
           onSaveMap={handleSaveMap}
           onSaveAsMap={handleSaveAsMap}
+          menuOpen={menuOpen}
+          onToggleMenu={() => setMenuOpen((v) => !v)}
         />
+
+        <MapMenu open={menuOpen} onClose={() => setMenuOpen(false)} onBeforeNavigate={handleBeforeNavigate} />
 
         <div className="map-studio-main">
           <Sidebar
@@ -456,6 +518,8 @@ export default function MapStudioApp() {
             onAddDataset={handleAddDataset}
             editingTargetLayerId={editOpen ? editFocus : null}
             onToggleEditingTarget={toggleEditingLayer}
+            open={layersOpen}
+            onOpenChange={setLayersOpen}
           />
 
           <div className="map-center-col">
@@ -553,6 +617,15 @@ export default function MapStudioApp() {
             onEdit={() => (editOpen ? closeEdit() : openEdit(selectedLayerId))}
           />
         </div>
+
+        <MapDock
+          layerCount={layers.length}
+          layersOpen={layersOpen}
+          propertiesOpen={propertiesShown}
+          canOpenProperties={!!selectedLayer}
+          onToggleLayers={() => setLayersOpen((v) => !v)}
+          onToggleProperties={toggleProperties}
+        />
 
         {crudNotice && (
           <div className={`crud-notice crud-${crudNotice.kind}`}>

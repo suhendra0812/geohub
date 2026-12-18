@@ -1,6 +1,6 @@
 import { isCogLayer } from '../lib/cogUrl';
 import React, { useState, useEffect } from 'react';
-import { Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as FilterIcon } from 'lucide-react';
+import { Layers, Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as FilterIcon } from 'lucide-react';
 import { LayerItem, GeoDataset } from '../types/map';
 import { assetToDataset } from '../services/datasets';
 import { fetchAssets, isTable } from '../services/api';
@@ -8,7 +8,6 @@ import { useLanguage, tx } from '../i18n';
 import { LayerLegend, LayerSymbol } from './LayerLegend';
 import { filterActive, layerFeatures } from '../lib/layerView';
 import type { LayerTab } from './layer-panel/LayerPanel';
-import { MOBILE_QUERY } from '../lib/breakpoints';
 
 interface SidebarProps {
   layers: LayerItem[];
@@ -25,6 +24,9 @@ interface SidebarProps {
   onAddDataset: (dataset: GeoDataset) => void;
   editingTargetLayerId: string | null;
   onToggleEditingTarget: (layer: LayerItem) => void;
+  /** Whether the panel is open (a bottom sheet on mobile, the side panel on desktop). */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 /** What a catalogue entry is, by the asset type it came from. */
@@ -70,16 +72,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   tableLayerId,
   onAddDataset,
   editingTargetLayerId,
-  onToggleEditingTarget
+  onToggleEditingTarget,
+  open,
+  onOpenChange
 }) => {
   const [activeTab, setActiveTab] = useState<'layers' | 'catalog'>('layers');
   const [catalogFilter, setCatalogFilter] = useState('');
   const [catalogKind, setCatalogKind] = useState<CatalogKind | 'all'>('all');
   const [catalog, setCatalog] = useState<GeoDataset[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
-    typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
-  );
+  const isCollapsed = !open;
   const { t } = useLanguage();
 
 
@@ -119,24 +121,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-    {/* Floating layers toggle — visible on mobile when collapsed */}
-    {isCollapsed && (
-      <button
-        className="map-sidebar-floating-toggle"
-        onClick={() => setIsCollapsed(false)}
-        title={t('sidebar.expand')}
-        aria-label={t('sidebar.expand')}
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-          <polyline points="2 17 12 22 22 17"></polyline>
-          <polyline points="2 12 12 17 22 12"></polyline>
-        </svg>
-        <span className="map-sidebar-fab-badge">{layers.length}</span>
-      </button>
-    )}
-
     <aside className={`map-studio-sidebar ${isCollapsed ? 'collapsed' : ''}`}>
+      {/* Mobile sheet header: the same look as the properties panel, closed with X only */}
+      <header className="lp-head sidebar-sheet-head">
+        <div className="lp-head-title">
+          <span className="lp-head-kicker">
+            <Layers size={14} strokeWidth={1.75} /> {tx('Panel layer', 'Layer panel')}
+          </span>
+          <strong>{activeTab === 'layers' ? t('sidebar.layersTitle') : t('sidebar.catalogTitle')}</strong>
+        </div>
+        <button className="lp-icon" onClick={() => onOpenChange(false)} aria-label={tx('Tutup panel', 'Close panel')}>
+          <X size={16} />
+        </button>
+      </header>
+
       {/* Sidebar Header & Tab Bar */}
       <div className="sidebar-header">
         <div className="sidebar-tabs">
@@ -171,7 +169,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <button
           className="collapse-toggle-btn"
-          onClick={() => setIsCollapsed(!isCollapsed)}
+          onClick={() => onOpenChange(isCollapsed)}
           title={isCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
         >
           {isCollapsed ? (

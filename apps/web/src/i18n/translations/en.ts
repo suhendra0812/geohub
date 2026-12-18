@@ -303,7 +303,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'sidebar.activeCount': '{n} Active',
   'sidebar.layersTab': 'Layers ({n})',
   'sidebar.layersTabTitle': 'Table of Contents',
-  'sidebar.catalogTab': 'Catalog',
+  'sidebar.catalogTab': 'Catalogue',
   'sidebar.catalogTabTitle': 'Catalogue assets to add to the map',
   'sidebar.expand': 'Expand Panel',
   'sidebar.collapse': 'Collapse Panel',

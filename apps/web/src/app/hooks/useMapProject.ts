@@ -69,7 +69,7 @@ export function useMapProject(options: {
           .forEach((l: any) => {
             fetchFeatures(l.assetId)
               .then((fc) => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: fc, featureCount: fc.features.length } : x))))
-              .catch(() => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: { type: 'FeatureCollection', features: [] }, error: tx('Tidak punya akses ke dataset ini', 'No access to this dataset') } : x))));
+              .catch(() => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: { type: 'FeatureCollection', features: [] }, error: tx('Tidak punya akses ke aset ini', 'No access to this asset') } : x))));
           });
       }
       setProjectName(title || config.title || '');

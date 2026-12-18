@@ -46,7 +46,7 @@ export const SaveMapModal: React.FC<SaveMapModalProps> = ({
     <div className="save-map-overlay" onClick={() => !saving && onClose()}>
       <div className="save-map-modal" onClick={(e) => e.stopPropagation()}>
         <div className="save-map-header">
-          <h3>{tx('Simpan Peta sebagai Aset', 'Save Map as Item')}</h3>
+          <h3>{tx('Simpan Peta sebagai Aset', 'Save Map as Asset')}</h3>
           <button className="save-map-close" onClick={() => !saving && onClose()} disabled={saving}>
             &times;
           </button>

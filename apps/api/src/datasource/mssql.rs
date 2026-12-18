@@ -38,7 +38,7 @@ pub fn page_sql(schema: &str, table: &str, key: &str, props: &[String], geom: Op
     let cols = props.iter().map(|p| format!("t.{q} AS {q}", q = quote_ident(p))).collect::<Vec<_>>().join(", ");
     let g = match geom {
         Some(g) => format!("t.{q}.STAsText() AS g, t.{q}.STSrid AS s", q = quote_ident(g)),
-        None => "NULL AS g, NULL AS s".into(),
+        None => "CAST(NULL AS nvarchar(max)) AS g, CAST(NULL AS int) AS s".into(),
     };
     format!(
         "SELECT (SELECT t.{k} AS [k] FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS k, {g}, \
@@ -164,7 +164,8 @@ async fn rows(c: &mut Conn, sql: &str, params: &[&dyn tiberius::ToSql]) -> Resul
 }
 
 fn text(r: &tiberius::Row, i: usize) -> Option<String> {
-    r.get::<&str, _>(i).map(String::from)
+    // `try_get`: a column of another type (or an untyped NULL) is "no text", not a panic that takes the API down.
+    r.try_get::<&str, _>(i).ok().flatten().map(String::from)
 }
 
 struct Col {
@@ -244,7 +245,7 @@ impl super::Connector for Mssql {
                             name,
                             selectable: true,
                             has_children: false,
-                            geometry_type: (r.get::<i32, _>(2).unwrap_or(0) > 0).then(|| "Geometry".to_string()),
+                            geometry_type: (r.try_get::<i32, _>(2).ok().flatten().unwrap_or(0) > 0).then(|| "Geometry".to_string()),
                         }
                     })
                     .collect())
@@ -265,7 +266,10 @@ impl super::Connector for Mssql {
                     q = quote_ident(&g.name)
                 );
                 let r = rows(&mut c, &q, &[]).await?;
-                let (gt, srid) = r.first().map(|r| (text(r, 0).unwrap_or_default(), r.get::<i32, _>(1).unwrap_or(0))).unwrap_or_default();
+                let (gt, srid) = r
+                    .first()
+                    .map(|r| (text(r, 0).unwrap_or_default(), r.try_get::<i32, _>(1).ok().flatten().unwrap_or(0)))
+                    .unwrap_or_default();
                 Some(GeomInfo {
                     field: g.name.clone(),
                     geometry_type: if gt.is_empty() { "Geometry".into() } else { super::sync::dataset_type_for(&gt).to_string() },
@@ -325,9 +329,14 @@ impl super::Connector for Mssql {
         for r in &rs {
             let kv =
                 text(r, 0).and_then(|k| serde_json::from_str::<Value>(&k).ok()).and_then(|v| v.get("k").cloned()).unwrap_or(Value::Null);
-            let key = geom::canonical_key(&kv).ok_or_else(|| ConnectorError::Source(format!("a row has an empty {}", opts.key_field)))?;
+            let key = match geom::canonical_key(&kv) {
+                Some(k) => k,
+                // A preview only shows rows, so a row without a key is still shown (a view has no unique column).
+                None if !opts.check_keys => out.len().to_string(),
+                None => return Err(ConnectorError::Source(format!("a row has an empty {}", opts.key_field))),
+            };
             let geometry = text(r, 1).as_deref().and_then(geom::wkt_to_geojson);
-            if let Some(s) = r.get::<i32, _>(2).filter(|s| *s != 0 && *s != 4326) {
+            if let Some(s) = r.try_get::<i32, _>(2).ok().flatten().filter(|s| *s != 0 && *s != 4326) {
                 srid = Some(s);
             }
             let properties: Map<String, Value> = text(r, 3).and_then(|p| serde_json::from_str(&p).ok()).unwrap_or_default();

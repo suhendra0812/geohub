@@ -210,7 +210,12 @@ impl super::Connector for Sqlite {
                 serde_json::from_str(&r.get::<String, _>(0)).map_err(|_| ConnectorError::Source("bad row".into()))?;
             let kv: Value =
                 serde_json::from_str::<Value>(&r.get::<String, _>(3)).ok().and_then(|v| v.get("k").cloned()).unwrap_or(Value::Null);
-            let key = geom::canonical_key(&kv).ok_or_else(|| ConnectorError::Source(format!("a row has an empty {}", opts.key_field)))?;
+            let key = match geom::canonical_key(&kv) {
+                Some(k) => k,
+                // A preview only shows rows, so a row without a key is still shown (a view has no unique column).
+                None if !opts.check_keys => out.len().to_string(),
+                None => return Err(ConnectorError::Source(format!("a row has an empty {}", opts.key_field))),
+            };
             let geometry = r.get::<Option<String>, _>(1).as_deref().and_then(geom::geometry_from_text);
             out.push(Row { key, geometry, properties: props });
             last = Some(r.get::<String, _>(2));

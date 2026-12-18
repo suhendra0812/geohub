@@ -338,7 +338,12 @@ impl super::Connector for Postgres {
         let mut last = None;
         for r in rows {
             let kv: Value = r.get(0);
-            let key = geom::canonical_key(&kv).ok_or_else(|| ConnectorError::Source(format!("a row has an empty {}", opts.key_field)))?;
+            let key = match geom::canonical_key(&kv) {
+                Some(k) => k,
+                // A preview only shows rows, so a row without a key is still shown (a view has no unique column).
+                None if !opts.check_keys => out.len().to_string(),
+                None => return Err(ConnectorError::Source(format!("a row has an empty {}", opts.key_field))),
+            };
             let props: Value = r.get(2);
             out.push(Row { key, geometry: r.get::<Option<Value>, _>(1), properties: props.as_object().cloned().unwrap_or_default() });
             last = Some(r.get::<String, _>(3));

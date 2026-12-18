@@ -142,7 +142,13 @@ pub async fn preview(
     let o = open(&state, &p, id).await?;
     o.audit(&state, &p, &meta, "datasource.preview", json!({ "resource": q.resource })).await;
     let info = o.conn.describe(&q.resource).await?;
-    let key_field = info.key_candidates.first().cloned().ok_or_else(|| AppError::bad("the resource has no usable key field"))?;
+    // A view or keyless table has no unique column, but a preview only needs a stable order: use the first column.
+    let key_field = info
+        .key_candidates
+        .first()
+        .or_else(|| info.fields.first().map(|f| &f.name))
+        .cloned()
+        .ok_or_else(|| AppError::bad("the resource has no columns"))?;
     let opts = FetchOpts {
         key_field,
         geometry_field: info.geometry.as_ref().map(|g| g.field.clone()),

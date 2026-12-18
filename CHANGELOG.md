@@ -4,6 +4,9 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+- Previewing a SQL Server table or view could crash the API (a typed-NULL column was read as text), and a view or table without a primary key could not be previewed ("no usable key field"). A preview now falls back to the first column for ordering and shows rows with an empty key.
+
 ### Added
 - Single sign-on settings in the admin UI (*Administrasi → Single sign-on*): provider, client secret (stored encrypted), connection test and the redirect URI to register. They replace the `GEOHUB_OIDC_*` environment until removed. Migration `0014`.
 - `APP_ENV=development` opens private and loopback hosts and plain http for data sources, the OGC proxy and single sign-on, so external services can be tried without listing them. See [runtime modes](docs/modules/runtime-modes.md).

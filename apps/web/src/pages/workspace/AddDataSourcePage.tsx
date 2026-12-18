@@ -4,6 +4,7 @@ import { ArrowLeft, Plug } from 'lucide-react';
 import { createDataSource, listDataSourceKinds, type DataSourceKind } from '../../services/api';
 import { ConfigForm, initialValues, splitValues, visibleFields, type ConfigValues } from '../../components/datasource/ConfigForm';
 import { PageHeader } from '../../components/ui';
+import { AssetBasicsCard, useAssetBasics } from '../../components/workspace/AssetBasics';
 import { tx } from '../../i18n';
 import '../../components/datasource/datasource.css';
 
@@ -18,7 +19,7 @@ export function AddDataSourcePage() {
   const wanted = params.get('kind');
   const [kinds, setKinds] = useState<DataSourceKind[]>([]);
   const [kind, setKind] = useState('');
-  const [title, setTitle] = useState('');
+  const basics = useAssetBasics();
   const [values, setValues] = useState<ConfigValues>({});
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -51,7 +52,14 @@ export function AddDataSourcePage() {
     setSaving(true);
     try {
       const { settings, secrets } = splitValues(info.config_schema, values);
-      const a = await createDataSource({ title: title.trim(), kind, settings, secrets });
+      const a = await createDataSource({
+        title: basics.title.trim(),
+        description: basics.description.trim(),
+        kind,
+        settings,
+        secrets,
+        folder: basics.folder || undefined
+      });
       navigate(`/workspace/item/${a.id}?tab=source`);
     } catch (e) {
       setErr((e as Error).message);
@@ -82,22 +90,30 @@ export function AddDataSourcePage() {
         ))}
       </div>
       {info && (
-        <div className="ds-card">
-          <label>
-            <span>{tx('Nama sumber data', 'Data source name')} *</span>
-            <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder={tx('mis. GIS Server PDAM', 'e.g. Utility GIS server')} />
-          </label>
-          <ConfigForm schema={info.config_schema} values={values} onChange={setValues} />
-          <p className="gh-muted small">
-            {tx(
-              'Password dan token disimpan terenkripsi dan tidak pernah ditampilkan lagi. Uji koneksi tersedia setelah disimpan.',
-              'Passwords and tokens are stored encrypted and never shown again. You can test the connection after saving.'
-            )}
-          </p>
-          <button className="gh-btn" disabled={saving || !title.trim() || missing.length > 0} onClick={() => void save()}>
-            {saving ? tx('Menyimpan…', 'Saving…') : tx('Simpan sumber data', 'Save data source')}
-          </button>
-        </div>
+        <>
+          <div className="ds-card">
+            <ConfigForm schema={info.config_schema} values={values} onChange={setValues} />
+            <p className="gh-muted small">
+              {tx(
+                'Password dan token disimpan terenkripsi dan tidak pernah ditampilkan lagi. Uji koneksi tersedia setelah disimpan.',
+                'Passwords and tokens are stored encrypted and never shown again. You can test the connection after saving.'
+              )}
+            </p>
+          </div>
+          <AssetBasicsCard
+            basics={basics}
+            titleLabel={tx('Nama sumber data', 'Data source name')}
+            placeholder={tx('mis. GIS Server PDAM', 'e.g. Utility GIS server')}
+            noAccess
+            disabled={saving}
+          />
+          <p className="gh-muted small">{tx('Koneksi tetap pribadi; bagikan dari halamannya setelah disimpan.', 'The connection stays private; share it from its page after saving.')}</p>
+          <div>
+            <button className="gh-btn" disabled={saving || !basics.title.trim() || missing.length > 0} onClick={() => void save()}>
+              {saving ? tx('Menyimpan…', 'Saving…') : tx('Simpan sumber data', 'Save data source')}
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plug,
@@ -28,7 +28,6 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  createAsset,
   createFolder,
   deleteAsset,
   deleteFolder,
@@ -37,7 +36,6 @@ import {
   renameFolder,
   searchAssets,
   setFavorite,
-  uploadAssetFile,
   type AssetQuery,
   type ContentFolder
 } from '../../services/api';
@@ -75,12 +73,13 @@ export function WorkspacePage() {
   const [loading, setLoading] = useState(true);
   const details = (a: PortalAsset) => navigate('/workspace/item/' + a.id);
   const [createOpen, setCreateOpen] = useState<'asset' | 'app' | null>(null);
-  const go = (path: string) => {
-    setCreateOpen(null);
-    navigate(path);
-  };
   const [busy, setBusy] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
+  /** The folder being viewed, offered as the default on the new-asset pages. */
+  const currentFolder = tab === 'mine' && folderKey !== 'all' && folderKey !== 'root' ? folderKey : null;
+  const go = (path: string, inFolder = true) => {
+    setCreateOpen(null);
+    navigate(inFolder && currentFolder ? `${path}${path.includes('?') ? '&' : '?'}folder=${encodeURIComponent(currentFolder)}` : path);
+  };
 
   const setTab = (next: TabId) => {
     setTabState(next);
@@ -177,37 +176,6 @@ export function WorkspacePage() {
       setItems((list) => list.filter((x) => x.id !== a.id));
     } catch (e) {
       void errorDialog(e);
-    }
-  };
-
-  const createTable = async () => {
-    setCreateOpen(null);
-    const title = window.prompt(tx('Nama tabel (data tanpa geometri, misalnya catatan inspeksi)', 'Table name (data without geometry, e.g. inspection records)'))?.trim();
-    if (!title) return;
-    try {
-      const a = await createAsset({
-        title,
-        type: 'dataset',
-        access: 'private',
-        config: { kind: 'table', geometry_type: 'none', schema: [] },
-        folder: tab === 'mine' && folderKey !== 'all' && folderKey !== 'root' ? folderKey : undefined,
-      });
-      navigate(`/workspace/item/${a.id}?tab=data`);
-    } catch (e) {
-      void errorDialog(e);
-    }
-  };
-
-  const uploadFile = async (f: File) => {
-    setBusy(tx('Mengunggah {f}…', 'Uploading {f}…', { f: f.name }));
-    try {
-      const a = await createAsset({ title: f.name, type: 'file', access: 'private', folder: tab === 'mine' && folderKey !== 'all' && folderKey !== 'root' ? folderKey : undefined });
-      await uploadAssetFile(a.id, f, (p) => setBusy(tx('Mengunggah {f}… {p}%', 'Uploading {f}… {p}%', { f: f.name, p })));
-      await Promise.all([load(), loadFolders()]);
-    } catch (e) {
-      void errorDialog(e);
-    } finally {
-      setBusy(null);
     }
   };
 
@@ -351,7 +319,7 @@ export function WorkspacePage() {
                     <button onClick={() => go('/workspace/asset/add-vector')}>
                       <Database size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
                     </button>
-                    <button onClick={() => void createTable()} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
+                    <button onClick={() => go('/workspace/asset/add-table')} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
                       <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
                     </button>
                     <div className="menu-label">{tx('Impor file', 'Import file')}</div>
@@ -394,17 +362,11 @@ export function WorkspacePage() {
                       <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC (WMS/WFS/WMTS)', 'OGC service (WMS/WFS/WMTS)')}
                     </button>
                     <div className="menu-label">{tx('Unggah file', 'Upload file')}</div>
-                    <button
-                      onClick={() => {
-                        setCreateOpen(null);
-                        fileInput.current?.click();
-                      }}
-                    >
+                    <button onClick={() => go('/workspace/asset/add-file')}>
                       <Upload size={16} strokeWidth={1.75} /> {tx('Unggah file', 'Upload file')}
                     </button>
                   </div>
                 )}
-                <input ref={fileInput} type="file" hidden onChange={(e) => e.target.files?.[0] && void uploadFile(e.target.files[0])} />
               </div>
               <div className="menu-anchor">
                 <button className="gh-btn" onClick={() => setCreateOpen((v) => (v === 'app' ? null : 'app'))}>
@@ -412,10 +374,10 @@ export function WorkspacePage() {
                 </button>
                 {createOpen === 'app' && (
                   <div className="menu" onMouseLeave={() => setCreateOpen(null)}>
-                    <button onClick={() => go('/apps/map-studio')}>
+                    <button onClick={() => go('/apps/map-studio', false)}>
                       <MapIcon size={16} strokeWidth={1.75} /> {tx('Peta baru (Map Studio)', 'New map (Map Studio)')}
                     </button>
-                    <button onClick={() => go('/apps/app-builder')}>
+                    <button onClick={() => go('/apps/app-builder', false)}>
                       <LayoutTemplate size={16} strokeWidth={1.75} /> {tx('Aplikasi (App Builder)', 'App (App Builder)')}
                     </button>
                   </div>

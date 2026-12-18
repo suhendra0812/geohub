@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, EyeOff, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, EyeOff, Pencil, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import type { ExpressionField, FieldFormat, FieldFormatKind, FieldSetting, LayerItem } from '../../types/map';
 import { formatValue, layerFeatures, layerFields, type FieldInfo } from '../../lib/layerView';
 import { FN_GROUPS, FUNCS, GEOMETRY_VARIABLES, compileExpression, validateExpression } from '../../lib/layerExpr';
-import { getGeoJsonBounds } from '../../services/gisUtils';
 import { Row, Section, TemplateInput, Toggle, TypeBadge, TYPE_LABEL } from './controls';
-import { getLocale, tx } from '../../i18n';
+import { tx } from '../../i18n';
 import { confirmDialog } from '../dialogs';
 
 /* ------------------------------------------------------------------ */
@@ -321,85 +320,37 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
 /* ------------------------------------------------------------------ */
 
 function sourceKind(layer: LayerItem): string {
-  if (layer.itemType === 'raster') return tx('Layanan {s}', '{s} service', { s: layer.ogc?.serviceType ?? 'raster' });
-  if (layer.config?.kind === 'ogc' || layer.serviceType === 'WFS') return tx('Layanan WFS (OGC)', 'WFS service (OGC)');
+  const service = layer.ogc?.serviceType ?? layer.serviceType;
+  if (service === 'WMTS' || service === 'XYZ' || service === 'TMS') return 'Tile Service';
+  if (service === 'WMS' || service === 'WFS') return tx('Layanan Eksternal', 'External Service');
+  if (layer.itemType === 'raster') return 'Raster';
   if (layer.isLive) return tx('Feed langsung', 'Live feed');
-  if (layer.sourceType === 'vector' && layer.tileUrl) return tx('Tile vektor', 'Vector tiles');
-  if (layer.assetId && layer.isUserDataset) return tx('Dataset GeoHub (hosted)', 'GeoHub dataset (hosted)');
   if (layer.id.startsWith('user-draw-')) return tx('Digambar di peta', 'Drawn on the map');
-  if (layer.id.startsWith('imported-')) return tx('Impor GeoJSON', 'GeoJSON import');
-  return layer.isUserDataset ? tx('Data lokal', 'Local data') : tx('Contoh / katalog', 'Sample / catalog');
+  return 'Dataset';
 }
 
-export function SourceTab({ layer, onOpenTable }: { layer: LayerItem; onOpenTable: () => void }) {
-  const feats = layer.data?.features ?? [];
-  const bbox = layer.data ? getGeoJsonBounds(layer.data) : null;
-  const fields = layerFields(layer);
-  const geomTypes = [...new Set(feats.map((f) => f.geometry?.type).filter(Boolean))];
-  const rows: [string, React.ReactNode][] = [
-    [tx('Jenis sumber', 'Source type'), sourceKind(layer)],
-    [tx('Geometri', 'Geometry'), geomTypes.length ? geomTypes.join(', ') : layer.geometryType],
-    [tx('Jumlah fitur', 'Feature count'), layer.data ? feats.length.toLocaleString(getLocale()) : '—'],
-    [tx('Sistem koordinat', 'Coordinate system'), 'WGS 84 (EPSG:4326)']
-  ];
-  if (layer.assetId)
-    rows.push([
-      tx('Item', 'Item'),
-      <code key="a">{layer.assetId}</code>
-    ]);
-  if (layer.ogc?.url) rows.push([tx('URL layanan', 'Service URL'), <code key="u">{layer.ogc.url}</code>]);
-  if (layer.ogc?.layerName) rows.push([tx('Nama layer', 'Layer name'), layer.ogc.layerName]);
-  if (layer.tileUrl) rows.push([tx('URL tile', 'Tile URL'), <code key="t">{layer.tileUrl}</code>]);
-  if (layer.url) rows.push(['URL', <code key="l">{layer.url}</code>]);
-  if (layer.lastUpdated) rows.push([tx('Diperbarui', 'Updated'), new Date(layer.lastUpdated).toLocaleString(getLocale())]);
-  if (bbox) rows.push([tx('Cakupan', 'Extent'), <code key="b">{bbox.map((n) => n.toFixed(5)).join(', ')}</code>]);
-
+/** Where a layer comes from: its name, its type and a link to the asset's details page. */
+export function SourceTab({ layer }: { layer: LayerItem }) {
   return (
-    <>
-      <dl className="lp-dl">
-        {rows.map(([k, v]) => (
-          <div key={String(k)}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {layer.description && <p className="lp-muted">{layer.description}</p>}
-      {layer.data && (
-        <button type="button" className="lp-btn ghost" onClick={onOpenTable}>
-          <Table2 size={14} strokeWidth={1.75} /> {tx('Buka tabel atribut', 'Open attribute table')}
-        </button>
+    <dl className="lp-dl">
+      <div>
+        <dt>{tx('Nama layer', 'Layer name')}</dt>
+        <dd>{layer.name}</dd>
+      </div>
+      <div>
+        <dt>{tx('Jenis layer', 'Layer type')}</dt>
+        <dd>{sourceKind(layer)}</dd>
+      </div>
+      {layer.assetId && (
+        <div>
+          <dt>{tx('Aset', 'Asset')}</dt>
+          <dd>
+            <a href={`/workspace/item/${layer.assetId}`} target="_blank" rel="noreferrer" className="lp-link">
+              {tx('Buka detail aset', 'Open asset details')} <ExternalLink size={12} strokeWidth={1.75} />
+            </a>
+          </dd>
+        </div>
       )}
-      {fields.length > 0 && (
-        <Section title={tx('Skema ({n} field)', 'Schema ({n} fields)', { n: fields.length })}>
-          <table className="lp-schema">
-            <thead>
-              <tr>
-                <th>{tx('Field', tx('Field', 'Field'))}</th>
-                <th>{tx('Tipe', 'Type')}</th>
-                <th>{tx('Wajib', 'Required')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fields.map((f) => {
-                const s = layer.schema?.find((x) => x.name === f.name);
-                return (
-                  <tr key={f.name}>
-                    <td>
-                      <code>{f.name}</code>
-                    </td>
-                    <td>
-                      {s?.dataType ?? TYPE_LABEL[f.type]}
-                      {f.computed ? ' · ƒx' : ''}
-                    </td>
-                    <td>{s?.nullable === false ? tx('ya', 'yes') : '—'}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </Section>
-      )}
-    </>
+    </dl>
   );
 }

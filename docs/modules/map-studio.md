@@ -17,7 +17,8 @@ An editor for maps (`map` assets) similar to ArcGIS Map Viewer: it composes laye
   - *Labels*;
   - *Fields*: alias, format, order;
   - *Expressions*: computed fields;
-  - *Source*.
+  - *Source*: the layer name, its type and a link to the asset details page.
+- **Catalogue tab** (left sidebar): lists the assets the user can see that a map can draw (vector datasets, hosted rasters, external services and tile services), with a search box and a type filter. Everything on a map comes from here; Map Studio has no import of its own. Add data first from *Catalogue → Create asset*.
 - **Attribute table**: opens from a layer and docks below the map.
 - **Layer sources**: hosted datasets (GeoJSON or tiles), [hosted rasters](raster.md) (COG), WMS/WFS/WMTS through the [OGC proxy](ogc-qgis.md), external tiles, and inline GeoJSON.
 - **Rendering**: `lib/mapSync.ts` (`syncLayersToMap`) draws a normalized layer list (`lib/mapProject.ts`). App Builder's linked Map widget uses the same functions, so a linked map looks identical.

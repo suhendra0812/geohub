@@ -17,7 +17,7 @@ export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: Ico
   { id: 'labels', get label() { return tx('Label', 'Labels'); }, get title() { return tx('Label — teks label pada fitur', 'Labels — text labels on features'); }, icon: Tag },
   { id: 'fields', get label() { return tx('Fields', 'Fields'); }, get title() { return tx('Fields — alias, urutan, dan format', 'Fields — aliases, order and formats'); }, icon: ListChecks },
   { id: 'expression', get label() { return tx('Ekspresi', 'Expressions'); }, get title() { return tx('Ekspresi — field hasil rumus', 'Expressions — calculated fields'); }, icon: Calculator },
-  { id: 'source', get label() { return tx('Sumber', 'Source'); }, get title() { return tx('Sumber — asal dan skema data', 'Source — data origin and schema'); }, icon: Database }
+  { id: 'source', get label() { return tx('Sumber', 'Source'); }, get title() { return tx('Sumber — nama, jenis, dan tautan ke aset', 'Source — name, type and link to the asset'); }, icon: Database }
 ];
 
 /** Is this tab "on" for the layer (dot indicator in the strip)? */
@@ -91,15 +91,13 @@ export function LayerPanel({
   tab,
   onTab,
   onChange,
-  onClose,
-  onOpenTable
+  onClose
 }: {
   layer: LayerItem;
   tab: LayerTab;
   onTab: (t: LayerTab) => void;
   onChange: (patch: Partial<LayerItem>) => void;
   onClose: () => void;
-  onOpenTable: () => void;
 }) {
   const meta = LAYER_TABS.find((t) => t.id === tab)!;
   return (
@@ -130,7 +128,7 @@ export function LayerPanel({
         {tab === 'labels' && <LabelTab layer={layer} onChange={onChange} />}
         {tab === 'fields' && <FieldsTab layer={layer} onChange={onChange} />}
         {tab === 'expression' && <ExpressionTab layer={layer} onChange={onChange} />}
-        {tab === 'source' && <SourceTab layer={layer} onOpenTable={onOpenTable} />}
+        {tab === 'source' && <SourceTab layer={layer} />}
       </div>
     </aside>
   );

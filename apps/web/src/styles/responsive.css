@@ -120,7 +120,7 @@
     height: 74vh;
     height: 74dvh;
     max-height: 640px;
-    border-radius: var(--radius-full) var(--radius-full) 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     border-right: none;
     border-top: 1px solid var(--border);
     background: var(--surface);
@@ -351,7 +351,7 @@
   .save-map-modal {
     width: 100%;
     max-width: 100vw;
-    border-radius: var(--radius-full) var(--radius-full) 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   }
 
   /* ── Touch target baseline ── */

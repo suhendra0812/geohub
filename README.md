@@ -29,7 +29,7 @@ GeoHub uses its own terms. Rough ArcGIS Online equivalents:
 | `tile` | Tile layer (*Tile Service*) | WMTS, XYZ, TMS |
 | `datasource` | Connection to a database or external service, shown as *Database* | read-only |
 | `file`, `app`, `form` | File, app, Survey | |
-| **Workspace** | My Content | Single-level personal folders, like My Content |
+| **Catalogue** | My Content | Single-level personal folders, like My Content |
 | **Team** | Group | Member roles: `member` / `manager` |
 | **Organization** | Organization | |
 | Roles `viewer` · `member` · `publisher` · `admin` | Viewer · User · Publisher · Administrator | |
@@ -46,7 +46,7 @@ Current version: **0.7.0** (see [CHANGELOG.md](CHANGELOG.md) and [docs/MILESTONE
 | Module | What it does |
 |---|---|
 | [Access control](docs/modules/access-control.md) | Roles with per-user privileges, sharing to users/teams with expiry, deny-by-default row & column policies enforced in REST, tiles, sync, history and OGC; API keys; lockout, rate limits, append-only audit ([SECURITY.md](SECURITY.md)) |
-| [Assets & Workspace](docs/modules/assets-workspace.md) | One model for all content, full-text search, personal folders, asset details |
+| [Assets & Catalogue](docs/modules/assets-workspace.md) | One model for all content, full-text search, personal folders, asset details |
 | [Datasets](docs/modules/datasets.md) | Hosted vector data in PostGIS, safe schema editor, MVT tiles, presigned files and attachments |
 | [Sync & GeoHub Field](docs/modules/sync-field.md) | Offline PWA: GPS capture, schema-driven forms, photos, edit queue, per-feature conflict detection |
 | [Map Studio](docs/modules/map-studio.md) | Map Viewer–style layer styling, pop-ups, labels, expressions, and per-feature editing |
@@ -128,7 +128,7 @@ links are only trustworthy with a fixed public URL.
 
 ```
 apps/api        Rust API (axum) + SQL migrations + E2E tests
-apps/web        React + Vite + PWA (Map Studio, Workspace, Field, App Builder, Admin)
+apps/web        React + Vite + PWA (Map Studio, Catalogue, Field, App Builder, Admin)
 crates/policy   Pure authorization model (roles, sharing, row/column policies → parameterized SQL)
 docs/           Architecture, modules, milestones, versioning
 scripts/        Maintenance scripts (version bump)

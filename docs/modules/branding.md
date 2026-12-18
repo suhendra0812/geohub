@@ -1,6 +1,6 @@
 # Branding and theme
 
-Since 0.5.0. Related: [assets and Workspace](assets-workspace.md).
+Since 0.5.0. Related: [assets and Catalogue](assets-workspace.md).
 
 ## Purpose
 

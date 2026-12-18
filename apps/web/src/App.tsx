@@ -161,8 +161,6 @@ export default function MapStudioApp() {
     handleMoveLayer,
     handleZoomToLayer,
     handleAddDataset,
-    handleImportGeoJson,
-    handleAddOgcLayer,
     handleZoomToFeature
   } = useLayers({
     layers,
@@ -456,8 +454,6 @@ export default function MapStudioApp() {
             onOpenTable={openTable}
             tableLayerId={tableLayerId}
             onAddDataset={handleAddDataset}
-            onAddOgcLayer={handleAddOgcLayer}
-            onImportGeoJson={handleImportGeoJson}
             editingTargetLayerId={editOpen ? editFocus : null}
             onToggleEditingTarget={toggleEditingLayer}
           />
@@ -540,7 +536,6 @@ export default function MapStudioApp() {
               onTab={setPanelTab}
               onChange={(patch) => handleUpdateLayer(selectedLayer.id, patch)}
               onClose={() => setPanelOpen(false)}
-              onOpenTable={() => openTable(selectedLayer.id)}
             />
           )}
           <LayerSettingsStrip

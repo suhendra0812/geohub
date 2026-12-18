@@ -4,6 +4,16 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+- *Workspace* is now *Catalogue* (*Katalog* in Indonesian). The routes keep the `/workspace` paths.
+- Map Studio: the Catalogue tab lists assets (datasets, rasters, external services, tile services) with a type filter, and the built-in sample datasets are gone. The *Source* tab of the layer panel shows only the layer name, its type and a link to the asset details page.
+
+### Removed
+- Map Studio no longer imports data itself: the *Import* tab (GeoJSON upload, import from file, OGC import) is gone, so data is added from the Catalogue.
+
+### Fixed
+- The layer sheet on a phone no longer clips its tabs and heading behind oversized rounded corners.
+
 ## [0.11.0] - 2026-12-18
 
 ### Added

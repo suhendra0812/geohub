@@ -275,7 +275,7 @@ export function useMapProject(options: {
         text:
           currentAssetId && saveModeRef.current === 'save'
             ? tx('Perubahan tersimpan', 'Changes saved')
-            : tx('Peta berhasil disimpan ke Workspace', 'Map saved to Workspace')
+            : tx('Peta berhasil disimpan ke Katalog', 'Map saved to Catalogue')
       });
       setTimeout(() => setShowSaveModal(false), 1200);
     } catch (err: any) {

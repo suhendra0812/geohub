@@ -16,7 +16,7 @@ Each module page has the same sections: purpose, how it works, decisions, limits
 | Module | Since | Page |
 |---|---|---|
 | Access control: identity, roles, sharing, row/column policies | 0.1.0 | [access-control.md](modules/access-control.md) |
-| Assets and Workspace | 0.1.0 | [assets-workspace.md](modules/assets-workspace.md) |
+| Assets and Catalogue | 0.1.0 | [assets-workspace.md](modules/assets-workspace.md) |
 | Datasets: schema, tiles, files | 0.1.0 | [datasets.md](modules/datasets.md) |
 | Sync protocol and GeoHub Field | 0.1.0 | [sync-field.md](modules/sync-field.md) |
 | Map Studio | 0.1.0 | [map-studio.md](modules/map-studio.md) |

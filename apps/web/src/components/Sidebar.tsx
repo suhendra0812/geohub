@@ -1,16 +1,13 @@
 import { isCogLayer } from '../lib/cogUrl';
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as FilterIcon } from 'lucide-react';
 import { LayerItem, GeoDataset } from '../types/map';
-import { DATASET_CATALOG, assetToDataset } from '../services/datasets';
+import { assetToDataset } from '../services/datasets';
 import { fetchAssets, isTable } from '../services/api';
 import { useLanguage, tx } from '../i18n';
-import { OgcImportPanel } from './OgcImportPanel';
 import { LayerLegend, LayerSymbol } from './LayerLegend';
 import { filterActive, layerFeatures } from '../lib/layerView';
 import type { LayerTab } from './layer-panel/LayerPanel';
-import { alertDialog } from './dialogs';
 import { MOBILE_QUERY } from '../lib/breakpoints';
 
 interface SidebarProps {
@@ -26,10 +23,28 @@ interface SidebarProps {
   onOpenTable: (layerId: string) => void;
   tableLayerId: string | null;
   onAddDataset: (dataset: GeoDataset) => void;
-  onAddOgcLayer: (layer: LayerItem) => void;
-  onImportGeoJson: (data: GeoJSON.FeatureCollection, name: string) => void;
   editingTargetLayerId: string | null;
   onToggleEditingTarget: (layer: LayerItem) => void;
+}
+
+/** What a catalogue entry is, by the asset type it came from. */
+type CatalogKind = 'dataset' | 'raster' | 'service' | 'tile';
+const CATALOG_KINDS: CatalogKind[] = ['dataset', 'raster', 'service', 'tile'];
+
+function catalogKindOf(ds: GeoDataset): CatalogKind {
+  if (ds.serviceType === 'WMS' || ds.serviceType === 'WFS') return 'service';
+  if (ds.serviceType === 'WMTS' || ds.serviceType === 'XYZ' || ds.serviceType === 'TMS') return 'tile';
+  if (ds.itemType === 'raster') return 'raster';
+  return 'dataset';
+}
+
+function catalogKindLabel(k: CatalogKind): string {
+  switch (k) {
+    case 'dataset': return tx('Dataset', 'Dataset');
+    case 'raster': return 'Raster';
+    case 'service': return tx('Layanan Eksternal', 'External Service');
+    case 'tile': return 'Tile Service';
+  }
 }
 
 function isEditable(layer: LayerItem): boolean {
@@ -54,93 +69,52 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenTable,
   tableLayerId,
   onAddDataset,
-  onAddOgcLayer,
-  onImportGeoJson,
   editingTargetLayerId,
   onToggleEditingTarget
 }) => {
-  const [activeTab, setActiveTab] = useState<'layers' | 'catalog' | 'import' | 'query'>('layers');
+  const [activeTab, setActiveTab] = useState<'layers' | 'catalog'>('layers');
   const [catalogFilter, setCatalogFilter] = useState('');
-  const [catalogCategory, setCatalogCategory] = useState<string>('All');
-  const [userDatasets, setUserDatasets] = useState<GeoDataset[]>([]);
-  const [assetsVersion, setAssetsVersion] = useState(0);
+  const [catalogKind, setCatalogKind] = useState<CatalogKind | 'all'>('all');
+  const [catalog, setCatalog] = useState<GeoDataset[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
   );
   const { t } = useLanguage();
-  const navigate = useNavigate();
 
-  // Load user-created assets (vector, OGC service, …) into the catalog.
+
+  // The catalogue is the list of assets the user can see that a map can draw:
+  // vector datasets, hosted rasters, external services and tile services.
+  // It is read again each time the tab opens, so a new asset shows up.
   useEffect(() => {
+    if (activeTab !== 'catalog') return;
     let active = true;
+    setCatalogLoading(true);
     fetchAssets()
       .then((assets) => {
         if (!active) return;
         // Tables (datasets without geometry) are not map layers.
-        const datasets = assets
-          .filter((a) => !isTable(a))
-          .map((a) => assetToDataset(a))
-          .filter((d): d is GeoDataset => d !== null);
-        setUserDatasets(datasets);
+        setCatalog(
+          assets
+            .filter((a) => !isTable(a))
+            .map((a) => assetToDataset(a))
+            .filter((d): d is GeoDataset => d !== null)
+        );
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => active && setCatalogLoading(false));
     return () => {
       active = false;
     };
-  }, [assetsVersion]);
-
-  // Merge built-in samples + user datasets into a single catalog.
-  const catalog = [...DATASET_CATALOG, ...userDatasets];
-
-  // GeoJSON file upload handling
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    const file = files[0];
-    // 10 MB guard so a huge import cannot freeze the map
-    if (file.size > 10 * 1024 * 1024) {
-      void alertDialog({ title: t('sidebar.parseError', { msg: 'File > 10 MB' }), danger: true });
-      e.target.value = '';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const text = event.target?.result as string;
-        const parsed = JSON.parse(text);
-        if (parsed.type === 'FeatureCollection' || parsed.type === 'Feature') {
-          const fc: GeoJSON.FeatureCollection =
-            parsed.type === 'FeatureCollection'
-              ? parsed
-              : { type: 'FeatureCollection', features: [parsed] };
-          if (!Array.isArray(fc.features) || fc.features.length === 0) {
-            void alertDialog({ title: t('sidebar.invalidGeoJson'), danger: true });
-            return;
-          }
-          const layerName = file.name.replace(/\.(geojson|json)$/i, '') || file.name;
-          onImportGeoJson(fc, layerName);
-          // Jump to layers tab so the new editable layer + edit target is visible
-          // (works on both desktop sidebar and mobile bottom sheet).
-          setActiveTab('layers');
-          setIsCollapsed(false);
-        } else {
-          void alertDialog({ title: t('sidebar.invalidGeoJson'), danger: true });
-        }
-      } catch (err: any) {
-        void alertDialog({ title: t('sidebar.parseError', { msg: err.message }), danger: true });
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = ''; // Reset input
-  };
+  }, [activeTab]);
 
   const filteredCatalog = catalog.filter((ds) => {
     const matchesFilter =
       ds.title.toLowerCase().includes(catalogFilter.toLowerCase()) ||
       ds.description.toLowerCase().includes(catalogFilter.toLowerCase()) ||
       ds.tags.some((t) => t.toLowerCase().includes(catalogFilter.toLowerCase()));
-    const matchesCat = catalogCategory === 'All' || ds.category === catalogCategory;
-    return matchesFilter && matchesCat;
+    const matchesKind = catalogKind === 'all' || catalogKindOf(ds) === catalogKind;
+    return matchesFilter && matchesKind;
   });
 
   return (
@@ -193,18 +167,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>{t('sidebar.catalogTab')}</span>
           </button>
 
-          <button
-            className={`tab-btn ${activeTab === 'import' ? 'active' : ''}`}
-            onClick={() => setActiveTab('import')}
-            title={t('sidebar.importTabTitle')}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="17 8 12 3 7 8"></polyline>
-              <line x1="12" y1="3" x2="12" y2="15"></line>
-            </svg>
-            <span>{t('sidebar.importTab')}</span>
-          </button>
         </div>
 
         <button
@@ -400,15 +362,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          {/* TAB 2: DATA CATALOG */}
+          {/* TAB 2: CATALOGUE (assets that can be drawn on the map) */}
           {activeTab === 'catalog' && (
             <div className="tab-pane catalog-pane">
               <div className="pane-header">
                 <h3>{t('sidebar.catalogTitle')}</h3>
-                <span className="pane-count">{t('sidebar.datasetCount', { n: DATASET_CATALOG.length })}</span>
+                <span className="pane-count">{t('sidebar.assetCount', { n: filteredCatalog.length })}</span>
               </div>
 
-              {/* Search & Filter Bar */}
+              {/* Search & type filter */}
               <div className="catalog-filters">
                 <input
                   type="text"
@@ -418,43 +380,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   className="search-input"
                 />
                 <select
-                  value={catalogCategory}
-                  onChange={(e) => setCatalogCategory(e.target.value)}
+                  value={catalogKind}
+                  onChange={(e) => setCatalogKind(e.target.value as CatalogKind | 'all')}
                   className="category-select"
+                  aria-label={tx('Jenis aset', 'Asset type')}
                 >
-                  <option value="All">{t('sidebar.catAll')}</option>
-                  <option value="dataset saya">{t('sidebar.cat.mine')}</option>
-                  <option value="dataset sample">{t('sidebar.cat.sample')}</option>
+                  <option value="all">{t('sidebar.catAll')}</option>
+                  {CATALOG_KINDS.map((k) => (
+                    <option key={k} value={k}>{catalogKindLabel(k)}</option>
+                  ))}
                 </select>
               </div>
 
-              {/* Datasets Grid */}
+              {/* Assets */}
               <div className="catalog-list">
+                {catalogLoading && catalog.length === 0 && (
+                  <p className="section-tip">{tx('Memuat aset…', 'Loading assets…')}</p>
+                )}
+                {!catalogLoading && filteredCatalog.length === 0 && (
+                  <p className="section-tip">{t('sidebar.catalogEmpty')}</p>
+                )}
                 {filteredCatalog.map((ds) => {
                   const isAdded = layers.some((l) => l.id === ds.id);
+                  const kind = catalogKindOf(ds);
                   return (
                     <div key={ds.id} className={`catalog-card ${isAdded ? 'already-added' : ''}`}>
                       <div className="catalog-card-header">
                         <div className="catalog-badge-row">
-                          <span className="cat-badge">{ds.category}</span>
-                          <span className={`geom-badge badge-${ds.geometryType.toLowerCase()}`}>
-                            {ds.itemType === 'raster' && ds.url ? 'RASTER' : ds.geometryType}
-                          </span>
-                          {ds.itemType === 'live' && <span className="live-pulse">LIVE</span>}
+                          <span className="cat-badge">{catalogKindLabel(kind)}</span>
+                          {kind === 'dataset' && (
+                            <span className={`geom-badge badge-${ds.geometryType.toLowerCase()}`}>{ds.geometryType}</span>
+                          )}
+                          {ds.serviceType && <span className="geom-badge">{ds.serviceType}</span>}
                         </div>
                         <h4 className="catalog-title">{ds.title}</h4>
                       </div>
 
-                      <p className="catalog-desc">{ds.description}</p>
-
-                      <div className="catalog-tags">
-                        {ds.tags.map((t) => (
-                          <span key={t} className="tag-pill">#{t}</span>
-                        ))}
-                      </div>
+                      {ds.description && <p className="catalog-desc">{ds.description}</p>}
 
                       <div className="catalog-card-footer">
-                        <span className="feat-info">{t('sidebar.featureInfo', { n: ds.featureCount })}</span>
+                        {kind === 'dataset' ? (
+                          <span className="feat-info">{t('sidebar.featureInfo', { n: ds.featureCount })}</span>
+                        ) : (
+                          <span />
+                        )}
                         <button
                           className={`add-dataset-btn ${isAdded ? 'added' : ''}`}
                           onClick={() => onAddDataset(ds)}
@@ -466,51 +435,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   );
                 })}
               </div>
-            </div>
-          )}
-
-          {/* TAB 3: INGEST & DRAW */}
-          {activeTab === 'import' && (
-            <div className="tab-pane ingest-pane">
-              <div className="pane-header">
-                <h3>{t('sidebar.importTitle')}</h3>
-              </div>
-
-              {/* GeoJSON File Upload Dropzone */}
-              <div className="ingest-section">
-                <h4>{t('sidebar.uploadGeoJson')}</h4>
-                <p className="section-tip">{t('sidebar.uploadTip')}</p>
-                <div className="upload-dropzone">
-                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="17 8 12 3 7 8"></polyline>
-                    <line x1="12" y1="3" x2="12" y2="15"></line>
-                  </svg>
-                  <p className="upload-prompt">{t('sidebar.uploadPrompt')}</p>
-                  <input type="file" accept=".geojson,.json" onChange={handleFileUpload} className="file-input" />
-                </div>
-                <button
-                  type="button"
-                  className="add-dataset-btn"
-                  style={{ marginTop: 8 }}
-                  title={tx('Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON menjadi dataset baru, lalu ditambahkan ke peta', 'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset, then added to the map')}
-                  onClick={() => navigate('/workspace/asset/import-file?return=map-studio')}
-                >
-                  {tx('Impor dari berkas…', 'Import from file…')}
-                </button>
-              </div>
-
-              {/* Interactive feature editing via the geo-editor toolbar */}
-              <div className="ingest-section">
-                <h4>{t('sidebar.drawTipTitle')}</h4>
-                <p className="section-tip">{t('sidebar.drawTip')}</p>
-              </div>
-
-              {/* OGC Service Import (WFS / WMS / WMTS) */}
-              <OgcImportPanel
-                onAddLayer={onAddOgcLayer}
-                onAssetSaved={() => setAssetsVersion((v) => v + 1)}
-              />
             </div>
           )}
         </div>

@@ -162,7 +162,7 @@ export function AssetDetailsPage() {
       <div className="page">
         <EmptyState icon={AlertTriangle} title={tx('Aset tidak ditemukan atau Anda tidak punya akses', 'Item not found or you have no access')}>
           <button className="gh-btn ghost" onClick={() => navigate('/workspace')}>
-            <ArrowLeft size={15} strokeWidth={1.75} /> {tx('Kembali ke Workspace', 'Back to Workspace')}
+            <ArrowLeft size={15} strokeWidth={1.75} /> {tx('Kembali ke Katalog', 'Back to Catalogue')}
           </button>
         </EmptyState>
       </div>

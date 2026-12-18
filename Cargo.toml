@@ -23,12 +23,22 @@ strip = true
 panic = "abort"
 
 # CI end-to-end image: same code and panic mode as release, but it builds in a fraction of the time
-# (no LTO, 16 codegen units, light optimisation). Used only by CI via CARGO_PROFILE=ci.
+# (no optimisation, no LTO, 16 codegen units). Used only by CI via CARGO_PROFILE=ci. The password
+# hashers stay optimised: the end-to-end run signs in hundreds of times.
 [profile.ci]
 inherits = "release"
-opt-level = 1
+opt-level = 0
 lto = false
 codegen-units = 16
+
+[profile.ci.package.argon2]
+opt-level = 3
+
+[profile.ci.package.blake2]
+opt-level = 3
+
+[profile.ci.package.bcrypt]
+opt-level = 3
 
 [profile.release.package.terrio]
 # terrio is one very large crate: as a single LLVM module rustc needs more than 7 GB and is

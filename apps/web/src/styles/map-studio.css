@@ -33,6 +33,10 @@
 }
 
 .brand-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(46vw, 420px);
   font-size: var(--text-lg);
   font-weight: 700;
   letter-spacing: -0.3px;
@@ -1843,7 +1847,7 @@
   inset: 0;
   background: var(--surface-overlay);
   backdrop-filter: blur(3px);
-  z-index: 500;
+  z-index: 1400;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1903,6 +1907,7 @@
   color: var(--text-2);
 }
 .save-map-field input,
+.save-map-field select,
 .save-map-field textarea {
   background: var(--bg-subtle);
   border: 1px solid var(--border);
@@ -1914,17 +1919,10 @@
   font-family: inherit;
 }
 .save-map-field input:focus,
+.save-map-field select:focus,
 .save-map-field textarea:focus {
   outline: none;
   border-color: var(--accent);
-}
-.save-map-summary {
-  font-size: var(--text-sm);
-  color: var(--text-3);
-  padding: var(--space-2) var(--space-2-5);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-lg);
 }
 .save-map-msg {
   font-size: var(--text-base);
@@ -2413,4 +2411,34 @@
   .layer-select-dropdown {
     width: 140px;
   }
+}
+
+.brand-map-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-menu-user {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-2) var(--space-2-5);
+  min-width: 0;
+}
+.map-menu-user strong,
+.map-menu-user-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-menu-user-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+.map-menu-user-sub {
+  font-size: var(--text-sm);
+  color: var(--text-3);
 }

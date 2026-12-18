@@ -1,4 +1,4 @@
-/* Map toolbox: one column of map tools in the top-left corner of the map */
+/* Map toolbox: the map tools in a grid, four across, in the top-left corner of the map */
 .map-toolbox {
   position: absolute;
   top: 12px;
@@ -10,9 +10,10 @@
   max-height: calc(100% - 64px);
 }
 .map-toolbox .mt-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  justify-items: center;
+  align-content: start;
   gap: var(--space-0-5);
   padding: var(--space-1);
   max-height: 100%;
@@ -62,7 +63,8 @@
 }
 .map-toolbox .mt-sep {
   display: block;
-  width: 22px;
+  grid-column: 1 / -1;
+  width: 100%;
   height: 1px;
   margin: var(--space-1) 0;
   background: var(--border, var(--border));

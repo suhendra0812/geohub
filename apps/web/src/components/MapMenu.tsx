@@ -33,7 +33,7 @@ export const MapMenu: React.FC<{
 }> = ({ open, onClose, onBeforeNavigate }) => {
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const { theme, setMode } = useTheme();
 
   useEffect(() => {
@@ -78,6 +78,13 @@ export const MapMenu: React.FC<{
             <span className="map-nav-icon">{theme === 'dark' ? <Sun size={18} strokeWidth={1.75} /> : <Moon size={18} strokeWidth={1.75} />}</span>
             <span className="map-nav-label">{themeLabel}</span>
           </button>
+          {user && (
+            <div className="map-menu-user" title={user.email || user.username}>
+              <span className="map-menu-user-label">{tx('Masuk sebagai', 'Signed in as')}</span>
+              <strong>{user.name}</strong>
+              <span className="map-menu-user-sub">@{user.username}</span>
+            </div>
+          )}
           <button className="map-nav-link map-nav-exit" onClick={logout} title={t('nav.logout')}>
             <span className="map-nav-icon"><LogOut {...ICON} /></span>
             <span className="map-nav-label">{t('nav.logout')}</span>

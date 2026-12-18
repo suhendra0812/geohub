@@ -282,32 +282,66 @@
 .map-studio-sidebar .sidebar-sheet-head {
   display: none;
 }
+@keyframes sheetUp {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
 @media (max-width: 768px), (max-height: 620px) {
   /* One shape for every bottom sheet (layers, properties, Edit): same height,
-     sitting above the dock, with a header and an X to close. */
+     filling the window down to the bottom edge, rising from below. The band at
+     the bottom (padding) is where the two panel buttons sit. */
   .map-studio-app .map-studio-sidebar,
   .map-studio-app .map-studio-sidebar:not(.collapsed),
   .map-studio-app .lp-panel {
     left: 0;
     right: 0;
-    bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+    bottom: 0;
+    box-sizing: border-box;
     width: 100%;
     max-width: none;
-    height: min(72dvh, calc(100dvh - var(--dock-h) - var(--header-height) - 16px - env(safe-area-inset-bottom)));
-    max-height: 640px;
+    height: min(calc(72dvh + var(--dock-h)), calc(100dvh - var(--header-height) - 12px));
+    max-height: calc(640px + var(--dock-h));
+    padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   }
   .map-studio-app .map-studio-sidebar {
     z-index: 250;
   }
   .map-studio-app .map-studio-sidebar.collapsed {
-    height: auto;
+    display: none;
   }
-  .map-studio-app .map-studio-sidebar .sidebar-sheet-head {
-    display: flex;
+  .map-studio-app .map-studio-sidebar:not(.collapsed) {
+    transform: none;
+    visibility: visible;
+    transition: none;
+    animation: sheetUp 0.22s var(--ease);
+  }
+  .map-studio-sidebar .sidebar-content {
+    padding-bottom: var(--space-4);
   }
   .map-studio-sidebar .tab-btn.active {
     color: var(--accent-soft-text, var(--accent));
+  }
+
+  /* Properties tabs: a visible scroll bar so the other tabs can be reached. */
+  .map-studio-app .lp-tabs {
+    /* Chrome and Safari draw the styled bar below; auto keeps it from being hidden */
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+    padding-bottom: var(--space-2);
+  }
+  .map-studio-app .lp-tabs::-webkit-scrollbar {
+    display: block;
+    height: 6px;
+  }
+  .map-studio-app .lp-tabs::-webkit-scrollbar-thumb {
+    background: var(--text-3);
+    border-radius: var(--radius-full);
+  }
+  .map-studio-app .lp-tabs::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   /* The two panel buttons, bottom centre. */
@@ -319,7 +353,7 @@
     bottom: calc(8px + env(safe-area-inset-bottom));
     justify-content: center;
     gap: var(--space-3);
-    z-index: 1150;
+    z-index: 1150; /* above the sheets (1100), below modals (1200+) */
     pointer-events: none;
   }
   .map-dock-btn {

@@ -44,9 +44,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           </svg>
         </div>
         <div className="brand-text">
-          <div className="brand-title">Map Studio</div>
-          <div className="brand-project-name">
-            {projectName || t('navbar.untitledProject')}
+          <div className="brand-title" title={projectName || t('navbar.untitledProject')}>
+            <span className="brand-map-name">{projectName || t('navbar.untitledProject')}</span>
             {hasUnsavedChanges && <span className="navbar-unsaved-dot" title={t('navbar.unsavedTitle')} />}
           </div>
         </div>

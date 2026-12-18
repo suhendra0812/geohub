@@ -233,6 +233,9 @@ export default function MapStudioApp() {
     setSaveTitle,
     saveDesc,
     setSaveDesc,
+    saveFolder,
+    setSaveFolder,
+    saveIsNew,
     saving,
     saveMsg,
     setShowSaveModal,
@@ -348,19 +351,19 @@ export default function MapStudioApp() {
 
   // ---- one panel at a time ----
   // The menu, the layers panel, the properties panel, the Edit panel and the attribute
-  // table never pile up: opening one closes the ones it would cover. On a phone every
-  // panel is a bottom sheet, so all of them exclude each other; on a wide screen the
-  // layers panel (left) and the properties panel (right) can stay open together.
+  // table never pile up. On a phone every panel is a bottom sheet, so all of them
+  // exclude each other. On a wide screen the layers panel (left) and the properties
+  // panel (right) stay open together, and the menu opens over them without closing them.
   const isMobile = useMobile();
   const [menuOpen, setMenuOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(() => !isMobile);
   /* eslint-disable react-hooks/exhaustive-deps -- each effect reacts to one panel opening */
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen || !isMobile) return;
     setLayersOpen(false);
     setPanelOpen(false);
     closeEdit();
-    if (isMobile) setTableLayerId(null);
+    setTableLayerId(null);
   }, [menuOpen]);
   useEffect(() => {
     if (!layersOpen) return;
@@ -643,8 +646,9 @@ export default function MapStudioApp() {
             setTitle={setSaveTitle}
             desc={saveDesc}
             setDesc={setSaveDesc}
-            layerCount={layers.length}
-            basemapName={currentBasemap.name}
+            folder={saveFolder}
+            setFolder={setSaveFolder}
+            showFolder={saveIsNew}
             msg={saveMsg}
             onClose={() => !saving && setShowSaveModal(false)}
             onSubmit={submitSaveMap}

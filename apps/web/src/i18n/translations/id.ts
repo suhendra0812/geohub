@@ -294,7 +294,7 @@ const idDict = {
   'navbar.saveAsMapTitle': 'Simpan Sebagai Peta Baru',
   'navbar.save': 'Simpan',
   'navbar.saveOptions': 'Opsi penyimpanan',
-  'navbar.untitledProject': 'Proyek tanpa judul',
+  'navbar.untitledProject': 'Peta tanpa judul',
   'navbar.unsavedTitle': 'Ada perubahan yang belum disimpan',
 
   // Map Studio Sidebar

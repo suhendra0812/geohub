@@ -295,7 +295,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'navbar.saveAsMapTitle': 'Save Map As New',
   'navbar.save': 'Save',
   'navbar.saveOptions': 'Save options',
-  'navbar.untitledProject': 'Untitled project',
+  'navbar.untitledProject': 'Untitled map',
   'navbar.unsavedTitle': 'Unsaved changes',
 
   // Map Studio Sidebar

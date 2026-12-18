@@ -382,7 +382,9 @@ mod tests {
              FROM [dbo].[Hydrant] t ORDER BY t.[OBJECTID] OFFSET 500 ROWS FETCH NEXT 500 ROWS ONLY"
         );
         assert_eq!(quote_ident("a]b"), "[a]]b]");
-        assert!(page_sql("dbo", "t", "id", &["id".into()], None, 0, 10).contains("NULL AS g, NULL AS s"));
+        assert!(
+            page_sql("dbo", "t", "id", &["id".into()], None, 0, 10).contains("CAST(NULL AS nvarchar(max)) AS g, CAST(NULL AS int) AS s")
+        );
     }
 
     #[test]

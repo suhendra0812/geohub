@@ -77,7 +77,7 @@ export const TYPE_LABEL: Record<FieldType, string> = {
 
 export function TypeBadge({ type, computed }: { type: FieldType; computed?: boolean }) {
   return (
-    <span className={`lp-type t-${type}`} title={computed ? tx('Field hasil ekspresi', 'Expression field') : TYPE_LABEL[type]}>
+    <span className={`lp-type t-${type}`} title={computed ? tx('Kolom hasil ekspresi', 'Expression field') : TYPE_LABEL[type]}>
       {computed ? 'ƒx' : type === 'number' ? '123' : type === 'date' ? tx('tgl', 'date') : type === 'boolean' ? tx('y/t', 'y/n') : 'abc'}
     </span>
   );

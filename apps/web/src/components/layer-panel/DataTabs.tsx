@@ -44,11 +44,11 @@ export function FieldsTab({ layer, onChange }: { layer: LayerItem; onChange: (p:
   };
 
   if (!layer.data) return <div className="lp-empty">{tx('Layer ini tidak punya atribut.', 'This layer has no attributes.')}</div>;
-  if (!fields.length) return <div className="lp-empty">{tx('Layer belum punya field.', 'This layer has no fields yet.')}</div>;
+  if (!fields.length) return <div className="lp-empty">{tx('Layer belum punya kolom.', 'This layer has no fields yet.')}</div>;
 
   return (
     <>
-      <p className="lp-hint block">{tx('Alias, urutan, format, dan visibilitas berlaku untuk pop-up, label, dan tabel atribut. Nama field asli tidak berubah.', 'Alias, order, format and visibility apply to pop-ups, labels and the attribute table. Original field names don\'t change.')}</p>
+      <p className="lp-hint block">{tx('Alias, urutan, format, dan visibilitas berlaku untuk pop-up, label, dan tabel atribut. Nama kolom asli tidak berubah.', 'Alias, order, format and visibility apply to pop-ups, labels and the attribute table. Original field names don\'t change.')}</p>
       <div className="lp-fields">
         {fields.map((f, i) => {
           const set = (layer.fields ?? []).find((x) => x.name === f.name);
@@ -89,7 +89,7 @@ export function FieldsTab({ layer, onChange }: { layer: LayerItem; onChange: (p:
                       {f.computed ? ' · ekspresi' : ''}
                     </span>
                   </Row>
-                  <Row label={tx('Format', tx('Format', 'Format'))}>
+                  <Row label={tx('Format', 'Format')}>
                     <select className="lp-input" value={fmt.kind} onChange={(e) => setFmt({ kind: e.target.value as FieldFormatKind })}>
                       {FORMATS.filter((o) => o.for.includes(f.type)).map((o) => (
                         <option key={o.value} value={o.value}>
@@ -158,7 +158,7 @@ function ExpressionEditor({ layer, initial, onSave, onCancel }: { layer: LayerIt
   const fields = layerFields(layer).filter((f) => f.name !== initial.name);
   const names = fields.map((f) => f.name);
   const error = validateExpression(e.expression, names);
-  const nameErr = !e.name ? tx('Nama field wajib diisi', 'Field name is required') : !editing && names.includes(e.name) ? tx('Nama field sudah dipakai', 'Field name is already used') : null;
+  const nameErr = !e.name ? tx('Nama kolom wajib diisi', 'Field name is required') : !editing && names.includes(e.name) ? tx('Nama kolom sudah dipakai', 'Field name is already used') : null;
   const [grp, setGrp] = useState<string>('math');
 
   const preview = useMemo(() => {
@@ -181,7 +181,7 @@ function ExpressionEditor({ layer, initial, onSave, onCancel }: { layer: LayerIt
   return (
     <div className="lp-expr-editor">
       <div className="lp-two">
-        <Row label={tx('Nama field', 'Field name')}>
+        <Row label={tx('Nama kolom', 'Field name')}>
           <input className="lp-input" value={e.name} disabled={editing} placeholder="luas_ha" onChange={(ev) => setE({ ...e, name: slug(ev.target.value) })} />
         </Row>
         <Row label={tx('Tipe hasil', 'Result type')}>
@@ -192,7 +192,7 @@ function ExpressionEditor({ layer, initial, onSave, onCancel }: { layer: LayerIt
           </select>
         </Row>
       </div>
-      <Row label={tx('Alias', tx('Alias', 'Alias'))}>
+      <Row label={tx('Alias', 'Alias')}>
         <input className="lp-input" value={e.alias} placeholder={tx('Luas (ha)', 'Area (ha)')} onChange={(ev) => setE({ ...e, alias: ev.target.value })} />
       </Row>
       <Row label={tx('Ekspresi', 'Expression')}>
@@ -236,7 +236,7 @@ function ExpressionEditor({ layer, initial, onSave, onCancel }: { layer: LayerIt
           {tx('Batal', 'Cancel')}
         </button>
         <button type="button" className="lp-btn" disabled={!!error || !!nameErr} title={nameErr ?? error ?? ''} onClick={() => onSave({ ...e, alias: e.alias || e.name })}>
-          {editing ? tx('Simpan', 'Save') : tx('Tambahkan field', 'Add field')}
+          {editing ? tx('Simpan', 'Save') : tx('Tambahkan kolom', 'Add field')}
         </button>
       </div>
       {nameErr && e.expression && <div className="lp-hint block">{nameErr}</div>}
@@ -256,7 +256,7 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
     setEdit(null);
   };
   const remove = async (name: string) => {
-    const ok = await confirmDialog({ title: tx('Hapus field ekspresi “{n}”?', 'Delete expression field “{n}”?', { n: name }), message: tx('Simbol, label, atau filter yang memakainya akan kosong.', 'Symbols, labels or filters that use it will be empty.'), confirmLabel: tx('Hapus', 'Delete'), danger: true });
+    const ok = await confirmDialog({ title: tx('Hapus kolom ekspresi “{n}”?', 'Delete expression field “{n}”?', { n: name }), message: tx('Simbol, label, atau filter yang memakainya akan kosong.', 'Symbols, labels or filters that use it will be empty.'), confirmLabel: tx('Hapus', 'Delete'), danger: true });
     if (!ok) return;
     onChange({ expressions: list.filter((x) => x.name !== name) });
   };
@@ -264,7 +264,7 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
   return (
     <>
       <p className="lp-hint block">
-        {tx('Field ekspresi dihitung di peta untuk setiap fitur dan bisa dipakai di filter, simbol, pop-up, label, dan tabel. Data sumber tidak berubah.', 'Expression fields are calculated on the map for each feature and can be used in filters, symbols, pop-ups, labels and the table. Source data is not changed.')}
+        {tx('Kolom ekspresi dihitung di peta untuk setiap fitur dan bisa dipakai di filter, simbol, pop-up, label, dan tabel. Data sumber tidak berubah.', 'Expression fields are calculated on the map for each feature and can be used in filters, symbols, pop-ups, labels and the table. Source data is not changed.')}
       </p>
       {edit ? (
         <ExpressionEditor layer={layer} initial={edit} onSave={save} onCancel={() => setEdit(null)} />
@@ -288,10 +288,10 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
                 <pre>{e.expression}</pre>
               </div>
             ))}
-            {!list.length && <p className="lp-muted">{tx('Belum ada field ekspresi.', 'No expression fields yet.')}</p>}
+            {!list.length && <p className="lp-muted">{tx('Belum ada kolom ekspresi.', 'No expression fields yet.')}</p>}
           </div>
           <button type="button" className="lp-btn ghost" onClick={() => setEdit(BLANK)}>
-            <Plus size={14} strokeWidth={1.75} /> {tx('Tambah field ekspresi', 'Add expression field')}
+            <Plus size={14} strokeWidth={1.75} /> {tx('Tambah kolom ekspresi', 'Add expression field')}
           </button>
           <Section title={tx('Contoh', 'Examples')}>
             <ul className="lp-examples">

@@ -118,7 +118,7 @@ function UniqueEditor({ layer, r, set }: { layer: LayerItem; r: LayerRenderer; s
             <span className="lp-count">{counts.get(c.value) ?? 0}</span>
           </div>
         ))}
-        {!classes.length && <p className="lp-muted">{tx('Field ini tidak punya nilai.', 'This field has no values.')}</p>}
+        {!classes.length && <p className="lp-muted">{tx('Kolom ini tidak punya nilai.', 'This field has no values.')}</p>}
       </div>
       {total > classes.length && <p className="lp-hint block">{tx('Menampilkan {n} dari {t} nilai terbanyak; sisanya masuk “Lainnya”.', 'Showing the {n} most frequent of {t} values; the rest go to “Other”.', { n: classes.length, t: total })}</p>}
       <div className="lp-class other">
@@ -252,7 +252,7 @@ export function StyleTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
         {TYPES.map((t) => {
           const disabled = t.type === 'graduated' && !fields.some((f) => f.type === 'number');
           return (
-            <button key={t.type} type="button" className={`lp-card ${r.type === t.type ? 'on' : ''}`} onClick={() => pickType(t.type)} disabled={disabled} title={disabled ? tx('Tidak ada field angka', 'No number fields') : t.desc}>
+            <button key={t.type} type="button" className={`lp-card ${r.type === t.type ? 'on' : ''}`} onClick={() => pickType(t.type)} disabled={disabled} title={disabled ? tx('Tidak ada kolom angka', 'No number fields') : t.desc}>
               <t.icon size={18} strokeWidth={1.5} />
               <strong>{t.label}</strong>
               <span>{t.desc}</span>
@@ -272,7 +272,7 @@ export function StyleTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
             )
           }
         >
-          <Row label={tx('Field', tx('Field', 'Field'))}>
+          <Row label={tx('Kolom', 'Field')}>
             <FieldSelect fields={fields} types={r.type === 'graduated' ? ['number'] : undefined} value={r.field} onChange={(field) => set({ ...r, field, classes: undefined, breaks: undefined, method: r.method === 'manual' ? 'jenks' : r.method }, true)} />
           </Row>
           {r.field && r.type === 'unique' && <UniqueEditor layer={layer} r={r} set={set} />}

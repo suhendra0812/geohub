@@ -386,7 +386,7 @@ export function EditPanel(props: {
             void submit();
           }}
         >
-          {fields.length === 0 && <p className="lp-empty">{tx('Layer ini belum punya field.', 'This layer has no fields yet.')}</p>}
+          {fields.length === 0 && <p className="lp-empty">{tx('Layer ini belum punya kolom.', 'This layer has no fields yet.')}</p>}
           {fields.map((f) => (
             <FieldInput key={f.name} field={f} value={mode.values[f.name]} error={errors[f.name]} onChange={(v) => setVal(f.name, v)} />
           ))}

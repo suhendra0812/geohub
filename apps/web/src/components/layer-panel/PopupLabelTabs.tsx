@@ -36,7 +36,7 @@ export function PopupTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
             value={popup.mode}
             onChange={(mode) => set({ mode })}
             options={[
-              { value: 'fields', get label() { return tx('Daftar field', 'Field list'); } },
+              { value: 'fields', get label() { return tx('Daftar kolom', 'Field list'); } },
               { value: 'text', get label() { return tx('Teks', 'Text'); } },
               { value: 'both', get label() { return tx('Keduanya', 'Both'); } }
             ]}
@@ -58,7 +58,7 @@ export function PopupTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
       </Section>
 
       {popup.mode !== 'text' && (
-        <Section title={tx('Field yang ditampilkan', 'Displayed fields')} aside={<button className="lp-link" type="button" onClick={() => set({ fields: undefined })}>{tx('Reset', tx('Reset', 'Reset'))}</button>}>
+        <Section title={tx('Kolom yang ditampilkan', 'Displayed fields')} aside={<button className="lp-link" type="button" onClick={() => set({ fields: undefined })}>{tx('Reset', 'Reset')}</button>}>
           <div className="lp-fieldlist">
             {ordered.map((n) => {
               const f = fields.find((x) => x.name === n)!;
@@ -131,7 +131,7 @@ export function LabelTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
   return (
     <>
       <Section title="Label" aside={<Toggle checked={lab.enabled} onChange={(enabled) => set({ enabled, template: lab.template || (fields[0] ? `{${fields[0].name}}` : '') })} label={tx('Aktif', 'On')} />}>
-        <Row label={tx('Teks label', 'Label text')} hint={vectorTiles ? tx('Layer tile vektor hanya memakai field pertama di template.', 'Vector tile layers only use the first field in the template.') : tx('Gabungkan field dan teks bebas, mis. {nama} ({kapasitas} L). Enter = baris baru.', 'Combine fields and free text, e.g. {name} ({capacity} L). Enter = new line.')}>
+        <Row label={tx('Teks label', 'Label text')} hint={vectorTiles ? tx('Layer tile vektor hanya memakai kolom pertama di template.', 'Vector tile layers only use the first field in the template.') : tx('Gabungkan kolom dan teks bebas, mis. {nama} ({kapasitas} L). Enter = baris baru.', 'Combine fields and free text, e.g. {name} ({capacity} L). Enter = new line.')}>
           <TemplateInput multiline rows={2} value={lab.template} onChange={(template) => set({ template })} fields={fields} placeholder="{nama}" />
         </Row>
         {lab.enabled && samples.length > 0 && (
@@ -154,7 +154,7 @@ export function LabelTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
             <Toggle checked={!!lab.bold} onChange={(bold) => set({ bold })} label={tx('Tebal', 'Bold')} />
           </div>
         </Row>
-        <Row label={tx('Halo', tx('Halo', 'Halo'))}>
+        <Row label={tx('Halo', 'Halo')}>
           <div className="lp-inline">
             <ColorInput value={lab.haloColor} onChange={(haloColor) => set({ haloColor })} />
             <Range value={lab.haloWidth} min={0} max={4} step={0.5} onChange={(haloWidth) => set({ haloWidth })} unit=" px" />

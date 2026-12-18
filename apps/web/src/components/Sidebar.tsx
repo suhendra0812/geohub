@@ -310,7 +310,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           <button
                             className="card-action-btn"
                             onClick={() => onOpenSettings(layer.id, 'style')}
-                            title={tx('Properti layer: filter, style, pop-up, label, fields, ekspresi, sumber', 'Layer properties: filter, style, pop-up, labels, fields, expressions, source')}
+                            title={tx('Properti layer: filter, gaya, pop-up, label, kolom, ekspresi, sumber', 'Layer properties: filter, style, pop-up, labels, fields, expressions, source')}
                           >
                             <SlidersHorizontal size={13} strokeWidth={1.75} />
                             <span>{tx('Properti', 'Properties')}</span>

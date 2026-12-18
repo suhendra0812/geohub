@@ -17,11 +17,12 @@ import type { PortalAsset } from '../../types/portal';
 import { tx } from '../../i18n';
 import { ConfigForm, initialValues, splitValues, type ConfigValues } from './ConfigForm';
 import { ImportDialog } from './ImportDialog';
+import { DATASOURCE_COPY_ENABLED } from '../../config/features';
 import './datasource.css';
 
 const ICONS: Record<string, typeof Folder> = { schema: Database, folder: Folder, service: Server, table: Table2, view: Table2, layer: Layers };
 
-/** Data source detail: connection (managers), test, browse, preview, import. */
+/** Data source detail: connection (managers), test, browse and preview. Read-only: nothing is copied (see `DATASOURCE_COPY_ENABLED`). */
 export function DataSourceView({ asset, onChanged }: { asset: PortalAsset; onChanged: () => void }) {
   const manage = asset.permission === 'manage';
   const kind = String(asset.config?.kind ?? '');
@@ -71,7 +72,7 @@ export function DataSourceView({ asset, onChanged }: { asset: PortalAsset; onCha
         <p>
           <Plug size={15} strokeWidth={1.75} /> {info?.label ?? kind} · <code>{String(asset.config?.host ?? '')}</code>
         </p>
-        <p className="gh-muted small">{tx('Hanya pengelola sumber data yang bisa menjelajah dan mengimpor datanya.', 'Only managers of this data source can browse and import its data.')}</p>
+        <p className="gh-muted small">{tx('Hanya pengelola sumber data yang bisa menjelajah datanya.', 'Only managers of this data source can browse its data.')}</p>
       </div>
     );
   }
@@ -243,7 +244,7 @@ function ResourcePreview({ asset, resource }: { asset: PortalAsset; resource: { 
         <h2 className="ad-h">
           {tx('Pratinjau', 'Preview')} · {resource.name}
         </h2>
-        {info && (
+        {info && DATASOURCE_COPY_ENABLED && (
           <button className="gh-btn" disabled={!info.key_candidates.length && !info.fields.length} onClick={() => setImporting(true)}>
             {tx('Impor sebagai dataset', 'Import as dataset')}
           </button>
@@ -252,7 +253,7 @@ function ResourcePreview({ asset, resource }: { asset: PortalAsset; resource: { 
       {err && <div className="gh-alert err">{err}</div>}
       {info && (
         <p className="gh-muted small">
-          {info.geometry ? tx('Geometri: {g}', 'Geometry: {g}', { g: info.geometry.geometry_type }) : tx('Tanpa geometri — diimpor sebagai tabel', 'No geometry — imported as a table')} ·{' '}
+          {info.geometry ? tx('Geometri: {g}', 'Geometry: {g}', { g: info.geometry.geometry_type }) : tx('Tanpa geometri — data tabel', 'No geometry — table data')} ·{' '}
           {tx('{n} field', '{n} fields', { n: info.fields.length })}
         </p>
       )}

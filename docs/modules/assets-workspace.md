@@ -27,7 +27,8 @@ One model for all content (maps, datasets, apps, files, services, data sources),
   - *Ringkasan* (Overview): map preview, description, layer list, metadata and the OGC URL;
   - *Data* for datasets and forms: attribute table and fields;
   - *Pengaturan* (Settings): general, sharing, data security (policies), relations, sync conflicts, import, files, delete.
-- **Add content**: *Buat* (Create) offers a dataset from GeoJSON, a table, an OGC service and a data source.
+- **Add content**: two buttons. *Buat aset* groups the entries as Buat baru (vector dataset, table), Impor file, Raster, Database, Layanan eksternal (ArcGIS REST, OGC WMS/WFS, API), Tile Service (WMTS, XYZ Tiles, TMS) and Unggah file; *Buat aplikasi* holds Map Studio and App Builder. Every new-asset page ends with the same card (title, description, folder, access). Database and external-service connections are read-only for now: nothing is copied.
+- **Tile Service** items are raster tiles read live. WMTS uses its capabilities document; XYZ and TMS take a `{z}/{x}/{y}` URL template (`TMS` flips the Y axis), with tile size and zoom limits. They are saved as `tile` items with `config.kind = "ogc"` and `service_type` `WMTS`, `XYZ` or `TMS`. Earlier WMTS items stay `service` items and keep working. Vector tile URLs are not supported yet.
 
 ## Decisions
 

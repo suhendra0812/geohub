@@ -55,13 +55,14 @@ export function syncLayersToMap(map: maplibregl.Map, layers: LayerItem[], highli
         return;
       }
 
-      // 0. Raster (WMS / WMTS) layers
+      // 0. Raster (WMS / WMTS / XYZ / TMS) layers
       if (layer.itemType === 'raster' && layer.ogc?.tiles?.length) {
         if (!map.getSource(srcId)) {
           map.addSource(srcId, {
             type: 'raster',
             tiles: layer.ogc.tiles,
             tileSize: layer.ogc.tileSize ?? 256,
+            ...(layer.ogc.scheme === 'tms' ? { scheme: 'tms' } : {}),
             ...(typeof layer.ogc.minZoom === 'number' ? { minzoom: layer.ogc.minZoom } : {}),
             ...(typeof layer.ogc.maxZoom === 'number' ? { maxzoom: layer.ogc.maxZoom } : {})
           } as any);

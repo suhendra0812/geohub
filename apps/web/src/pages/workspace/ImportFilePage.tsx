@@ -43,7 +43,7 @@ function initialCrs(l: InspectLayer): string {
   return '';
 }
 
-/** Workspace → Buat → Impor dari berkas: one layer of a geodata file into a new dataset. */
+/** Workspace → Buat aset → Impor file → Impor dari berkas: one layer of a geodata file into a new dataset. */
 export function ImportFilePage() {
   const { tx } = useLanguage();
   const { user } = useAuth();

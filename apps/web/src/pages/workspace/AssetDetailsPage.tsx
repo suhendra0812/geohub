@@ -142,7 +142,7 @@ export function AssetDetailsPage() {
   const tabs = useMemo(() => {
     if (!asset) return [];
     const list: { id: TabId; label: string; icon: typeof Info }[] = [{ id: 'overview', label: tx('Ringkasan', 'Overview'), icon: Info }];
-    if (asset.type === 'datasource') list.push({ id: 'source', label: tx('Sumber data', 'Data source'), icon: Plug });
+    if (asset.type === 'datasource') list.push({ id: 'source', label: tx('Database', 'Database'), icon: Plug });
     if (isData(asset)) list.push({ id: 'data', label: 'Data', icon: Table2 });
     if (relations.some((r) => r.role === 'parent')) list.push({ id: 'related', label: tx('Tabel terkait', 'Related tables'), icon: Link2 });
     if (canEdit) list.push({ id: 'settings', label: tx('Pengaturan', 'Settings'), icon: Settings2 });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { confirmDialog } from '../../components/dialogs';
 import {
   ApiError,
   createMember,
@@ -149,14 +150,18 @@ export function AdminPage() {
                       {m.mfaEnabled && (
                         <button
                           className="gh-btn ghost small"
-                          onClick={() =>
-                            window.confirm(
-                              tx(
-                                `Hapus verifikasi dua langkah ${m.name}? Pengguna keluar dari semua perangkat.`,
-                                `Remove ${m.name}'s two-step verification? They are signed out everywhere.`,
+                          onClick={async () => {
+                            const ok = await confirmDialog({
+                              title: tx('Reset verifikasi dua langkah?', 'Reset two-step verification?'),
+                              message: tx(
+                                `Verifikasi dua langkah ${m.name} dihapus dan pengguna keluar dari semua perangkat.`,
+                                `${m.name}'s two-step verification is removed and they are signed out everywhere.`,
                               ),
-                            ) && act(() => updateMember(m.id, { reset_mfa: true }), tx('Verifikasi dua langkah dihapus.', 'Two-step verification removed.'))
-                          }
+                              confirmLabel: tx('Reset', 'Reset'),
+                              danger: true,
+                            });
+                            if (ok) act(() => updateMember(m.id, { reset_mfa: true }), tx('Verifikasi dua langkah dihapus.', 'Two-step verification removed.'));
+                          }}
                         >
                           {tx('Reset 2FA', 'Reset 2FA')}
                         </button>

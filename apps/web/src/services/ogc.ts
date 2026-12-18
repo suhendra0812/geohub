@@ -1,5 +1,5 @@
 import { BASE } from './api/http';
-import type { LayerItem, OgcLayerSource, OgcServiceType } from '../types/map';
+import type { ExternalServiceType, LayerItem, OgcLayerSource, OgcServiceType, TileUrlType } from '../types/map';
 import { tx } from '../i18n';
 
 export type { OgcServiceType };
@@ -625,7 +625,7 @@ export function flattenGeometryCollections(fc: GeoJSON.FeatureCollection, target
 /* Layer builders                                                     */
 /* ------------------------------------------------------------------ */
 
-function ogcLayerId(serviceType: OgcServiceType, name: string): string {
+function ogcLayerId(serviceType: ExternalServiceType, name: string): string {
   const safe = name.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40);
   return `ogc-${serviceType.toLowerCase()}-${safe}-${Date.now()}`;
 }
@@ -759,11 +759,45 @@ function inferDataType(v: unknown): string {
   return s ? 'text' : 'text';
 }
 
+/** True for the plain tile-URL services (XYZ, TMS), which have a template instead of a capabilities document. */
+export const isTileUrlType = (t: unknown): t is TileUrlType => t === 'XYZ' || t === 'TMS';
+
+/** A raster layer from an XYZ/TMS URL template (`{z}/{x}/{y}`); `TMS` flips the Y axis. */
+export function buildTileUrlLayer(config: Record<string, unknown>): LayerItem {
+  const layerCfg = (Array.isArray(config.layers) ? config.layers[0] : undefined) as Record<string, unknown> | undefined;
+  const serviceType: TileUrlType = config.service_type === 'TMS' ? 'TMS' : 'XYZ';
+  const url = String(config.url || '');
+  const name = String(layerCfg?.name || config.title || 'Tiles');
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  return {
+    id: ogcLayerId(serviceType, name),
+    name: String(layerCfg?.title || name),
+    itemType: 'raster',
+    serviceType,
+    geometryType: 'Polygon',
+    visible: true,
+    opacity: 1,
+    style: { ...RASTER_STYLE },
+    ogc: {
+      serviceType,
+      url,
+      layerName: name,
+      srs: 'EPSG:3857',
+      tileSize: num(layerCfg?.tileSize) ?? 256,
+      minZoom: num(layerCfg?.minZoom),
+      maxZoom: num(layerCfg?.maxZoom),
+      tiles: [url],
+      scheme: serviceType === 'TMS' ? 'tms' : 'xyz',
+    } as OgcLayerSource,
+  };
+}
+
 /** Build a full LayerItem from a saved OGC asset config (kind === 'ogc'). */
 export async function buildLayerFromOgcConfig(config: Record<string, unknown>): Promise<LayerItem> {
   const layerCfg = (Array.isArray(config.layers) ? config.layers : [])[0] as
     | Record<string, unknown>
     | undefined;
+  if (isTileUrlType(config.service_type)) return buildTileUrlLayer(config);
   const serviceType = (config.service_type as OgcServiceType) || 'WMS';
   const url = String(config.url || '');
   const name = String(layerCfg?.name || config.title || 'Layer');

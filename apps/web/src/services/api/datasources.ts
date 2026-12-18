@@ -95,10 +95,12 @@ export async function createDataSource(input: {
   kind: string;
   settings: Record<string, unknown>;
   secrets: Record<string, string>;
+  description?: string;
   folder?: string;
 }): Promise<PortalAsset> {
   const a = await send<Record<string, unknown>>('POST', '/api/assets', {
     title: input.title,
+    description: input.description,
     type: 'datasource',
     access: 'private',
     config: { kind: input.kind, settings: input.settings },

@@ -1,5 +1,5 @@
 import type { GeometryType } from './geometry';
-import type { DatasetFieldSchema, LayerStyle, OgcLayerSource, OgcServiceType } from './layer';
+import type { DatasetFieldSchema, ExternalServiceType, LayerStyle, OgcLayerSource } from './layer';
 
 export interface GeoDataset {
   id: string;
@@ -17,7 +17,7 @@ export interface GeoDataset {
   assetId?: string;
   schema?: DatasetFieldSchema[];
   config?: Record<string, unknown>;
-  serviceType?: OgcServiceType;
+  serviceType?: ExternalServiceType;
   ogc?: OgcLayerSource;
   /** Hosted raster: the API path of its COG. */
   url?: string;

@@ -1,6 +1,6 @@
 # Single sign-on and two-step verification
 
-Since 0.10.0 (unreleased). Related: [access control](access-control.md), [SECURITY.md](../../SECURITY.md).
+Since 0.10.0. Related: [access control](access-control.md), [SECURITY.md](../../SECURITY.md).
 
 ## Purpose
 

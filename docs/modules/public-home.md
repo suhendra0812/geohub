@@ -1,6 +1,6 @@
 # Public home
 
-Since 0.10.0 (unreleased). Related: [assets and workspace](assets-workspace.md), [access control](access-control.md), [branding](branding.md).
+Since 0.10.0. Related: [assets and workspace](assets-workspace.md), [access control](access-control.md), [branding](branding.md).
 
 ## Purpose
 

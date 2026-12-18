@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Layers, Pencil, ChevronUp, ChevronDown, X, Table2, SlidersHorizontal, Filter as FilterIcon } from 'lucide-react';
 import { LayerItem, GeoDataset } from '../types/map';
 import { assetToDataset } from '../services/datasets';
-import { fetchAssets, isTable } from '../services/api';
+import { searchAssets, isTable, type AssetQuery } from '../services/api';
 import { useLanguage, tx } from '../i18n';
 import { LayerLegend, LayerSymbol } from './LayerLegend';
 import { filterActive, layerFeatures } from '../lib/layerView';
@@ -83,6 +83,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [activeTab, setActiveTab] = useState<'layers' | 'catalog'>('layers');
   const [catalogFilter, setCatalogFilter] = useState('');
   const [catalogKind, setCatalogKind] = useState<CatalogKind | 'all'>('all');
+  // Pick the scope first (my assets or shared with me), then the type, then search; sorting applies throughout.
+  const [catalogScope, setCatalogScope] = useState<'mine' | 'shared'>('mine');
+  const [catalogSort, setCatalogSort] = useState<NonNullable<AssetQuery['sort']>>('modified');
   const [catalog, setCatalog] = useState<GeoDataset[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const isCollapsed = !open;
@@ -96,8 +99,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (activeTab !== 'catalog') return;
     let active = true;
     setCatalogLoading(true);
-    fetchAssets()
-      .then((assets) => {
+    searchAssets({
+      owner: catalogScope === 'mine' ? 'me' : undefined,
+      shared_with_me: catalogScope === 'shared' || undefined,
+      sort: catalogSort,
+      limit: 200
+    })
+      .then(({ items: assets }) => {
         if (!active) return;
         // Tables (datasets without geometry) are not map layers.
         setCatalog(
@@ -112,7 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return () => {
       active = false;
     };
-  }, [activeTab]);
+  }, [activeTab, catalogScope, catalogSort]);
 
   const filteredCatalog = catalog.filter((ds) => {
     const matchesFilter =
@@ -372,8 +380,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className="pane-count">{t('sidebar.assetCount', { n: filteredCatalog.length })}</span>
               </div>
 
-              {/* Search & type filter */}
+              {/* 1 scope, 2 type (and sort), 3 search */}
               <div className="catalog-filters">
+                <div className="seg catalog-scope" role="group" aria-label={tx('Cakupan aset', 'Asset scope')}>
+                  <button type="button" className={catalogScope === 'mine' ? 'active' : ''} onClick={() => setCatalogScope('mine')}>
+                    {tx('Aset saya', 'My assets')}
+                  </button>
+                  <button type="button" className={catalogScope === 'shared' ? 'active' : ''} onClick={() => setCatalogScope('shared')}>
+                    {tx('Dibagikan', 'Shared with me')}
+                  </button>
+                </div>
+                <div className="catalog-filter-row">
+                  <select
+                    value={catalogKind}
+                    onChange={(e) => setCatalogKind(e.target.value as CatalogKind | 'all')}
+                    className="category-select"
+                    aria-label={tx('Jenis aset', 'Asset type')}
+                  >
+                    <option value="all">{t('sidebar.catAll')}</option>
+                    {CATALOG_KINDS.map((k) => (
+                      <option key={k} value={k}>{catalogKindLabel(k)}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={catalogSort}
+                    onChange={(e) => setCatalogSort(e.target.value as NonNullable<AssetQuery['sort']>)}
+                    className="category-select"
+                    aria-label={tx('Urutkan', 'Sort')}
+                  >
+                    <option value="modified">{tx('Terakhir diubah', 'Last modified')}</option>
+                    <option value="created">{tx('Terbaru dibuat', 'Newest')}</option>
+                    <option value="title">{tx('Judul A–Z', 'Title A–Z')}</option>
+                    <option value="views">{tx('Paling banyak dilihat', 'Most viewed')}</option>
+                  </select>
+                </div>
                 <input
                   type="text"
                   placeholder={t('sidebar.catalogSearch')}
@@ -381,17 +421,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onChange={(e) => setCatalogFilter(e.target.value)}
                   className="search-input"
                 />
-                <select
-                  value={catalogKind}
-                  onChange={(e) => setCatalogKind(e.target.value as CatalogKind | 'all')}
-                  className="category-select"
-                  aria-label={tx('Jenis aset', 'Asset type')}
-                >
-                  <option value="all">{t('sidebar.catAll')}</option>
-                  {CATALOG_KINDS.map((k) => (
-                    <option key={k} value={k}>{catalogKindLabel(k)}</option>
-                  ))}
-                </select>
               </div>
 
               {/* Assets */}

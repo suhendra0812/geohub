@@ -673,6 +673,17 @@
 }
 
 /* Catalog Pane */
+.catalog-scope {
+  display: flex;
+}
+.catalog-scope button {
+  flex: 1;
+}
+.catalog-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
 .catalog-filters {
   display: flex;
   flex-direction: column;

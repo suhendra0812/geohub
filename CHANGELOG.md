@@ -14,6 +14,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Saving a map: the "N layers added" line is gone and a new map can be saved into one of my folders.
 - Map Studio toolbox: the tools open to the right of the show/hide button, which has its own box on the left.
 - Map Studio only offers what a layer supports: a raster or tile service layer has no *Table* button and its properties panel shows only *Source*; a vector layer drawn from tiles hides *Filter*, *Fields* and *Expressions*.
+- Map Studio Catalogue tab follows the search order of the Catalogue: pick *My assets* or *Shared with me*, then the type, then search; a sort menu (last modified, newest, title, most viewed) sits beside the type filter.
 
 ### Removed
 - Map Studio no longer imports data itself: the *Import* tab (GeoJSON upload, import from file, OGC import) is gone, so data is added from the Catalogue.

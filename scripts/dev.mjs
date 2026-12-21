@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+// Local development: db and storage in Docker, API (cargo run) and web (Vite) on the host.
+//
+//   node scripts/dev.mjs
+//
+// Reads .env (the same file docker compose uses), starts `db` and `storage` with compose, then runs
+// the API and the Vite dev server side by side with prefixed logs. Ctrl+C stops both; db and storage
+// keep running (`docker compose stop db storage` stops them). See docs/DEVELOPMENT.md.
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const isWin = process.platform === 'win32'
+const color = (n) => (s) => (process.stdout.isTTY ? `\x1b[${n}m${s}\x1b[0m` : s)
+const [cyan, magenta, red, dim] = [color(36), color(35), color(31), color(2)]
+
+function readEnv(file) {
+  const out = {}
+  if (!existsSync(file)) return out
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/)
+    if (m && !line.trimStart().startsWith('#')) out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2')
+  }
+  return out
+}
+
+const dotenv = readEnv(join(root, '.env'))
+const env = (k, d) => process.env[k] || dotenv[k] || d
+if (!existsSync(join(root, '.env'))) {
+  console.error(red('No .env found. Run: cp .env.example .env  (set the secrets), then try again.'))
+  process.exit(1)
+}
+
+const apiPort = env('DEV_API_PORT', '8080')
+const webPort = env('DEV_WEB_PORT', '5173')
+const dbPort = env('DB_PORT', '5432')
+const storagePort = env('STORAGE_PORT', '9000')
+const scratch = join(tmpdir(), 'geohub-dev')
+
+const need = (cmd, hint) => {
+  const r = spawnSync(cmd, ['--version'], { stdio: 'ignore', shell: isWin })
+  if (r.status !== 0) {
+    console.error(red(`'${cmd}' not found. ${hint}`))
+    process.exit(1)
+  }
+}
+need('docker', 'Install Docker Desktop.')
+need('cargo', 'Install Rust (rustup).')
+need('npm', 'Install Node.js 24.')
+
+const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { cwd: root, stdio: 'inherit', shell: isWin, ...opts })
+
+// 1. db and storage
+console.log(cyan('› starting db and storage'))
+if (run('docker', ['compose', 'up', '-d', '--wait', 'db', 'storage']).status !== 0) {
+  console.error(red('docker compose could not start db and storage.'))
+  process.exit(1)
+}
+const project = env('COMPOSE_PROJECT_NAME', 'geohub')
+const clash = spawnSync('docker', ['ps', '--filter', `name=^${project}-api$`, '--format', '{{.Names}}'], { encoding: 'utf8', shell: isWin })
+if (clash.stdout?.trim()) {
+  console.warn(red(`! the ${project}-api container is also running on the same database; two APIs run migrations and schedulers twice. Stop it with: docker compose stop api web`))
+}
+
+// 2. the import worker binary sits next to the API binary, and `cargo run` builds only the API
+console.log(cyan('› building geohub-ingest'))
+if (run('cargo', ['build', '-p', 'geohub-ingest']).status !== 0) process.exit(1)
+
+if (!existsSync(join(root, 'apps/web/node_modules'))) {
+  console.log(cyan('› installing web dependencies (npm ci)'))
+  if (run('npm', ['ci'], { cwd: join(root, 'apps/web') }).status !== 0) process.exit(1)
+}
+
+const apiEnv = {
+  ...process.env,
+  APP_ENV: 'development',
+  BIND_ADDR: `127.0.0.1:${apiPort}`,
+  DATABASE_URL: `postgres://${env('POSTGRES_USER', 'geohub')}:${encodeURIComponent(env('POSTGRES_PASSWORD', ''))}@127.0.0.1:${dbPort}/${env('POSTGRES_DB', 'geohub')}`,
+  JWT_SECRET: env('JWT_SECRET', ''),
+  GEOHUB_SECRETS_KEY: env('GEOHUB_SECRETS_KEY', ''),
+  S3_ENDPOINT: `http://127.0.0.1:${storagePort}`,
+  S3_PUBLIC_ENDPOINT: `http://localhost:${storagePort}`,
+  S3_BUCKET: env('S3_BUCKET', 'geohub'),
+  S3_REGION: env('S3_REGION', 'us-east-1'),
+  S3_ACCESS_KEY: env('S3_ACCESS_KEY', ''),
+  S3_SECRET_KEY: env('S3_SECRET_KEY', ''),
+  GEOHUB_INGEST_TMP: join(scratch, 'ingest'),
+  GEOHUB_EXPORT_TMP: join(scratch, 'export'),
+  GEOHUB_ORG_SLUG: env('GEOHUB_ORG_SLUG', 'geohub'),
+  GEOHUB_ORG_NAME: env('GEOHUB_ORG_NAME', 'GeoHub'),
+  GEOHUB_ADMIN_USERNAME: env('GEOHUB_ADMIN_USERNAME', ''),
+  GEOHUB_ADMIN_EMAIL: env('GEOHUB_ADMIN_EMAIL', ''),
+  GEOHUB_ADMIN_PASSWORD: env('GEOHUB_ADMIN_PASSWORD', ''),
+  RUST_LOG: env('RUST_LOG', 'info,tower_http=warn')
+}
+const webEnv = { ...process.env, VITE_API_PROXY_TARGET: `http://localhost:${apiPort}` }
+
+// 3. the two long-running processes
+const children = []
+let stopping = false
+function start(name, paint, cmd, args, cwd, childEnv) {
+  const child = spawn(cmd, args, { cwd, env: childEnv, shell: isWin, detached: !isWin, stdio: ['ignore', 'pipe', 'pipe'] })
+  const tag = paint(`[${name}]`.padEnd(6))
+  const pipe = (stream, out) => {
+    let buf = ''
+    stream.on('data', (d) => {
+      buf += d.toString()
+      const lines = buf.split(/\r?\n/)
+      buf = lines.pop() ?? ''
+      for (const l of lines) out.write(`${tag} ${l}\n`)
+    })
+  }
+  pipe(child.stdout, process.stdout)
+  pipe(child.stderr, process.stderr)
+  child.on('exit', (code) => {
+    if (!stopping) {
+      console.error(red(`[${name}] exited (${code ?? 'signal'}); stopping the other process`))
+      stop(code ?? 1)
+    }
+  })
+  children.push(child)
+}
+
+function kill(child) {
+  if (child.exitCode !== null || !child.pid) return
+  if (isWin) spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+  else {
+    try {
+      process.kill(-child.pid, 'SIGTERM')
+    } catch {
+      /* already gone */
+    }
+  }
+}
+function stop(code = 0) {
+  if (stopping) return
+  stopping = true
+  children.forEach(kill)
+  console.log(dim('\nstopped the API and the web app. db and storage are still running (docker compose stop db storage).'))
+  setTimeout(() => process.exit(code), 300)
+}
+process.on('SIGINT', () => stop(0))
+process.on('SIGTERM', () => stop(0))
+
+start('api', magenta, 'cargo', ['run', '-p', 'geohub-api'], root, apiEnv)
+start('web', cyan, 'npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', webPort, '--strictPort'], join(root, 'apps/web'), webEnv)
+
+// 4. say when it is ready
+;(async () => {
+  for (let i = 0; i < 600 && !stopping; i++) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${apiPort}/health`)
+      if (r.ok) {
+        console.log(cyan(`\n✔ ready  web http://localhost:${webPort}  ·  API http://localhost:${apiPort}  ·  Ctrl+C to stop\n`))
+        return
+      }
+    } catch {
+      /* API still compiling or starting */
+    }
+    await new Promise((r) => setTimeout(r, 1000))
+  }
+})()

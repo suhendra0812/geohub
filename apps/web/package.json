@@ -2,6 +2,7 @@
   "name": "@geohub/web",
   "version": "0.13.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

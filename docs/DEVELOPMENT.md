@@ -28,6 +28,8 @@ GEOHUB_E2E_DB_URL=postgres://geohub:...@127.0.0.1:5432/geohub
 cd apps/web && npm run typecheck && npm run build
 ```
 
+Clippy rules live in `[workspace.lints]` in `Cargo.toml`, so `cargo clippy` in an editor uses the same rules as CI; format rules live in `rustfmt.toml` (rustfmt reads no other file).
+
 The E2E tests verify: login/refresh/logout, sharing to teams, row+column policies
 (REST **and** vector tile content), offline sync (create/update/conflict/denial),
 feature history (per-snapshot policies, `as_of`, restore, stored conflicts),

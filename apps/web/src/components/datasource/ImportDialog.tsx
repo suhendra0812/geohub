@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { importDsResource, SCHEDULES, type DsInfo, type ImportSchedule } from '../../services/api';
 import type { PortalAsset } from '../../types/portal';
 import { tx } from '../../i18n';
+import { Modal } from '../ui/Modal';
 
 export const scheduleLabel = (s: ImportSchedule): string =>
   ({
@@ -53,9 +54,7 @@ export function ImportDialog({
   };
 
   return (
-    <div className="ds-modal" role="dialog" aria-modal="true">
-      <div className="ds-modal-box">
-        <h2 className="ad-h">{tx('Impor sebagai dataset', 'Import as dataset')}</h2>
+    <Modal title={tx('Impor sebagai dataset', 'Import as dataset')} onClose={onClose} busy={busy}>
         {err && <div className="gh-alert err">{err}</div>}
         <div className="ds-form">
           <label>
@@ -111,7 +110,6 @@ export function ImportDialog({
             {tx('Batal', 'Cancel')}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

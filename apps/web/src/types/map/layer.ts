@@ -70,6 +70,8 @@ export interface LayerItem extends LayerItemConfig {
   config?: Record<string, unknown>;
   serviceType?: ExternalServiceType;
   ogc?: OgcLayerSource;
+  /** What is known of a hosted raster: used to offer a color ramp and its default range. */
+  rasterInfo?: RasterBandInfo;
   /** Hosted raster extent `[west, south, east, north]` in EPSG:4326. */
   bounds?: [number, number, number, number];
 }
@@ -192,7 +194,32 @@ export interface ExpressionField {
   type: 'number' | 'string' | 'boolean';
 }
 
+export interface RasterBandInfo {
+  bands: number;
+  dataType?: string;
+  /** Approximate range of the first band. */
+  min?: number | null;
+  max?: number | null;
+}
+
+/** How a hosted raster is drawn (QGIS: multiband color or singleband pseudocolor, plus the paint adjustments). */
+export interface RasterStyle {
+  render?: 'default' | 'pseudocolor';
+  ramp?: string;
+  min?: number;
+  max?: number;
+  continuous?: boolean;
+  reverse?: boolean;
+  brightnessMin?: number;
+  brightnessMax?: number;
+  contrast?: number;
+  saturation?: number;
+  hue?: number;
+  resampling?: 'linear' | 'nearest';
+}
+
 export interface LayerItemConfig {
+  rasterStyle?: RasterStyle;
   filter?: LayerFilter;
   renderer?: LayerRenderer;
   popup?: LayerPopup;

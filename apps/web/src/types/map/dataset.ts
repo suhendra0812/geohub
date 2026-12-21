@@ -23,5 +23,6 @@ export interface GeoDataset {
   url?: string;
   /** Extent `[west, south, east, north]` in EPSG:4326, to zoom to. */
   bounds?: [number, number, number, number];
+  rasterInfo?: import('./layer').RasterBandInfo;
   fetchData: () => Promise<GeoJSON.FeatureCollection> | GeoJSON.FeatureCollection;
 }

@@ -7,6 +7,7 @@ import { LabelTab, PopupTab } from './PopupLabelTabs';
 import { ExpressionTab, FieldsTab, SourceTab } from './DataTabs';
 import type { IconType } from '../ui';
 import { tx } from '../../i18n';
+import { isCogLayer } from '../../lib/cogUrl';
 
 export type LayerTab = 'filter' | 'style' | 'popup' | 'labels' | 'fields' | 'expression' | 'source';
 
@@ -28,6 +29,8 @@ export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: Ico
 export function layerTabs(layer: LayerItem | null): LayerTab[] {
   const all = LAYER_TABS.map((t) => t.id);
   if (!layer) return all;
+  // A hosted raster has a style of its own; services (WMS, WMTS, XYZ) take theirs from the server.
+  if (isCogLayer(layer)) return ['style', 'source'];
   if (layer.itemType === 'raster') return ['source'];
   if (!layer.data) return all.filter((t) => t !== 'filter' && t !== 'fields' && t !== 'expression');
   return all;

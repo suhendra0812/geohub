@@ -2,6 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import { LayerItem } from '../types/map';
 import { buildRenderData, colorExpression, layerLabels, sizeExpression } from './layerView';
 import { cogSourceUrl, isCogLayer, registerCogProtocol } from './cog';
+import { cogRenderUrl, rasterPaint } from './rasterStyle';
 
 /** Sub-layers per map layer, bottom to top. */
 const GEOMETRY_SUFFIXES = ['raster', 'fill', 'stroke', 'line', 'circle', 'hl', 'label'] as const;
@@ -45,13 +46,17 @@ export function syncLayersToMap(map: maplibregl.Map, layers: LayerItem[], highli
       // Hosted raster (Cloud Optimized GeoTIFF)
       if (isCogLayer(layer)) {
         registerCogProtocol();
-        if (!map.getSource(srcId)) {
-          map.addSource(srcId, { type: 'raster', url: cogSourceUrl(layer.url as string), tileSize: 256 } as any);
+        const cogUrl = cogSourceUrl(cogRenderUrl(layer));
+        const rasterId = styledLayerId(layer.id, 'raster');
+        // A different color ramp or range is a different source URL: rebuild the source.
+        if (map.getSource(srcId) && (map.getSource(srcId) as unknown as { url?: string }).url !== cogUrl) {
+          if (map.getLayer(rasterId)) map.removeLayer(rasterId);
+          map.removeSource(srcId);
         }
-        syncPaintLayer(map, styledLayerId(layer.id, 'raster'), srcId, undefined, 'raster', visibility, {
-          'raster-opacity': layer.opacity,
-          'raster-fade-duration': 0
-        });
+        if (!map.getSource(srcId)) {
+          map.addSource(srcId, { type: 'raster', url: cogUrl, tileSize: 256 } as any);
+        }
+        syncPaintLayer(map, rasterId, srcId, undefined, 'raster', visibility, rasterPaint(layer) as Paint);
         return;
       }
 

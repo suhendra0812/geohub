@@ -218,7 +218,9 @@ export function useMapProject(options: {
         popup: l.popup,
         labels: l.labels,
         fields: l.fields,
-        expressions: l.expressions
+        expressions: l.expressions,
+        rasterStyle: l.rasterStyle,
+        rasterInfo: l.rasterInfo
       }))
     }),
     [currentBasemap.id, mapCoords, layers]

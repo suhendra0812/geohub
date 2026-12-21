@@ -1303,3 +1303,19 @@
     display: none;
   }
 }
+
+/* Raster color ramp preview */
+.lp-ramp-preview {
+  height: 14px;
+  margin: var(--space-2) 0 var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.lp-ramp-range {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}

@@ -19,7 +19,8 @@ While the major version is 0, a minor version may change an API or require a man
 | `Cargo.toml` → `[workspace.package] version` | API version (`env!("CARGO_PKG_VERSION")`), reported by `GET /api/health` |
 | `apps/web/package.json` → `version` | Web version (`apps/web/src/config/version.ts`), shown in the status tooltip and saved in map configs |
 | Git tag `vX.Y.Z` on `main` | The release itself |
-| `APP_VERSION` (env / compose build arg) | Optional override for both images and the `geohub/api` / `geohub/web` image tags |
+| `docker-compose.yml` → default of `APP_VERSION` | Tag of the `geohub/api` and `geohub/web` images (also tagged `latest`) and their `org.opencontainers.image.version` label; `scripts/bump-version.sh` sets it and the Release workflow checks it |
+| `APP_VERSION` (env / compose build arg) | Optional override for both images and the image tags |
 
 CI fails when the Cargo and web versions differ.
 
@@ -43,7 +44,7 @@ Database migrations (`apps/api/migrations/NNNN_*.sql`) are numbered on their own
    - checks that the tag matches both versions;
    - creates the GitHub Release, with that version's CHANGELOG section as its notes.
 
-Images are built from the tagged commit with `APP_VERSION=X.Y.Z docker compose build`.
+Images are built from the tagged commit with `docker compose build`; they are tagged `X.Y.Z` and `latest`.
 
 ## History
 

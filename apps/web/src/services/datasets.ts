@@ -277,6 +277,7 @@ export function rasterAssetFromAsset(asset: PortalAsset): GeoDataset | null {
     assetId: asset.id,
     url: cogPath(asset.id) + rampOf(raster),
     bounds: b?.length === 4 ? (b as [number, number, number, number]) : undefined,
+    rasterInfo: { bands: raster.bands ?? 1, dataType: raster.data_type, min: raster.min, max: raster.max },
     defaultStyle: {
       fillColor: '#0ea5e9',
       fillOpacity: 1,

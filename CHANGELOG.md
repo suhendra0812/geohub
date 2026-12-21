@@ -4,6 +4,16 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- Map Studio: the *Style* tab of a hosted raster. A single-band raster (a DEM, say) can be drawn with a color ramp (pseudocolor: ramp, minimum and maximum, continuous or discrete, inverted), and any hosted raster has brightness, contrast, saturation, hue and resampling settings. The choice is saved with the map.
+- Docker images are tagged with the release version as well as `latest` (`geohub/api:0.12.0`, `geohub/web:0.12.0`) and carry the `org.opencontainers.image.version` label. `scripts/bump-version.sh` keeps the default tag in `docker-compose.yml` in step, and the Release workflow checks it.
+
+### Changed
+- Map Studio toolbox is closed by default on every screen size; click the wrench button to open it.
+
+### Fixed
+- The Release workflow no longer fails when the GitHub Release already exists.
+
 ## [0.12.0] - 2026-12-21
 
 ### Changed

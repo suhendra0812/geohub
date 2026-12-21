@@ -156,6 +156,7 @@ export function useLayers(options: {
         ogc: dataset.ogc ? { ...dataset.ogc } : undefined,
         url: dataset.url,
         bounds: dataset.bounds,
+        rasterInfo: dataset.rasterInfo,
         isUserDataset: dataset.category === 'dataset saya' || !!dataset.assetId
       };
       setLayers((prev) => [newLayer, ...prev]);

@@ -12,6 +12,8 @@ import {
 } from '../../lib/layerView';
 import { ColorInput, FieldSelect, Range, Row, Section, Seg, Toggle } from './controls';
 import { getLocale, tx } from '../../i18n';
+import { isCogLayer } from '../../lib/cogUrl';
+import { RasterStyleTab } from './RasterStyleTab';
 
 const TYPES: { type: RendererType; label: string; desc: string; icon: typeof Shapes }[] = [
   { type: 'single', get label() { return tx('Simbol tunggal', 'Single symbol'); }, get desc() { return tx('Semua fitur dengan simbol yang sama', 'All features with the same symbol'); }, icon: Shapes },
@@ -234,6 +236,7 @@ export function StyleTab({ layer, onChange }: { layer: LayerItem; onChange: (p: 
   const set = (next: LayerRenderer, recalc = false) => onChange({ renderer: recalc ? autoRenderer(layer, next) : next });
   const onStyle = (s: Partial<LayerStyle>) => onChange({ style: { ...layer.style, ...s } });
 
+  if (isCogLayer(layer)) return <RasterStyleTab layer={layer} onChange={onChange} />;
   if (layer.itemType === 'raster') {
     return <div className="lp-empty">{tx('Layer raster (WMS/WMTS) memakai gaya dari server. Atur transparansi di daftar layer.', 'Raster layers (WMS/WMTS) use the server\'s style. Set transparency in the layer list.')}</div>;
   }

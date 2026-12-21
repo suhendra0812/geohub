@@ -20,3 +20,4 @@ GeoHub uses its own terms. Rough ArcGIS Online equivalents:
 | **App Builder** | Experience Builder / Dashboards | Web apps built from widgets, assets of type `app` |
 
 The web UI is in Indonesian; UI labels in these docs are quoted as they appear, with an English gloss.
+

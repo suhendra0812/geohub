@@ -29,6 +29,9 @@ set_json() { # file, how many leading "version" keys to replace
 set_json apps/web/package.json 1
 set_json apps/web/package-lock.json 2
 
+# docker-compose.yml: the default image tag and label.
+sed -i "s/\(APP_VERSION:-\)[0-9][0-9.]*}/\1$v}/" docker-compose.yml
+
 cargo update --workspace --quiet # refresh Cargo.lock for the workspace crates only
 
 echo "version set to $v"

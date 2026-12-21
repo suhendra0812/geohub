@@ -1,65 +1,357 @@
 /* GeoHub Field — mobile-first, token based (light & dark). */
 .field-root {
-  position: fixed; inset: 0; display: flex; flex-direction: column;
-  background: var(--bg); color: var(--text); font-size: var(--text-lg);
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-lg);
 }
 .field-header {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--space-3) var(--space-2);
-  background: var(--surface); border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
-.field-brand { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; min-width: 0; }
-.field-brand .ui-logo { flex-shrink: 0; }
-.field-brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.field-brand .ui-icon-box { width: 28px; height: 28px; }
-.field-brand-name > span { color: var(--text-3); font-weight: 500; }
-.field-status { flex-shrink: 0; display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-base); color: var(--text-2); }
-.field-dot { width: 8px; height: 8px; border-radius: 50%; }
-.field-dot.on { background: var(--success); }
-.field-dot.off { background: var(--danger); }
-.field-main { flex: 1; overflow: auto; position: relative; }
-.field-list { padding: var(--space-3) var(--space-4) var(--space-6); max-width: 720px; margin: 0 auto; }
-.field-list h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-sm); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); }
-.field-card { display: flex; align-items: center; gap: var(--space-2-5); padding: var(--space-3); margin-bottom: var(--space-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); }
-.field-card.column { flex-direction: column; align-items: stretch; }
-.field-card .grow { flex: 1; min-width: 0; cursor: pointer; }
-.field-card .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: var(--space-1-5); }
-.field-card .meta { display: flex; align-items: center; gap: var(--space-1-5); margin-top: var(--space-0-5); font-size: var(--text-sm); color: var(--text-3); }
-.muted { color: var(--text-3); }
-.field-note { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2-5) var(--space-4) 0; padding: var(--space-2-5) var(--space-3); border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-soft-text); font-size: var(--text-base); }
-.field-note.err { background: var(--danger-soft); color: var(--danger); }
-.field-pre { white-space: pre-wrap; word-break: break-all; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-3); margin: var(--space-1-5) 0; }
-.field-empty { padding: var(--space-12) var(--space-6); text-align: center; color: var(--text-3); display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }
-.field-tabs { display: flex; border-top: 1px solid var(--border); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); }
-.field-tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0 var(--space-1-5); background: none; border: 0; color: var(--text-3); cursor: pointer; }
-.field-tabs button span { font-size: var(--text-xs); font-weight: 500; }
-.field-tabs button.active { color: var(--accent); }
-.field-collect { position: absolute; inset: 0; }
-.field-map { position: absolute; inset: 0; }
-.field-crosshair { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--text); pointer-events: none; filter: drop-shadow(0 0 2px var(--surface)); }
-.field-chip { position: absolute; z-index: 3; top: 10px; display: flex; gap: var(--space-1-5); align-items: center; background: var(--map-control-bg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); padding: var(--space-1-5) var(--space-2-5); border-radius: var(--radius-md); font-size: var(--text-sm); backdrop-filter: blur(6px); }
-.field-chip.left { left: 10px; max-width: calc(100% - 190px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.field-chip.right { right: 10px; }
-.field-actions { position: absolute; z-index: 3; left: 0; right: 0; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); padding: 0 var(--space-3); }
-.field-actions .field-btn { box-shadow: var(--shadow-md); }
-.field-sheet { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 75%; display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--border); border-top-left-radius: var(--radius-xl); border-top-right-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
-.field-sheet::before { content: ''; align-self: center; width: 36px; height: 4px; border-radius: var(--radius-sm); background: var(--border-strong); margin-top: var(--space-2); }
-.field-sheet-head, .field-sheet-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2-5) var(--space-4); }
-.field-sheet-foot { justify-content: flex-end; border-top: 1px solid var(--border); }
-.field-form { overflow: auto; padding: 0 var(--space-4) var(--space-2); }
-.field-form label { display: flex; flex-direction: column; gap: var(--space-1-5); margin-bottom: var(--space-4); font-size: var(--text-base); font-weight: 500; color: var(--text-2); }
-.field-form label.check { flex-direction: row; align-items: center; justify-content: space-between; }
-.field-form input[type='text'], .field-form input[type='number'], .field-form input[type='date'], .field-form input[type='file'] {
-  min-height: 42px; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: var(--text-lg);
+.field-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+  min-width: 0;
 }
-.field-form input[type='file'] { padding: var(--space-2) var(--space-3); font-size: var(--text-base); }
-.field-form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
-.field-form input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent); }
+.field-brand .ui-logo {
+  flex-shrink: 0;
+}
+.field-brand-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.field-brand .ui-icon-box {
+  width: 28px;
+  height: 28px;
+}
+.field-brand-name > span {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.field-status {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--text-base);
+  color: var(--text-2);
+}
+.field-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.field-dot.on {
+  background: var(--success);
+}
+.field-dot.off {
+  background: var(--danger);
+}
+.field-main {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+}
+.field-list {
+  padding: var(--space-3) var(--space-4) var(--space-6);
+  max-width: 720px;
+  margin: 0 auto;
+}
+.field-list h3 {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-3);
+}
+.field-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+}
+.field-card.column {
+  flex-direction: column;
+  align-items: stretch;
+}
+.field-card .grow {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.field-card .title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.field-card .meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: var(--space-0-5);
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+.muted {
+  color: var(--text-3);
+}
+.field-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2-5) var(--space-4) 0;
+  padding: var(--space-2-5) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+  font-size: var(--text-base);
+}
+.field-note.err {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.field-pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  margin: var(--space-1-5) 0;
+}
+.field-empty {
+  padding: var(--space-12) var(--space-6);
+  text-align: center;
+  color: var(--text-3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+.field-tabs {
+  display: flex;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.field-tabs button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) 0 var(--space-1-5);
+  background: none;
+  border: 0;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.field-tabs button span {
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+.field-tabs button.active {
+  color: var(--accent);
+}
+.field-collect {
+  position: absolute;
+  inset: 0;
+}
+.field-map {
+  position: absolute;
+  inset: 0;
+}
+.field-crosshair {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--text);
+  pointer-events: none;
+  filter: drop-shadow(0 0 2px var(--surface));
+}
+.field-chip {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: center;
+  background: var(--map-control-bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-1-5) var(--space-2-5);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  backdrop-filter: blur(6px);
+}
+.field-chip.left {
+  left: 10px;
+  max-width: calc(100% - 190px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field-chip.right {
+  right: 10px;
+}
+.field-actions {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+}
+.field-actions .field-btn {
+  box-shadow: var(--shadow-md);
+}
+.field-sheet {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 75%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-top-left-radius: var(--radius-xl);
+  border-top-right-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+.field-sheet::before {
+  content: '';
+  align-self: center;
+  width: 36px;
+  height: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--border-strong);
+  margin-top: var(--space-2);
+}
+.field-sheet-head,
+.field-sheet-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-4);
+}
+.field-sheet-foot {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+}
+.field-form {
+  overflow: auto;
+  padding: 0 var(--space-4) var(--space-2);
+}
+.field-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.field-form label.check {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.field-form input[type='text'],
+.field-form input[type='number'],
+.field-form input[type='date'],
+.field-form input[type='file'] {
+  min-height: 42px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--text-lg);
+}
+.field-form input[type='file'] {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-base);
+}
+.field-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.field-form input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
 @media (min-width: 769px) {
-  .field-sheet { left: auto; right: 16px; bottom: 16px; width: 380px; border-radius: var(--radius-xl); border: 1px solid var(--border); }
+  .field-sheet {
+    left: auto;
+    right: 16px;
+    bottom: 16px;
+    width: 380px;
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border);
+  }
 }
 
 /* ---- related records (child tables) in the feature form */
-.field-related { display: grid; gap: var(--space-1-5); margin-top: var(--space-3); padding-top: var(--space-2-5); border-top: 1px solid var(--border); }
-.field-related-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.field-related-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-2-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.field-related {
+  display: grid;
+  gap: var(--space-1-5);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2-5);
+  border-top: 1px solid var(--border);
+}
+.field-related-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.field-related-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-2-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}

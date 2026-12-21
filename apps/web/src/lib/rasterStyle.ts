@@ -2,7 +2,7 @@
 // MapLibre applies afterwards. Rendering a single band with a color ramp is done by the COG
 // protocol, driven by a `#color:` fragment on the source URL.
 
-import type { LayerItem, RasterStyle } from '../types/map';
+import type { LayerItem, RasterStyle } from '../types/map'
 
 export const DEFAULT_RASTER_STYLE: Required<Omit<RasterStyle, 'min' | 'max' | 'ramp'>> = {
   render: 'default',
@@ -14,7 +14,7 @@ export const DEFAULT_RASTER_STYLE: Required<Omit<RasterStyle, 'min' | 'max' | 'r
   saturation: 0,
   hue: 0,
   resampling: 'linear'
-};
+}
 
 /** Color ramps offered for a single band (all exist in the COG protocol). */
 export const RASTER_RAMPS: { id: string; label: () => string }[] = [
@@ -35,26 +35,32 @@ export const RASTER_RAMPS: { id: string; label: () => string }[] = [
   { id: 'CartoSunset', label: () => 'Sunset' },
   { id: 'CartoTealRose', label: () => 'TealRose' },
   { id: 'CartoGeyser', label: () => 'Geyser' }
-];
+]
 
 /** Only a single-band raster can be drawn with a color ramp; imagery keeps its own colors. */
 export function supportsRamp(layer: Pick<LayerItem, 'rasterInfo'>): boolean {
-  return (layer.rasterInfo?.bands ?? 0) === 1;
+  return (layer.rasterInfo?.bands ?? 0) === 1
 }
 
 /** The range and ramp a layer starts with: the first band's approximate range. */
-export function rampDefaults(layer: Pick<LayerItem, 'rasterInfo'>): { ramp: string; min: number; max: number } {
-  const info = layer.rasterInfo;
-  const min = typeof info?.min === 'number' ? info.min : 0;
-  const max = typeof info?.max === 'number' && info.max > min ? info.max : min + 255;
-  return { ramp: 'BrewerSpectral9', min, max };
+export function rampDefaults(layer: Pick<LayerItem, 'rasterInfo'>): {
+  ramp: string
+  min: number
+  max: number
+} {
+  const info = layer.rasterInfo
+  const min = typeof info?.min === 'number' ? info.min : 0
+  const max = typeof info?.max === 'number' && info.max > min ? info.max : min + 255
+  return { ramp: 'BrewerSpectral9', min, max }
 }
 
 /** The effective style: stored values over the defaults. */
-export function rasterStyleOf(layer: Pick<LayerItem, 'rasterStyle' | 'rasterInfo'>): Required<RasterStyle> {
-  const d = rampDefaults(layer);
-  const s = layer.rasterStyle ?? {};
-  return { ...DEFAULT_RASTER_STYLE, ...d, ...s } as Required<RasterStyle>;
+export function rasterStyleOf(
+  layer: Pick<LayerItem, 'rasterStyle' | 'rasterInfo'>
+): Required<RasterStyle> {
+  const d = rampDefaults(layer)
+  const s = layer.rasterStyle ?? {}
+  return { ...DEFAULT_RASTER_STYLE, ...d, ...s } as Required<RasterStyle>
 }
 
 /**
@@ -62,15 +68,17 @@ export function rasterStyleOf(layer: Pick<LayerItem, 'rasterStyle' | 'rasterInfo
  * added with (a numeric single band already carries a ramp); pseudocolor replaces the fragment.
  */
 export function cogRenderUrl(layer: Pick<LayerItem, 'url' | 'rasterStyle' | 'rasterInfo'>): string {
-  const base = (layer.url ?? '').split('#')[0];
-  if (layer.rasterStyle?.render !== 'pseudocolor' || !supportsRamp(layer)) return layer.url ?? base;
-  const s = rasterStyleOf(layer);
-  return `${base}#color:${s.ramp},${s.min},${s.max},${s.continuous ? 'c' : ''}${s.reverse ? '-' : ''}`;
+  const base = (layer.url ?? '').split('#')[0]
+  if (layer.rasterStyle?.render !== 'pseudocolor' || !supportsRamp(layer)) return layer.url ?? base
+  const s = rasterStyleOf(layer)
+  return `${base}#color:${s.ramp},${s.min},${s.max},${s.continuous ? 'c' : ''}${s.reverse ? '-' : ''}`
 }
 
 /** MapLibre raster paint properties for a layer. */
-export function rasterPaint(layer: Pick<LayerItem, 'opacity' | 'rasterStyle' | 'rasterInfo'>): Record<string, unknown> {
-  const s = rasterStyleOf(layer);
+export function rasterPaint(
+  layer: Pick<LayerItem, 'opacity' | 'rasterStyle' | 'rasterInfo'>
+): Record<string, unknown> {
+  const s = rasterStyleOf(layer)
   return {
     'raster-opacity': layer.opacity,
     'raster-fade-duration': 0,
@@ -80,5 +88,5 @@ export function rasterPaint(layer: Pick<LayerItem, 'opacity' | 'rasterStyle' | '
     'raster-saturation': s.saturation,
     'raster-hue-rotate': s.hue,
     'raster-resampling': s.resampling
-  };
+  }
 }

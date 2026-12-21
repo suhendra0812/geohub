@@ -1,86 +1,131 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, LayoutTemplate, MoreHorizontal, PencilRuler, Plus, Trash2, X } from 'lucide-react';
-import { createAsset, deleteAsset, fetchFeatures, searchAssets } from '../../services/api';
-import type { PortalAsset } from '../../types/portal';
-import { can } from '../../types/portal';
-import { useAuth } from '../../auth';
-import { useLanguage, tx } from '../../i18n';
-import { AccessBadge, EmptyState, PageHeader, SearchInput, timeAgo } from '../../components/ui';
-import { TEMPLATES, type TemplateDef } from '../../appbuilder/templates';
-import { guessFields, inferFields, type Feature } from '../../appbuilder/data';
-import { isAppConfig, type AppConfig, type GridLayout } from '../../appbuilder/types';
-import { CATALOG } from '../../appbuilder/widgets/catalog';
-import { useDatasetOptions, useMapLayerOptions } from '../../appbuilder/controls';
-import { fetchLayerSource, layerSourceId } from '../../appbuilder/layerSource';
-import '../../styles/appbuilder.css';
-import { confirmDialog } from '../../components/dialogs';
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Eye, LayoutTemplate, MoreHorizontal, PencilRuler, Plus, Trash2, X } from 'lucide-react'
+import { createAsset, deleteAsset, fetchFeatures, searchAssets } from '../../services/api'
+import type { PortalAsset } from '../../types/portal'
+import { can } from '../../types/portal'
+import { useAuth } from '../../auth'
+import { useLanguage, tx } from '../../i18n'
+import { AccessBadge, EmptyState, PageHeader, SearchInput, timeAgo } from '../../components/ui'
+import { TEMPLATES, type TemplateDef } from '../../appbuilder/templates'
+import { guessFields, inferFields, type Feature } from '../../appbuilder/data'
+import { isAppConfig, type AppConfig, type GridLayout } from '../../appbuilder/types'
+import { CATALOG } from '../../appbuilder/widgets/catalog'
+import { useDatasetOptions, useMapLayerOptions } from '../../appbuilder/controls'
+import { fetchLayerSource, layerSourceId } from '../../appbuilder/layerSource'
+import '../../styles/appbuilder.css'
+import { confirmDialog } from '../../components/dialogs'
 
 /** Schematic preview of a layout: one rounded block per widget, shaded by category. */
 export function LayoutThumb({ app }: { app: Pick<AppConfig, 'layouts' | 'widgets'> }) {
-  const lg: GridLayout = app.layouts.lg;
-  const rows = Math.max(12, ...lg.map((l) => l.y + l.h));
-  const W = 120;
-  const H = 72;
-  const cw = W / 12;
-  const rh = H / rows;
+  const lg: GridLayout = app.layouts.lg
+  const rows = Math.max(12, ...lg.map((l) => l.y + l.h))
+  const W = 120
+  const H = 72
+  const cw = W / 12
+  const rh = H / rows
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="ab-thumb" aria-hidden>
       {lg.map((l) => {
-        const cat = CATALOG[app.widgets[l.i]?.type]?.category ?? 'content';
-        return <rect key={l.i} x={l.x * cw + 1} y={l.y * rh + 1} width={Math.max(1, l.w * cw - 2)} height={Math.max(1, l.h * rh - 2)} rx={2} className={`t-${cat}`} />;
+        const cat = CATALOG[app.widgets[l.i]?.type]?.category ?? 'content'
+        return (
+          <rect
+            key={l.i}
+            x={l.x * cw + 1}
+            y={l.y * rh + 1}
+            width={Math.max(1, l.w * cw - 2)}
+            height={Math.max(1, l.h * rh - 2)}
+            rx={2}
+            className={`t-${cat}`}
+          />
+        )
       })}
       {!lg.length && <rect x={1} y={1} width={W - 2} height={H - 2} rx={3} className="t-empty" />}
     </svg>
-  );
+  )
 }
 
-const DUMMY = { title: '', source: 'x', f: { label: 'a', category: 'b', number: 'c', date: 'd' } };
+const DUMMY = { title: '', source: 'x', f: { label: 'a', category: 'b', number: 'c', date: 'd' } }
 
 function NewAppDialog({ onClose }: { onClose: () => void }) {
-  const navigate = useNavigate();
-  const datasets = useDatasetOptions();
-  const [kind, setKind] = useState<'dataset' | 'map'>('dataset');
-  const maps = useMapLayerOptions(kind === 'map');
-  const [mapId, setMapId] = useState('');
-  const [layerId, setLayerId] = useState('');
-  const mapLayers = maps.find((m) => m.mapId === mapId)?.layers ?? [];
-  const [tpl, setTpl] = useState<TemplateDef>(TEMPLATES[0]);
-  const [title, setTitle] = useState('');
-  const [source, setSource] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const previews = useMemo(() => Object.fromEntries(TEMPLATES.map((t) => [t.id, t.build(DUMMY)])), []);
+  const navigate = useNavigate()
+  const datasets = useDatasetOptions()
+  const [kind, setKind] = useState<'dataset' | 'map'>('dataset')
+  const maps = useMapLayerOptions(kind === 'map')
+  const [mapId, setMapId] = useState('')
+  const [layerId, setLayerId] = useState('')
+  const mapLayers = maps.find((m) => m.mapId === mapId)?.layers ?? []
+  const [tpl, setTpl] = useState<TemplateDef>(TEMPLATES[0])
+  const [title, setTitle] = useState('')
+  const [source, setSource] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const previews = useMemo(
+    () => Object.fromEntries(TEMPLATES.map((t) => [t.id, t.build(DUMMY)])),
+    []
+  )
 
   const create = async () => {
-    const layer = layerId || mapLayers[0]?.id;
-    const src = kind === 'map' ? (mapId && layer ? layerSourceId(mapId, layer) : '') : source;
-    if (!title.trim()) return setErr(tx('Judul wajib diisi', 'Title is required'));
-    if (tpl.needsData && !src) return setErr(kind === 'map' ? tx('Pilih peta untuk template ini', 'Choose a map for this template') : tx('Pilih dataset untuk template ini', 'Choose a dataset for this template'));
-    setBusy(true);
-    setErr(null);
+    const layer = layerId || mapLayers[0]?.id
+    const src = kind === 'map' ? (mapId && layer ? layerSourceId(mapId, layer) : '') : source
+    if (!title.trim()) return setErr(tx('Judul wajib diisi', 'Title is required'))
+    if (tpl.needsData && !src)
+      return setErr(
+        kind === 'map'
+          ? tx('Pilih peta untuk template ini', 'Choose a map for this template')
+          : tx('Pilih dataset untuk template ini', 'Choose a dataset for this template')
+      )
+    setBusy(true)
+    setErr(null)
     try {
-      let f = { label: '', category: '', number: '', date: '' };
+      let f = { label: '', category: '', number: '', date: '' }
       if (src) {
-        const features = kind === 'map' ? (await fetchLayerSource(src)).features : ((await fetchFeatures(src)).features as Feature[]);
-        f = guessFields(inferFields(features));
+        const features =
+          kind === 'map'
+            ? (await fetchLayerSource(src)).features
+            : ((await fetchFeatures(src)).features as Feature[])
+        f = guessFields(inferFields(features))
       }
-      const config = tpl.build({ title: title.trim(), source: src, mapId: kind === 'map' && src ? mapId : undefined, f });
-      const a = await createAsset({ title: title.trim(), type: 'app', access: 'private', tags: ['app-builder', tpl.id], config: config as unknown as Record<string, unknown> });
-      navigate(`/apps/app-builder/${a.id}/edit`);
+      const config = tpl.build({
+        title: title.trim(),
+        source: src,
+        mapId: kind === 'map' && src ? mapId : undefined,
+        f
+      })
+      const a = await createAsset({
+        title: title.trim(),
+        type: 'app',
+        access: 'private',
+        tags: ['app-builder', tpl.id],
+        config: config as unknown as Record<string, unknown>
+      })
+      navigate(`/apps/app-builder/${a.id}/edit`)
     } catch (e) {
-      setErr((e as Error).message);
-      setBusy(false);
+      setErr((e as Error).message)
+      setBusy(false)
     }
-  };
+  }
 
   return (
-    <div className="gh-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="gh-modal ab-new" role="dialog" aria-modal="true" aria-label={tx('Aplikasi baru', 'New app')}>
+    <div
+      className="gh-modal-backdrop"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className="gh-modal ab-new"
+        role="dialog"
+        aria-modal="true"
+        aria-label={tx('Aplikasi baru', 'New app')}
+      >
         <div className="gh-modal-head">
           <div>
             <div className="gh-modal-title">{tx('Aplikasi baru', 'New app')}</div>
-            <div className="gh-muted small">{tx('Pilih template sebagai titik awal. Semua bagian bisa diubah di editor.', 'Pick a template as a starting point. Everything can be changed in the editor.')}</div>
+            <div className="gh-muted small">
+              {tx(
+                'Pilih template sebagai titik awal. Semua bagian bisa diubah di editor.',
+                'Pick a template as a starting point. Everything can be changed in the editor.'
+              )}
+            </div>
           </div>
           <button className="ui-icon-btn" onClick={onClose} aria-label={tx('Tutup', 'Close')}>
             <X size={16} />
@@ -89,7 +134,11 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
         <div className="gh-modal-body">
           <div className="ab-tpl-grid">
             {TEMPLATES.map((t) => (
-              <button key={t.id} className={`ab-tpl ${tpl.id === t.id ? 'on' : ''}`} onClick={() => setTpl(t)}>
+              <button
+                key={t.id}
+                className={`ab-tpl ${tpl.id === t.id ? 'on' : ''}`}
+                onClick={() => setTpl(t)}
+              >
                 <LayoutThumb app={previews[t.id]} />
                 <strong>{t.name}</strong>
                 <span>{t.description}</span>
@@ -99,15 +148,43 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
           <div className="ab-new-form">
             <label>
               <span>{tx('Judul aplikasi', 'App title')}</span>
-              <input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tx('mis. Dashboard Hidran Cikarang', 'e.g. Cikarang Hydrant Dashboard')} />
+              <input
+                className="input"
+                autoFocus
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={tx(
+                  'mis. Dashboard Hidran Cikarang',
+                  'e.g. Cikarang Hydrant Dashboard'
+                )}
+              />
             </label>
-            <div className="ab-new-kind" role="radiogroup" aria-label={tx('Sumber utama', 'Primary source')}>
-              <span>{tx('Sumber utama', 'Primary source')} {tpl.needsData ? '' : tx('(opsional)', '(optional)')}</span>
+            <div
+              className="ab-new-kind"
+              role="radiogroup"
+              aria-label={tx('Sumber utama', 'Primary source')}
+            >
+              <span>
+                {tx('Sumber utama', 'Primary source')}{' '}
+                {tpl.needsData ? '' : tx('(opsional)', '(optional)')}
+              </span>
               <div className="ab-seg">
-                <button type="button" role="radio" aria-checked={kind === 'dataset'} className={kind === 'dataset' ? 'active' : ''} onClick={() => setKind('dataset')}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === 'dataset'}
+                  className={kind === 'dataset' ? 'active' : ''}
+                  onClick={() => setKind('dataset')}
+                >
                   {tx('Dataset', 'Dataset')}
                 </button>
-                <button type="button" role="radio" aria-checked={kind === 'map'} className={kind === 'map' ? 'active' : ''} onClick={() => setKind('map')}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === 'map'}
+                  className={kind === 'map' ? 'active' : ''}
+                  onClick={() => setKind('map')}
+                >
                   {tx('Peta', 'Map')}
                 </button>
               </div>
@@ -115,7 +192,11 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
             {kind === 'dataset' ? (
               <label>
                 <span>{tx('Dataset utama', 'Primary dataset')}</span>
-                <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
+                <select
+                  className="input"
+                  value={source}
+                  onChange={(e) => setSource(e.target.value)}
+                >
                   <option value="">{tx('— pilih dataset —', '— choose dataset —')}</option>
                   {datasets.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -132,8 +213,8 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
                     className="input"
                     value={mapId}
                     onChange={(e) => {
-                      setMapId(e.target.value);
-                      setLayerId('');
+                      setMapId(e.target.value)
+                      setLayerId('')
                     }}
                   >
                     <option value="">{tx('— pilih peta —', '— choose map —')}</option>
@@ -147,7 +228,11 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
                 {mapLayers.length > 1 && (
                   <label>
                     <span>{tx('Layer untuk widget data', 'Layer for data widgets')}</span>
-                    <select className="input" value={layerId || mapLayers[0].id} onChange={(e) => setLayerId(e.target.value)}>
+                    <select
+                      className="input"
+                      value={layerId || mapLayers[0].id}
+                      onChange={(e) => setLayerId(e.target.value)}
+                    >
                       {mapLayers.map((l) => (
                         <option key={l.id} value={l.id}>
                           {l.name}
@@ -165,54 +250,63 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
               {tx('Batal', 'Cancel')}
             </button>
             <button className="gh-btn" onClick={() => void create()} disabled={busy}>
-              {busy ? tx('Menyiapkan…', 'Preparing…') : tx('Buat dengan {t}', 'Create with {t}', { t: tpl.name })}
+              {busy
+                ? tx('Menyiapkan…', 'Preparing…')
+                : tx('Buat dengan {t}', 'Create with {t}', { t: tpl.name })}
             </button>
           </div>
         </div>
       </div>
     </div>
-  );
+  )
 }
 
 export function AppBuilderPage() {
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const { lang } = useLanguage();
-  const [apps, setApps] = useState<PortalAsset[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [q, setQ] = useState('');
-  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const { lang } = useLanguage()
+  const [apps, setApps] = useState<PortalAsset[]>([])
+  const [loading, setLoading] = useState(true)
+  const [q, setQ] = useState('')
+  const [creating, setCreating] = useState(false)
 
   const load = () =>
     searchAssets({ type: 'app', limit: 100, sort: 'modified', q: q.trim() || undefined })
       .then((r) => setApps(r.items))
       .catch(() => setApps([]))
-      .finally(() => setLoading(false));
+      .finally(() => setLoading(false))
   useEffect(() => {
-    const h = setTimeout(load, 200);
-    return () => clearTimeout(h);
+    const h = setTimeout(load, 200)
+    return () => clearTimeout(h)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+  }, [q])
 
   const remove = async (a: PortalAsset) => {
     const ok = await confirmDialog({
       title: tx('Hapus aplikasi “{t}”?', 'Delete app “{t}”?', { t: a.title }),
-      message: tx('Aplikasi dan pengaturannya akan dihapus permanen. Dataset yang dipakai tidak ikut terhapus.', 'The app and its settings are deleted permanently. Datasets it uses are not deleted.'),
+      message: tx(
+        'Aplikasi dan pengaturannya akan dihapus permanen. Dataset yang dipakai tidak ikut terhapus.',
+        'The app and its settings are deleted permanently. Datasets it uses are not deleted.'
+      ),
       confirmLabel: tx('Hapus', 'Delete'),
       danger: true
-    });
-    if (!ok) return;
-    await deleteAsset(a.id);
-    void load();
-  };
+    })
+    if (!ok) return
+    await deleteAsset(a.id)
+    void load()
+  }
 
-  const canEdit = (a: PortalAsset) => a.permission === 'edit' || a.permission === 'manage' || a.ownerId === user?.id;
+  const canEdit = (a: PortalAsset) =>
+    a.permission === 'edit' || a.permission === 'manage' || a.ownerId === user?.id
 
   return (
     <div className="page">
       <PageHeader
         title="App Builder"
-        subtitle={tx('Rakit aplikasi web dan dashboard dari peta, data, grafik, dan konten — tanpa kode.', 'Build web apps and dashboards from maps, data, charts and content — no code.')}
+        subtitle={tx(
+          'Rakit aplikasi web dan dashboard dari peta, data, grafik, dan konten — tanpa kode.',
+          'Build web apps and dashboards from maps, data, charts and content — no code.'
+        )}
         actions={
           can(user, 'content:create') && (
             <button className="gh-btn" onClick={() => setCreating(true)}>
@@ -223,58 +317,105 @@ export function AppBuilderPage() {
       />
       <div className="toolbar">
         <SearchInput value={q} onChange={setQ} placeholder={tx('Cari aplikasi…', 'Search apps…')} />
-        <span className="toolbar-count">{loading ? tx('Memuat…', 'Loading…') : tx('{n} aplikasi', '{n} apps', { n: apps.length })}</span>
+        <span className="toolbar-count">
+          {loading ? tx('Memuat…', 'Loading…') : tx('{n} aplikasi', '{n} apps', { n: apps.length })}
+        </span>
       </div>
       {!loading && apps.length === 0 ? (
-        <EmptyState icon={LayoutTemplate} title={q ? tx('Tidak ada aplikasi yang cocok', 'No matching apps') : tx('Belum ada aplikasi', 'No apps yet')}>
+        <EmptyState
+          icon={LayoutTemplate}
+          title={
+            q
+              ? tx('Tidak ada aplikasi yang cocok', 'No matching apps')
+              : tx('Belum ada aplikasi', 'No apps yet')
+          }
+        >
           {!q && can(user, 'content:create') && (
             <button className="gh-btn" onClick={() => setCreating(true)}>
-              <Plus size={16} strokeWidth={1.75} /> {tx('Mulai dari template', 'Start from a template')}
+              <Plus size={16} strokeWidth={1.75} />{' '}
+              {tx('Mulai dari template', 'Start from a template')}
             </button>
           )}
         </EmptyState>
       ) : (
         <div className="ab-app-grid">
           {apps.map((a) => {
-            const cfg = isAppConfig(a.config) ? a.config : null;
+            const cfg = isAppConfig(a.config) ? a.config : null
             return (
               <article key={a.id} className="ab-app-card">
-                <button className="ab-app-cover" onClick={() => navigate(`/apps/view/${a.id}`)} aria-label={tx('Buka {t}', 'Open {t}', { t: a.title })}>
-                  {cfg ? <LayoutThumb app={cfg} /> : <LayoutTemplate size={28} strokeWidth={1.25} />}
+                <button
+                  className="ab-app-cover"
+                  onClick={() => navigate(`/apps/view/${a.id}`)}
+                  aria-label={tx('Buka {t}', 'Open {t}', { t: a.title })}
+                >
+                  {cfg ? (
+                    <LayoutThumb app={cfg} />
+                  ) : (
+                    <LayoutTemplate size={28} strokeWidth={1.25} />
+                  )}
                 </button>
                 <div className="ab-appcard-body">
                   <div className="ab-app-title">{a.title}</div>
                   <div className="ab-app-meta">
-                    <AccessBadge access={a.access} label={a.access === 'public' ? tx('Publik', 'Public') : a.access === 'org' ? tx('Organisasi', 'Organization') : tx('Privat', 'Private')} />
-                    {cfg && <span className="meta-dim">{TEMPLATES.find((t) => t.id === cfg.template)?.name ?? tx('Kustom', 'Custom')}</span>}
+                    <AccessBadge
+                      access={a.access}
+                      label={
+                        a.access === 'public'
+                          ? tx('Publik', 'Public')
+                          : a.access === 'org'
+                            ? tx('Organisasi', 'Organization')
+                            : tx('Privat', 'Private')
+                      }
+                    />
+                    {cfg && (
+                      <span className="meta-dim">
+                        {TEMPLATES.find((t) => t.id === cfg.template)?.name ??
+                          tx('Kustom', 'Custom')}
+                      </span>
+                    )}
                     <span className="meta-dim push">{timeAgo(a.modified, lang)}</span>
                   </div>
                   <div className="ab-app-actions">
-                    <button className="gh-btn ghost small" onClick={() => navigate(`/apps/view/${a.id}`)}>
+                    <button
+                      className="gh-btn ghost small"
+                      onClick={() => navigate(`/apps/view/${a.id}`)}
+                    >
                       <Eye size={14} strokeWidth={1.75} /> {tx('Buka', 'Open')}
                     </button>
                     {canEdit(a) && (
-                      <button className="gh-btn ghost small" onClick={() => navigate(`/apps/app-builder/${a.id}/edit`)}>
-                        <PencilRuler size={14} strokeWidth={1.75} /> {tx('Edit', tx('Edit', 'Edit'))}
+                      <button
+                        className="gh-btn ghost small"
+                        onClick={() => navigate(`/apps/app-builder/${a.id}/edit`)}
+                      >
+                        <PencilRuler size={14} strokeWidth={1.75} />{' '}
+                        {tx('Edit', tx('Edit', 'Edit'))}
                       </button>
                     )}
                     <span className="push" />
-                    <button className="ui-icon-btn sm" title={tx('Kelola akses', 'Manage access')} onClick={() => navigate('/catalogue/item/' + a.id + '?tab=settings')}>
+                    <button
+                      className="ui-icon-btn sm"
+                      title={tx('Kelola akses', 'Manage access')}
+                      onClick={() => navigate('/catalogue/item/' + a.id + '?tab=settings')}
+                    >
                       <MoreHorizontal size={15} strokeWidth={1.75} />
                     </button>
                     {a.ownerId === user?.id && (
-                      <button className="ui-icon-btn sm" title={tx('Hapus', 'Delete')} onClick={() => void remove(a)}>
+                      <button
+                        className="ui-icon-btn sm"
+                        title={tx('Hapus', 'Delete')}
+                        onClick={() => void remove(a)}
+                      >
                         <Trash2 size={15} strokeWidth={1.75} />
                       </button>
                     )}
                   </div>
                 </div>
               </article>
-            );
+            )
           })}
         </div>
       )}
       {creating && <NewAppDialog onClose={() => setCreating(false)} />}
     </div>
-  );
+  )
 }

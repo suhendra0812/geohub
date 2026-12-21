@@ -89,7 +89,9 @@ fieldset.ds-form,
   background: var(--surface);
   font-size: var(--text-base);
   cursor: pointer;
-  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+  transition:
+    border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease);
 }
 .ds-form label.ds-radio:hover {
   background: var(--surface-hover);

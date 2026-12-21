@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   MapPinned,
   ChevronDown,
@@ -25,8 +25,8 @@ import {
   Upload,
   Inbox,
   UserRound,
-  Users,
-} from 'lucide-react';
+  Users
+} from 'lucide-react'
 import {
   createFolder,
   deleteAsset,
@@ -38,83 +38,118 @@ import {
   setFavorite,
   type AssetQuery,
   type ContentFolder
-} from '../../services/api';
-import type { PortalAsset } from '../../types/portal';
-import { can } from '../../types/portal';
-import { useLanguage, tx } from '../../i18n';
-import { useAuth } from '../../auth';
-import { AccessBadge, AssetTypeIcon, EmptyState, PageHeader, SearchInput, Tabs, formatBytes, timeAgo, assetFacet } from '../../components/ui';
-import { DRAG_ITEMS_MIME, FolderSidebar, MoveDialog, type FolderKey } from '../../components/catalogue/Folders';
-import { ItemMenu } from '../../components/catalogue/ItemMenu';
-import '../../styles/catalogue.css';
-import { confirmDialog, errorDialog } from '../../components/dialogs';
+} from '../../services/api'
+import type { PortalAsset } from '../../types/portal'
+import { can } from '../../types/portal'
+import { useLanguage, tx } from '../../i18n'
+import { useAuth } from '../../auth'
+import {
+  AccessBadge,
+  AssetTypeIcon,
+  EmptyState,
+  PageHeader,
+  SearchInput,
+  Tabs,
+  formatBytes,
+  timeAgo,
+  assetFacet
+} from '../../components/ui'
+import {
+  DRAG_ITEMS_MIME,
+  FolderSidebar,
+  MoveDialog,
+  type FolderKey
+} from '../../components/catalogue/Folders'
+import { ItemMenu } from '../../components/catalogue/ItemMenu'
+import '../../styles/catalogue.css'
+import { confirmDialog, errorDialog } from '../../components/dialogs'
 
-type TabId = 'all' | 'mine' | 'shared' | 'favorites';
-const TYPES = ['map', 'dataset', 'service', 'tile', 'file', 'app', 'form', 'datasource', 'raster'] as const;
+type TabId = 'all' | 'mine' | 'shared' | 'favorites'
+const TYPES = [
+  'map',
+  'dataset',
+  'service',
+  'tile',
+  'file',
+  'app',
+  'form',
+  'datasource',
+  'raster'
+] as const
 
 export function CataloguePage() {
-  const { t, lang } = useLanguage();
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const [tab, setTabState] = useState<TabId>(() => (params.get('tab') as TabId) || (params.get('folder') ? 'mine' : 'all'));
+  const { t, lang } = useLanguage()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const [tab, setTabState] = useState<TabId>(
+    () => (params.get('tab') as TabId) || (params.get('folder') ? 'mine' : 'all')
+  )
   // My Content folder (ArcGIS-style): all my content, my root folder, or one folder.
-  const folderKey: FolderKey = tab === 'mine' ? params.get('folder') || 'all' : 'all';
-  const [folders, setFolders] = useState<ContentFolder[]>([]);
-  const [rootCount, setRootCount] = useState(0);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [moveIds, setMoveIds] = useState<string[] | null>(null);
-  const [view, setView] = useState<'grid' | 'list'>(() => (localStorage.getItem('geohub_ws_view') as 'grid' | 'list') || 'grid');
-  const [q, setQ] = useState('');
-  const [type, setType] = useState<string>('');
-  const [sort, setSort] = useState<AssetQuery['sort']>('modified');
-  const [items, setItems] = useState<PortalAsset[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const details = (a: PortalAsset) => navigate('/catalogue/item/' + a.id);
-  const [createOpen, setCreateOpen] = useState<'asset' | 'app' | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const folderKey: FolderKey = tab === 'mine' ? params.get('folder') || 'all' : 'all'
+  const [folders, setFolders] = useState<ContentFolder[]>([])
+  const [rootCount, setRootCount] = useState(0)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [moveIds, setMoveIds] = useState<string[] | null>(null)
+  const [view, setView] = useState<'grid' | 'list'>(
+    () => (localStorage.getItem('geohub_ws_view') as 'grid' | 'list') || 'grid'
+  )
+  const [q, setQ] = useState('')
+  const [type, setType] = useState<string>('')
+  const [sort, setSort] = useState<AssetQuery['sort']>('modified')
+  const [items, setItems] = useState<PortalAsset[]>([])
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const details = (a: PortalAsset) => navigate('/catalogue/item/' + a.id)
+  const [createOpen, setCreateOpen] = useState<'asset' | 'app' | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
   /** The folder being viewed, offered as the default on the new-asset pages. */
-  const currentFolder = tab === 'mine' && folderKey !== 'all' && folderKey !== 'root' ? folderKey : null;
+  const currentFolder =
+    tab === 'mine' && folderKey !== 'all' && folderKey !== 'root' ? folderKey : null
   const go = (path: string, inFolder = true) => {
-    setCreateOpen(null);
-    navigate(inFolder && currentFolder ? `${path}${path.includes('?') ? '&' : '?'}folder=${encodeURIComponent(currentFolder)}` : path);
-  };
+    setCreateOpen(null)
+    navigate(
+      inFolder && currentFolder
+        ? `${path}${path.includes('?') ? '&' : '?'}folder=${encodeURIComponent(currentFolder)}`
+        : path
+    )
+  }
 
   const setTab = (next: TabId) => {
-    setTabState(next);
-    setSelected(new Set());
-    const p = new URLSearchParams(params);
-    p.delete('folder');
-    if (next === 'all') p.delete('tab');
-    else p.set('tab', next);
-    setParams(p, { replace: true });
-  };
+    setTabState(next)
+    setSelected(new Set())
+    const p = new URLSearchParams(params)
+    p.delete('folder')
+    if (next === 'all') p.delete('tab')
+    else p.set('tab', next)
+    setParams(p, { replace: true })
+  }
   const selectFolder = (k: FolderKey) => {
-    setSelected(new Set());
-    const p = new URLSearchParams(params);
-    p.set('tab', 'mine');
-    if (k === 'all') p.delete('folder');
-    else p.set('folder', k);
-    setParams(p);
-  };
+    setSelected(new Set())
+    const p = new URLSearchParams(params)
+    p.set('tab', 'mine')
+    if (k === 'all') p.delete('folder')
+    else p.set('folder', k)
+    setParams(p)
+  }
 
   const loadFolders = useCallback(async () => {
     try {
-      const r = await fetchFolders();
-      setFolders(r.folders);
-      setRootCount(r.rootCount);
+      const r = await fetchFolders()
+      setFolders(r.folders)
+      setRootCount(r.rootCount)
     } catch {
-      setFolders([]);
+      setFolders([])
     }
-  }, []);
+  }, [])
   useEffect(() => {
-    void loadFolders();
-  }, [loadFolders]);
-  const folderName = (id?: string | null) => (id ? folders.find((f) => f.id === id)?.title : undefined);
+    void loadFolders()
+  }, [loadFolders])
+  const folderName = (id?: string | null) =>
+    id ? folders.find((f) => f.id === id)?.title : undefined
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setLoading(true)
     try {
       const r = await searchAssets({
         q: q.trim() || undefined,
@@ -124,44 +159,44 @@ export function CataloguePage() {
         shared_with_me: tab === 'shared' || undefined,
         favorites: tab === 'favorites' || undefined,
         folder: tab === 'mine' && folderKey !== 'all' ? folderKey : undefined,
-        limit: 100,
-      });
-      setItems(r.items);
-      setTotal(r.total);
+        limit: 100
+      })
+      setItems(r.items)
+      setTotal(r.total)
     } catch {
-      setItems([]);
+      setItems([])
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  }, [q, type, sort, tab, folderKey]);
+  }, [q, type, sort, tab, folderKey])
 
   useEffect(() => {
-    const h = window.setTimeout(load, 200); // debounce typing
-    return () => window.clearTimeout(h);
-  }, [load]);
+    const h = window.setTimeout(load, 200) // debounce typing
+    return () => window.clearTimeout(h)
+  }, [load])
 
   // Deep link: /catalogue?asset=<id> → the asset details page.
   useEffect(() => {
-    const id = params.get('asset');
-    if (id) navigate('/catalogue/item/' + id, { replace: true });
-  }, [params, navigate]);
+    const id = params.get('asset')
+    if (id) navigate('/catalogue/item/' + id, { replace: true })
+  }, [params, navigate])
 
-  useEffect(() => localStorage.setItem('geohub_ws_view', view), [view]);
+  useEffect(() => localStorage.setItem('geohub_ws_view', view), [view])
 
   const open = (a: PortalAsset) => {
-    if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id);
-    else if (a.type === 'app') navigate('/apps/view/' + a.id);
-    else details(a);
-  };
+    if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id)
+    else if (a.type === 'app') navigate('/apps/view/' + a.id)
+    else details(a)
+  }
 
   const toggleFav = async (a: PortalAsset) => {
-    setItems((list) => list.map((x) => (x.id === a.id ? { ...x, favorited: !x.favorited } : x)));
+    setItems((list) => list.map((x) => (x.id === a.id ? { ...x, favorited: !x.favorited } : x)))
     try {
-      await setFavorite(a.id, !a.favorited);
+      await setFavorite(a.id, !a.favorited)
     } catch {
-      void load();
+      void load()
     }
-  };
+  }
 
   const remove = async (a: PortalAsset) => {
     const ok = await confirmDialog({
@@ -169,206 +204,292 @@ export function CataloguePage() {
       message: t('catalogue.confirmDelete'),
       confirmLabel: tx('Hapus', 'Delete'),
       danger: true
-    });
-    if (!ok) return;
+    })
+    if (!ok) return
     try {
-      await deleteAsset(a.id);
-      setItems((list) => list.filter((x) => x.id !== a.id));
+      await deleteAsset(a.id)
+      setItems((list) => list.filter((x) => x.id !== a.id))
     } catch (e) {
-      void errorDialog(e);
+      void errorDialog(e)
     }
-  };
+  }
 
   // Package view: a table related to a dataset on this page is folded under it.
   // With a search or type filter there is no grouping; tables show a hint instead.
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const grouping = !q && !type;
-  const titleById = new Map(items.map((a) => [a.id, a.title]));
-  const childrenOf = new Map<string, PortalAsset[]>();
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const grouping = !q && !type
+  const titleById = new Map(items.map((a) => [a.id, a.title]))
+  const childrenOf = new Map<string, PortalAsset[]>()
   for (const a of items) {
     for (const pid of a.relatedParents ?? []) {
-      if (titleById.has(pid)) childrenOf.set(pid, [...(childrenOf.get(pid) ?? []), a]);
+      if (titleById.has(pid)) childrenOf.set(pid, [...(childrenOf.get(pid) ?? []), a])
     }
   }
-  const folded = (a: PortalAsset) => grouping && (a.relatedParents ?? []).some((pid) => titleById.has(pid));
-  const display: { a: PortalAsset; parent: string | null }[] = [];
+  const folded = (a: PortalAsset) =>
+    grouping && (a.relatedParents ?? []).some((pid) => titleById.has(pid))
+  const display: { a: PortalAsset; parent: string | null }[] = []
   for (const a of items) {
-    if (folded(a)) continue;
-    display.push({ a, parent: null });
-    if (grouping && expanded.has(a.id)) for (const c of childrenOf.get(a.id) ?? []) display.push({ a: c, parent: a.id });
+    if (folded(a)) continue
+    display.push({ a, parent: null })
+    if (grouping && expanded.has(a.id))
+      for (const c of childrenOf.get(a.id) ?? []) display.push({ a: c, parent: a.id })
   }
   const toggleExpanded = (id: string) =>
     setExpanded((cur) => {
-      const n = new Set(cur);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+      const n = new Set(cur)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
   const relatedBits = (a: PortalAsset, parent: string | null) => {
-    const kids = grouping && !parent ? childrenOf.get(a.id) ?? [] : [];
-    const hintParent = !grouping ? (a.relatedParents ?? []).map((pid) => titleById.get(pid)).find(Boolean) : undefined;
+    const kids = grouping && !parent ? (childrenOf.get(a.id) ?? []) : []
+    const hintParent = !grouping
+      ? (a.relatedParents ?? []).map((pid) => titleById.get(pid)).find(Boolean)
+      : undefined
     return (
       <>
         {parent && <span className="ws-related-chip">{tx('Tabel terkait', 'Related table')}</span>}
-        {hintParent && <span className="ws-related-hint">{tx('Terkait dengan', 'Related to')} {hintParent}</span>}
+        {hintParent && (
+          <span className="ws-related-hint">
+            {tx('Terkait dengan', 'Related to')} {hintParent}
+          </span>
+        )}
         {kids.length > 0 && (
           <button
             className="ws-related-toggle"
             onClick={(e) => {
-              e.stopPropagation();
-              toggleExpanded(a.id);
+              e.stopPropagation()
+              toggleExpanded(a.id)
             }}
             aria-expanded={expanded.has(a.id)}
           >
-            {expanded.has(a.id) ? <ChevronDown size={13} strokeWidth={1.75} /> : <ChevronRight size={13} strokeWidth={1.75} />}
+            {expanded.has(a.id) ? (
+              <ChevronDown size={13} strokeWidth={1.75} />
+            ) : (
+              <ChevronRight size={13} strokeWidth={1.75} />
+            )}
             {tx('Tabel terkait', 'Related tables')} ({kids.length})
           </button>
         )}
       </>
-    );
-  };
+    )
+  }
 
-  const canCreate = can(user, 'content:create');
-  const mine = (a: PortalAsset) => a.ownerId === user?.id;
-  const selectable = tab === 'mine' && canCreate;
+  const canCreate = can(user, 'content:create')
+  const mine = (a: PortalAsset) => a.ownerId === user?.id
+  const selectable = tab === 'mine' && canCreate
   const toggleSel = (id: string) =>
     setSelected((cur) => {
-      const n = new Set(cur);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  const allSelected = items.length > 0 && items.every((a) => selected.has(a.id));
+      const n = new Set(cur)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const allSelected = items.length > 0 && items.every((a) => selected.has(a.id))
 
   const doMove = async (folder: string | null, ids: string[]) => {
-    const r = await moveAssets(ids, folder);
-    setSelected(new Set());
-    const where = folder ? folderName(folder) ?? '' : user?.username ?? '';
+    const r = await moveAssets(ids, folder)
+    setSelected(new Set())
+    const where = folder ? (folderName(folder) ?? '') : (user?.username ?? '')
     setBusy(
       r.skipped.length
-        ? tx('{n} item dipindahkan ke “{f}”; {s} dilewati (bukan milik Anda).', '{n} items moved to “{f}”; {s} skipped (not yours).', { n: r.moved.length, f: where, s: r.skipped.length })
-        : tx('{n} item dipindahkan ke “{f}”.', '{n} items moved to “{f}”.', { n: r.moved.length, f: where })
-    );
-    window.setTimeout(() => setBusy(null), 3500);
-    await Promise.all([load(), loadFolders()]);
-  };
-  const onDropItems = (folder: string | null, ids: string[]) => void doMove(folder, ids).catch((e) => void errorDialog(e));
+        ? tx(
+            '{n} item dipindahkan ke “{f}”; {s} dilewati (bukan milik Anda).',
+            '{n} items moved to “{f}”; {s} skipped (not yours).',
+            { n: r.moved.length, f: where, s: r.skipped.length }
+          )
+        : tx('{n} item dipindahkan ke “{f}”.', '{n} items moved to “{f}”.', {
+            n: r.moved.length,
+            f: where
+          })
+    )
+    window.setTimeout(() => setBusy(null), 3500)
+    await Promise.all([load(), loadFolders()])
+  }
+  const onDropItems = (folder: string | null, ids: string[]) =>
+    void doMove(folder, ids).catch((e) => void errorDialog(e))
   const onCreateFolder = async (title: string) => {
     try {
-      const f = await createFolder(title);
-      await loadFolders();
-      return f;
+      const f = await createFolder(title)
+      await loadFolders()
+      return f
     } catch (e) {
-      void errorDialog(e);
-      return undefined;
+      void errorDialog(e)
+      return undefined
     }
-  };
+  }
   const onRenameFolder = async (f: ContentFolder, title: string) => {
     try {
-      await renameFolder(f.id, title);
-      await loadFolders();
+      await renameFolder(f.id, title)
+      await loadFolders()
     } catch (e) {
-      void errorDialog(e);
+      void errorDialog(e)
     }
-  };
+  }
   const onDeleteFolder = async (f: ContentFolder) => {
     const ok = await confirmDialog({
       title: tx('Hapus folder “{f}”?', 'Delete folder “{f}”?', { f: f.title }),
-      message: tx('{n} item di dalamnya dipindahkan ke folder utama, tidak dihapus.', 'Its {n} items move to your root folder; nothing is deleted.', { n: f.itemCount }),
+      message: tx(
+        '{n} item di dalamnya dipindahkan ke folder utama, tidak dihapus.',
+        'Its {n} items move to your root folder; nothing is deleted.',
+        { n: f.itemCount }
+      ),
       confirmLabel: tx('Hapus folder', 'Delete folder'),
       danger: true
-    });
-    if (!ok) return;
+    })
+    if (!ok) return
     try {
-      await deleteFolder(f.id);
-      if (folderKey === f.id) selectFolder('all');
-      await Promise.all([load(), loadFolders()]);
+      await deleteFolder(f.id)
+      if (folderKey === f.id) selectFolder('all')
+      await Promise.all([load(), loadFolders()])
     } catch (e) {
-      void errorDialog(e);
+      void errorDialog(e)
     }
-  };
+  }
   // Drag one item (or the whole selection when the item is part of it) onto a folder.
   const dragProps = (a: PortalAsset) =>
     canCreate && mine(a)
       ? {
           draggable: true,
           onDragStart: (e: React.DragEvent) => {
-            const ids = selected.has(a.id) ? [...selected] : [a.id];
-            e.dataTransfer.setData(DRAG_ITEMS_MIME, JSON.stringify(ids));
-            e.dataTransfer.effectAllowed = 'move';
+            const ids = selected.has(a.id) ? [...selected] : [a.id]
+            e.dataTransfer.setData(DRAG_ITEMS_MIME, JSON.stringify(ids))
+            e.dataTransfer.effectAllowed = 'move'
           }
         }
-      : {};
-  const currentFolderTitle = folderKey === 'all' ? null : folderKey === 'root' ? user?.username ?? '' : folderName(folderKey) ?? '…';
+      : {}
+  const currentFolderTitle =
+    folderKey === 'all'
+      ? null
+      : folderKey === 'root'
+        ? (user?.username ?? '')
+        : (folderName(folderKey) ?? '…')
 
   return (
     <div className="page">
       <PageHeader
         title={t('nav.catalogue')}
-        subtitle={tx('Semua peta, dataset, layanan, dan file yang dapat Anda akses.', 'All maps, datasets, services and files you can access.')}
+        subtitle={tx(
+          'Semua peta, dataset, layanan, dan file yang dapat Anda akses.',
+          'All maps, datasets, services and files you can access.'
+        )}
         actions={
           canCreate && (
             <>
               <div className="menu-anchor">
-                <button className="gh-btn" onClick={() => setCreateOpen((v) => (v === 'asset' ? null : 'asset'))}>
-                  <Plus size={16} strokeWidth={1.75} /> {tx('Buat aset', 'Create asset')} <ChevronDown size={14} strokeWidth={1.75} />
+                <button
+                  className="gh-btn"
+                  onClick={() => setCreateOpen((v) => (v === 'asset' ? null : 'asset'))}
+                >
+                  <Plus size={16} strokeWidth={1.75} /> {tx('Buat aset', 'Create asset')}{' '}
+                  <ChevronDown size={14} strokeWidth={1.75} />
                 </button>
                 {createOpen === 'asset' && (
                   <div className="menu menu--left" onMouseLeave={() => setCreateOpen(null)}>
                     <div className="menu-label">{tx('Buat baru', 'Create new')}</div>
                     <button onClick={() => go('/catalogue/asset/add-vector')}>
-                      <MapPinned size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
+                      <MapPinned size={16} strokeWidth={1.75} />{' '}
+                      {tx('Dataset vektor', 'Vector dataset')}
                     </button>
-                    <button onClick={() => go('/catalogue/asset/add-table')} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
+                    <button
+                      onClick={() => go('/catalogue/asset/add-table')}
+                      title={tx(
+                        'Data tanpa geometri, misalnya catatan inspeksi',
+                        'Data without geometry, e.g. inspection records'
+                      )}
+                    >
                       <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
                     </button>
                     <div className="menu-label">{tx('Impor file', 'Import file')}</div>
                     <button
                       onClick={() => go('/catalogue/asset/import-file')}
-                      title={tx('Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON menjadi dataset baru', 'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset')}
+                      title={tx(
+                        'Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON menjadi dataset baru',
+                        'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset'
+                      )}
                     >
-                      <FileUp size={16} strokeWidth={1.75} /> {tx('Impor dari berkas', 'Import from file')}
+                      <FileUp size={16} strokeWidth={1.75} />{' '}
+                      {tx('Impor dari berkas', 'Import from file')}
                     </button>
                     <div className="menu-label">Raster</div>
                     <button
                       onClick={() => go('/catalogue/asset/add-raster')}
-                      title={tx('GeoTIFF (orthophoto, DEM) menjadi layer raster', 'A GeoTIFF (orthophoto, DEM) as a raster layer')}
+                      title={tx(
+                        'GeoTIFF (orthophoto, DEM) menjadi layer raster',
+                        'A GeoTIFF (orthophoto, DEM) as a raster layer'
+                      )}
                     >
-                      <ImageIcon size={16} strokeWidth={1.75} /> {tx('Raster (GeoTIFF)', 'Raster (GeoTIFF)')}
+                      <ImageIcon size={16} strokeWidth={1.75} />{' '}
+                      {tx('Raster (GeoTIFF)', 'Raster (GeoTIFF)')}
                     </button>
                     {can(user, 'content:publish') && (
                       <>
                         <div className="menu-label">Database</div>
                         <button
                           onClick={() => go('/catalogue/asset/add-datasource?group=database')}
-                          title={tx('PostgreSQL, MySQL, SQL Server; hanya-baca, tanpa menyalin data', 'PostgreSQL, MySQL, SQL Server; read-only, no data copied')}
+                          title={tx(
+                            'PostgreSQL, MySQL, SQL Server; hanya-baca, tanpa menyalin data',
+                            'PostgreSQL, MySQL, SQL Server; read-only, no data copied'
+                          )}
                         >
-                          <Database size={16} strokeWidth={1.75} /> {tx('Koneksi database', 'Database connection')}
+                          <Database size={16} strokeWidth={1.75} />{' '}
+                          {tx('Koneksi database', 'Database connection')}
                         </button>
                       </>
                     )}
                     <div className="menu-label">{tx('Layanan eksternal', 'External services')}</div>
                     {can(user, 'content:publish') && (
-                      <button onClick={() => go('/catalogue/asset/add-datasource?kind=arcgis')} title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}>
-                        <Server size={16} strokeWidth={1.75} /> {tx('Layanan ArcGIS REST', 'ArcGIS REST service')}
+                      <button
+                        onClick={() => go('/catalogue/asset/add-datasource?kind=arcgis')}
+                        title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}
+                      >
+                        <Server size={16} strokeWidth={1.75} />{' '}
+                        {tx('Layanan ArcGIS REST', 'ArcGIS REST service')}
                       </button>
                     )}
-                    <button onClick={() => go('/catalogue/asset/add-ogc')} title={tx('WMS dan WFS; hanya-baca', 'WMS and WFS; read-only')}>
+                    <button
+                      onClick={() => go('/catalogue/asset/add-ogc')}
+                      title={tx('WMS dan WFS; hanya-baca', 'WMS and WFS; read-only')}
+                    >
                       <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC', 'OGC service')}
                     </button>
                     {can(user, 'content:publish') && (
-                      <button onClick={() => go('/catalogue/asset/add-datasource?kind=rest')} title={tx('REST/JSON; hanya-baca, tanpa menyalin data', 'REST/JSON; read-only, no data copied')}>
+                      <button
+                        onClick={() => go('/catalogue/asset/add-datasource?kind=rest')}
+                        title={tx(
+                          'REST/JSON; hanya-baca, tanpa menyalin data',
+                          'REST/JSON; read-only, no data copied'
+                        )}
+                      >
                         <Server size={16} strokeWidth={1.75} /> {tx('Layanan API', 'API service')}
                       </button>
                     )}
                     <div className="menu-label">Tile Service</div>
-                    <button onClick={() => go('/catalogue/asset/add-ogc?service=wmts')} title={tx('Tile dari server WMTS; hanya-baca', 'Tiles from a WMTS server; read-only')}>
+                    <button
+                      onClick={() => go('/catalogue/asset/add-ogc?service=wmts')}
+                      title={tx(
+                        'Tile dari server WMTS; hanya-baca',
+                        'Tiles from a WMTS server; read-only'
+                      )}
+                    >
                       <Grid3x3 size={16} strokeWidth={1.75} /> {tx('Layanan WMTS', 'WMTS service')}
                     </button>
-                    <button onClick={() => go('/catalogue/asset/add-tile?kind=xyz')} title={tx('Tile raster dari URL {z}/{x}/{y}', 'Raster tiles from a {z}/{x}/{y} URL')}>
+                    <button
+                      onClick={() => go('/catalogue/asset/add-tile?kind=xyz')}
+                      title={tx(
+                        'Tile raster dari URL {z}/{x}/{y}',
+                        'Raster tiles from a {z}/{x}/{y} URL'
+                      )}
+                    >
                       <Grid3x3 size={16} strokeWidth={1.75} /> XYZ Tiles
                     </button>
-                    <button onClick={() => go('/catalogue/asset/add-tile?kind=tms')} title={tx('Tile raster dengan sumbu Y dari bawah', 'Raster tiles with a bottom-origin Y axis')}>
+                    <button
+                      onClick={() => go('/catalogue/asset/add-tile?kind=tms')}
+                      title={tx(
+                        'Tile raster dengan sumbu Y dari bawah',
+                        'Raster tiles with a bottom-origin Y axis'
+                      )}
+                    >
                       <Grid3x3 size={16} strokeWidth={1.75} /> TMS
                     </button>
                     <div className="menu-label">{tx('Unggah file', 'Upload file')}</div>
@@ -379,16 +500,22 @@ export function CataloguePage() {
                 )}
               </div>
               <div className="menu-anchor">
-                <button className="gh-btn" onClick={() => setCreateOpen((v) => (v === 'app' ? null : 'app'))}>
-                  <LayoutTemplate size={16} strokeWidth={1.75} /> {tx('Buat aplikasi', 'Create app')} <ChevronDown size={14} strokeWidth={1.75} />
+                <button
+                  className="gh-btn"
+                  onClick={() => setCreateOpen((v) => (v === 'app' ? null : 'app'))}
+                >
+                  <LayoutTemplate size={16} strokeWidth={1.75} />{' '}
+                  {tx('Buat aplikasi', 'Create app')} <ChevronDown size={14} strokeWidth={1.75} />
                 </button>
                 {createOpen === 'app' && (
                   <div className="menu" onMouseLeave={() => setCreateOpen(null)}>
                     <button onClick={() => go('/apps/map-studio', false)}>
-                      <MapIcon size={16} strokeWidth={1.75} /> {tx('Peta baru (Map Studio)', 'New map (Map Studio)')}
+                      <MapIcon size={16} strokeWidth={1.75} />{' '}
+                      {tx('Peta baru (Map Studio)', 'New map (Map Studio)')}
                     </button>
                     <button onClick={() => go('/apps/app-builder', false)}>
-                      <LayoutTemplate size={16} strokeWidth={1.75} /> {tx('Aplikasi (App Builder)', 'App (App Builder)')}
+                      <LayoutTemplate size={16} strokeWidth={1.75} />{' '}
+                      {tx('Aplikasi (App Builder)', 'App (App Builder)')}
                     </button>
                   </div>
                 )}
@@ -407,237 +534,306 @@ export function CataloguePage() {
           { id: 'all', label: tx('Semua', 'All'), icon: FolderOpen },
           { id: 'mine', label: t('catalogue.tab.myAssets'), icon: UserRound },
           { id: 'shared', label: t('catalogue.tab.shared'), icon: Users },
-          { id: 'favorites', label: t('catalogue.tab.favorites'), icon: Star },
+          { id: 'favorites', label: t('catalogue.tab.favorites'), icon: Star }
         ]}
       />
 
       <div className={tab === 'mine' ? 'ws-layout' : undefined}>
-      {tab === 'mine' && (
-        <FolderSidebar
-          username={user?.username ?? ''}
-          folders={folders}
-          rootCount={rootCount}
-          current={folderKey}
-          canCreate={canCreate}
-          onSelect={selectFolder}
-          onCreate={async (t) => void (await onCreateFolder(t))}
-          onRename={onRenameFolder}
-          onDelete={(f) => void onDeleteFolder(f)}
-          onDropItems={onDropItems}
-        />
-      )}
-      <div className="ws-main">
-      {tab === 'mine' && (
-        <div className="ws-crumb">
-          <button className="ws-crumb-link" onClick={() => selectFolder('all')} disabled={folderKey === 'all'}>
-            {tx('Konten saya', 'My content')}
-          </button>
-          {currentFolderTitle !== null && (
-            <>
-              <span className="ws-crumb-sep">/</span>
-              <strong>{currentFolderTitle}</strong>
-            </>
+        {tab === 'mine' && (
+          <FolderSidebar
+            username={user?.username ?? ''}
+            folders={folders}
+            rootCount={rootCount}
+            current={folderKey}
+            canCreate={canCreate}
+            onSelect={selectFolder}
+            onCreate={async (t) => void (await onCreateFolder(t))}
+            onRename={onRenameFolder}
+            onDelete={(f) => void onDeleteFolder(f)}
+            onDropItems={onDropItems}
+          />
+        )}
+        <div className="ws-main">
+          {tab === 'mine' && (
+            <div className="ws-crumb">
+              <button
+                className="ws-crumb-link"
+                onClick={() => selectFolder('all')}
+                disabled={folderKey === 'all'}
+              >
+                {tx('Konten saya', 'My content')}
+              </button>
+              {currentFolderTitle !== null && (
+                <>
+                  <span className="ws-crumb-sep">/</span>
+                  <strong>{currentFolderTitle}</strong>
+                </>
+              )}
+            </div>
           )}
-        </div>
-      )}
-      <div className="toolbar">
-        <SearchInput value={q} onChange={setQ} placeholder={tx('Cari judul, tag, atau deskripsi…', 'Search title, tag or description…')} />
-        <select className="select" value={type} onChange={(e) => setType(e.target.value)} aria-label={tx('Tipe', 'Type')}>
-          <option value="">{tx('Semua tipe', 'All types')}</option>
-          {TYPES.map((x) => (
-            <option key={x} value={x}>
-              {x === 'datasource' ? tx('Database & Layanan', 'Databases & Services') : t('typeLabel.' + x)}
-            </option>
-          ))}
-        </select>
-        <select className="select" value={sort} onChange={(e) => setSort(e.target.value as AssetQuery['sort'])} aria-label={tx('Urutkan', 'Sort')}>
-          <option value="modified">{tx('Terakhir diubah', 'Last modified')}</option>
-          <option value="created">{tx('Terbaru dibuat', 'Newest')}</option>
-          <option value="title">{tx('Judul A–Z', 'Title A–Z')}</option>
-          <option value="views">{tx('Paling banyak dilihat', 'Most viewed')}</option>
-        </select>
-        <span className="toolbar-count">{loading ? tx('Memuat…', 'Loading…') : tx('{n} aset', '{n} items', { n: total })}</span>
-        <div className="seg">
-          <button className={view === 'grid' ? 'active' : ''} onClick={() => setView('grid')} aria-label="Grid">
-            <LayoutGrid size={15} strokeWidth={1.75} />
-          </button>
-          <button className={view === 'list' ? 'active' : ''} onClick={() => setView('list')} aria-label={tx('Daftar', 'List')}>
-            <List size={15} strokeWidth={1.75} />
-          </button>
-        </div>
-      </div>
-
-      {selectable && items.length > 0 && (
-        <div className={`ws-selbar ${selected.size ? 'on' : ''}`}>
-          <label className="ws-check">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={() => setSelected(allSelected ? new Set() : new Set(items.filter(mine).map((a) => a.id)))}
-              aria-label={tx('Pilih semua', 'Select all')}
+          <div className="toolbar">
+            <SearchInput
+              value={q}
+              onChange={setQ}
+              placeholder={tx(
+                'Cari judul, tag, atau deskripsi…',
+                'Search title, tag or description…'
+              )}
             />
-            {selected.size ? tx('{n} dipilih', '{n} selected', { n: selected.size }) : tx('Pilih semua', 'Select all')}
-          </label>
-          {selected.size > 0 && (
-            <>
-              <button className="gh-btn small" onClick={() => setMoveIds([...selected])}>
-                <FolderInput size={14} strokeWidth={1.75} /> {tx('Pindahkan ke folder…', 'Move to folder…')}
-              </button>
-              <button className="gh-btn ghost small" onClick={() => setSelected(new Set())}>
-                {tx('Batal pilih', 'Clear selection')}
-              </button>
-            </>
-          )}
-          {!selected.size && <span className="gh-muted small">{tx('Centang item atau seret ke folder di samping.', 'Check items or drag them onto a folder.')}</span>}
-        </div>
-      )}
-
-      {!loading && items.length === 0 ? (
-        <EmptyState icon={Inbox} title={q || type ? tx('Tidak ada aset yang cocok', 'No matching items') : tx('Belum ada aset di sini', 'No items here yet')}>
-          {(q || type) && (
-            <button className="gh-btn ghost" onClick={() => (setQ(''), setType(''))}>
-              {tx('Hapus filter', 'Clear filters')}
-            </button>
-          )}
-        </EmptyState>
-      ) : view === 'grid' ? (
-        <div className="asset-grid">
-          {display.map(({ a, parent }) => (
-            <article
-              key={`${parent ?? ''}${a.id}`}
-              className={`asset-tile ${selected.has(a.id) ? 'selected' : ''} ${parent ? 'ws-related' : ''}`}
-              onClick={() => open(a)}
-              tabIndex={0}
-              onKeyDown={(e) => e.key === 'Enter' && open(a)}
-              {...dragProps(a)}
+            <select
+              className="select"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              aria-label={tx('Tipe', 'Type')}
             >
-              <div className="asset-tile-top">
-                {selectable && mine(a) && (
-                  <input
-                    type="checkbox"
-                    className="ws-tile-check"
-                    checked={selected.has(a.id)}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={() => toggleSel(a.id)}
-                    aria-label={tx('Pilih {t}', 'Select {t}', { t: a.title })}
-                  />
-                )}
-                <span className="ui-icon-box">
-                  <AssetTypeIcon type={assetFacet(a)} />
-                </span>
-                <span className="asset-tile-type">{t('typeLabel.' + assetFacet(a))}</span>
-                <button
-                  className={`ui-icon-btn sm fav ${a.favorited ? 'on' : ''}`}
-                  title={tx('Favorit', 'Favorite')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void toggleFav(a);
-                  }}
-                >
-                  <Star size={15} strokeWidth={1.75} />
-                </button>
-              </div>
-              <div className="asset-tile-title">{a.title}</div>
-              {relatedBits(a, parent)}
-              {mine(a) && folderKey === 'all' && folderName(a.folderId) && (
-                <div className="ws-in-folder">
-                  <FolderIcon size={12} strokeWidth={1.75} /> {folderName(a.folderId)}
-                </div>
-              )}
-              {a.description && <div className="asset-tile-desc">{a.description}</div>}
-              {a.tags.length > 0 && (
-                <div className="tag-row">
-                  {a.tags.slice(0, 3).map((tag) => (
-                    <span key={tag} className="tag">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="asset-tile-meta">
-                <AccessBadge access={a.access} label={t('access.' + a.access)} />
-                {a.shared && <Share2 size={13} strokeWidth={1.75} className="meta-dim" aria-label={tx('Dibagikan', 'Shared')} />}
-                <span className="meta-dim">{a.owner}</span>
-                <span className="meta-dim push">{timeAgo(a.modified, lang)}</span>
-              </div>
-              <div className="asset-tile-actions" onClick={(e) => e.stopPropagation()}>
-                <ItemMenu
-                  variant="button"
-                  onDetails={() => details(a)}
-                  onMove={canCreate && mine(a) ? () => setMoveIds([a.id]) : undefined}
-                  onDelete={mine(a) ? () => void remove(a) : undefined}
+              <option value="">{tx('Semua tipe', 'All types')}</option>
+              {TYPES.map((x) => (
+                <option key={x} value={x}>
+                  {x === 'datasource'
+                    ? tx('Database & Layanan', 'Databases & Services')
+                    : t('typeLabel.' + x)}
+                </option>
+              ))}
+            </select>
+            <select
+              className="select"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as AssetQuery['sort'])}
+              aria-label={tx('Urutkan', 'Sort')}
+            >
+              <option value="modified">{tx('Terakhir diubah', 'Last modified')}</option>
+              <option value="created">{tx('Terbaru dibuat', 'Newest')}</option>
+              <option value="title">{tx('Judul A–Z', 'Title A–Z')}</option>
+              <option value="views">{tx('Paling banyak dilihat', 'Most viewed')}</option>
+            </select>
+            <span className="toolbar-count">
+              {loading ? tx('Memuat…', 'Loading…') : tx('{n} aset', '{n} items', { n: total })}
+            </span>
+            <div className="seg">
+              <button
+                className={view === 'grid' ? 'active' : ''}
+                onClick={() => setView('grid')}
+                aria-label="Grid"
+              >
+                <LayoutGrid size={15} strokeWidth={1.75} />
+              </button>
+              <button
+                className={view === 'list' ? 'active' : ''}
+                onClick={() => setView('list')}
+                aria-label={tx('Daftar', 'List')}
+              >
+                <List size={15} strokeWidth={1.75} />
+              </button>
+            </div>
+          </div>
+
+          {selectable && items.length > 0 && (
+            <div className={`ws-selbar ${selected.size ? 'on' : ''}`}>
+              <label className="ws-check">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={() =>
+                    setSelected(
+                      allSelected ? new Set() : new Set(items.filter(mine).map((a) => a.id))
+                    )
+                  }
+                  aria-label={tx('Pilih semua', 'Select all')}
                 />
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="table-card">
-          <table className="gh-table">
-            <thead>
-              <tr>
-                {selectable && <th className="ws-col-check" />}
-                <th>{tx('Judul', 'Title')}</th>
-                <th>{tx('Tipe', 'Type')}</th>
-                <th>{tx('Akses', 'Access')}</th>
-                <th>{tx('Pemilik', 'Owner')}</th>
-                <th>{tx('Diubah', 'Modified')}</th>
-                <th className="num">{tx('Dilihat', 'Views')}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+                {selected.size
+                  ? tx('{n} dipilih', '{n} selected', { n: selected.size })
+                  : tx('Pilih semua', 'Select all')}
+              </label>
+              {selected.size > 0 && (
+                <>
+                  <button className="gh-btn small" onClick={() => setMoveIds([...selected])}>
+                    <FolderInput size={14} strokeWidth={1.75} />{' '}
+                    {tx('Pindahkan ke folder…', 'Move to folder…')}
+                  </button>
+                  <button className="gh-btn ghost small" onClick={() => setSelected(new Set())}>
+                    {tx('Batal pilih', 'Clear selection')}
+                  </button>
+                </>
+              )}
+              {!selected.size && (
+                <span className="gh-muted small">
+                  {tx(
+                    'Centang item atau seret ke folder di samping.',
+                    'Check items or drag them onto a folder.'
+                  )}
+                </span>
+              )}
+            </div>
+          )}
+
+          {!loading && items.length === 0 ? (
+            <EmptyState
+              icon={Inbox}
+              title={
+                q || type
+                  ? tx('Tidak ada aset yang cocok', 'No matching items')
+                  : tx('Belum ada aset di sini', 'No items here yet')
+              }
+            >
+              {(q || type) && (
+                <button className="gh-btn ghost" onClick={() => (setQ(''), setType(''))}>
+                  {tx('Hapus filter', 'Clear filters')}
+                </button>
+              )}
+            </EmptyState>
+          ) : view === 'grid' ? (
+            <div className="asset-grid">
               {display.map(({ a, parent }) => (
-                <tr
+                <article
                   key={`${parent ?? ''}${a.id}`}
-                  className={`clickable ${selected.has(a.id) ? 'selected' : ''} ${parent ? 'ws-related' : ''}`}
+                  className={`asset-tile ${selected.has(a.id) ? 'selected' : ''} ${parent ? 'ws-related' : ''}`}
                   onClick={() => open(a)}
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === 'Enter' && open(a)}
                   {...dragProps(a)}
                 >
-                  {selectable && (
-                    <td className="ws-col-check" onClick={(e) => e.stopPropagation()}>
-                      {mine(a) && <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggleSel(a.id)} aria-label={tx('Pilih {t}', 'Select {t}', { t: a.title })} />}
-                    </td>
-                  )}
-                  <td>
-                    <div className="cell-title">
-                      <AssetTypeIcon type={assetFacet(a)} size={16} />
-                      <span>{a.title}</span>
-                      {a.favorited && <Star size={13} strokeWidth={1.75} className="meta-dim" />}
-                      {relatedBits(a, parent)}
-                      {mine(a) && folderKey === 'all' && folderName(a.folderId) && (
-                        <span className="ws-in-folder">
-                          <FolderIcon size={12} strokeWidth={1.75} /> {folderName(a.folderId)}
-                        </span>
-                      )}
+                  <div className="asset-tile-top">
+                    {selectable && mine(a) && (
+                      <input
+                        type="checkbox"
+                        className="ws-tile-check"
+                        checked={selected.has(a.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggleSel(a.id)}
+                        aria-label={tx('Pilih {t}', 'Select {t}', { t: a.title })}
+                      />
+                    )}
+                    <span className="ui-icon-box">
+                      <AssetTypeIcon type={assetFacet(a)} />
+                    </span>
+                    <span className="asset-tile-type">{t('typeLabel.' + assetFacet(a))}</span>
+                    <button
+                      className={`ui-icon-btn sm fav ${a.favorited ? 'on' : ''}`}
+                      title={tx('Favorit', 'Favorite')}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void toggleFav(a)
+                      }}
+                    >
+                      <Star size={15} strokeWidth={1.75} />
+                    </button>
+                  </div>
+                  <div className="asset-tile-title">{a.title}</div>
+                  {relatedBits(a, parent)}
+                  {mine(a) && folderKey === 'all' && folderName(a.folderId) && (
+                    <div className="ws-in-folder">
+                      <FolderIcon size={12} strokeWidth={1.75} /> {folderName(a.folderId)}
                     </div>
-                  </td>
-                  <td className="meta-dim">{t('typeLabel.' + assetFacet(a))}</td>
-                  <td>
+                  )}
+                  {a.description && <div className="asset-tile-desc">{a.description}</div>}
+                  {a.tags.length > 0 && (
+                    <div className="tag-row">
+                      {a.tags.slice(0, 3).map((tag) => (
+                        <span key={tag} className="tag">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="asset-tile-meta">
                     <AccessBadge access={a.access} label={t('access.' + a.access)} />
-                  </td>
-                  <td className="meta-dim">{a.owner}</td>
-                  <td className="meta-dim">{timeAgo(a.modified, lang)}</td>
-                  <td className="num meta-dim">
-                    <Eye size={13} strokeWidth={1.75} /> {a.viewCount}
-                    {a.sizeBytes ? ` · ${formatBytes(a.sizeBytes)}` : ''}
-                  </td>
-                  <td onClick={(e) => e.stopPropagation()} className="row-actions">
+                    {a.shared && (
+                      <Share2
+                        size={13}
+                        strokeWidth={1.75}
+                        className="meta-dim"
+                        aria-label={tx('Dibagikan', 'Shared')}
+                      />
+                    )}
+                    <span className="meta-dim">{a.owner}</span>
+                    <span className="meta-dim push">{timeAgo(a.modified, lang)}</span>
+                  </div>
+                  <div className="asset-tile-actions" onClick={(e) => e.stopPropagation()}>
                     <ItemMenu
-                      variant="icon"
+                      variant="button"
                       onDetails={() => details(a)}
                       onMove={canCreate && mine(a) ? () => setMoveIds([a.id]) : undefined}
                       onDelete={mine(a) ? () => void remove(a) : undefined}
                     />
-                  </td>
-                </tr>
+                  </div>
+                </article>
               ))}
-            </tbody>
-          </table>
+            </div>
+          ) : (
+            <div className="table-card">
+              <table className="gh-table">
+                <thead>
+                  <tr>
+                    {selectable && <th className="ws-col-check" />}
+                    <th>{tx('Judul', 'Title')}</th>
+                    <th>{tx('Tipe', 'Type')}</th>
+                    <th>{tx('Akses', 'Access')}</th>
+                    <th>{tx('Pemilik', 'Owner')}</th>
+                    <th>{tx('Diubah', 'Modified')}</th>
+                    <th className="num">{tx('Dilihat', 'Views')}</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {display.map(({ a, parent }) => (
+                    <tr
+                      key={`${parent ?? ''}${a.id}`}
+                      className={`clickable ${selected.has(a.id) ? 'selected' : ''} ${parent ? 'ws-related' : ''}`}
+                      onClick={() => open(a)}
+                      {...dragProps(a)}
+                    >
+                      {selectable && (
+                        <td className="ws-col-check" onClick={(e) => e.stopPropagation()}>
+                          {mine(a) && (
+                            <input
+                              type="checkbox"
+                              checked={selected.has(a.id)}
+                              onChange={() => toggleSel(a.id)}
+                              aria-label={tx('Pilih {t}', 'Select {t}', { t: a.title })}
+                            />
+                          )}
+                        </td>
+                      )}
+                      <td>
+                        <div className="cell-title">
+                          <AssetTypeIcon type={assetFacet(a)} size={16} />
+                          <span>{a.title}</span>
+                          {a.favorited && (
+                            <Star size={13} strokeWidth={1.75} className="meta-dim" />
+                          )}
+                          {relatedBits(a, parent)}
+                          {mine(a) && folderKey === 'all' && folderName(a.folderId) && (
+                            <span className="ws-in-folder">
+                              <FolderIcon size={12} strokeWidth={1.75} /> {folderName(a.folderId)}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="meta-dim">{t('typeLabel.' + assetFacet(a))}</td>
+                      <td>
+                        <AccessBadge access={a.access} label={t('access.' + a.access)} />
+                      </td>
+                      <td className="meta-dim">{a.owner}</td>
+                      <td className="meta-dim">{timeAgo(a.modified, lang)}</td>
+                      <td className="num meta-dim">
+                        <Eye size={13} strokeWidth={1.75} /> {a.viewCount}
+                        {a.sizeBytes ? ` · ${formatBytes(a.sizeBytes)}` : ''}
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()} className="row-actions">
+                        <ItemMenu
+                          variant="icon"
+                          onDetails={() => details(a)}
+                          onMove={canCreate && mine(a) ? () => setMoveIds([a.id]) : undefined}
+                          onDelete={mine(a) ? () => void remove(a) : undefined}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      )}
-
-      </div>
       </div>
 
       {moveIds && (
@@ -646,15 +842,16 @@ export function CataloguePage() {
           username={user?.username ?? ''}
           folders={folders}
           currentFolder={(() => {
-            const fs = new Set(items.filter((a) => moveIds.includes(a.id)).map((a) => a.folderId ?? null));
-            return fs.size === 1 ? [...fs][0] : undefined;
+            const fs = new Set(
+              items.filter((a) => moveIds.includes(a.id)).map((a) => a.folderId ?? null)
+            )
+            return fs.size === 1 ? [...fs][0] : undefined
           })()}
           onMove={(f) => doMove(f, moveIds)}
           onCreate={onCreateFolder}
           onClose={() => setMoveIds(null)}
         />
       )}
-
     </div>
-  );
+  )
 }

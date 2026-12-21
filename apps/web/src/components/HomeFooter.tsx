@@ -1,9 +1,9 @@
-import { useBranding } from '../branding';
-import { APP_VERSION } from '../config/version';
+import { useBranding } from '../branding'
+import { APP_VERSION } from '../config/version'
 
 /** Bottom of the home page: the product name and the version of this web build. */
 export function HomeFooter() {
-  const { appName } = useBranding();
+  const { appName } = useBranding()
   return (
     <footer className="home-footer">
       <span>{appName}</span>
@@ -11,5 +11,5 @@ export function HomeFooter() {
         v{APP_VERSION}
       </span>
     </footer>
-  );
+  )
 }

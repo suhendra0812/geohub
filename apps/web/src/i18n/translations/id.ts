@@ -1,4 +1,4 @@
-export type Language = 'id' | 'en';
+export type Language = 'id' | 'en'
 
 const idDict = {
   // Navigation
@@ -21,7 +21,8 @@ const idDict = {
   // Hero / misc
   'hero.eyebrow': 'Platform Geospasial',
   'hero.welcome': 'Selamat datang kembali, {name}',
-  'hero.subtitle': 'Platform geospasial terpadu untuk analisis, kolaborasi, dan visualisasi data spasial.',
+  'hero.subtitle':
+    'Platform geospasial terpadu untuk analisis, kolaborasi, dan visualisasi data spasial.',
   'hero.openMapStudio': 'Buka Map Studio',
   'hero.manageCatalogue': 'Kelola Katalog',
   'hero.favorited': 'Difavoritkan',
@@ -158,10 +159,33 @@ const idDict = {
   'org.members.edit': 'Edit',
   'org.members.disable': 'Nonaktifkan',
   'org.access.subtitle': 'Atur izin dan kemampuan setiap level akses dalam organisasi Anda.',
-  'org.access.perms.admin': ['Kelola semua anggota', 'Kelola pengaturan organisasi', 'Akses semua aset', 'Buat & hapus tim', 'Publish & manage semua konten'],
-  'org.access.perms.publisher': ['Buat & publish aset', 'Kelola aset sendiri', 'Undang anggota ke tim', 'Bagikan konten ke publik', 'Akses aset organisasi'],
-  'org.access.perms.member': ['Buat aset privat', 'Bergabung ke tim publik', 'Lihat aset organisasi', 'Simpan favorit', 'Unduh aset publik'],
-  'org.access.perms.viewer': ['Lihat aset publik', 'Buka aplikasi', 'Simpan favorit', 'Lihat tim publik'],
+  'org.access.perms.admin': [
+    'Kelola semua anggota',
+    'Kelola pengaturan organisasi',
+    'Akses semua aset',
+    'Buat & hapus tim',
+    'Publish & manage semua konten'
+  ],
+  'org.access.perms.publisher': [
+    'Buat & publish aset',
+    'Kelola aset sendiri',
+    'Undang anggota ke tim',
+    'Bagikan konten ke publik',
+    'Akses aset organisasi'
+  ],
+  'org.access.perms.member': [
+    'Buat aset privat',
+    'Bergabung ke tim publik',
+    'Lihat aset organisasi',
+    'Simpan favorit',
+    'Unduh aset publik'
+  ],
+  'org.access.perms.viewer': [
+    'Lihat aset publik',
+    'Buka aplikasi',
+    'Simpan favorit',
+    'Lihat tim publik'
+  ],
   'accessLevel.admin': 'Administrator',
   'accessLevel.publisher': 'Publisher',
   'accessLevel.member': 'Anggota',
@@ -192,7 +216,6 @@ const idDict = {
   'settings.security.selfRegister': 'Izinkan pendaftaran mandiri anggota baru',
   'settings.security.publicDir': 'Tampilkan organisasi di direktori publik',
   'settings.security.auditLog': 'Aktifkan audit log aktivitas',
-
 
   // Add vector asset form
   'addAsset.title': 'Tambah Aset Vektor',
@@ -320,7 +343,8 @@ const idDict = {
   'sidebar.actionStyleTitle': 'Edit Gaya & Warna',
   'sidebar.actionStyle': 'Gaya',
   'sidebar.drawTarget': 'Edit',
-  'sidebar.drawTargetTitle': 'Aktifkan/nonaktifkan penggambaran & pengeditan layer ini lewat toolbar peta',
+  'sidebar.drawTargetTitle':
+    'Aktifkan/nonaktifkan penggambaran & pengeditan layer ini lewat toolbar peta',
   'sidebar.actionUpTitle': 'Naikkan Layer',
   'sidebar.actionDownTitle': 'Turunkan Layer',
   'sidebar.actionDeleteTitle': 'Hapus Layer',
@@ -372,8 +396,10 @@ const idDict = {
   'editor.delete': 'Hapus',
   'editor.doneTitle': 'Hentikan alat editor yang aktif',
   'editor.done': 'Selesai',
-  'editor.hint': 'Gambar di peta untuk menambah fitur ke layer target. Atribut diisi lewat panel di kanan.',
-  'editor.hintNoTarget': 'Pilih layer dengan tombol Edit di sidebar untuk mengedit fiturnya, atau langsung gambar untuk membuat layer baru.',
+  'editor.hint':
+    'Gambar di peta untuk menambah fitur ke layer target. Atribut diisi lewat panel di kanan.',
+  'editor.hintNoTarget':
+    'Pilih layer dengan tombol Edit di sidebar untuk mengedit fiturnya, atau langsung gambar untuk membuat layer baru.',
 
   'tools.distanceMeas': 'Pengukuran Jarak',
   'tools.areaMeas': 'Pengukuran Luas',
@@ -409,14 +435,16 @@ const idDict = {
   'attr.deleteTitle': 'Hapus fitur ini',
   'attr.save': 'Simpan',
   'attr.cancel': 'Batal',
-  'attr.editorNoFields': 'Dataset ini belum memiliki skema kolom. Tambahkan kolom pada skema untuk mengisi atribut.',
+  'attr.editorNoFields':
+    'Dataset ini belum memiliki skema kolom. Tambahkan kolom pada skema untuk mengisi atribut.',
   'attr.editorGeomHint': 'Geometri baru ditempatkan pada peta menggunakan kontrol di atas.',
   'attr.placePoint': 'Pilih lokasi di peta',
   'attr.placePointHint': 'Klik pada peta untuk menempatkan titik...',
   'attr.placePointFirst': 'Silakan pilih lokasi di peta terlebih dahulu.',
   'attr.placeLine': 'Gambar garis di peta',
   'attr.placePolygon': 'Gambar poligon di peta',
-  'attr.geomPlacingHint': 'Klik pada peta untuk menambah titik, lalu tekan Selesai. ({n} ditempatkan)',
+  'attr.geomPlacingHint':
+    'Klik pada peta untuk menambah titik, lalu tekan Selesai. ({n} ditempatkan)',
   'attr.geomPlacedCount': '{n} titik ditempatkan',
   'attr.placeGeomFirst': 'Silakan tempatkan minimal {n} titik pada peta terlebih dahulu.',
   'attr.finish': 'Selesai',
@@ -450,8 +478,8 @@ const idDict = {
   'styler.showLabels': 'Tampilkan Label di Peta',
   'styler.labelField': 'Kolom Properti Label:',
   'styler.cancel': 'Batal',
-  'styler.apply': 'Terapkan Gaya',
-} as const;
+  'styler.apply': 'Terapkan Gaya'
+} as const
 
-export default idDict;
-export type TranslationKey = keyof typeof idDict;
+export default idDict
+export type TranslationKey = keyof typeof idDict

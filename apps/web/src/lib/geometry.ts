@@ -1,4 +1,4 @@
-export type SketchMode = 'none' | 'point' | 'line' | 'polygon' | 'distance' | 'area';
+export type SketchMode = 'none' | 'point' | 'line' | 'polygon' | 'distance' | 'area'
 
 /**
  * Builds the measurement GeoJSON (line/polygon path + numbered vertices) from
@@ -8,7 +8,7 @@ export function buildMeasurementGeoJson(
   points: [number, number][],
   mode: 'none' | 'distance' | 'area'
 ): GeoJSON.FeatureCollection {
-  return buildSketchGeoJson(points, mode === 'area' ? 'polygon' : 'line');
+  return buildSketchGeoJson(points, mode === 'area' ? 'polygon' : 'line')
 }
 
 /**
@@ -19,7 +19,7 @@ export function buildDrawingGeoJson(
   points: [number, number][],
   mode: 'none' | 'point' | 'line' | 'polygon'
 ): GeoJSON.FeatureCollection {
-  return buildSketchGeoJson(points, mode === 'polygon' ? 'polygon' : 'line');
+  return buildSketchGeoJson(points, mode === 'polygon' ? 'polygon' : 'line')
 }
 
 export function buildSketchGeoJson(
@@ -35,9 +35,7 @@ export function buildSketchGeoJson(
             geometry: {
               type: mode === 'polygon' ? ('Polygon' as const) : ('LineString' as const),
               coordinates:
-                mode === 'polygon'
-                  ? ([...points, points[0]] as [number, number][])
-                  : points
+                mode === 'polygon' ? ([...points, points[0]] as [number, number][]) : points
             }
           } as GeoJSON.Feature
         ]
@@ -47,7 +45,7 @@ export function buildSketchGeoJson(
       properties: { index: i + 1 },
       geometry: { type: 'Point' as const, coordinates: pt }
     }))
-  ] as GeoJSON.Feature[];
+  ] as GeoJSON.Feature[]
 
-  return { type: 'FeatureCollection', features };
+  return { type: 'FeatureCollection', features }
 }

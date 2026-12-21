@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
   changePassword,
@@ -8,46 +8,46 @@ import {
   revokeApiKey,
   revokeSession,
   type ApiKeyInfo,
-  type SessionInfo,
-} from '../../services/api';
-import { useAuth } from '../../auth';
-import { tx } from '../../i18n';
-import { MfaCard } from '../../components/MfaCard';
+  type SessionInfo
+} from '../../services/api'
+import { useAuth } from '../../auth'
+import { tx } from '../../i18n'
+import { MfaCard } from '../../components/MfaCard'
 
-const fmt = (s: string | null) => (s ? new Date(s).toLocaleString() : '—');
-const err = (e: unknown) => (e instanceof ApiError ? e.message : String((e as Error)?.message ?? e));
+const fmt = (s: string | null) => (s ? new Date(s).toLocaleString() : '—')
+const err = (e: unknown) => (e instanceof ApiError ? e.message : String((e as Error)?.message ?? e))
 
 export function SecurityPage() {
-  const { user, logout } = useAuth();
-  const [sessions, setSessions] = useState<SessionInfo[]>([]);
-  const [keys, setKeys] = useState<ApiKeyInfo[]>([]);
-  const [newKey, setNewKey] = useState<string | null>(null);
-  const [keyName, setKeyName] = useState('');
-  const [keyRO, setKeyRO] = useState(true);
-  const [keyDays, setKeyDays] = useState(90);
-  const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const { user, logout } = useAuth()
+  const [sessions, setSessions] = useState<SessionInfo[]>([])
+  const [keys, setKeys] = useState<ApiKeyInfo[]>([])
+  const [newKey, setNewKey] = useState<string | null>(null)
+  const [keyName, setKeyName] = useState('')
+  const [keyRO, setKeyRO] = useState(true)
+  const [keyDays, setKeyDays] = useState(90)
+  const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const load = useCallback(async () => {
     try {
-      setSessions(await listSessions());
-      setKeys(await listApiKeys());
+      setSessions(await listSessions())
+      setKeys(await listApiKeys())
     } catch (e) {
-      setMsg({ ok: false, text: err(e) });
+      setMsg({ ok: false, text: err(e) })
     }
-  }, []);
-  useEffect(() => void load(), [load]);
+  }, [])
+  useEffect(() => void load(), [load])
 
   const act = async (fn: () => Promise<unknown>, ok: string) => {
-    setMsg(null);
+    setMsg(null)
     try {
-      await fn();
-      setMsg({ ok: true, text: ok });
-      await load();
+      await fn()
+      setMsg({ ok: true, text: ok })
+      await load()
     } catch (e) {
-      setMsg({ ok: false, text: err(e) });
+      setMsg({ ok: false, text: err(e) })
     }
-  };
+  }
 
   return (
     <div className="page-settings">
@@ -55,7 +55,8 @@ export function SecurityPage() {
         <div>
           <h1 className="page-title">{tx('Keamanan akun', 'Account security')}</h1>
           <p className="page-subtitle">
-            {user?.name} · peran <b>{user?.accessLevel}</b> · {user?.privileges?.length ?? 0} hak akses
+            {user?.name} · peran <b>{user?.accessLevel}</b> · {user?.privileges?.length ?? 0} hak
+            akses
           </p>
         </div>
       </div>
@@ -63,7 +64,12 @@ export function SecurityPage() {
 
       <section className="gh-card">
         <h3>{tx('Perangkat & sesi aktif', 'Devices & active sessions')}</h3>
-        <p className="gh-muted small">{tx('Setiap login membuat sesi per perangkat. Cabut sesi yang tidak dikenali.', 'Every sign-in creates a session per device. Revoke sessions you don\'t recognize.')}</p>
+        <p className="gh-muted small">
+          {tx(
+            'Setiap login membuat sesi per perangkat. Cabut sesi yang tidak dikenali.',
+            "Every sign-in creates a session per device. Revoke sessions you don't recognize."
+          )}
+        </p>
         <table className="gh-table">
           <thead>
             <tr>
@@ -80,7 +86,12 @@ export function SecurityPage() {
                 <td>{s.ip}</td>
                 <td>{fmt(s.last_used_at)}</td>
                 <td>
-                  <button className="gh-btn ghost small" onClick={() => act(() => revokeSession(s.id), tx('Sesi dicabut.', 'Session revoked.'))}>
+                  <button
+                    className="gh-btn ghost small"
+                    onClick={() =>
+                      act(() => revokeSession(s.id), tx('Sesi dicabut.', 'Session revoked.'))
+                    }
+                  >
                     {tx('Cabut', 'Revoke')}
                   </button>
                 </td>
@@ -93,21 +104,33 @@ export function SecurityPage() {
       <section className="gh-card">
         <h3>{tx('API key pribadi', 'Personal API keys')}</h3>
         <p className="gh-muted small">
-          {tx('Untuk skrip, QGIS, atau integrasi. Key memakai izin Anda, tidak bisa dipakai untuk admin atau mengelola key lain, dan sebaiknya', 'For scripts, QGIS or integrations. Keys use your permissions, cannot be used for admin or to manage other keys, and should ideally be')}
-          <b> {tx('hanya-baca', 'read-only')}</b>. {tx('Key hanya ditampilkan sekali.', 'A key is shown only once.')}
+          {tx(
+            'Untuk skrip, QGIS, atau integrasi. Key memakai izin Anda, tidak bisa dipakai untuk admin atau mengelola key lain, dan sebaiknya',
+            'For scripts, QGIS or integrations. Keys use your permissions, cannot be used for admin or to manage other keys, and should ideally be'
+          )}
+          <b> {tx('hanya-baca', 'read-only')}</b>.{' '}
+          {tx('Key hanya ditampilkan sekali.', 'A key is shown only once.')}
         </p>
         {newKey && (
           <div className="gh-alert">
             {tx('Salin sekarang:', 'Copy it now:')} <code className="gh-code">{newKey}</code>{' '}
-            <button className="gh-btn ghost small" onClick={() => navigator.clipboard?.writeText(newKey)}>
+            <button
+              className="gh-btn ghost small"
+              onClick={() => navigator.clipboard?.writeText(newKey)}
+            >
               {tx('Salin', 'Copy')}
             </button>
           </div>
         )}
         <div className="gh-row">
-          <input placeholder={tx('Nama key', 'Key name')} value={keyName} onChange={(e) => setKeyName(e.target.value)} />
+          <input
+            placeholder={tx('Nama key', 'Key name')}
+            value={keyName}
+            onChange={(e) => setKeyName(e.target.value)}
+          />
           <label className="gh-check">
-            <input type="checkbox" checked={keyRO} onChange={(e) => setKeyRO(e.target.checked)} /> {tx('hanya-baca', 'read-only')}
+            <input type="checkbox" checked={keyRO} onChange={(e) => setKeyRO(e.target.checked)} />{' '}
+            {tx('hanya-baca', 'read-only')}
           </label>
           <select value={keyDays} onChange={(e) => setKeyDays(Number(e.target.value))}>
             {[7, 30, 90, 180, 365].map((d) => (
@@ -120,11 +143,14 @@ export function SecurityPage() {
             className="gh-btn"
             disabled={!keyName.trim()}
             onClick={() =>
-              act(async () => {
-                const k = await createApiKey(keyName.trim(), keyRO, keyDays);
-                setNewKey(k.key);
-                setKeyName('');
-              }, tx('API key dibuat.', 'API key created.'))
+              act(
+                async () => {
+                  const k = await createApiKey(keyName.trim(), keyRO, keyDays)
+                  setNewKey(k.key)
+                  setKeyName('')
+                },
+                tx('API key dibuat.', 'API key created.')
+              )
             }
           >
             {tx('Buat key', 'Create key')}
@@ -137,11 +163,18 @@ export function SecurityPage() {
                 <td>
                   <b>{k.name}</b> <code className="gh-code">{k.prefix}…</code>
                 </td>
-                <td>{k.read_only ? tx('hanya-baca', 'read-only') : tx('baca-tulis', 'read-write')}</td>
+                <td>
+                  {k.read_only ? tx('hanya-baca', 'read-only') : tx('baca-tulis', 'read-write')}
+                </td>
                 <td className="gh-muted">kedaluwarsa {fmt(k.expires_at)}</td>
                 <td className="gh-muted">dipakai {fmt(k.last_used_at)}</td>
                 <td>
-                  <button className="gh-btn ghost small" onClick={() => act(() => revokeApiKey(k.id), tx('Key dicabut.', 'Key revoked.'))}>
+                  <button
+                    className="gh-btn ghost small"
+                    onClick={() =>
+                      act(() => revokeApiKey(k.id), tx('Key dicabut.', 'Key revoked.'))
+                    }
+                  >
                     {tx('Cabut', 'Revoke')}
                   </button>
                 </td>
@@ -170,7 +203,9 @@ export function SecurityPage() {
             )}
           </li>
           <li>
-            {tx('Pilih', 'Choose')} <b>GeoHub → Hubungkan…</b> {tx('dan isi URL', 'and enter the URL')} <code className="gh-code">{window.location.origin}</code>{' '}
+            {tx('Pilih', 'Choose')} <b>GeoHub → Hubungkan…</b>{' '}
+            {tx('dan isi URL', 'and enter the URL')}{' '}
+            <code className="gh-code">{window.location.origin}</code>{' '}
             {tx('beserta API key.', 'and your API key.')}
           </li>
         </ol>
@@ -180,20 +215,51 @@ export function SecurityPage() {
 
       <section className="gh-card">
         <h3>{tx('Ganti kata sandi', 'Change password')}</h3>
-        <p className="gh-muted small">{tx('Minimal 10 karakter. Semua perangkat akan keluar setelah kata sandi diganti.', 'At least 10 characters. All devices are signed out after the password changes.')}</p>
+        <p className="gh-muted small">
+          {tx(
+            'Minimal 10 karakter. Semua perangkat akan keluar setelah kata sandi diganti.',
+            'At least 10 characters. All devices are signed out after the password changes.'
+          )}
+        </p>
         <div className="gh-row">
-          <input type="password" autoComplete="current-password" placeholder={tx('Kata sandi saat ini', 'Current password')} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-          <input type="password" autoComplete="new-password" placeholder={tx('Kata sandi baru', 'New password')} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-          <input type="password" autoComplete="new-password" placeholder={tx('Ulangi', 'Repeat')} value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
+          <input
+            type="password"
+            autoComplete="current-password"
+            placeholder={tx('Kata sandi saat ini', 'Current password')}
+            value={pw.current}
+            onChange={(e) => setPw({ ...pw, current: e.target.value })}
+          />
+          <input
+            type="password"
+            autoComplete="new-password"
+            placeholder={tx('Kata sandi baru', 'New password')}
+            value={pw.next}
+            onChange={(e) => setPw({ ...pw, next: e.target.value })}
+          />
+          <input
+            type="password"
+            autoComplete="new-password"
+            placeholder={tx('Ulangi', 'Repeat')}
+            value={pw.confirm}
+            onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
+          />
           <button
             className="gh-btn"
             disabled={pw.next.length < 10 || pw.next !== pw.confirm}
-            onClick={() => act(async () => (await changePassword(pw.current, pw.next), await logout()), tx('Kata sandi diganti. Silakan masuk kembali.', 'Password changed. Please sign in again.'))}
+            onClick={() =>
+              act(
+                async () => (await changePassword(pw.current, pw.next), await logout()),
+                tx(
+                  'Kata sandi diganti. Silakan masuk kembali.',
+                  'Password changed. Please sign in again.'
+                )
+              )
+            }
           >
             {tx('Simpan', 'Save')}
           </button>
         </div>
       </section>
     </div>
-  );
+  )
 }

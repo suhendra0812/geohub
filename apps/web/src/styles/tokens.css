@@ -8,7 +8,9 @@
    ========================================================================== */
 
 :root {
-  --font-sans: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:
+    'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui,
+    -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
 
   /* Type scale. 13px is body text in dense tool UI; the root stays 14px.
@@ -209,7 +211,10 @@ html.theme-transition,
 html.theme-transition *,
 html.theme-transition *::before,
 html.theme-transition *::after {
-  transition: background-color 200ms var(--ease), border-color 200ms var(--ease), color 200ms var(--ease) !important;
+  transition:
+    background-color 200ms var(--ease),
+    border-color 200ms var(--ease),
+    color 200ms var(--ease) !important;
 }
 
 /* Coordinates, counts and attribute values line up in columns. */
@@ -305,10 +310,26 @@ svg.lucide {
   border: 1px solid var(--border);
   white-space: nowrap;
 }
-.ui-badge.accent { background: var(--accent-soft); color: var(--accent-soft-text); border-color: transparent; }
-.ui-badge.success { background: var(--success-soft); color: var(--success); border-color: transparent; }
-.ui-badge.warning { background: var(--warning-soft); color: var(--warning); border-color: transparent; }
-.ui-badge.danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.ui-badge.accent {
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+  border-color: transparent;
+}
+.ui-badge.success {
+  background: var(--success-soft);
+  color: var(--success);
+  border-color: transparent;
+}
+.ui-badge.warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-color: transparent;
+}
+.ui-badge.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: transparent;
+}
 
 .theme-toggle {
   display: inline-flex;
@@ -330,7 +351,9 @@ svg.lucide {
   color: var(--text-3);
   cursor: pointer;
 }
-.theme-toggle button:hover { color: var(--text); }
+.theme-toggle button:hover {
+  color: var(--text);
+}
 .theme-toggle button.active {
   background: var(--surface);
   color: var(--text);
@@ -349,7 +372,15 @@ svg.lucide {
   color: var(--text-2);
   cursor: pointer;
   position: relative;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
 }
-.ui-icon-btn:hover { background: var(--surface-hover); color: var(--text); }
-.ui-icon-btn.active { background: var(--surface-active); color: var(--text); }
+.ui-icon-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.ui-icon-btn.active {
+  background: var(--surface-active);
+  color: var(--text);
+}

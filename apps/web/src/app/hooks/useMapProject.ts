@@ -1,78 +1,97 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { tx } from '../../i18n';
-import { useSearchParams } from 'react-router-dom';
-import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map';
-import { BASEMAPS } from '../../services/basemaps';
-import { createAsset, updateAsset, fetchAsset, fetchFeatures } from '../../services/api';
-import { APP_VERSION } from '../../config/version';
-import { normalizeLayers } from '../../lib/mapProject';
-import { confirmDialog } from '../../components/dialogs';
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { tx } from '../../i18n'
+import { useSearchParams } from 'react-router-dom'
+import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map'
+import { BASEMAPS } from '../../services/basemaps'
+import { createAsset, updateAsset, fetchAsset, fetchFeatures } from '../../services/api'
+import { APP_VERSION } from '../../config/version'
+import { normalizeLayers } from '../../lib/mapProject'
+import { confirmDialog } from '../../components/dialogs'
 
-export const AUTOSAVE_KEY = 'mapStudio_autosave_v1';
+export const AUTOSAVE_KEY = 'mapStudio_autosave_v1'
 
 export interface MapCoordsLike {
-  lng: number;
-  lat: number;
-  zoom: number;
-  pitch: number;
-  bearing: number;
+  lng: number
+  lat: number
+  zoom: number
+  pitch: number
+  bearing: number
 }
 
 export function useMapProject(options: {
-  currentBasemap: BasemapOption;
-  mapCoords: MapCoordsLike;
-  layers: LayerItem[];
-  setCurrentBasemap: (bm: BasemapOption) => void;
-  setMapCoords: React.Dispatch<React.SetStateAction<MapCoordsLike>>;
-  setLayers: React.Dispatch<React.SetStateAction<LayerItem[]>>;
+  currentBasemap: BasemapOption
+  mapCoords: MapCoordsLike
+  layers: LayerItem[]
+  setCurrentBasemap: (bm: BasemapOption) => void
+  setMapCoords: React.Dispatch<React.SetStateAction<MapCoordsLike>>
+  setLayers: React.Dispatch<React.SetStateAction<LayerItem[]>>
 }) {
-  const { currentBasemap, mapCoords, layers, setCurrentBasemap, setMapCoords, setLayers } = options;
-  const [searchParams] = useSearchParams();
+  const { currentBasemap, mapCoords, layers, setCurrentBasemap, setMapCoords, setLayers } = options
+  const [searchParams] = useSearchParams()
 
-  const [currentAssetId, setCurrentAssetId] = useState<string | null>(null);
-  const [projectName, setProjectName] = useState<string>('');
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [assetLoading, setAssetLoading] = useState(false);
+  const [currentAssetId, setCurrentAssetId] = useState<string | null>(null)
+  const [projectName, setProjectName] = useState<string>('')
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const [assetLoading, setAssetLoading] = useState(false)
 
   // Save modal state
-  const [showSaveModal, setShowSaveModal] = useState(false);
-  const [saveTitle, setSaveTitle] = useState('');
-  const [saveDesc, setSaveDesc] = useState('');
+  const [showSaveModal, setShowSaveModal] = useState(false)
+  const [saveTitle, setSaveTitle] = useState('')
+  const [saveDesc, setSaveDesc] = useState('')
   /** Folder for a new map ('' = the root of my content). */
-  const [saveFolder, setSaveFolder] = useState('');
+  const [saveFolder, setSaveFolder] = useState('')
   /** False when saving over the map that is open: it stays in its folder. */
-  const [saveIsNew, setSaveIsNew] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saveIsNew, setSaveIsNew] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
-  const saveModeRef = useRef<'save' | 'saveAs'>('save');
-  const baselineSnapshotRef = useRef<string>('');
+  const saveModeRef = useRef<'save' | 'saveAs'>('save')
+  const baselineSnapshotRef = useRef<string>('')
 
   const applyConfig = useCallback(
     (config: any, title?: string, markClean = true) => {
-      if (!config) return;
+      if (!config) return
       if (config.basemapId) {
-        const bm = BASEMAPS.find((b) => b.id === config.basemapId);
-        if (bm) setCurrentBasemap(bm);
+        const bm = BASEMAPS.find((b) => b.id === config.basemapId)
+        if (bm) setCurrentBasemap(bm)
       }
       if (Array.isArray(config.center)) {
-        setMapCoords((p) => ({ ...p, lng: config.center[0], lat: config.center[1] }));
+        setMapCoords((p) => ({ ...p, lng: config.center[0], lat: config.center[1] }))
       }
-      if (typeof config.zoom === 'number') setMapCoords((p) => ({ ...p, zoom: config.zoom }));
-      if (typeof config.pitch === 'number') setMapCoords((p) => ({ ...p, pitch: config.pitch }));
-      if (typeof config.bearing === 'number') setMapCoords((p) => ({ ...p, bearing: config.bearing }));
+      if (typeof config.zoom === 'number') setMapCoords((p) => ({ ...p, zoom: config.zoom }))
+      if (typeof config.pitch === 'number') setMapCoords((p) => ({ ...p, pitch: config.pitch }))
+      if (typeof config.bearing === 'number')
+        setMapCoords((p) => ({ ...p, bearing: config.bearing }))
       if (Array.isArray(config.layers)) {
-        setLayers(normalizeLayers(config.layers));
+        setLayers(normalizeLayers(config.layers))
         // Hydrate referenced hosted datasets (policy-filtered by the API).
         config.layers
           .filter((l: any) => l?.assetId && !l.data && l.itemType !== 'raster')
           .forEach((l: any) => {
             fetchFeatures(l.assetId)
-              .then((fc) => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: fc, featureCount: fc.features.length } : x))))
-              .catch(() => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: { type: 'FeatureCollection', features: [] }, error: tx('Tidak punya akses ke aset ini', 'No access to this asset') } : x))));
-          });
+              .then((fc) =>
+                setLayers((prev) =>
+                  prev.map((x: any) =>
+                    x.id === l.id ? { ...x, data: fc, featureCount: fc.features.length } : x
+                  )
+                )
+              )
+              .catch(() =>
+                setLayers((prev) =>
+                  prev.map((x: any) =>
+                    x.id === l.id
+                      ? {
+                          ...x,
+                          data: { type: 'FeatureCollection', features: [] },
+                          error: tx('Tidak punya akses ke aset ini', 'No access to this asset')
+                        }
+                      : x
+                  )
+                )
+              )
+          })
       }
-      setProjectName(title || config.title || '');
+      setProjectName(title || config.title || '')
       if (markClean) {
         baselineSnapshotRef.current = JSON.stringify({
           basemapId: config.basemapId,
@@ -81,46 +100,46 @@ export function useMapProject(options: {
           pitch: config.pitch ?? null,
           bearing: config.bearing ?? null,
           layers: Array.isArray(config.layers) ? config.layers : []
-        });
-        setHasUnsavedChanges(false);
+        })
+        setHasUnsavedChanges(false)
       }
     },
     [setCurrentBasemap, setMapCoords, setLayers]
-  );
+  )
 
   // Load asset from ?asset=<id> or auto-restore from localStorage on mount
   useEffect(() => {
-    const assetId = searchParams.get('asset');
+    const assetId = searchParams.get('asset')
     if (assetId) {
-      setAssetLoading(true);
+      setAssetLoading(true)
       fetchAsset(assetId)
         .then((asset) => {
-          const cfg = asset.config as any;
-          setCurrentAssetId(asset.id);
-          applyConfig(cfg, asset.title);
-          setHasUnsavedChanges(false);
+          const cfg = asset.config as any
+          setCurrentAssetId(asset.id)
+          applyConfig(cfg, asset.title)
+          setHasUnsavedChanges(false)
         })
         .catch(() => {})
-        .finally(() => setAssetLoading(false));
+        .finally(() => setAssetLoading(false))
     } else {
       try {
-        const raw = localStorage.getItem(AUTOSAVE_KEY);
+        const raw = localStorage.getItem(AUTOSAVE_KEY)
         if (raw) {
-          const saved = JSON.parse(raw);
+          const saved = JSON.parse(raw)
           if (saved && saved.config) {
-            applyConfig(saved.config, saved.projectName, false);
-            setCurrentAssetId(saved.assetId || null);
-            setHasUnsavedChanges(true);
+            applyConfig(saved.config, saved.projectName, false)
+            setCurrentAssetId(saved.assetId || null)
+            setHasUnsavedChanges(true)
           }
         }
       } catch {}
     }
-  }, [searchParams, applyConfig]);
+  }, [searchParams, applyConfig])
 
   // Debounced autosave to localStorage
   useEffect(() => {
-    if (assetLoading) return;
-    const { lng, lat, zoom, pitch, bearing } = mapCoords;
+    if (assetLoading) return
+    const { lng, lat, zoom, pitch, bearing } = mapCoords
     const snapshot = {
       projectName,
       assetId: currentAssetId,
@@ -132,14 +151,14 @@ export function useMapProject(options: {
         bearing,
         layers
       }
-    };
+    }
     const t = setTimeout(() => {
       try {
-        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot));
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot))
       } catch {}
-    }, 400);
-    return () => clearTimeout(t);
-  }, [layers, mapCoords, currentBasemap, projectName, currentAssetId, assetLoading]);
+    }, 400)
+    return () => clearTimeout(t)
+  }, [layers, mapCoords, currentBasemap, projectName, currentAssetId, assetLoading])
 
   const currentSnapshotString = useCallback((): string => {
     return JSON.stringify({
@@ -149,35 +168,35 @@ export function useMapProject(options: {
       pitch: mapCoords.pitch,
       bearing: mapCoords.bearing,
       layers
-    });
-  }, [currentBasemap.id, mapCoords, layers]);
+    })
+  }, [currentBasemap.id, mapCoords, layers])
 
   // Recompute dirty state whenever the map document changes
   useEffect(() => {
-    if (assetLoading) return;
-    setHasUnsavedChanges(currentSnapshotString() !== baselineSnapshotRef.current);
-  }, [currentSnapshotString, assetLoading]);
+    if (assetLoading) return
+    setHasUnsavedChanges(currentSnapshotString() !== baselineSnapshotRef.current)
+  }, [currentSnapshotString, assetLoading])
 
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
       if (hasUnsavedChanges) {
-        e.preventDefault();
-        e.returnValue = '';
+        e.preventDefault()
+        e.returnValue = ''
       }
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [hasUnsavedChanges]);
+    }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [hasUnsavedChanges])
 
   const handleBeforeNavigate = useCallback((): boolean | Promise<boolean> => {
-    if (!hasUnsavedChanges) return true;
+    if (!hasUnsavedChanges) return true
     return confirmDialog({
       title: tx('Tinggalkan Map Studio?', 'Leave Map Studio?'),
       message: tx('Ada perubahan yang belum disimpan.', 'You have unsaved changes.'),
       confirmLabel: tx('Tinggalkan', 'Leave'),
       danger: true
-    });
-  }, [hasUnsavedChanges]);
+    })
+  }, [hasUnsavedChanges])
 
   const buildMapConfig = useCallback(
     (title: string, description: string): MapProjectConfig => ({
@@ -203,7 +222,8 @@ export function useMapProject(options: {
         assetId: l.assetId,
         isUserDataset: l.isUserDataset,
         // Hosted datasets are referenced, not copied: the API re-checks access on load.
-        data: l.assetId && l.isUserDataset && (l as any).config?.kind !== 'ogc' ? undefined : l.data,
+        data:
+          l.assetId && l.isUserDataset && (l as any).config?.kind !== 'ogc' ? undefined : l.data,
         tileUrl: l.tileUrl,
         sourceLayer: l.sourceLayer,
         url: l.url,
@@ -224,46 +244,46 @@ export function useMapProject(options: {
       }))
     }),
     [currentBasemap.id, mapCoords, layers]
-  );
+  )
 
   const handleSaveMap = useCallback(() => {
-    saveModeRef.current = 'save';
-    setSaveTitle(currentAssetId ? projectName : '');
-    setSaveDesc('');
-    setSaveFolder('');
-    setSaveIsNew(!currentAssetId);
-    setSaveMsg(null);
-    setShowSaveModal(true);
-  }, [currentAssetId, projectName]);
+    saveModeRef.current = 'save'
+    setSaveTitle(currentAssetId ? projectName : '')
+    setSaveDesc('')
+    setSaveFolder('')
+    setSaveIsNew(!currentAssetId)
+    setSaveMsg(null)
+    setShowSaveModal(true)
+  }, [currentAssetId, projectName])
 
   const handleSaveAsMap = useCallback(() => {
-    saveModeRef.current = 'saveAs';
-    setSaveTitle(projectName ? `${projectName} (salinan)` : '');
-    setSaveDesc('');
-    setSaveFolder('');
-    setSaveIsNew(true);
-    setSaveMsg(null);
-    setShowSaveModal(true);
-  }, [projectName]);
+    saveModeRef.current = 'saveAs'
+    setSaveTitle(projectName ? `${projectName} (salinan)` : '')
+    setSaveDesc('')
+    setSaveFolder('')
+    setSaveIsNew(true)
+    setSaveMsg(null)
+    setShowSaveModal(true)
+  }, [projectName])
 
   const submitSaveMap = useCallback(async () => {
-    const title = saveTitle.trim();
+    const title = saveTitle.trim()
     if (!title) {
-      setSaveMsg({ ok: false, text: tx('Judul tidak boleh kosong', 'Title cannot be empty') });
-      return;
+      setSaveMsg({ ok: false, text: tx('Judul tidak boleh kosong', 'Title cannot be empty') })
+      return
     }
-    setSaving(true);
-    setSaveMsg(null);
+    setSaving(true)
+    setSaveMsg(null)
     try {
-      const config = buildMapConfig(title, saveDesc.trim()) as unknown as Record<string, unknown>;
-      let asset;
+      const config = buildMapConfig(title, saveDesc.trim()) as unknown as Record<string, unknown>
+      let asset
       if (currentAssetId && saveModeRef.current === 'save') {
         asset = await updateAsset(currentAssetId, {
           title,
           description: saveDesc.trim(),
           tags: ['map-studio', 'peta'],
           config
-        });
+        })
       } else {
         asset = await createAsset({
           title,
@@ -272,14 +292,14 @@ export function useMapProject(options: {
           description: saveDesc.trim(),
           tags: ['map-studio', 'peta'],
           config
-        });
+        })
       }
-      setCurrentAssetId(asset.id);
-      setProjectName(asset.title);
-      baselineSnapshotRef.current = currentSnapshotString();
-      setHasUnsavedChanges(false);
+      setCurrentAssetId(asset.id)
+      setProjectName(asset.title)
+      baselineSnapshotRef.current = currentSnapshotString()
+      setHasUnsavedChanges(false)
       try {
-        localStorage.removeItem(AUTOSAVE_KEY);
+        localStorage.removeItem(AUTOSAVE_KEY)
       } catch {}
       setSaveMsg({
         ok: true,
@@ -287,14 +307,17 @@ export function useMapProject(options: {
           currentAssetId && saveModeRef.current === 'save'
             ? tx('Perubahan tersimpan', 'Changes saved')
             : tx('Peta berhasil disimpan ke Katalog', 'Map saved to Catalogue')
-      });
-      setTimeout(() => setShowSaveModal(false), 1200);
+      })
+      setTimeout(() => setShowSaveModal(false), 1200)
     } catch (err: any) {
-      setSaveMsg({ ok: false, text: err?.message || tx('Gagal menyimpan peta', 'Failed to save map') });
+      setSaveMsg({
+        ok: false,
+        text: err?.message || tx('Gagal menyimpan peta', 'Failed to save map')
+      })
     } finally {
-      setSaving(false);
+      setSaving(false)
     }
-  }, [saveTitle, saveDesc, saveFolder, currentAssetId, buildMapConfig, currentSnapshotString]);
+  }, [saveTitle, saveDesc, saveFolder, currentAssetId, buildMapConfig, currentSnapshotString])
 
   return {
     currentAssetId,
@@ -320,5 +343,5 @@ export function useMapProject(options: {
     handleSaveMap,
     handleSaveAsMap,
     submitSaveMap
-  };
+  }
 }

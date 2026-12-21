@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
-import { Menu } from 'lucide-react';
-import { useLanguage } from '../i18n';
+import React, { useState } from 'react'
+import { Menu } from 'lucide-react'
+import { useLanguage } from '../i18n'
 
 interface NavbarProps {
-  projectName?: string;
-  hasUnsavedChanges?: boolean;
-  onSaveMap: () => void;
-  onSaveAsMap: () => void;
-  menuOpen: boolean;
-  onToggleMenu: () => void;
+  projectName?: string
+  hasUnsavedChanges?: boolean
+  onSaveMap: () => void
+  onSaveAsMap: () => void
+  menuOpen: boolean
+  onToggleMenu: () => void
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -19,8 +19,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   menuOpen,
   onToggleMenu
 }) => {
-  const { t } = useLanguage();
-  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
+  const { t } = useLanguage()
+  const [saveMenuOpen, setSaveMenuOpen] = useState(false)
 
   return (
     <header className="map-studio-navbar">
@@ -37,7 +37,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           <Menu size={18} strokeWidth={2} />
         </button>
         <div className="brand-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
             <line x1="8" y1="2" x2="8" y2="18"></line>
             <line x1="16" y1="6" x2="16" y2="22"></line>
@@ -46,7 +55,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="brand-text">
           <div className="brand-title" title={projectName || t('navbar.untitledProject')}>
             <span className="brand-map-name">{projectName || t('navbar.untitledProject')}</span>
-            {hasUnsavedChanges && <span className="navbar-unsaved-dot" title={t('navbar.unsavedTitle')} />}
+            {hasUnsavedChanges && (
+              <span className="navbar-unsaved-dot" title={t('navbar.unsavedTitle')} />
+            )}
           </div>
         </div>
       </div>
@@ -54,12 +65,15 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Right: Save actions */}
       <div className="navbar-right">
         <div className="navbar-save-group">
-          <button
-            className="navbar-save-btn"
-            onClick={onSaveMap}
-            title={t('navbar.saveMapTitle')}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <button className="navbar-save-btn" onClick={onSaveMap} title={t('navbar.saveMapTitle')}>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
               <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
               <polyline points="17 21 17 13 7 13 7 21"></polyline>
               <polyline points="7 3 7 8 15 8"></polyline>
@@ -71,7 +85,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setSaveMenuOpen(!saveMenuOpen)}
             aria-label={t('navbar.saveOptions')}
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
@@ -80,8 +103,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 className="navbar-save-menu-item"
                 onClick={() => {
-                  setSaveMenuOpen(false);
-                  onSaveMap();
+                  setSaveMenuOpen(false)
+                  onSaveMap()
                 }}
               >
                 {t('navbar.saveMapTitle')}
@@ -89,8 +112,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 className="navbar-save-menu-item"
                 onClick={() => {
-                  setSaveMenuOpen(false);
-                  onSaveAsMap();
+                  setSaveMenuOpen(false)
+                  onSaveAsMap()
                 }}
               >
                 {t('navbar.saveAsMapTitle')}
@@ -100,5 +123,5 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
     </header>
-  );
-};
+  )
+}

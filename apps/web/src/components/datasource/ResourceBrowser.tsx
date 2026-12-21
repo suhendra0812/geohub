@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Database, Folder, Layers, Plug, Server, Table2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react'
+import {
+  ChevronDown,
+  ChevronRight,
+  Database,
+  Folder,
+  Layers,
+  Plug,
+  Server,
+  Table2
+} from 'lucide-react'
 import {
   describeDsResource,
   listDataSourceKinds,
@@ -11,70 +20,90 @@ import {
   type DataSourceKind,
   type DsInfo,
   type DsPreview,
-  type DsResource,
-} from '../../services/api';
-import type { PortalAsset } from '../../types/portal';
-import { tx } from '../../i18n';
-import { ConfigForm, initialValues, splitValues, type ConfigValues } from './ConfigForm';
-import { ImportDialog } from './ImportDialog';
-import { DATASOURCE_COPY_ENABLED } from '../../config/features';
-import './datasource.css';
+  type DsResource
+} from '../../services/api'
+import type { PortalAsset } from '../../types/portal'
+import { tx } from '../../i18n'
+import { ConfigForm, initialValues, splitValues, type ConfigValues } from './ConfigForm'
+import { ImportDialog } from './ImportDialog'
+import { DATASOURCE_COPY_ENABLED } from '../../config/features'
+import './datasource.css'
 
-const ICONS: Record<string, typeof Folder> = { schema: Database, folder: Folder, service: Server, table: Table2, view: Table2, layer: Layers };
+const ICONS: Record<string, typeof Folder> = {
+  schema: Database,
+  folder: Folder,
+  service: Server,
+  table: Table2,
+  view: Table2,
+  layer: Layers
+}
 
 /** Data source detail: connection (managers), test, browse and preview. Read-only: nothing is copied (see `DATASOURCE_COPY_ENABLED`). */
-export function DataSourceView({ asset, onChanged }: { asset: PortalAsset; onChanged: () => void }) {
-  const manage = asset.permission === 'manage';
-  const kind = String(asset.config?.kind ?? '');
-  const [info, setInfo] = useState<DataSourceKind | null>(null);
-  const [values, setValues] = useState<ConfigValues>({});
-  const [editing, setEditing] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
+export function DataSourceView({
+  asset,
+  onChanged
+}: {
+  asset: PortalAsset
+  onChanged: () => void
+}) {
+  const manage = asset.permission === 'manage'
+  const kind = String(asset.config?.kind ?? '')
+  const [info, setInfo] = useState<DataSourceKind | null>(null)
+  const [values, setValues] = useState<ConfigValues>({})
+  const [editing, setEditing] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null)
 
   useEffect(() => {
     listDataSourceKinds()
       .then((ks) => {
-        const k = ks.find((x) => x.kind === kind) ?? null;
-        setInfo(k);
-        if (k) setValues(initialValues(k.config_schema, (asset.config?.settings as ConfigValues) ?? {}));
+        const k = ks.find((x) => x.kind === kind) ?? null
+        setInfo(k)
+        if (k)
+          setValues(initialValues(k.config_schema, (asset.config?.settings as ConfigValues) ?? {}))
       })
-      .catch(() => setInfo(null));
-  }, [kind, asset.config]);
+      .catch(() => setInfo(null))
+  }, [kind, asset.config])
 
   const run = async (f: () => Promise<string>) => {
-    setBusy(true);
-    setMsg(null);
+    setBusy(true)
+    setMsg(null)
     try {
-      setMsg({ ok: true, text: await f() });
+      setMsg({ ok: true, text: await f() })
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      setMsg({ ok: false, text: (e as Error).message })
     } finally {
-      setBusy(false);
+      setBusy(false)
     }
-  };
-  const test = () => run(async () => (await testDataSource(asset.id)).message);
+  }
+  const test = () => run(async () => (await testDataSource(asset.id)).message)
   const save = () =>
     run(async () => {
-      if (!info) return '';
-      const { settings, secrets } = splitValues(info.config_schema, values);
-      await updateDataSourceSettings(asset.id, kind, settings);
-      if (Object.keys(secrets).length) await putDataSourceSecrets(asset.id, secrets);
-      setEditing(false);
-      onChanged();
-      return tx('Tersimpan.', 'Saved.');
-    });
+      if (!info) return ''
+      const { settings, secrets } = splitValues(info.config_schema, values)
+      await updateDataSourceSettings(asset.id, kind, settings)
+      if (Object.keys(secrets).length) await putDataSourceSecrets(asset.id, secrets)
+      setEditing(false)
+      onChanged()
+      return tx('Tersimpan.', 'Saved.')
+    })
 
   if (!manage) {
     return (
       <div className="ds-card">
         <p>
-          <Plug size={15} strokeWidth={1.75} /> {info?.label ?? kind} · <code>{String(asset.config?.host ?? '')}</code>
+          <Plug size={15} strokeWidth={1.75} /> {info?.label ?? kind} ·{' '}
+          <code>{String(asset.config?.host ?? '')}</code>
         </p>
-        <p className="gh-muted small">{tx('Hanya pengelola sumber data yang bisa menjelajah datanya.', 'Only managers of this data source can browse its data.')}</p>
+        <p className="gh-muted small">
+          {tx(
+            'Hanya pengelola sumber data yang bisa menjelajah datanya.',
+            'Only managers of this data source can browse its data.'
+          )}
+        </p>
       </div>
-    );
+    )
   }
 
   return (
@@ -96,7 +125,15 @@ export function DataSourceView({ asset, onChanged }: { asset: PortalAsset; onCha
           </div>
         </div>
         {msg && <div className={`gh-alert ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</div>}
-        {info && <ConfigForm schema={info.config_schema} values={values} onChange={setValues} secretsSet={asset.secretsSet} disabled={!editing} />}
+        {info && (
+          <ConfigForm
+            schema={info.config_schema}
+            values={values}
+            onChange={setValues}
+            secretsSet={asset.secretsSet}
+            disabled={!editing}
+          />
+        )}
         {editing && (
           <p className="gh-muted small">
             {tx(
@@ -119,65 +156,98 @@ export function DataSourceView({ asset, onChanged }: { asset: PortalAsset; onCha
 
       <section className="ds-card">
         <h2 className="ad-h">{tx('Jelajahi data', 'Browse data')}</h2>
-        {kind === 'rest' ? <RestEndpoint onPick={setPicked} /> : <Tree assetId={asset.id} parent={undefined} onPick={setPicked} picked={picked?.id} />}
+        {kind === 'rest' ? (
+          <RestEndpoint onPick={setPicked} />
+        ) : (
+          <Tree assetId={asset.id} parent={undefined} onPick={setPicked} picked={picked?.id} />
+        )}
       </section>
 
       {picked && <ResourcePreview key={picked.id} asset={asset} resource={picked} />}
     </div>
-  );
+  )
 }
 
-function Tree({ assetId, parent, onPick, picked }: { assetId: string; parent?: string; onPick: (r: { id: string; name: string }) => void; picked?: string }) {
-  const [items, setItems] = useState<DsResource[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+function Tree({
+  assetId,
+  parent,
+  onPick,
+  picked
+}: {
+  assetId: string
+  parent?: string
+  onPick: (r: { id: string; name: string }) => void
+  picked?: string
+}) {
+  const [items, setItems] = useState<DsResource[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [open, setOpen] = useState<Record<string, boolean>>({})
   useEffect(() => {
     listDsResources(assetId, parent)
       .then(setItems)
-      .catch((e) => setErr((e as Error).message));
-  }, [assetId, parent]);
-  if (err) return <div className="gh-alert err">{err}</div>;
-  if (!items) return <p className="gh-muted small">{tx('Memuat…', 'Loading…')}</p>;
-  if (!items.length) return <p className="gh-muted small">{tx('Kosong.', 'Empty.')}</p>;
+      .catch((e) => setErr((e as Error).message))
+  }, [assetId, parent])
+  if (err) return <div className="gh-alert err">{err}</div>
+  if (!items) return <p className="gh-muted small">{tx('Memuat…', 'Loading…')}</p>
+  if (!items.length) return <p className="gh-muted small">{tx('Kosong.', 'Empty.')}</p>
   return (
     <ul className="ds-tree">
       {items.map((r) => {
-        const Icon = ICONS[r.kind] ?? Layers;
+        const Icon = ICONS[r.kind] ?? Layers
         return (
           <li key={r.id}>
             <button
               className={`ds-node${picked === r.id ? ' on' : ''}`}
-              onClick={() => (r.has_children ? setOpen((o) => ({ ...o, [r.id]: !o[r.id] })) : r.selectable && onPick({ id: r.id, name: r.name }))}
+              onClick={() =>
+                r.has_children
+                  ? setOpen((o) => ({ ...o, [r.id]: !o[r.id] }))
+                  : r.selectable && onPick({ id: r.id, name: r.name })
+              }
             >
-              {r.has_children ? open[r.id] ? <ChevronDown size={14} /> : <ChevronRight size={14} /> : <span className="ds-pad" />}
+              {r.has_children ? (
+                open[r.id] ? (
+                  <ChevronDown size={14} />
+                ) : (
+                  <ChevronRight size={14} />
+                )
+              ) : (
+                <span className="ds-pad" />
+              )}
               <Icon size={14} strokeWidth={1.75} />
               <span>{r.name}</span>
               {r.geometry_type && <em className="gh-muted small">{r.geometry_type}</em>}
             </button>
-            {r.has_children && open[r.id] && <Tree assetId={assetId} parent={r.id} onPick={onPick} picked={picked} />}
+            {r.has_children && open[r.id] && (
+              <Tree assetId={assetId} parent={r.id} onPick={onPick} picked={picked} />
+            )}
           </li>
-        );
+        )
       })}
     </ul>
-  );
+  )
 }
 
 /** REST sources have no catalogue: the endpoint is described by hand. */
 function RestEndpoint({ onPick }: { onPick: (r: { id: string; name: string }) => void }) {
-  const [path, setPath] = useState('');
-  const [recordsPath, setRecordsPath] = useState('');
-  const [lon, setLon] = useState('');
-  const [lat, setLat] = useState('');
-  const [paging, setPaging] = useState('none');
-  const [param, setParam] = useState('');
-  const [nextPath, setNextPath] = useState('');
+  const [path, setPath] = useState('')
+  const [recordsPath, setRecordsPath] = useState('')
+  const [lon, setLon] = useState('')
+  const [lat, setLat] = useState('')
+  const [paging, setPaging] = useState('none')
+  const [param, setParam] = useState('')
+  const [nextPath, setNextPath] = useState('')
   const build = useCallback(() => {
-    const r: Record<string, unknown> = { path: path.trim() };
-    if (recordsPath.trim()) r.records_path = recordsPath.trim();
-    if (lon.trim() && lat.trim()) Object.assign(r, { lon_field: lon.trim(), lat_field: lat.trim() });
-    if (paging !== 'none') r.paging = { type: paging, ...(param.trim() ? { param: param.trim() } : {}), ...(nextPath.trim() ? { next_path: nextPath.trim() } : {}) };
-    return JSON.stringify(r);
-  }, [path, recordsPath, lon, lat, paging, param, nextPath]);
+    const r: Record<string, unknown> = { path: path.trim() }
+    if (recordsPath.trim()) r.records_path = recordsPath.trim()
+    if (lon.trim() && lat.trim()) Object.assign(r, { lon_field: lon.trim(), lat_field: lat.trim() })
+    if (paging !== 'none')
+      r.paging = {
+        type: paging,
+        ...(param.trim() ? { param: param.trim() } : {}),
+        ...(nextPath.trim() ? { next_path: nextPath.trim() } : {})
+      }
+    return JSON.stringify(r)
+  }, [path, recordsPath, lon, lat, paging, param, nextPath])
   return (
     <div className="ds-form">
       <label>
@@ -185,8 +255,17 @@ function RestEndpoint({ onPick }: { onPick: (r: { id: string; name: string }) =>
         <input value={path} onChange={(e) => setPath(e.target.value)} placeholder="/hydrants" />
       </label>
       <label>
-        <span>{tx('Lokasi daftar record (JSON path, opsional)', 'Record list location (JSON path, optional)')}</span>
-        <input value={recordsPath} onChange={(e) => setRecordsPath(e.target.value)} placeholder="data.items" />
+        <span>
+          {tx(
+            'Lokasi daftar record (JSON path, opsional)',
+            'Record list location (JSON path, optional)'
+          )}
+        </span>
+        <input
+          value={recordsPath}
+          onChange={(e) => setRecordsPath(e.target.value)}
+          placeholder="data.items"
+        />
       </label>
       <div className="ds-row">
         <label>
@@ -211,33 +290,54 @@ function RestEndpoint({ onPick }: { onPick: (r: { id: string; name: string }) =>
         {(paging === 'page' || paging === 'offset') && (
           <label>
             <span>{tx('Nama parameter', 'Parameter name')}</span>
-            <input value={param} onChange={(e) => setParam(e.target.value)} placeholder={paging === 'page' ? 'page' : 'offset'} />
+            <input
+              value={param}
+              onChange={(e) => setParam(e.target.value)}
+              placeholder={paging === 'page' ? 'page' : 'offset'}
+            />
           </label>
         )}
         {paging === 'next_link' && (
           <label>
             <span>{tx('Lokasi tautan berikutnya', 'Next link location')}</span>
-            <input value={nextPath} onChange={(e) => setNextPath(e.target.value)} placeholder="links.next" />
+            <input
+              value={nextPath}
+              onChange={(e) => setNextPath(e.target.value)}
+              placeholder="links.next"
+            />
           </label>
         )}
       </div>
-      <button className="gh-btn ghost" disabled={!path.trim()} onClick={() => onPick({ id: build(), name: path.trim() })}>
+      <button
+        className="gh-btn ghost"
+        disabled={!path.trim()}
+        onClick={() => onPick({ id: build(), name: path.trim() })}
+      >
         {tx('Pratinjau', 'Preview')}
       </button>
     </div>
-  );
+  )
 }
 
-function ResourcePreview({ asset, resource }: { asset: PortalAsset; resource: { id: string; name: string } }) {
-  const [info, setInfo] = useState<DsInfo | null>(null);
-  const [pv, setPv] = useState<DsPreview | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
+function ResourcePreview({
+  asset,
+  resource
+}: {
+  asset: PortalAsset
+  resource: { id: string; name: string }
+}) {
+  const [info, setInfo] = useState<DsInfo | null>(null)
+  const [pv, setPv] = useState<DsPreview | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
   useEffect(() => {
-    Promise.all([describeDsResource(asset.id, resource.id), previewDsResource(asset.id, resource.id, 20)])
+    Promise.all([
+      describeDsResource(asset.id, resource.id),
+      previewDsResource(asset.id, resource.id, 20)
+    ])
       .then(([i, p]) => (setInfo(i), setPv(p)))
-      .catch((e) => setErr((e as Error).message));
-  }, [asset.id, resource.id]);
+      .catch((e) => setErr((e as Error).message))
+  }, [asset.id, resource.id])
   return (
     <section className="ds-card">
       <div className="ds-card-head">
@@ -245,7 +345,11 @@ function ResourcePreview({ asset, resource }: { asset: PortalAsset; resource: { 
           {tx('Pratinjau', 'Preview')} · {resource.name}
         </h2>
         {info && DATASOURCE_COPY_ENABLED && (
-          <button className="gh-btn" disabled={!info.key_candidates.length && !info.fields.length} onClick={() => setImporting(true)}>
+          <button
+            className="gh-btn"
+            disabled={!info.key_candidates.length && !info.fields.length}
+            onClick={() => setImporting(true)}
+          >
             {tx('Impor sebagai dataset', 'Import as dataset')}
           </button>
         )}
@@ -253,8 +357,10 @@ function ResourcePreview({ asset, resource }: { asset: PortalAsset; resource: { 
       {err && <div className="gh-alert err">{err}</div>}
       {info && (
         <p className="gh-muted small">
-          {info.geometry ? tx('Geometri: {g}', 'Geometry: {g}', { g: info.geometry.geometry_type }) : tx('Tanpa geometri — data tabel', 'No geometry — table data')} ·{' '}
-          {tx('{n} field', '{n} fields', { n: info.fields.length })}
+          {info.geometry
+            ? tx('Geometri: {g}', 'Geometry: {g}', { g: info.geometry.geometry_type })
+            : tx('Tanpa geometri — data tabel', 'No geometry — table data')}{' '}
+          · {tx('{n} field', '{n} fields', { n: info.fields.length })}
         </p>
       )}
       {pv && (
@@ -281,12 +387,19 @@ function ResourcePreview({ asset, resource }: { asset: PortalAsset; resource: { 
           </table>
         </div>
       )}
-      {importing && info && <ImportDialog source={asset} resource={resource} info={info} onClose={() => setImporting(false)} />}
+      {importing && info && (
+        <ImportDialog
+          source={asset}
+          resource={resource}
+          info={info}
+          onClose={() => setImporting(false)}
+        />
+      )}
     </section>
-  );
+  )
 }
 
 function fmt(v: unknown): string {
-  if (v === null || v === undefined) return '';
-  return typeof v === 'object' ? JSON.stringify(v) : String(v);
+  if (v === null || v === undefined) return ''
+  return typeof v === 'object' ? JSON.stringify(v) : String(v)
 }

@@ -1,4 +1,4 @@
-import type { LayerItem } from '../types/map';
+import type { LayerItem } from '../types/map'
 
 /** Saved map layers with the defaults Map Studio applies on load. */
 export function normalizeLayers(raw: unknown[]): LayerItem[] {
@@ -6,11 +6,12 @@ export function normalizeLayers(raw: unknown[]): LayerItem[] {
     .filter((l) => l && l.id)
     .map((l) => ({
       ...l,
-      geometryType: l.geometryType || l.data?.features?.[0]?.geometry?.type?.replace('Multi', '') || 'Polygon',
+      geometryType:
+        l.geometryType || l.data?.features?.[0]?.geometry?.type?.replace('Multi', '') || 'Polygon',
       itemType: l.itemType || 'vector',
       sourceType: l.sourceType || 'geojson',
       opacity: typeof l.opacity === 'number' ? l.opacity : 0.9,
       visible: l.visible !== false,
-      style: l.style || {},
-    }));
+      style: l.style || {}
+    }))
 }

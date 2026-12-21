@@ -1,0 +1,20 @@
+# HTTPS front door, used with docker-compose.prod.yml (staging and production).
+#   SITE_ADDRESS     the public host of the app, e.g. geohub.test or gis.example.com
+#   S3_SITE_ADDRESS  the public host of the object storage (presigned URLs are signed for it)
+#   PROXY_TLS        "internal" for Caddy's own CA (staging), or an email for Let's Encrypt (production)
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	tls {$PROXY_TLS}
+	header Strict-Transport-Security "max-age=31536000"
+	import /etc/caddy/routes.caddy
+}
+
+{$S3_SITE_ADDRESS} {
+	tls {$PROXY_TLS}
+	header Strict-Transport-Security "max-age=31536000"
+	# Uploads can be large: Caddy streams request bodies, nothing is buffered or capped here.
+	reverse_proxy storage:9000
+}

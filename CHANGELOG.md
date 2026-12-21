@@ -5,7 +5,11 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- A `proxy` service (Caddy) is the front door of the container stack: it routes `/api`, `/ogc` and `/health` to the API and everything else to the web image. With `docker-compose.prod.yml` it serves HTTPS on ports 80 and 443 for the app and for the object storage (`SITE_ADDRESS`, `S3_SITE_ADDRESS`, `PROXY_TLS`): Caddy's own CA for staging (`geohub.test`), Let's Encrypt for production. Staging and production now use the same compose files. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - The Release workflow publishes the API and web images to GHCR (`geohub-api` and `geohub-web`, tagged with the version and `latest`). `docker-compose.prod.yml` runs those images instead of building from source, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) describes environments, install, update, rollback and backups.
+
+### Changed
+- The web image serves the static app with Caddy instead of nginx and no longer proxies the API (the `proxy` service does). It has no host port of its own: `WEB_PORT` now maps to the proxy. nginx is gone from the project.
 
 ## [0.13.0] - 2026-12-21
 

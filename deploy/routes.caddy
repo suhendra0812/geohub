@@ -1,0 +1,19 @@
+# Routes shared by every proxy site (plain http and TLS): the API paths go to the API,
+# everything else to the static web image. Imported inside a site block.
+request_body {
+	max_size 64MB
+}
+encode zstd gzip
+
+@api path /api/* /ogc /ogc/* /health
+handle @api {
+	reverse_proxy api:8080 {
+		transport http {
+			response_header_timeout 120s
+		}
+	}
+}
+
+handle {
+	reverse_proxy web:8080
+}

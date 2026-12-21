@@ -8,7 +8,7 @@ Two ways to run the stack. Both need Docker for PostGIS and object storage.
 
 ```sh
 cp .env.example .env                                  # first time: set the secrets
-docker compose up -d --build                          # db, storage, api, web
+docker compose up -d --build                          # db, storage, api, web, proxy (http on :5173)
 docker compose up -d --build api web                  # after code changes: rebuild only these two
 ```
 
@@ -24,7 +24,7 @@ node scripts/dev.mjs      # or: npm run dev
 
 The root `package.json` only holds shortcuts (no dependencies, no version): `npm run dev`, `npm run infra:up` (db and storage), `npm run infra:down` and `npm run infra:logs`. The API is Rust and `apps/web` is the only JavaScript package, so there is no workspace tooling (pnpm, Turborepo) to configure.
 
-- Web: <http://localhost:5173> (Vite's own dev server, no nginx). API: <http://localhost:8080>. Vite proxies `/api`, `/ogc` and `/health` to the API. Change the ports with `DEV_WEB_PORT` and `DEV_API_PORT` in `.env`.
+- Web: <http://localhost:5173> (Vite's own dev server, no proxy). API: <http://localhost:8080>. Vite proxies `/api`, `/ogc` and `/health` to the API. Change the ports with `DEV_WEB_PORT` and `DEV_API_PORT` in `.env`.
 - It reads `.env` (the file compose uses), builds `DATABASE_URL` and the storage endpoints for `localhost`, and runs the API with `APP_ENV=development`. Ctrl+C stops the API and the web app; `db` and `storage` keep running (`docker compose stop db storage`).
 - It builds `geohub-ingest` first, because file import runs that binary and `cargo run` builds only the API. The first build takes a few minutes; later ones are incremental.
 - Do not run it next to the full container stack on the same database: stop `api` and `web` first (`docker compose stop api web`), or two APIs run migrations and schedulers twice. The script warns when it sees the container.

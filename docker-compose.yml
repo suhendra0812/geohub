@@ -2,9 +2,12 @@
 #   cp .env.example .env   # set secrets
 #   docker compose up -d --build
 #
-# Services: db (PostGIS) · storage (RustFS, S3-compatible) · api (Rust) · web (nginx + PWA)
-# Only `web` is published; it proxies /api to the API. Storage is published
-# separately because browsers upload/download with presigned URLs.
+# Services: db (PostGIS) · storage (RustFS, S3-compatible) · api (Rust) · web (Caddy, static PWA)
+#            · proxy (Caddy, the front door: /api, /ogc, /health -> api, the rest -> web)
+# Here the proxy serves plain http on WEB_PORT. docker-compose.prod.yml turns it into the HTTPS front
+# door (staging and production). Storage is published separately in this file because browsers
+# upload/download with presigned URLs; behind TLS it gets its own host instead.
+# For day-to-day development run only db and storage (npm run infra:up) and see docs/DEVELOPMENT.md.
 
 name: geohub
 
@@ -126,15 +129,33 @@ services:
       tags: ["geohub/web:latest"]
     image: geohub/web:${APP_VERSION:-0.13.0}
     <<: *restart
+
+  proxy:
+    container_name: ${COMPOSE_PROJECT_NAME:-geohub}-proxy
+    image: caddy:2.10-alpine
+    <<: *restart
     depends_on:
       - api
+      - web
+    environment:
+      # Only read by deploy/Caddyfile.tls (docker-compose.prod.yml).
+      SITE_ADDRESS: ${SITE_ADDRESS:-}
+      S3_SITE_ADDRESS: ${S3_SITE_ADDRESS:-}
+      PROXY_TLS: ${PROXY_TLS:-internal}
+    volumes:
+      - ./deploy/Caddyfile.http:/etc/caddy/Caddyfile:ro
+      - ./deploy/routes.caddy:/etc/caddy/routes.caddy:ro
+      - proxy-data:/data
+      - proxy-config:/config
     ports:
-      - "${WEB_PORT:-5173}:8080"
+      - "${WEB_PORT:-5173}:80"
 
 volumes:
   pgdata:
   objects:
   export-tmp:
+  proxy-data:
+  proxy-config:
 
 # Optional CA bundle for builds behind TLS-inspecting proxies (EXTRA_CA_FILE in .env).
 secrets:

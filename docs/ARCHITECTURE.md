@@ -2,9 +2,9 @@
 
 ```
  Browser / PWA (React, MapLibre, Workbox, IndexedDB)      QGIS (geohub-qgis plugin)
-   │  same-origin /api/*, /ogc/*             │ presigned PUT/GET (direct)
+   │  proxy: /api/*, /ogc/*, the rest → web (static)           │ presigned PUT/GET (direct)
    ▼                                         ▼
- web (nginx-unprivileged) ──/api, /ogc──▶ api (Rust/axum) ──S3 SigV4──▶ storage (RustFS / any S3)
+ proxy (Caddy) ──/api, /ogc──▶ api (Rust/axum) ──S3 SigV4──▶ storage (RustFS / any S3)
                                         │        └──▶ external data sources, OGC services (guarded by `net`)
                                         ▼
                                db (PostgreSQL 17 + PostGIS 3.5)

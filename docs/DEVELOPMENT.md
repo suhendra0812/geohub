@@ -36,6 +36,10 @@ feature history (per-snapshot policies, `as_of`, restore, stored conflicts),
 anonymous access, read-only API keys, presigned upload/download to object storage,
 the SSRF guard, and the audit log.
 
+## Pull requests
+
+A pull request adds an entry under `## [Unreleased]` in [CHANGELOG.md](../CHANGELOG.md), grouped as Added, Changed, Fixed or Removed, written for the people who use GeoHub. The **Changelog** check fails without one. A change that needs no entry (tooling, a refactor, tests, a docs-only edit) takes the `no-changelog` label instead; add the label and the check passes again. The release notes are built from the CHANGELOG, so an entry that is missing is a line missing from the release.
+
 ## Public URL
 
 **Production must set `GEOHUB_PUBLIC_URL`** (e.g. `https://gis.example.com`). Without it the OGC API

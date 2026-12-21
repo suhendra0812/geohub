@@ -1,0 +1,33 @@
+name: Changelog
+
+# Every pull request either adds an entry to CHANGELOG.md (under [Unreleased]) or carries the
+# `no-changelog` label, for changes that need no entry (tooling, refactors, tests, docs). See
+# docs/DEVELOPMENT.md. The release notes are built from CHANGELOG.md, so a missing entry is a
+# missing line in the release.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: CHANGELOG.md changed, or labelled no-changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          case ",$LABELS," in
+            *,no-changelog,*) echo "Labelled no-changelog: no entry needed."; exit 0 ;;
+          esac
+          if gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only | grep -qx 'CHANGELOG.md'; then
+            echo "CHANGELOG.md is part of this pull request."
+          else
+            echo "::error title=CHANGELOG.md not updated::Add an entry under [Unreleased] in CHANGELOG.md, or add the 'no-changelog' label if this change needs none."
+            exit 1
+          fi

@@ -16,6 +16,7 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 | 0.10.0 | 2026-12-17 | Single sign-on, two-step verification & public home | [SSO and MFA](modules/sso-mfa.md), [public home](modules/public-home.md) | #22, #23 |
 | 0.11.0 | 2026-12-18 | Runtime modes, SSO settings & asset creation menu | [runtime modes](modules/runtime-modes.md), [assets & Workspace](modules/assets-workspace.md), [data sources](modules/data-sources.md) | #26, #27, #28, #29 |
 | 0.12.0 | 2026-12-21 | Catalogue and Map Studio redesign | [Map Studio](modules/map-studio.md), [assets & Workspace](modules/assets-workspace.md) | #31 |
+| 0.13.0 | 2026-12-21 | Raster style & versioned images | [hosted rasters](modules/raster.md), [versioning](VERSIONING.md) | #34 |
 
 ## Before 0.1.0
 
@@ -100,6 +101,13 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 - **Layout**: a menu beside the logo, the map name in the top bar, a bottom dock and one panel at a time on phones, a grid toolbox.
 - **Per layer type**: rasters and tile services show only *Source* and no *Table* button.
 - **Save map**: choose a folder.
+
+## 0.13.0 — Raster style & versioned images
+
+- **Raster style**: a single-band raster can use a color ramp (range, continuous or discrete, inverted); any hosted raster has brightness, contrast, saturation, hue and resampling.
+- **Map Studio**: the toolbox is closed until opened; the Catalogue scope is a dropdown (All, My assets, Shared with me).
+- **Docker images** are tagged with the release version and `latest`, with a version label.
+- **Release workflow** no longer fails when the Release already exists.
 
 ## Next
 

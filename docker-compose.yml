@@ -56,10 +56,10 @@ services:
         APP_VERSION: ${APP_VERSION:-}
         CARGO_PROFILE: ${CARGO_PROFILE:-release}
       labels:
-        org.opencontainers.image.version: ${APP_VERSION:-0.12.0}
+        org.opencontainers.image.version: ${APP_VERSION:-0.13.0}
       tags: ["geohub/api:latest"]
     # Tagged with the release version; scripts/bump-version.sh keeps this default in step.
-    image: geohub/api:${APP_VERSION:-0.12.0}
+    image: geohub/api:${APP_VERSION:-0.13.0}
     <<: *restart
     depends_on:
       db:
@@ -122,9 +122,9 @@ services:
       args:
         APP_VERSION: ${APP_VERSION:-}
       labels:
-        org.opencontainers.image.version: ${APP_VERSION:-0.12.0}
+        org.opencontainers.image.version: ${APP_VERSION:-0.13.0}
       tags: ["geohub/web:latest"]
-    image: geohub/web:${APP_VERSION:-0.12.0}
+    image: geohub/web:${APP_VERSION:-0.13.0}
     <<: *restart
     depends_on:
       - api

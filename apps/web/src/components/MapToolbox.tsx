@@ -1,9 +1,9 @@
 // One map toolbox in the top-left corner of the map: navigation (zoom,
 // locate, fullscreen), map (bookmarks, basemap, screenshot) and analysis
-// (measure distance/area, 3D, north up, full extent). Always open on
-// widescreen; collapsible elsewhere. Menus and the measurement readout open
+// (measure distance/area, 3D, north up, full extent). Closed until the wrench
+// button is clicked, on every screen size. Menus and the measurement readout open
 // to the right of the toolbox.
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Bookmark,
   Camera,
@@ -27,7 +27,6 @@ import type { BasemapOption, MeasurementMode, SpatialBookmark } from '../types/m
 import { BASEMAPS } from '../services/basemaps';
 import { useLanguage, tx } from '../i18n';
 import '../styles/map-toolbox.css';
-import { WIDE_QUERY } from '../lib/breakpoints';
 
 const BOOKMARKS: SpatialBookmark[] = [
   { id: 'indonesia-ikn', name: 'Nusantara (IKN)', flag: '🇮🇩', center: [116.75, -1.05], zoom: 10.5, pitch: 45, bearing: -15 },
@@ -67,12 +66,12 @@ const I = { size: 17, strokeWidth: 1.75 } as const;
 
 export const MapToolbox: React.FC<MapToolboxProps> = (p) => {
   const { t } = useLanguage();
-  const wide = useWidescreen();
   const [isOpen, setIsOpen] = useState(false);
   const [menu, setMenu] = useState<'bookmarks' | 'basemap' | null>(null);
   // Menus open beside the column, level with the button that opened them.
   const [menuTop, setMenuTop] = useState(0);
-  const shown = wide || isOpen;
+  // Collapsed by default on every screen size; the wrench button opens it.
+  const shown = isOpen;
   const toggleMenu = (m: 'bookmarks' | 'basemap', el: HTMLElement) => {
     const col = el.closest('.mt-col') as HTMLElement | null;
     setMenuTop(el.offsetTop - (col?.scrollTop ?? 0));
@@ -96,8 +95,7 @@ export const MapToolbox: React.FC<MapToolboxProps> = (p) => {
   return (
     <div className="map-toolbox" onMouseLeave={() => setMenu(null)}>
       {/* The show/hide button sits on its own; the tools open to its right */}
-      {!wide && (
-        <div className="mt-toggle-box">
+      <div className="mt-toggle-box">
           {btn(
             'toggle',
             isOpen ? tx('Sembunyikan alat peta', 'Hide map tools') : tx('Tampilkan alat peta', 'Show map tools'),
@@ -109,7 +107,6 @@ export const MapToolbox: React.FC<MapToolboxProps> = (p) => {
             isOpen
           )}
         </div>
-      )}
 
       {shown && (
         <div className="mt-col">
@@ -233,16 +230,3 @@ export const MapToolbox: React.FC<MapToolboxProps> = (p) => {
     </div>
   );
 };
-
-
-/** True on widescreen viewports (≥ 1280 px wide), kept in sync with resizes. */
-export function useWidescreen(): boolean {
-  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(WIDE_QUERY).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(WIDE_QUERY);
-    const on = () => setWide(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return wide;
-}

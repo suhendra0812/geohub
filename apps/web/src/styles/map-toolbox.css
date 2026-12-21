@@ -1,4 +1,4 @@
-/* Map toolbox: one column of map tools in the top-left corner of the map */
+/* Map toolbox: the 12 map tools in an even 4 × 3 grid (the show/hide button spans the top), in the top-left corner of the map */
 .map-toolbox {
   position: absolute;
   top: 12px;
@@ -10,10 +10,11 @@
   max-height: calc(100% - 64px);
 }
 .map-toolbox .mt-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-0-5);
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1);
   padding: var(--space-1);
   max-height: 100%;
   overflow-y: auto;
@@ -62,7 +63,8 @@
 }
 .map-toolbox .mt-sep {
   display: block;
-  width: 22px;
+  grid-column: 1 / -1;
+  width: 100%;
   height: 1px;
   margin: var(--space-1) 0;
   background: var(--border, var(--border));
@@ -91,12 +93,37 @@
   .map-toolbox .mt-sep {
     width: 26px;
   }
+  .map-toolbox .map-tool-dropdown.mt-menu,
+  .map-toolbox .mt-readout {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    left: 0;
+    margin-top: 0 !important;
+  }
   .map-toolbox .map-tool-dropdown.mt-menu {
-    width: min(240px, calc(100vw - 80px));
+    width: min(240px, calc(100vw - 16px));
     min-width: 0;
     max-height: calc(100vh - 140px);
   }
   .map-toolbox .mt-readout {
-    width: min(248px, calc(100vw - 80px));
+    width: min(248px, calc(100vw - 16px));
   }
+}
+
+/* Even grid: no separators. The show/hide button has its own box, to the left. */
+.map-toolbox .mt-col .mt-sep {
+  display: none;
+}
+.map-toolbox .mt-toggle-box {
+  flex: none;
+  padding: var(--space-1);
+  background: var(--surface-overlay);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+.map-toolbox .mt-toggle.active {
+  background: var(--surface-hover);
+  color: var(--text);
 }

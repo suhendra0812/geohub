@@ -120,7 +120,7 @@ export function RelationsPanel({ asset, onChanged }: { asset: PortalAsset; onCha
           </label>
           {tables.length === 0 && (
             <p className="gh-muted small">
-              {tx('Belum ada tabel. Buat lewat Workspace → Buat aset → Buat baru → Tabel.', 'No tables yet. Create one via Workspace → Create asset → Create new → Table.')}
+              {tx('Belum ada tabel. Buat lewat Katalog → Buat aset → Buat baru → Tabel.', 'No tables yet. Create one via Catalogue → Create asset → Create new → Table.')}
             </p>
           )}
           <label>

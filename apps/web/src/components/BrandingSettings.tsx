@@ -194,7 +194,7 @@ export function BrandingSettings() {
               actions={
                 <>
                   <span className="gh-btn ghost" aria-hidden="true">
-                    <FolderOpen size={16} strokeWidth={1.75} /> {tx('Kelola Ruang Kerja', 'Manage workspace')}
+                    <FolderOpen size={16} strokeWidth={1.75} /> {tx('Kelola Katalog', 'Manage catalogue')}
                   </span>
                   <span className="gh-btn" aria-hidden="true">
                     <MapIcon size={16} strokeWidth={1.75} /> {tx('Buka Map Studio', 'Open Map Studio')}

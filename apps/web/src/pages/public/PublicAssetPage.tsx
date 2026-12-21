@@ -6,7 +6,7 @@ import type { PortalAsset } from '../../types/portal';
 import { useAuth } from '../../auth';
 import { useLanguage, tx } from '../../i18n';
 import { PublicLayout } from '../../layouts/PublicLayout';
-import { AssetTypeIcon, EmptyState, timeAgo } from '../../components/ui';
+import { AssetTypeIcon, EmptyState, timeAgo, assetFacet } from '../../components/ui';
 import '../../styles/asset-details.css';
 
 const AssetPreviewMap = lazy(() => import('../../components/asset/AssetPreviewMap'));
@@ -62,7 +62,7 @@ export function PublicAssetPage() {
           <div>
             <h1 className="page-title">{asset.title}</h1>
             <p className="page-subtitle">
-              {t('typeLabel.' + asset.type)} · {asset.owner} · {timeAgo(asset.modified, lang)}
+              {t('typeLabel.' + assetFacet(asset))} · {asset.owner} · {timeAgo(asset.modified, lang)}
             </p>
           </div>
           {!user && (
@@ -80,7 +80,7 @@ export function PublicAssetPage() {
         ) : (
           <section className="ad-card ad-preview">
             <div className={`ad-placeholder t-${asset.type}`}>
-              <AssetTypeIcon type={asset.type} size={40} />
+              <AssetTypeIcon type={assetFacet(asset)} size={40} />
             </div>
           </section>
         )}

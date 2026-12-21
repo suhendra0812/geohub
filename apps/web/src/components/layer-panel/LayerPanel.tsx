@@ -12,13 +12,26 @@ export type LayerTab = 'filter' | 'style' | 'popup' | 'labels' | 'fields' | 'exp
 
 export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: IconType }[] = [
   { id: 'filter', get label() { return tx('Filter', 'Filter'); }, get title() { return tx('Filter — atur data yang tampil', 'Filter — choose which data is shown'); }, icon: Filter },
-  { id: 'style', get label() { return tx('Style', 'Style'); }, get title() { return tx('Style — simbologi tunggal, kategori, atau gradasi', 'Style — single, category or graduated symbology'); }, icon: Palette },
+  { id: 'style', get label() { return tx('Gaya', 'Style'); }, get title() { return tx('Gaya — simbologi tunggal, kategori, atau gradasi', 'Style — single, category or graduated symbology'); }, icon: Palette },
   { id: 'popup', get label() { return tx('Pop-up', 'Pop-up'); }, get title() { return tx('Pop-up — templat informasi fitur', 'Pop-up — feature info template'); }, icon: MessageSquareText },
   { id: 'labels', get label() { return tx('Label', 'Labels'); }, get title() { return tx('Label — teks label pada fitur', 'Labels — text labels on features'); }, icon: Tag },
-  { id: 'fields', get label() { return tx('Fields', 'Fields'); }, get title() { return tx('Fields — alias, urutan, dan format', 'Fields — aliases, order and formats'); }, icon: ListChecks },
-  { id: 'expression', get label() { return tx('Ekspresi', 'Expressions'); }, get title() { return tx('Ekspresi — field hasil rumus', 'Expressions — calculated fields'); }, icon: Calculator },
-  { id: 'source', get label() { return tx('Sumber', 'Source'); }, get title() { return tx('Sumber — asal dan skema data', 'Source — data origin and schema'); }, icon: Database }
+  { id: 'fields', get label() { return tx('Kolom', 'Fields'); }, get title() { return tx('Kolom — alias, urutan, dan format', 'Fields — aliases, order and formats'); }, icon: ListChecks },
+  { id: 'expression', get label() { return tx('Ekspresi', 'Expressions'); }, get title() { return tx('Ekspresi — kolom hasil rumus', 'Expressions — calculated fields'); }, icon: Calculator },
+  { id: 'source', get label() { return tx('Sumber', 'Source'); }, get title() { return tx('Sumber — nama, jenis, dan tautan ke aset', 'Source — name, type and link to the asset'); }, icon: Database }
 ];
+
+/**
+ * The properties tabs a layer supports. A raster or tile layer has no features to filter,
+ * label, list or calculate on and takes its look from the server, so it has Source only.
+ * A vector layer drawn from tiles has no feature data to filter, list or calculate on.
+ */
+export function layerTabs(layer: LayerItem | null): LayerTab[] {
+  const all = LAYER_TABS.map((t) => t.id);
+  if (!layer) return all;
+  if (layer.itemType === 'raster') return ['source'];
+  if (!layer.data) return all.filter((t) => t !== 'filter' && t !== 'fields' && t !== 'expression');
+  return all;
+}
 
 /** Is this tab "on" for the layer (dot indicator in the strip)? */
 function tabActive(layer: LayerItem | null, tab: LayerTab): boolean {
@@ -67,7 +80,7 @@ export function LayerSettingsStrip({
         <span>{tx('Edit', 'Edit')}</span>
       </button>
       <i className="lp-strip-sep" aria-hidden />
-      {LAYER_TABS.map((t) => (
+      {LAYER_TABS.filter((t) => layerTabs(layer).includes(t.id)).map((t) => (
         <button
           key={t.id}
           type="button"
@@ -88,19 +101,19 @@ export function LayerSettingsStrip({
 
 export function LayerPanel({
   layer,
-  tab,
+  tab: wanted,
   onTab,
   onChange,
-  onClose,
-  onOpenTable
+  onClose
 }: {
   layer: LayerItem;
   tab: LayerTab;
   onTab: (t: LayerTab) => void;
   onChange: (patch: Partial<LayerItem>) => void;
   onClose: () => void;
-  onOpenTable: () => void;
 }) {
+  const tabs = layerTabs(layer);
+  const tab = tabs.includes(wanted) ? wanted : tabs[0];
   const meta = LAYER_TABS.find((t) => t.id === tab)!;
   return (
     <aside className="lp-panel" aria-label={`${meta.label} — ${layer.name}`}>
@@ -116,7 +129,7 @@ export function LayerPanel({
         </button>
       </header>
       <div className="lp-tabs" role="tablist">
-        {LAYER_TABS.map((t) => (
+        {LAYER_TABS.filter((t) => tabs.includes(t.id)).map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => onTab(t.id)} title={t.title}>
             <t.icon size={15} strokeWidth={1.75} />
             <span>{t.label}</span>
@@ -130,7 +143,7 @@ export function LayerPanel({
         {tab === 'labels' && <LabelTab layer={layer} onChange={onChange} />}
         {tab === 'fields' && <FieldsTab layer={layer} onChange={onChange} />}
         {tab === 'expression' && <ExpressionTab layer={layer} onChange={onChange} />}
-        {tab === 'source' && <SourceTab layer={layer} onOpenTable={onOpenTable} />}
+        {tab === 'source' && <SourceTab layer={layer} />}
       </div>
     </aside>
   );

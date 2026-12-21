@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, EyeOff, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, EyeOff, Pencil, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import type { ExpressionField, FieldFormat, FieldFormatKind, FieldSetting, LayerItem } from '../../types/map';
 import { formatValue, layerFeatures, layerFields, type FieldInfo } from '../../lib/layerView';
 import { FN_GROUPS, FUNCS, GEOMETRY_VARIABLES, compileExpression, validateExpression } from '../../lib/layerExpr';
-import { getGeoJsonBounds } from '../../services/gisUtils';
 import { Row, Section, TemplateInput, Toggle, TypeBadge, TYPE_LABEL } from './controls';
-import { getLocale, tx } from '../../i18n';
+import { tx } from '../../i18n';
 import { confirmDialog } from '../dialogs';
 
 /* ------------------------------------------------------------------ */
@@ -45,11 +44,11 @@ export function FieldsTab({ layer, onChange }: { layer: LayerItem; onChange: (p:
   };
 
   if (!layer.data) return <div className="lp-empty">{tx('Layer ini tidak punya atribut.', 'This layer has no attributes.')}</div>;
-  if (!fields.length) return <div className="lp-empty">{tx('Layer belum punya field.', 'This layer has no fields yet.')}</div>;
+  if (!fields.length) return <div className="lp-empty">{tx('Layer belum punya kolom.', 'This layer has no fields yet.')}</div>;
 
   return (
     <>
-      <p className="lp-hint block">{tx('Alias, urutan, format, dan visibilitas berlaku untuk pop-up, label, dan tabel atribut. Nama field asli tidak berubah.', 'Alias, order, format and visibility apply to pop-ups, labels and the attribute table. Original field names don\'t change.')}</p>
+      <p className="lp-hint block">{tx('Alias, urutan, format, dan visibilitas berlaku untuk pop-up, label, dan tabel atribut. Nama kolom asli tidak berubah.', 'Alias, order, format and visibility apply to pop-ups, labels and the attribute table. Original field names don\'t change.')}</p>
       <div className="lp-fields">
         {fields.map((f, i) => {
           const set = (layer.fields ?? []).find((x) => x.name === f.name);
@@ -90,7 +89,7 @@ export function FieldsTab({ layer, onChange }: { layer: LayerItem; onChange: (p:
                       {f.computed ? ' · ekspresi' : ''}
                     </span>
                   </Row>
-                  <Row label={tx('Format', tx('Format', 'Format'))}>
+                  <Row label={tx('Format', 'Format')}>
                     <select className="lp-input" value={fmt.kind} onChange={(e) => setFmt({ kind: e.target.value as FieldFormatKind })}>
                       {FORMATS.filter((o) => o.for.includes(f.type)).map((o) => (
                         <option key={o.value} value={o.value}>
@@ -159,7 +158,7 @@ function ExpressionEditor({ layer, initial, onSave, onCancel }: { layer: LayerIt
   const fields = layerFields(layer).filter((f) => f.name !== initial.name);
   const names = fields.map((f) => f.name);
   const error = validateExpression(e.expression, names);
-  const nameErr = !e.name ? tx('Nama field wajib diisi', 'Field name is required') : !editing && names.includes(e.name) ? tx('Nama field sudah dipakai', 'Field name is already used') : null;
+  const nameErr = !e.name ? tx('Nama kolom wajib diisi', 'Field name is required') : !editing && names.includes(e.name) ? tx('Nama kolom sudah dipakai', 'Field name is already used') : null;
   const [grp, setGrp] = useState<string>('math');
 
   const preview = useMemo(() => {
@@ -182,7 +181,7 @@ function ExpressionEditor({ layer, initial, onSave, onCancel }: { layer: LayerIt
   return (
     <div className="lp-expr-editor">
       <div className="lp-two">
-        <Row label={tx('Nama field', 'Field name')}>
+        <Row label={tx('Nama kolom', 'Field name')}>
           <input className="lp-input" value={e.name} disabled={editing} placeholder="luas_ha" onChange={(ev) => setE({ ...e, name: slug(ev.target.value) })} />
         </Row>
         <Row label={tx('Tipe hasil', 'Result type')}>
@@ -193,7 +192,7 @@ function ExpressionEditor({ layer, initial, onSave, onCancel }: { layer: LayerIt
           </select>
         </Row>
       </div>
-      <Row label={tx('Alias', tx('Alias', 'Alias'))}>
+      <Row label={tx('Alias', 'Alias')}>
         <input className="lp-input" value={e.alias} placeholder={tx('Luas (ha)', 'Area (ha)')} onChange={(ev) => setE({ ...e, alias: ev.target.value })} />
       </Row>
       <Row label={tx('Ekspresi', 'Expression')}>
@@ -237,7 +236,7 @@ function ExpressionEditor({ layer, initial, onSave, onCancel }: { layer: LayerIt
           {tx('Batal', 'Cancel')}
         </button>
         <button type="button" className="lp-btn" disabled={!!error || !!nameErr} title={nameErr ?? error ?? ''} onClick={() => onSave({ ...e, alias: e.alias || e.name })}>
-          {editing ? tx('Simpan', 'Save') : tx('Tambahkan field', 'Add field')}
+          {editing ? tx('Simpan', 'Save') : tx('Tambahkan kolom', 'Add field')}
         </button>
       </div>
       {nameErr && e.expression && <div className="lp-hint block">{nameErr}</div>}
@@ -257,7 +256,7 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
     setEdit(null);
   };
   const remove = async (name: string) => {
-    const ok = await confirmDialog({ title: tx('Hapus field ekspresi “{n}”?', 'Delete expression field “{n}”?', { n: name }), message: tx('Simbol, label, atau filter yang memakainya akan kosong.', 'Symbols, labels or filters that use it will be empty.'), confirmLabel: tx('Hapus', 'Delete'), danger: true });
+    const ok = await confirmDialog({ title: tx('Hapus kolom ekspresi “{n}”?', 'Delete expression field “{n}”?', { n: name }), message: tx('Simbol, label, atau filter yang memakainya akan kosong.', 'Symbols, labels or filters that use it will be empty.'), confirmLabel: tx('Hapus', 'Delete'), danger: true });
     if (!ok) return;
     onChange({ expressions: list.filter((x) => x.name !== name) });
   };
@@ -265,7 +264,7 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
   return (
     <>
       <p className="lp-hint block">
-        {tx('Field ekspresi dihitung di peta untuk setiap fitur dan bisa dipakai di filter, simbol, pop-up, label, dan tabel. Data sumber tidak berubah.', 'Expression fields are calculated on the map for each feature and can be used in filters, symbols, pop-ups, labels and the table. Source data is not changed.')}
+        {tx('Kolom ekspresi dihitung di peta untuk setiap fitur dan bisa dipakai di filter, simbol, pop-up, label, dan tabel. Data sumber tidak berubah.', 'Expression fields are calculated on the map for each feature and can be used in filters, symbols, pop-ups, labels and the table. Source data is not changed.')}
       </p>
       {edit ? (
         <ExpressionEditor layer={layer} initial={edit} onSave={save} onCancel={() => setEdit(null)} />
@@ -289,10 +288,10 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
                 <pre>{e.expression}</pre>
               </div>
             ))}
-            {!list.length && <p className="lp-muted">{tx('Belum ada field ekspresi.', 'No expression fields yet.')}</p>}
+            {!list.length && <p className="lp-muted">{tx('Belum ada kolom ekspresi.', 'No expression fields yet.')}</p>}
           </div>
           <button type="button" className="lp-btn ghost" onClick={() => setEdit(BLANK)}>
-            <Plus size={14} strokeWidth={1.75} /> {tx('Tambah field ekspresi', 'Add expression field')}
+            <Plus size={14} strokeWidth={1.75} /> {tx('Tambah kolom ekspresi', 'Add expression field')}
           </button>
           <Section title={tx('Contoh', 'Examples')}>
             <ul className="lp-examples">
@@ -321,85 +320,37 @@ export function ExpressionTab({ layer, onChange }: { layer: LayerItem; onChange:
 /* ------------------------------------------------------------------ */
 
 function sourceKind(layer: LayerItem): string {
-  if (layer.itemType === 'raster') return tx('Layanan {s}', '{s} service', { s: layer.ogc?.serviceType ?? 'raster' });
-  if (layer.config?.kind === 'ogc' || layer.serviceType === 'WFS') return tx('Layanan WFS (OGC)', 'WFS service (OGC)');
+  const service = layer.ogc?.serviceType ?? layer.serviceType;
+  if (service === 'WMTS' || service === 'XYZ' || service === 'TMS') return 'Tile Service';
+  if (service === 'WMS' || service === 'WFS') return tx('Layanan Eksternal', 'External Service');
+  if (layer.itemType === 'raster') return 'Raster';
   if (layer.isLive) return tx('Feed langsung', 'Live feed');
-  if (layer.sourceType === 'vector' && layer.tileUrl) return tx('Tile vektor', 'Vector tiles');
-  if (layer.assetId && layer.isUserDataset) return tx('Dataset GeoHub (hosted)', 'GeoHub dataset (hosted)');
   if (layer.id.startsWith('user-draw-')) return tx('Digambar di peta', 'Drawn on the map');
-  if (layer.id.startsWith('imported-')) return tx('Impor GeoJSON', 'GeoJSON import');
-  return layer.isUserDataset ? tx('Data lokal', 'Local data') : tx('Contoh / katalog', 'Sample / catalog');
+  return 'Dataset';
 }
 
-export function SourceTab({ layer, onOpenTable }: { layer: LayerItem; onOpenTable: () => void }) {
-  const feats = layer.data?.features ?? [];
-  const bbox = layer.data ? getGeoJsonBounds(layer.data) : null;
-  const fields = layerFields(layer);
-  const geomTypes = [...new Set(feats.map((f) => f.geometry?.type).filter(Boolean))];
-  const rows: [string, React.ReactNode][] = [
-    [tx('Jenis sumber', 'Source type'), sourceKind(layer)],
-    [tx('Geometri', 'Geometry'), geomTypes.length ? geomTypes.join(', ') : layer.geometryType],
-    [tx('Jumlah fitur', 'Feature count'), layer.data ? feats.length.toLocaleString(getLocale()) : '—'],
-    [tx('Sistem koordinat', 'Coordinate system'), 'WGS 84 (EPSG:4326)']
-  ];
-  if (layer.assetId)
-    rows.push([
-      tx('Item', 'Item'),
-      <code key="a">{layer.assetId}</code>
-    ]);
-  if (layer.ogc?.url) rows.push([tx('URL layanan', 'Service URL'), <code key="u">{layer.ogc.url}</code>]);
-  if (layer.ogc?.layerName) rows.push([tx('Nama layer', 'Layer name'), layer.ogc.layerName]);
-  if (layer.tileUrl) rows.push([tx('URL tile', 'Tile URL'), <code key="t">{layer.tileUrl}</code>]);
-  if (layer.url) rows.push(['URL', <code key="l">{layer.url}</code>]);
-  if (layer.lastUpdated) rows.push([tx('Diperbarui', 'Updated'), new Date(layer.lastUpdated).toLocaleString(getLocale())]);
-  if (bbox) rows.push([tx('Cakupan', 'Extent'), <code key="b">{bbox.map((n) => n.toFixed(5)).join(', ')}</code>]);
-
+/** Where a layer comes from: its name, its type and a link to the asset's details page. */
+export function SourceTab({ layer }: { layer: LayerItem }) {
   return (
-    <>
-      <dl className="lp-dl">
-        {rows.map(([k, v]) => (
-          <div key={String(k)}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {layer.description && <p className="lp-muted">{layer.description}</p>}
-      {layer.data && (
-        <button type="button" className="lp-btn ghost" onClick={onOpenTable}>
-          <Table2 size={14} strokeWidth={1.75} /> {tx('Buka tabel atribut', 'Open attribute table')}
-        </button>
+    <dl className="lp-dl">
+      <div>
+        <dt>{tx('Nama layer', 'Layer name')}</dt>
+        <dd>{layer.name}</dd>
+      </div>
+      <div>
+        <dt>{tx('Jenis layer', 'Layer type')}</dt>
+        <dd>{sourceKind(layer)}</dd>
+      </div>
+      {layer.assetId && (
+        <div>
+          <dt>{tx('Aset', 'Asset')}</dt>
+          <dd>
+            <a href={`/workspace/item/${layer.assetId}`} target="_blank" rel="noreferrer" className="lp-link">
+              {tx('Buka detail aset', 'Open asset details')} <ExternalLink size={12} strokeWidth={1.75} />
+            </a>
+          </dd>
+        </div>
       )}
-      {fields.length > 0 && (
-        <Section title={tx('Skema ({n} field)', 'Schema ({n} fields)', { n: fields.length })}>
-          <table className="lp-schema">
-            <thead>
-              <tr>
-                <th>{tx('Field', tx('Field', 'Field'))}</th>
-                <th>{tx('Tipe', 'Type')}</th>
-                <th>{tx('Wajib', 'Required')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fields.map((f) => {
-                const s = layer.schema?.find((x) => x.name === f.name);
-                return (
-                  <tr key={f.name}>
-                    <td>
-                      <code>{f.name}</code>
-                    </td>
-                    <td>
-                      {s?.dataType ?? TYPE_LABEL[f.type]}
-                      {f.computed ? ' · ƒx' : ''}
-                    </td>
-                    <td>{s?.nullable === false ? tx('ya', 'yes') : '—'}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </Section>
-      )}
-    </>
+    </dl>
   );
 }

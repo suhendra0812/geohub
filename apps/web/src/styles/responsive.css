@@ -2,30 +2,22 @@
    MOBILE RESPONSIVE — MAP STUDIO
    =========================================================
    Mobile layout strategy:
-   • The top bar stays a slim app-bar. A hamburger toggle (left)
-     opens the portal navigation as a left drawer.
-   • Layer sidebars (Layers / Katalog / Impor) become a BOTTOM
-     SHEET, triggered by a floating action button (FAB) with a
-     live layer-count badge.
+   • The top bar stays a slim app-bar; the menu button beside the
+     Map Studio icon opens the portal menu (every screen size).
+   • Layers and properties are bottom sheets with the same height,
+     opened from two buttons (the dock) at the bottom centre. Only
+     one panel is open at a time.
    • Map overlays are re-anchored so nothing ever exceeds the
      viewport; dropdowns scroll internally instead of running
      off-screen.
    ========================================================= */
-
-/* Floating toggle buttons — hidden on desktop */
-.map-nav-floating-toggle,
-.map-sidebar-floating-toggle,
-.map-nav-backdrop {
-  display: none;
-}
 
 /* =========================================================
    MOBILE LAYOUT BREAKPOINT
    Applies to narrow portrait devices, plus short/landscape
    phone-sized windows.
    ========================================================= */
-@media (max-width: 768px),
-       (orientation: landscape) and (max-height: 560px) and (max-width: 1024px) {
+@media (max-width: 768px), (max-height: 620px) {
 
   /* ── App shell ── */
   .map-studio-app {
@@ -37,9 +29,6 @@
   .map-studio-navbar {
     height: var(--header-height);
     padding: 0 var(--space-2-5);
-  }
-  .map-studio-navbar .navbar-brand {
-    padding-left: 58px;
   }
   .navbar-brand { gap: var(--space-1-5); }
   .brand-icon {
@@ -55,60 +44,6 @@
   }
   .status-indicator { display: none !important; }
 
-  /* ── Portal navigation → left drawer ── */
-  .map-nav-sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 260px;
-    height: 100vh;
-    height: 100dvh;
-    z-index: 300;
-    background: var(--bg-subtle);
-    transform: translateX(-100%);
-    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
-  }
-  .map-nav-sidebar.expanded {
-    width: 260px;
-    transform: translateX(0);
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
-  }
-  .map-nav-sidebar.collapsed {
-    width: 0;
-    transform: translateX(-100%);
-  }
-
-  /* Hamburger toggle (lives in the app bar) */
-  .map-nav-floating-toggle {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 52px;
-    height: var(--header-height);
-    background: var(--bg-subtle);
-    border: none;
-    border-right: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-    border-radius: 0;
-    color: var(--text-2);
-    cursor: pointer;
-    z-index: 301;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    -webkit-tap-highlight-color: transparent;
-    transition: background 0.15s, color 0.15s;
-  }
-  .map-nav-floating-toggle:hover {
-    background: var(--surface-hover);
-    color: var(--text);
-  }
-  .map-nav-floating-toggle:active {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-
   /* ── Layer sidebar → bottom sheet ── */
   .map-studio-sidebar {
     position: fixed;
@@ -120,7 +55,7 @@
     height: 74vh;
     height: 74dvh;
     max-height: 640px;
-    border-radius: var(--radius-full) var(--radius-full) 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     border-right: none;
     border-top: 1px solid var(--border);
     background: var(--surface);
@@ -140,97 +75,25 @@
     max-height: none;
   }
 
-  /* Drag handle on top of the sheet */
+  /* Sheet header: like the properties panel, closed with X only (no drag handle) */
   .map-studio-sidebar .sidebar-header {
-    height: 58px;
-    position: relative;
-    padding-right: var(--space-2-5);
-    padding-top: var(--space-4);
-  }
-  .map-studio-sidebar .sidebar-header::before {
-    content: '';
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 40px;
-    height: 4px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-active);
+    height: auto;
+    padding: var(--space-1-5) var(--space-2);
+    background: transparent;
   }
   .map-studio-sidebar .tab-btn {
     min-height: 38px;
     padding: var(--space-1-5) var(--space-3);
     font-size: var(--text-sm);
+    border-radius: var(--radius-full);
   }
   .map-studio-sidebar .collapse-toggle-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: var(--surface-overlay);
-  }
-  .map-studio-sidebar .collapse-toggle-btn svg {
-    transform: rotate(90deg);
+    display: none;
   }
 
   /* Sheet content scroll area */
   .map-studio-sidebar .sidebar-content {
     padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
-  }
-
-  /* Floating action button — reopens the layer sheet */
-  .map-sidebar-floating-toggle {
-    position: fixed;
-    top: auto;
-    left: auto;
-    right: 16px;
-    bottom: calc(18px + env(safe-area-inset-bottom));
-    width: 58px;
-    height: 58px;
-    border-radius: 50%;
-    background: var(--accent);
-    border: none;
-    color: var(--accent-fg);
-    cursor: pointer;
-    z-index: 220;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: var(--shadow-sm);
-    -webkit-tap-highlight-color: transparent;
-    transition: transform 0.15s, box-shadow 0.15s;
-  }
-  .map-sidebar-floating-toggle:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-sm);
-  }
-  .map-sidebar-floating-toggle:active {
-    transform: scale(0.94);
-  }
-  .map-sidebar-floating-toggle svg {
-    width: 24px;
-    height: 24px;
-  }
-  .map-sidebar-fab-badge {
-    position: absolute;
-    top: -5px;
-    right: -5px;
-    min-width: 22px;
-    height: 22px;
-    padding: 0 var(--space-1-5);
-    border-radius: var(--radius-xl);
-    background: var(--danger);
-    color: var(--danger-fg);
-    font-size: var(--text-xs);
-    font-weight: 800;
-    line-height: 22px;
-    text-align: center;
-    border: 2px solid var(--border);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-  }
-  /* Hide the FAB while the attribute-table drawer is up */
-  body:has(.attribute-table-drawer) .map-sidebar-floating-toggle {
-    display: none;
   }
 
   /* ── Map floating GIS toolbox (top-left) ── */
@@ -351,7 +214,7 @@
   .save-map-modal {
     width: 100%;
     max-width: 100vw;
-    border-radius: var(--radius-full) var(--radius-full) 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   }
 
   /* ── Touch target baseline ── */
@@ -369,19 +232,12 @@
    drawer higher, and compact the app bar.
    ========================================================= */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 1024px) {
-  .map-studio-navbar .navbar-brand { padding-left: 52px; }
   .brand-title { font-size: var(--text-base); }
   .brand-project-name { max-width: 90px; }
 
-  .map-studio-sidebar:not(.collapsed) {
-    height: 82vh;
-    height: 82dvh;
-    max-height: none;
-  }
   .map-studio-sidebar .sidebar-content {
     padding: var(--space-2-5) var(--space-4) calc(var(--space-2-5) + env(safe-area-inset-bottom));
   }
-  .map-sidebar-floating-toggle { bottom: 12px; }
   .attribute-table-drawer { height: 60vh; height: 60dvh; }
 }
 
@@ -390,18 +246,12 @@
    ========================================================= */
 @media (max-width: 480px) {
   .map-studio-navbar { padding: 0 var(--space-2); }
-  .map-studio-navbar .navbar-brand { padding-left: 54px; }
   .brand-title { font-size: var(--text-base); }
   .brand-project-name { max-width: 92px; }
   /* Icon-only save button so the navbar never overflows 360px */
   .navbar-save-btn span { display: none; }
   .navbar-save-btn { padding: var(--space-2) var(--space-2-5); }
   .navbar-right { gap: var(--space-1-5); }
-
-  .map-nav-sidebar,
-  .map-nav-sidebar.expanded { width: 84vw; max-width: 280px; }
-
-  .map-studio-sidebar:not(.collapsed) { height: 76vh; height: 76dvh; }
 
   .map-scale-bar {
     bottom: 6px;
@@ -420,66 +270,151 @@
   .map-studio-table td { padding: var(--space-1) var(--space-2); }
 }
 /* =========================================================
-   MOBILE — drawer stacking, layers button and toolbox (top-left)
+   MOBILE — sheets, dock and toolbox
    ========================================================= */
-@media (max-width: 768px),
-       (orientation: landscape) and (max-height: 560px) and (max-width: 1024px) {
-  /* The drawer sits above the app bar and every map overlay (the desktop
-     rule in map-studio.css would otherwise win with z-index 25). */
-  .map-studio-app .map-nav-sidebar {
-    z-index: 300;
+:root {
+  /* Room the two panel buttons take at the bottom; the sheets stop above it. */
+  --dock-h: 64px;
+}
+.map-dock {
+  display: none;
+}
+.map-studio-sidebar .sidebar-sheet-head {
+  display: none;
+}
+@keyframes sheetUp {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
   }
-  .map-nav-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 299;
-    background: rgba(0, 0, 0, 0.45);
-    animation: fadeIn 0.2s ease-out;
-  }
-
-  /* Layer sheet: full width from the bottom, above the map toolbox and
-     buttons (the desktop rule sets width: var(--sidebar-width)). */
+}
+@media (max-width: 768px), (max-height: 620px) {
+  /* One shape for every bottom sheet (layers, properties, Edit): same height,
+     filling the window down to the bottom edge, rising from below. The band at
+     the bottom (padding) is where the two panel buttons sit. */
   .map-studio-app .map-studio-sidebar,
-  .map-studio-app .map-studio-sidebar.collapsed {
+  .map-studio-app .map-studio-sidebar:not(.collapsed),
+  .map-studio-app .lp-panel {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    box-sizing: border-box;
     width: 100%;
     max-width: none;
+    height: min(calc(72dvh + var(--dock-h)), calc(100dvh - var(--header-height) - 12px));
+    max-height: calc(640px + var(--dock-h));
+    padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  .map-studio-app .map-studio-sidebar {
     z-index: 250;
   }
+  .map-studio-app .map-studio-sidebar.collapsed {
+    display: none;
+  }
+  .map-studio-app .map-studio-sidebar:not(.collapsed) {
+    transform: none;
+    visibility: visible;
+    transition: none;
+    animation: sheetUp 0.22s var(--ease);
+  }
+  .map-studio-sidebar .sidebar-content {
+    padding-bottom: var(--space-4);
+  }
+  /* Sheet header with the X, like the properties panel (hidden on wide screens) */
+  .map-studio-app .map-studio-sidebar .sidebar-sheet-head {
+    display: flex;
+  }
+  .map-studio-sidebar .tab-btn.active {
+    color: var(--accent-soft-text, var(--accent));
+  }
 
-  /* Layers button: top-left of the map, above the map toolbox. */
-  .map-sidebar-floating-toggle {
-    top: calc(var(--header-height) + 8px);
-    bottom: auto;
-    left: 8px;
-    right: auto;
-    width: 50px;
-    height: 50px;
-    border-radius: var(--radius-xl);
-    z-index: 40;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  /* Properties tabs: a visible scroll bar so the other tabs can be reached. */
+  .map-studio-app .lp-tabs {
+    /* Chrome and Safari draw the styled bar below; auto keeps it from being hidden */
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+    padding-bottom: var(--space-2);
   }
-  .map-sidebar-floating-toggle svg {
-    width: 22px;
-    height: 22px;
+  .map-studio-app .lp-tabs::-webkit-scrollbar {
+    display: block;
+    height: 6px;
   }
-  .map-sidebar-fab-badge {
-    top: -6px;
-    right: -6px;
+  .map-studio-app .lp-tabs::-webkit-scrollbar-thumb {
+    background: var(--text-3);
+    border-radius: var(--radius-full);
+  }
+  .map-studio-app .lp-tabs::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* The two panel buttons, bottom centre. */
+  .map-dock {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    justify-content: center;
+    gap: var(--space-3);
+    z-index: 1150; /* above the sheets (1100), below modals (1200+) */
+    pointer-events: none;
+  }
+  .map-dock-btn {
+    pointer-events: auto;
+    position: relative;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s, color 0.15s, transform 0.15s;
+  }
+  .map-dock-btn.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+  }
+  .map-dock-btn:active {
+    transform: scale(0.94);
+  }
+  .map-dock-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .map-dock-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
     min-width: 20px;
     height: 20px;
     padding: 0 var(--space-1);
+    border-radius: var(--radius-xl);
+    background: var(--danger);
+    color: var(--danger-fg);
     font-size: var(--text-xs);
+    font-weight: 800;
     line-height: 16px;
+    text-align: center;
+    border: 2px solid var(--surface);
   }
-  /* Map toolbox goes right under the layers button. */
+
+  /* The attribute table stops above the dock too. */
+  .attribute-table-drawer {
+    bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+  }
+
+  /* Map toolbox: top-left corner of the map. */
   .map-studio-app .map-toolbox {
-    top: 66px;
-    left: 8px;
-    max-height: calc(100% - 110px);
-  }
-  /* With the attribute table open the layers button hides: move up. */
-  body:has(.attribute-table-drawer) .map-studio-app .map-toolbox {
     top: 8px;
+    left: 8px;
+    max-height: calc(100% - var(--dock-h) - 24px);
   }
 }

@@ -386,7 +386,7 @@ export function EditPanel(props: {
             void submit();
           }}
         >
-          {fields.length === 0 && <p className="lp-empty">{tx('Layer ini belum punya field.', 'This layer has no fields yet.')}</p>}
+          {fields.length === 0 && <p className="lp-empty">{tx('Layer ini belum punya kolom.', 'This layer has no fields yet.')}</p>}
           {fields.map((f) => (
             <FieldInput key={f.name} field={f} value={mode.values[f.name]} error={errors[f.name]} onChange={(v) => setVal(f.name, v)} />
           ))}
@@ -469,7 +469,7 @@ export function EditPanel(props: {
             </label>
           )}
           {editable.length === 0 ? (
-            <p className="lp-empty">{tx('Belum ada layer vektor yang bisa diedit. Tambah dataset atau impor file dulu.', 'No editable vector layers yet. Add a dataset or import a file first.')}</p>
+            <p className="lp-empty">{tx('Belum ada layer vektor yang bisa diedit. Tambahkan aset dari Katalog dulu.', 'No editable vector layers yet. Add an asset from the Catalogue first.')}</p>
           ) : groups.length === 0 ? (
             <p className="lp-empty">{tx('Tidak ada templat yang cocok.', 'No matching templates.')}</p>
           ) : (

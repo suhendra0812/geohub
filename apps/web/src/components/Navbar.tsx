@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Menu } from 'lucide-react';
 import { useLanguage } from '../i18n';
 
 interface NavbarProps {
@@ -6,13 +7,17 @@ interface NavbarProps {
   hasUnsavedChanges?: boolean;
   onSaveMap: () => void;
   onSaveAsMap: () => void;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   projectName,
   hasUnsavedChanges,
   onSaveMap,
-  onSaveAsMap
+  onSaveAsMap,
+  menuOpen,
+  onToggleMenu
 }) => {
   const { t } = useLanguage();
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
@@ -21,6 +26,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="map-studio-navbar">
       {/* Left Branding */}
       <div className="navbar-brand">
+        <button
+          type="button"
+          className="navbar-menu-btn"
+          onClick={onToggleMenu}
+          aria-expanded={menuOpen}
+          title={t('nav.expandMenu')}
+          aria-label={t('nav.expandMenu')}
+        >
+          <Menu size={18} strokeWidth={2} />
+        </button>
         <div className="brand-icon">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
@@ -29,9 +44,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           </svg>
         </div>
         <div className="brand-text">
-          <div className="brand-title">Map Studio</div>
-          <div className="brand-project-name">
-            {projectName || t('navbar.untitledProject')}
+          <div className="brand-title" title={projectName || t('navbar.untitledProject')}>
+            <span className="brand-map-name">{projectName || t('navbar.untitledProject')}</span>
             {hasUnsavedChanges && <span className="navbar-unsaved-dot" title={t('navbar.unsavedTitle')} />}
           </div>
         </div>

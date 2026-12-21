@@ -2,7 +2,6 @@
 // Icons are lucide (single colour, inherit `currentColor`).
 import { useState, type ComponentType, type ReactNode } from 'react';
 import {
-  Plug,
   Image as ImageIcon,
   LayoutTemplate,
   ClipboardList,
@@ -17,7 +16,8 @@ import {
   Search,
   Server,
   Smartphone,
-  type LucideProps,
+  MapPinned,
+  type LucideProps
 } from 'lucide-react';
 import { useBranding } from '../../branding';
 import { brandingAsset } from '../../services/api/branding';
@@ -28,15 +28,25 @@ export const ICON = { size: 16, strokeWidth: 1.75 } as const;
 
 export const ASSET_ICONS: Record<string, IconType> = {
   map: MapIcon,
-  dataset: Database,
-  service: Server,
+  dataset: MapPinned,
+  service: Globe2,
   tile: Grid3x3,
   file: FileText,
   app: LayoutDashboard,
   form: ClipboardList,
-  datasource: Plug,
+  datasource: Database,
+  datasource_service: Server,
   raster: ImageIcon,
 };
+
+/**
+ * What to show for an asset: a data source is a database connection, unless it is an
+ * ArcGIS or REST source, which is a service. Used for the label and the icon.
+ */
+export function assetFacet(a: { type: string; config?: Record<string, unknown> }): string {
+  if (a.type === 'datasource' && (a.config?.kind === 'rest' || a.config?.kind === 'arcgis')) return 'datasource_service';
+  return a.type;
+}
 
 export function AssetTypeIcon({ type, size = 18 }: { type: string; size?: number }) {
   const I = ASSET_ICONS[type] ?? FileText;

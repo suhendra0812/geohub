@@ -38,6 +38,10 @@ export function useMapProject(options: {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [saveTitle, setSaveTitle] = useState('');
   const [saveDesc, setSaveDesc] = useState('');
+  /** Folder for a new map ('' = the root of my content). */
+  const [saveFolder, setSaveFolder] = useState('');
+  /** False when saving over the map that is open: it stays in its folder. */
+  const [saveIsNew, setSaveIsNew] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -65,7 +69,7 @@ export function useMapProject(options: {
           .forEach((l: any) => {
             fetchFeatures(l.assetId)
               .then((fc) => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: fc, featureCount: fc.features.length } : x))))
-              .catch(() => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: { type: 'FeatureCollection', features: [] }, error: tx('Tidak punya akses ke dataset ini', 'No access to this dataset') } : x))));
+              .catch(() => setLayers((prev) => prev.map((x: any) => (x.id === l.id ? { ...x, data: { type: 'FeatureCollection', features: [] }, error: tx('Tidak punya akses ke aset ini', 'No access to this asset') } : x))));
           });
       }
       setProjectName(title || config.title || '');
@@ -224,6 +228,8 @@ export function useMapProject(options: {
     saveModeRef.current = 'save';
     setSaveTitle(currentAssetId ? projectName : '');
     setSaveDesc('');
+    setSaveFolder('');
+    setSaveIsNew(!currentAssetId);
     setSaveMsg(null);
     setShowSaveModal(true);
   }, [currentAssetId, projectName]);
@@ -232,6 +238,8 @@ export function useMapProject(options: {
     saveModeRef.current = 'saveAs';
     setSaveTitle(projectName ? `${projectName} (salinan)` : '');
     setSaveDesc('');
+    setSaveFolder('');
+    setSaveIsNew(true);
     setSaveMsg(null);
     setShowSaveModal(true);
   }, [projectName]);
@@ -258,6 +266,7 @@ export function useMapProject(options: {
         asset = await createAsset({
           title,
           type: 'map',
+          folder: saveFolder || undefined,
           description: saveDesc.trim(),
           tags: ['map-studio', 'peta'],
           config
@@ -275,7 +284,7 @@ export function useMapProject(options: {
         text:
           currentAssetId && saveModeRef.current === 'save'
             ? tx('Perubahan tersimpan', 'Changes saved')
-            : tx('Peta berhasil disimpan ke Workspace', 'Map saved to Workspace')
+            : tx('Peta berhasil disimpan ke Katalog', 'Map saved to Catalogue')
       });
       setTimeout(() => setShowSaveModal(false), 1200);
     } catch (err: any) {
@@ -283,7 +292,7 @@ export function useMapProject(options: {
     } finally {
       setSaving(false);
     }
-  }, [saveTitle, saveDesc, currentAssetId, buildMapConfig, currentSnapshotString]);
+  }, [saveTitle, saveDesc, saveFolder, currentAssetId, buildMapConfig, currentSnapshotString]);
 
   return {
     currentAssetId,
@@ -295,6 +304,9 @@ export function useMapProject(options: {
     setSaveTitle,
     saveDesc,
     setSaveDesc,
+    saveFolder,
+    setSaveFolder,
+    saveIsNew,
     saving,
     saveMsg,
     setShowSaveModal,

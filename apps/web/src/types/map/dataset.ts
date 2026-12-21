@@ -5,7 +5,7 @@ export interface GeoDataset {
   id: string;
   title: string;
   description: string;
-  category: 'Administrative' | 'Infrastructure' | 'Environment' | 'Hazards' | 'Energy' | 'User' | 'dataset saya' | 'dataset sample';
+  category: 'Administrative' | 'Infrastructure' | 'Environment' | 'Hazards' | 'Energy' | 'User' | 'dataset saya';
   itemType: 'vector' | 'raster' | 'live';
   sourceType?: 'geojson' | 'vector';
   geometryType: GeometryType;

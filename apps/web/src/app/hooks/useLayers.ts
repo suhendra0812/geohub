@@ -1,5 +1,4 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { tx } from '../../i18n';
 import {
   LayerItem,
   LayerStyle,
@@ -30,27 +29,6 @@ function inferSchemaFromFeatures(features: GeoJSON.Feature[]): DatasetFieldSchem
   });
 }
 
-function dominantCleanType(features: GeoJSON.Feature[]): LayerItem['geometryType'] {
-  const counts: Record<string, number> = {};
-  features.forEach((f) => {
-    const t = (f.geometry as any)?.type;
-    if (!t || t === 'GeometryCollection') return;
-    const clean = String(t).replace('Multi', '');
-    counts[clean] = (counts[clean] || 0) + 1;
-  });
-  let best: LayerItem['geometryType'] = 'Point';
-  let bestN = -1;
-  (['Point', 'LineString', 'Polygon'] as const).forEach((c) => {
-    const n = counts[c] || 0;
-    if (n > bestN) { bestN = n; best = c; }
-  });
-  if (bestN <= 0) {
-    const first = (features[0]?.geometry as any)?.type;
-    if (first) return String(first).replace('Multi', '') as LayerItem['geometryType'];
-  }
-  return best;
-}
-
 function cloneFeatureCollection(fc: GeoJSON.FeatureCollection): GeoJSON.FeatureCollection {
   if (typeof structuredClone === 'function') {
     try {
@@ -60,28 +38,6 @@ function cloneFeatureCollection(fc: GeoJSON.FeatureCollection): GeoJSON.FeatureC
     }
   }
   return JSON.parse(JSON.stringify(fc));
-}
-
-function normalizeImportedFeatures(fc: GeoJSON.FeatureCollection): GeoJSON.Feature[] {
-  return (fc.features || [])
-    .filter((f) => f && (f as any).type === 'Feature')
-    .map((f, i) => {
-      const feat = f as GeoJSON.Feature;
-      // Ensure properties object
-      if (!feat.properties || typeof feat.properties !== 'object') {
-        (feat as any).properties = {};
-      }
-      // Ensure stable id for React keys + editor sync
-      if ((feat as any).id === undefined || (feat as any).id === null) {
-        (feat as any).id = `imp-${Date.now()}-${i}`;
-      }
-      return feat;
-    })
-    .filter((f) => {
-      // Keep features even with null geometry (attribute-only rows), but drop
-      // completely malformed entries without geometry key
-      return (f as any).geometry !== undefined;
-    });
 }
 
 function mergeSchema(base: DatasetFieldSchema[] | undefined, features: GeoJSON.Feature[]): DatasetFieldSchema[] | undefined {
@@ -213,66 +169,6 @@ export function useLayers(options: {
     [handleZoomToLayer, fitBounds, setLayers]
   );
 
-  const handleImportGeoJson = useCallback(
-    (input: GeoJSON.FeatureCollection, name: string) => {
-      const features = normalizeImportedFeatures(input);
-      if (features.length === 0) return;
-      const data: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features };
-      const cleanType = dominantCleanType(features);
-      const schema = inferSchemaFromFeatures(features);
-      const labelField = schema.find((s) => /name|title|label|nama|judul/i.test(s.name))?.name
-        || schema[0]?.name;
-      const newLayer: LayerItem = {
-        id: 'imported-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-        name: name?.trim() || tx('Impor GeoJSON', 'GeoJSON import'),
-        itemType: 'vector',
-        sourceType: 'geojson',
-        geometryType: cleanType,
-        visible: true,
-        opacity: 0.9,
-        style: {
-          fillColor: '#38bdf8',
-          fillOpacity: 0.45,
-          strokeColor: '#0284c7',
-          strokeWidth: 2,
-          circleColor: '#38bdf8',
-          circleRadius: 7,
-          circleStrokeColor: '#ffffff',
-          circleStrokeWidth: 1.5,
-          labelField,
-          showLabels: false
-        },
-        data,
-        schema,
-        config: {},
-        // Imported files are user data: editable in table + geo-editor.
-        // No assetId yet, so persistence is in-memory until saved as map/asset.
-        isUserDataset: true
-      };
-      setLayers((prev) => [newLayer, ...prev]);
-      setSelectedTableLayerId(newLayer.id);
-      fitBounds(data, 80, 14);
-    },
-    [fitBounds, setLayers]
-  );
-
-  // Add an OGC service layer (WFS/WMS/WMTS) produced by the OGC import tool.
-  const handleAddOgcLayer = useCallback(
-    (layer: LayerItem) => {
-      if (!layer || !layer.id) return;
-      if (layersRef.current.some((l) => l.id === layer.id)) {
-        handleZoomToLayer(layer.id);
-        return;
-      }
-      setLayers((prev) => [layer, ...prev]);
-      setSelectedTableLayerId(layer.id);
-      if (layer.data && Array.isArray(layer.data.features) && layer.data.features.length > 0) {
-        fitBounds(layer.data, 90, 14);
-      }
-    },
-    [handleZoomToLayer, fitBounds, setLayers]
-  );
-
   const handleZoomToFeature = useCallback(
     (feature: GeoJSON.Feature) => {
       const singleFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [feature] };
@@ -358,8 +254,6 @@ export function useLayers(options: {
     handleZoomToLayer,
     handleUpdateStyle,
     handleAddDataset,
-    handleImportGeoJson,
-    handleAddOgcLayer,
     handleZoomToFeature,
     handleAddFeature,
     handleUpdateFeature,

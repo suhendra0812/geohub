@@ -1,4 +1,4 @@
-# Assets and Workspace
+# Assets and Catalogue
 
 Since 0.1.0. Related: [access control](access-control.md), [datasets](datasets.md).
 

@@ -47,7 +47,7 @@ The asset listing returns `related_parents` for each table, limited to parents t
 
 ### UI: parent and tables shown as one package
 
-- **Workspace** folds tables under their parent with the label *Tabel terkait* (Related table). A table whose parent the caller cannot see is listed top-level.
+- **Catalogue** folds tables under their parent with the label *Tabel terkait* (Related table). A table whose parent the caller cannot see is listed top-level.
 - **Asset details**:
   - the parent has a *Tabel terkait* tab and an "<name> (n)" column that opens a related-records panel;
   - a child shows *Bagian dari <parent>* (Part of …).

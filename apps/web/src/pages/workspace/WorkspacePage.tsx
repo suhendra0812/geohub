@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Plug,
+  MapPinned,
   ChevronDown,
   ChevronRight,
   Database,
@@ -13,7 +13,6 @@ import {
   Globe2,
   Grid3x3,
   Image as ImageIcon,
-  Layers,
   LayoutGrid,
   LayoutTemplate,
   List,
@@ -44,7 +43,7 @@ import type { PortalAsset } from '../../types/portal';
 import { can } from '../../types/portal';
 import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
-import { AccessBadge, AssetTypeIcon, EmptyState, PageHeader, SearchInput, Tabs, formatBytes, timeAgo } from '../../components/ui';
+import { AccessBadge, AssetTypeIcon, EmptyState, PageHeader, SearchInput, Tabs, formatBytes, timeAgo, assetFacet } from '../../components/ui';
 import { DRAG_ITEMS_MIME, FolderSidebar, MoveDialog, type FolderKey } from '../../components/workspace/Folders';
 import { ItemMenu } from '../../components/workspace/ItemMenu';
 import '../../styles/workspace.css';
@@ -318,7 +317,7 @@ export function WorkspacePage() {
                   <div className="menu menu--left" onMouseLeave={() => setCreateOpen(null)}>
                     <div className="menu-label">{tx('Buat baru', 'Create new')}</div>
                     <button onClick={() => go('/workspace/asset/add-vector')}>
-                      <Database size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
+                      <MapPinned size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
                     </button>
                     <button onClick={() => go('/workspace/asset/add-table')} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
                       <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
@@ -344,14 +343,14 @@ export function WorkspacePage() {
                           onClick={() => go('/workspace/asset/add-datasource?group=database')}
                           title={tx('PostgreSQL, MySQL, SQL Server; hanya-baca, tanpa menyalin data', 'PostgreSQL, MySQL, SQL Server; read-only, no data copied')}
                         >
-                          <Plug size={16} strokeWidth={1.75} /> {tx('Koneksi database', 'Database connection')}
+                          <Database size={16} strokeWidth={1.75} /> {tx('Koneksi database', 'Database connection')}
                         </button>
                       </>
                     )}
                     <div className="menu-label">{tx('Layanan eksternal', 'External services')}</div>
                     {can(user, 'content:publish') && (
                       <button onClick={() => go('/workspace/asset/add-datasource?kind=arcgis')} title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}>
-                        <Layers size={16} strokeWidth={1.75} /> {tx('Layanan ArcGIS REST', 'ArcGIS REST service')}
+                        <Server size={16} strokeWidth={1.75} /> {tx('Layanan ArcGIS REST', 'ArcGIS REST service')}
                       </button>
                     )}
                     <button onClick={() => go('/workspace/asset/add-ogc')} title={tx('WMS dan WFS; hanya-baca', 'WMS and WFS; read-only')}>
@@ -447,7 +446,7 @@ export function WorkspacePage() {
           <option value="">{tx('Semua tipe', 'All types')}</option>
           {TYPES.map((x) => (
             <option key={x} value={x}>
-              {t('typeLabel.' + x)}
+              {x === 'datasource' ? tx('Database & Layanan', 'Databases & Services') : t('typeLabel.' + x)}
             </option>
           ))}
         </select>
@@ -524,9 +523,9 @@ export function WorkspacePage() {
                   />
                 )}
                 <span className="ui-icon-box">
-                  <AssetTypeIcon type={a.type} />
+                  <AssetTypeIcon type={assetFacet(a)} />
                 </span>
-                <span className="asset-tile-type">{t('typeLabel.' + a.type)}</span>
+                <span className="asset-tile-type">{t('typeLabel.' + assetFacet(a))}</span>
                 <button
                   className={`ui-icon-btn sm fav ${a.favorited ? 'on' : ''}`}
                   title={tx('Favorit', 'Favorite')}
@@ -602,7 +601,7 @@ export function WorkspacePage() {
                   )}
                   <td>
                     <div className="cell-title">
-                      <AssetTypeIcon type={a.type} size={16} />
+                      <AssetTypeIcon type={assetFacet(a)} size={16} />
                       <span>{a.title}</span>
                       {a.favorited && <Star size={13} strokeWidth={1.75} className="meta-dim" />}
                       {relatedBits(a, parent)}
@@ -613,7 +612,7 @@ export function WorkspacePage() {
                       )}
                     </div>
                   </td>
-                  <td className="meta-dim">{t('typeLabel.' + a.type)}</td>
+                  <td className="meta-dim">{t('typeLabel.' + assetFacet(a))}</td>
                   <td>
                     <AccessBadge access={a.access} label={t('access.' + a.access)} />
                   </td>

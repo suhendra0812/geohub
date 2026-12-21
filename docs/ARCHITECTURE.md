@@ -28,7 +28,7 @@ This page is the overview. Each module has its own page under [modules/](README.
 |---|---|---|
 | `config` | Configuration from env; rejects unsafe configuration in production | |
 | `auth`, `acl`, `audit`, `ratelimit` | Identity, API keys, asset permissions, policies, audit, rate limits | [access control](modules/access-control.md) |
-| `routes::assets`, `routes::folders` | Content, search, sharing, policies, favorites, folders | [assets and Workspace](modules/assets-workspace.md) |
+| `routes::assets`, `routes::folders` | Content, search, sharing, policies, favorites, folders | [assets and Catalogue](modules/assets-workspace.md) |
 | `routes::features`, `routes::schema`, `routes::tiles`, `routes::files`, `storage` | Feature reads/writes, sync protocol, schema edits, MVT, presigned files | [datasets](modules/datasets.md), [sync and Field](modules/sync-field.md) |
 | `routes::history`, `routes::conflicts` | Feature history, restore, stored sync conflicts | [feature history](modules/feature-history.md) |
 | `routes::relations` | Parent → child table relations | [relations](modules/relations.md) |

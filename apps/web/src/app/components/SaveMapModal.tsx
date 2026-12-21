@@ -1,5 +1,5 @@
-import React from 'react';
-import { BasemapOption } from '../../types/map';
+import React, { useEffect, useState } from 'react';
+import { fetchFolders, type ContentFolder } from '../../services/api';
 import { tx } from '../../i18n';
 
 interface SaveMapModalProps {
@@ -8,8 +8,10 @@ interface SaveMapModalProps {
   setTitle: (v: string) => void;
   desc: string;
   setDesc: (v: string) => void;
-  layerCount: number;
-  basemapName: string;
+  folder: string;
+  setFolder: (v: string) => void;
+  /** A new map picks its folder; a map that is already saved keeps where it is. */
+  showFolder: boolean;
   msg: { ok: boolean; text: string } | null;
   onClose: () => void;
   onSubmit: () => void;
@@ -21,17 +23,30 @@ export const SaveMapModal: React.FC<SaveMapModalProps> = ({
   setTitle,
   desc,
   setDesc,
-  layerCount,
-  basemapName,
+  folder,
+  setFolder,
+  showFolder,
   msg,
   onClose,
   onSubmit
 }) => {
+  const [folders, setFolders] = useState<ContentFolder[]>([]);
+  useEffect(() => {
+    if (!showFolder) return;
+    let alive = true;
+    fetchFolders()
+      .then((r) => alive && setFolders(r.folders))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [showFolder]);
+
   return (
     <div className="save-map-overlay" onClick={() => !saving && onClose()}>
       <div className="save-map-modal" onClick={(e) => e.stopPropagation()}>
         <div className="save-map-header">
-          <h3>{tx('Simpan Peta sebagai Aset', 'Save Map as Item')}</h3>
+          <h3>{tx('Simpan Peta sebagai Aset', 'Save Map as Asset')}</h3>
           <button className="save-map-close" onClick={() => !saving && onClose()} disabled={saving}>
             &times;
           </button>
@@ -58,9 +73,19 @@ export const SaveMapModal: React.FC<SaveMapModalProps> = ({
               disabled={saving}
             />
           </label>
-          <div className="save-map-summary">
-            {tx('{n} layer ditambahkan · {b}', '{n} layers added · {b}', { n: layerCount, b: basemapName })}
-          </div>
+          {showFolder && (
+            <label className="save-map-field">
+              <span>{tx('Folder', 'Folder')}</span>
+              <select value={folder} onChange={(e) => setFolder(e.target.value)} disabled={saving}>
+                <option value="">{tx('(Akar konten saya)', '(My content root)')}</option>
+                {folders.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {msg && <div className={`save-map-msg ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</div>}
         </div>
         <div className="save-map-footer">

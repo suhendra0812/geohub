@@ -33,6 +33,10 @@
 }
 
 .brand-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(46vw, 420px);
   font-size: var(--text-lg);
   font-weight: 700;
   letter-spacing: -0.3px;
@@ -241,89 +245,53 @@
 }
 
 /* =========================================================
-   MAP STUDIO NAVIGATION SIDEBAR (portal page switcher)
+   MAP STUDIO MENU (portal links, theme, sign out)
+   Opens from the menu button next to the Map Studio icon.
    ========================================================= */
-.map-nav-sidebar {
-  width: 52px;
-  height: 100vh;
-  background: var(--bg-subtle);
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  z-index: 25;
-  transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: hidden;
-}
-.map-nav-sidebar.expanded {
-  width: 190px;
-}
-
-.map-nav-logo {
-  height: var(--header-height);
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-  flex-shrink: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.map-nav-logo-icon {
-  background: var(--accent);
-  color: var(--accent-fg);
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-lg);
-  display: flex;
+.navbar-menu-btn {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: var(--shadow-sm);
-}
-.map-nav-logo-text {
-  font-size: var(--text-lg);
-  font-weight: 800;
-  letter-spacing: -0.3px;
-  color: var(--text);
-}
-
-.map-nav-toggle {
-  height: 48px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 var(--space-2-5);
-  flex-shrink: 0;
-}
-.map-nav-title {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-3);
-  white-space: nowrap;
-}
-.map-nav-toggle-btn {
-  background: var(--surface);
   border: 1px solid var(--border);
-  color: var(--text-2);
-  width: 30px;
-  height: 30px;
   border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-2);
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
-.map-nav-toggle-btn:hover {
+.navbar-menu-btn:hover {
   background: var(--surface-hover);
   color: var(--text);
   border-color: var(--accent);
+}
+.navbar-menu-btn[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.map-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 299;
+  background: rgba(0, 0, 0, 0.3);
+  animation: fadeIn 0.15s ease-out;
+}
+.map-menu {
+  position: fixed;
+  top: calc(var(--header-height) + 4px);
+  left: 8px;
+  width: min(260px, calc(100vw - 16px));
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  animation: fadeIn 0.15s ease-out;
 }
 
 .map-nav-links {
@@ -705,6 +673,17 @@
 }
 
 /* Catalog Pane */
+.catalog-scope {
+  display: flex;
+}
+.catalog-scope button {
+  flex: 1;
+}
+.catalog-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
 .catalog-filters {
   display: flex;
   flex-direction: column;
@@ -1879,7 +1858,7 @@
   inset: 0;
   background: var(--surface-overlay);
   backdrop-filter: blur(3px);
-  z-index: 500;
+  z-index: 1400;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1939,6 +1918,7 @@
   color: var(--text-2);
 }
 .save-map-field input,
+.save-map-field select,
 .save-map-field textarea {
   background: var(--bg-subtle);
   border: 1px solid var(--border);
@@ -1950,17 +1930,10 @@
   font-family: inherit;
 }
 .save-map-field input:focus,
+.save-map-field select:focus,
 .save-map-field textarea:focus {
   outline: none;
   border-color: var(--accent);
-}
-.save-map-summary {
-  font-size: var(--text-sm);
-  color: var(--text-3);
-  padding: var(--space-2) var(--space-2-5);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-lg);
 }
 .save-map-msg {
   font-size: var(--text-base);
@@ -2449,4 +2422,30 @@
   .layer-select-dropdown {
     width: 140px;
   }
+}
+
+.brand-map-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-menu-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-2-5);
+  min-width: 0;
+}
+.map-menu-user strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-menu-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
 }

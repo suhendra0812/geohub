@@ -53,3 +53,8 @@ codegen-units = 16
 [profile.dev.package."*"]
 # Optimise dependencies even in dev: argon2/MVT-heavy paths stay fast locally.
 opt-level = 2
+
+[profile.dev.package.terrio]
+# terrio is one very large crate: optimised, its first dev build takes tens of minutes and several GB
+# of RAM. Unoptimised it builds in a couple of minutes; file import is not a hot path in development.
+opt-level = 0

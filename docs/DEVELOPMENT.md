@@ -16,12 +16,23 @@ The compose project name (`COMPOSE_PROJECT_NAME`, default `geohub`) names the co
 
 The images are tagged with the version in `docker-compose.yml` (`geohub/api:X.Y.Z`). The web app is a PWA, so after a rebuild clear the service worker (or hard refresh) to see the new build.
 
-**API and web on the host** (fast edit loop):
+**API and web on the host** (fast edit loop). One command starts `db` and `storage` with compose, then the API (`cargo run`) and the web app (Vite) side by side, with prefixed logs:
 
 ```sh
-docker compose up -d db storage                       # PostGIS + RustFS
-cd apps/api && cargo run                              # API on :8080 (reads .env / env vars)
-cd apps/web && npm ci && npm run dev                  # Vite on :5173, proxies /api → :8080
+node scripts/dev.mjs
+```
+
+- Web: <http://localhost:5173> (Vite's own dev server, no nginx). API: <http://localhost:8080>. Vite proxies `/api`, `/ogc` and `/health` to the API. Change the ports with `DEV_WEB_PORT` and `DEV_API_PORT` in `.env`.
+- It reads `.env` (the file compose uses), builds `DATABASE_URL` and the storage endpoints for `localhost`, and runs the API with `APP_ENV=development`. Ctrl+C stops the API and the web app; `db` and `storage` keep running (`docker compose stop db storage`).
+- It builds `geohub-ingest` first, because file import runs that binary and `cargo run` builds only the API. The first build takes a few minutes; later ones are incremental.
+- Do not run it next to the full container stack on the same database: stop `api` and `web` first (`docker compose stop api web`), or two APIs run migrations and schedulers twice. The script warns when it sees the container.
+
+By hand, the same thing is:
+
+```sh
+docker compose up -d db storage
+cd apps/api && cargo build -p geohub-ingest && cargo run -p geohub-api   # needs the env vars below
+cd apps/web && npm ci && npm run dev                                      # Vite on :5173, proxies /api → :8080
 ```
 
 API variables for a local run: `DATABASE_URL`, `JWT_SECRET`, `S3_ENDPOINT`,

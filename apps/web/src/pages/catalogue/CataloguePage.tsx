@@ -44,15 +44,15 @@ import { can } from '../../types/portal';
 import { useLanguage, tx } from '../../i18n';
 import { useAuth } from '../../auth';
 import { AccessBadge, AssetTypeIcon, EmptyState, PageHeader, SearchInput, Tabs, formatBytes, timeAgo, assetFacet } from '../../components/ui';
-import { DRAG_ITEMS_MIME, FolderSidebar, MoveDialog, type FolderKey } from '../../components/workspace/Folders';
-import { ItemMenu } from '../../components/workspace/ItemMenu';
-import '../../styles/workspace.css';
+import { DRAG_ITEMS_MIME, FolderSidebar, MoveDialog, type FolderKey } from '../../components/catalogue/Folders';
+import { ItemMenu } from '../../components/catalogue/ItemMenu';
+import '../../styles/catalogue.css';
 import { confirmDialog, errorDialog } from '../../components/dialogs';
 
 type TabId = 'all' | 'mine' | 'shared' | 'favorites';
 const TYPES = ['map', 'dataset', 'service', 'tile', 'file', 'app', 'form', 'datasource', 'raster'] as const;
 
-export function WorkspacePage() {
+export function CataloguePage() {
   const { t, lang } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -71,7 +71,7 @@ export function WorkspacePage() {
   const [items, setItems] = useState<PortalAsset[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const details = (a: PortalAsset) => navigate('/workspace/item/' + a.id);
+  const details = (a: PortalAsset) => navigate('/catalogue/item/' + a.id);
   const [createOpen, setCreateOpen] = useState<'asset' | 'app' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   /** The folder being viewed, offered as the default on the new-asset pages. */
@@ -143,7 +143,7 @@ export function WorkspacePage() {
   // Old deep link: /workspace?asset=<id> → the asset details page.
   useEffect(() => {
     const id = params.get('asset');
-    if (id) navigate('/workspace/item/' + id, { replace: true });
+    if (id) navigate('/catalogue/item/' + id, { replace: true });
   }, [params, navigate]);
 
   useEffect(() => localStorage.setItem('geohub_ws_view', view), [view]);
@@ -316,22 +316,22 @@ export function WorkspacePage() {
                 {createOpen === 'asset' && (
                   <div className="menu menu--left" onMouseLeave={() => setCreateOpen(null)}>
                     <div className="menu-label">{tx('Buat baru', 'Create new')}</div>
-                    <button onClick={() => go('/workspace/asset/add-vector')}>
+                    <button onClick={() => go('/catalogue/asset/add-vector')}>
                       <MapPinned size={16} strokeWidth={1.75} /> {tx('Dataset vektor', 'Vector dataset')}
                     </button>
-                    <button onClick={() => go('/workspace/asset/add-table')} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
+                    <button onClick={() => go('/catalogue/asset/add-table')} title={tx('Data tanpa geometri, misalnya catatan inspeksi', 'Data without geometry, e.g. inspection records')}>
                       <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
                     </button>
                     <div className="menu-label">{tx('Impor file', 'Import file')}</div>
                     <button
-                      onClick={() => go('/workspace/asset/import-file')}
+                      onClick={() => go('/catalogue/asset/import-file')}
                       title={tx('Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON menjadi dataset baru', 'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset')}
                     >
                       <FileUp size={16} strokeWidth={1.75} /> {tx('Impor dari berkas', 'Import from file')}
                     </button>
                     <div className="menu-label">Raster</div>
                     <button
-                      onClick={() => go('/workspace/asset/add-raster')}
+                      onClick={() => go('/catalogue/asset/add-raster')}
                       title={tx('GeoTIFF (orthophoto, DEM) menjadi layer raster', 'A GeoTIFF (orthophoto, DEM) as a raster layer')}
                     >
                       <ImageIcon size={16} strokeWidth={1.75} /> {tx('Raster (GeoTIFF)', 'Raster (GeoTIFF)')}
@@ -340,7 +340,7 @@ export function WorkspacePage() {
                       <>
                         <div className="menu-label">Database</div>
                         <button
-                          onClick={() => go('/workspace/asset/add-datasource?group=database')}
+                          onClick={() => go('/catalogue/asset/add-datasource?group=database')}
                           title={tx('PostgreSQL, MySQL, SQL Server; hanya-baca, tanpa menyalin data', 'PostgreSQL, MySQL, SQL Server; read-only, no data copied')}
                         >
                           <Database size={16} strokeWidth={1.75} /> {tx('Koneksi database', 'Database connection')}
@@ -349,30 +349,30 @@ export function WorkspacePage() {
                     )}
                     <div className="menu-label">{tx('Layanan eksternal', 'External services')}</div>
                     {can(user, 'content:publish') && (
-                      <button onClick={() => go('/workspace/asset/add-datasource?kind=arcgis')} title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}>
+                      <button onClick={() => go('/catalogue/asset/add-datasource?kind=arcgis')} title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}>
                         <Server size={16} strokeWidth={1.75} /> {tx('Layanan ArcGIS REST', 'ArcGIS REST service')}
                       </button>
                     )}
-                    <button onClick={() => go('/workspace/asset/add-ogc')} title={tx('WMS dan WFS; hanya-baca', 'WMS and WFS; read-only')}>
+                    <button onClick={() => go('/catalogue/asset/add-ogc')} title={tx('WMS dan WFS; hanya-baca', 'WMS and WFS; read-only')}>
                       <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC', 'OGC service')}
                     </button>
                     {can(user, 'content:publish') && (
-                      <button onClick={() => go('/workspace/asset/add-datasource?kind=rest')} title={tx('REST/JSON; hanya-baca, tanpa menyalin data', 'REST/JSON; read-only, no data copied')}>
+                      <button onClick={() => go('/catalogue/asset/add-datasource?kind=rest')} title={tx('REST/JSON; hanya-baca, tanpa menyalin data', 'REST/JSON; read-only, no data copied')}>
                         <Server size={16} strokeWidth={1.75} /> {tx('Layanan API', 'API service')}
                       </button>
                     )}
                     <div className="menu-label">Tile Service</div>
-                    <button onClick={() => go('/workspace/asset/add-ogc?service=wmts')} title={tx('Tile dari server WMTS; hanya-baca', 'Tiles from a WMTS server; read-only')}>
+                    <button onClick={() => go('/catalogue/asset/add-ogc?service=wmts')} title={tx('Tile dari server WMTS; hanya-baca', 'Tiles from a WMTS server; read-only')}>
                       <Grid3x3 size={16} strokeWidth={1.75} /> {tx('Layanan WMTS', 'WMTS service')}
                     </button>
-                    <button onClick={() => go('/workspace/asset/add-tile?kind=xyz')} title={tx('Tile raster dari URL {z}/{x}/{y}', 'Raster tiles from a {z}/{x}/{y} URL')}>
+                    <button onClick={() => go('/catalogue/asset/add-tile?kind=xyz')} title={tx('Tile raster dari URL {z}/{x}/{y}', 'Raster tiles from a {z}/{x}/{y} URL')}>
                       <Grid3x3 size={16} strokeWidth={1.75} /> XYZ Tiles
                     </button>
-                    <button onClick={() => go('/workspace/asset/add-tile?kind=tms')} title={tx('Tile raster dengan sumbu Y dari bawah', 'Raster tiles with a bottom-origin Y axis')}>
+                    <button onClick={() => go('/catalogue/asset/add-tile?kind=tms')} title={tx('Tile raster dengan sumbu Y dari bawah', 'Raster tiles with a bottom-origin Y axis')}>
                       <Grid3x3 size={16} strokeWidth={1.75} /> TMS
                     </button>
                     <div className="menu-label">{tx('Unggah file', 'Upload file')}</div>
-                    <button onClick={() => go('/workspace/asset/add-file')}>
+                    <button onClick={() => go('/catalogue/asset/add-file')}>
                       <Upload size={16} strokeWidth={1.75} /> {tx('Unggah file', 'Upload file')}
                     </button>
                   </div>

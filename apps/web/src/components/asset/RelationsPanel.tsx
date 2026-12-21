@@ -88,7 +88,7 @@ export function RelationsPanel({ asset, onChanged }: { asset: PortalAsset; onCha
                 <strong>{r.name}</strong>
                 <span className="gh-muted small">
                   {r.role === 'parent' ? tx('Tabel anak', 'Child table') : tx('Dataset induk', 'Parent dataset')}:{' '}
-                  <Link to={`/workspace/item/${r.other.id}`}>{r.other.title}</Link> · {tx('field kunci', 'key field')} <code>{r.child_key}</code>
+                  <Link to={`/catalogue/item/${r.other.id}`}>{r.other.title}</Link> · {tx('field kunci', 'key field')} <code>{r.child_key}</code>
                 </span>
               </div>
               {r.role === 'parent' && (

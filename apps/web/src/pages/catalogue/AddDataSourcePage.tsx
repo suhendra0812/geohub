@@ -4,7 +4,7 @@ import { ArrowLeft, Plug } from 'lucide-react';
 import { createDataSource, listDataSourceKinds, type DataSourceKind } from '../../services/api';
 import { ConfigForm, initialValues, splitValues, visibleFields, type ConfigValues } from '../../components/datasource/ConfigForm';
 import { PageHeader } from '../../components/ui';
-import { AssetBasicsCard, useAssetBasics } from '../../components/workspace/AssetBasics';
+import { AssetBasicsCard, useAssetBasics } from '../../components/catalogue/AssetBasics';
 import { tx } from '../../i18n';
 import '../../components/datasource/datasource.css';
 
@@ -60,7 +60,7 @@ export function AddDataSourcePage() {
         secrets,
         folder: basics.folder || undefined
       });
-      navigate(`/workspace/item/${a.id}?tab=source`);
+      navigate(`/catalogue/item/${a.id}?tab=source`);
     } catch (e) {
       setErr((e as Error).message);
     } finally {

@@ -6,7 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 import { createAsset, processRaster, uploadAssetFile } from '../../services/api/assets';
 import { PageHeader } from '../../components/ui';
 import { errMsg } from '../../components/asset/AssetPanels';
-import { AssetBasicsCard, useAssetBasics } from '../../components/workspace/AssetBasics';
+import { AssetBasicsCard, useAssetBasics } from '../../components/catalogue/AssetBasics';
 import { tx } from '../../i18n';
 import '../../components/datasource/datasource.css';
 
@@ -33,7 +33,7 @@ export function AddRasterAssetPage() {
       });
       await uploadAssetFile(asset.id, file, setPct);
       await processRaster(asset.id, crs);
-      navigate(`/workspace/item/${asset.id}`);
+      navigate(`/catalogue/item/${asset.id}`);
     } catch (e) {
       setErr(errMsg(e));
       setPct(null);

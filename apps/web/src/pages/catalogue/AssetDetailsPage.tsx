@@ -161,7 +161,7 @@ export function AssetDetailsPage() {
     return (
       <div className="page">
         <EmptyState icon={AlertTriangle} title={tx('Aset tidak ditemukan atau Anda tidak punya akses', 'Item not found or you have no access')}>
-          <button className="gh-btn ghost" onClick={() => navigate('/workspace')}>
+          <button className="gh-btn ghost" onClick={() => navigate('/catalogue')}>
             <ArrowLeft size={15} strokeWidth={1.75} /> {tx('Kembali ke Katalog', 'Back to Catalogue')}
           </button>
         </EmptyState>
@@ -184,11 +184,11 @@ export function AssetDetailsPage() {
   return (
     <div className="page ad">
       <nav className="ad-crumb" aria-label={tx('Navigasi', 'Breadcrumb')}>
-        <Link to="/workspace">{t('nav.workspace')}</Link>
+        <Link to="/catalogue">{t('nav.workspace')}</Link>
         {mine && (
           <>
             <span>/</span>
-            <Link to={asset.folderId ? `/workspace?tab=mine&folder=${asset.folderId}` : '/workspace?tab=mine&folder=root'}>{folderTitle ?? user?.username}</Link>
+            <Link to={asset.folderId ? `/catalogue?tab=mine&folder=${asset.folderId}` : '/catalogue?tab=mine&folder=root'}>{folderTitle ?? user?.username}</Link>
           </>
         )}
       </nav>
@@ -221,7 +221,7 @@ export function AssetDetailsPage() {
                 .map((r, i) => (
                   <span key={r.id}>
                     {i > 0 && ', '}
-                    <Link to={`/workspace/item/${r.other.id}`}>{r.other.title}</Link>
+                    <Link to={`/catalogue/item/${r.other.id}`}>{r.other.title}</Link>
                   </span>
                 ))}
             </p>
@@ -257,7 +257,7 @@ export function AssetDetailsPage() {
           canPublic={can(user, 'share:public')}
           canOrg={can(user, 'share:org')}
           onChanged={load}
-          onDeleted={() => navigate('/workspace', { replace: true })}
+          onDeleted={() => navigate('/catalogue', { replace: true })}
         />
       )}
       {exporting && <ExportDialog asset={asset} onClose={() => setExporting(false)} />}
@@ -326,7 +326,7 @@ function layersOf(a: PortalAsset): LayerRow[] {
         title: String(l.name ?? l.title ?? l.id),
         kind: l.itemType === 'raster' ? 'Raster' : l.serviceType ? String(l.serviceType) : geomLabel(l.geometryType),
         detail: l.assetId ? tx('Dataset terhubung', 'Linked dataset') : l.url ? tx('Sumber eksternal', 'External source') : tx('Tersimpan di peta', 'Stored in map'),
-        link: l.assetId ? `/workspace/item/${String(l.assetId)}` : undefined
+        link: l.assetId ? `/catalogue/item/${String(l.assetId)}` : undefined
       }));
   return raw.map((l, i) => ({
     key: String(l.name ?? i),
@@ -527,7 +527,7 @@ function RelatedTablesView({ asset, relations }: { asset: PortalAsset; relations
                 {r.other.title} · {counts[r.id] == null ? '—' : tx('{n} catatan', '{n} records', { n: fmtNum(counts[r.id] ?? 0) })}
               </span>
             </div>
-            <Link className="gh-btn ghost small" to={`/workspace/item/${r.other.id}?tab=data`}>
+            <Link className="gh-btn ghost small" to={`/catalogue/item/${r.other.id}?tab=data`}>
               {tx('Buka', 'Open')}
             </Link>
           </li>
@@ -743,7 +743,7 @@ function FeatureTable({ asset, relations, canEdit }: { asset: PortalAsset; relat
                   if (rel && typeof v === 'string' && v)
                     return (
                       <td key={c}>
-                        <Link to={`/workspace/item/${rel.other.id}?tab=data`} title={`${rel.other.title} · ${v}`}>
+                        <Link to={`/catalogue/item/${rel.other.id}?tab=data`} title={`${rel.other.title} · ${v}`}>
                           <code>{v.slice(0, 8)}</code>
                         </Link>
                       </td>

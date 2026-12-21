@@ -79,7 +79,7 @@ export function ImportPanel({ asset, onChanged }: { asset: PortalAsset; onChange
           <span className="gh-alert err">{tx('Sumber data dihapus. Lepaskan dataset ini agar bisa diedit.', 'The data source was deleted. Detach this dataset to edit it.')}</span>
         ) : data.source.id ? (
           <>
-            {tx('Sumber:', 'Source:')} <Link to={`/workspace/item/${data.source.id}?tab=source`}>{data.source.title}</Link>
+            {tx('Sumber:', 'Source:')} <Link to={`/catalogue/item/${data.source.id}?tab=source`}>{data.source.title}</Link>
           </>
         ) : (
           <span className="gh-muted">{tx('Sumber data tidak bisa Anda lihat.', 'You cannot see the data source.')}</span>

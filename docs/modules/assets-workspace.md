@@ -23,7 +23,7 @@ One model for all content (maps, datasets, apps, files, services, data sources),
   - Items move with checkboxes and a dialog, or by dragging onto a folder (`POST /api/assets/move`).
   - Deleting a folder returns its items to the root.
   - Moving an item and viewing it do not change its "modified" date.
-- **Asset details** (`/workspace/item/:id`, *Kelola → Detail aset* / Manage → Asset details):
+- **Asset details** (`/catalogue/item/:id`, *Kelola → Detail aset* / Manage → Asset details):
   - *Ringkasan* (Overview): map preview, description, layer list, metadata and the OGC URL;
   - *Data* for datasets and forms: attribute table and fields;
   - *Pengaturan* (Settings): general, sharing, data security (policies), relations, sync conflicts, import, files, delete.

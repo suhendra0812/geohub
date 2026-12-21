@@ -170,7 +170,7 @@ async fn notify_paused(state: &AppState, dataset_id: Uuid, err: &str) {
         sqlx::query("INSERT INTO notifications (user_id, message, link) VALUES ($1, $2, $3)")
             .bind(user)
             .bind(format!("Scheduled import of \"{title}\" was paused: {err}"))
-            .bind(format!("/workspace/item/{dataset_id}"))
+            .bind(format!("/catalogue/item/{dataset_id}"))
             .execute(&state.db)
             .await
             .ok();

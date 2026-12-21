@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { createAsset, uploadAssetFile } from '../../services/api';
 import { PageHeader } from '../../components/ui';
-import { AssetBasicsCard, useAssetBasics } from '../../components/workspace/AssetBasics';
+import { AssetBasicsCard, useAssetBasics } from '../../components/catalogue/AssetBasics';
 import { errMsg } from '../../components/asset/AssetPanels';
 import { tx } from '../../i18n';
 import '../../components/datasource/datasource.css';
@@ -35,7 +35,7 @@ export function AddFilePage() {
         folder: basics.folder || undefined
       });
       await uploadAssetFile(a.id, file, setPct);
-      navigate(`/workspace/item/${a.id}`);
+      navigate(`/catalogue/item/${a.id}`);
     } catch (e) {
       setErr(errMsg(e));
       setPct(null);

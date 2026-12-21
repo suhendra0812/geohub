@@ -45,7 +45,7 @@ export function ImportDialog({
         geometry_field: withGeom && info.geometry ? info.geometry.field : undefined,
         schedule,
       });
-      navigate(`/workspace/item/${r.dataset_id}?tab=settings&section=import`);
+      navigate(`/catalogue/item/${r.dataset_id}?tab=settings&section=import`);
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);

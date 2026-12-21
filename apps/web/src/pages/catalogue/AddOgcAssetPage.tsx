@@ -7,7 +7,7 @@ import { OgcServiceType } from '../../types/map';
 import { buildOgcAssetConfig, buildWfsLayer, defaultFormat, detectServiceType, fetchCapabilities, OgcCapabilities, OgcLayerMeta } from '../../services/ogc';
 import { createAsset } from '../../services/api';
 import { PageHeader } from '../../components/ui';
-import { AssetBasicsCard, useAssetBasics } from '../../components/workspace/AssetBasics';
+import { AssetBasicsCard, useAssetBasics } from '../../components/catalogue/AssetBasics';
 import '../../components/datasource/datasource.css';
 
 const SERVICE_OPTIONS: { value: OgcServiceType; desc: TranslationKey }[] = [
@@ -97,7 +97,7 @@ export function AddOgcAssetPage() {
         folder: basics.folder || undefined,
         config
       });
-      navigate(`/workspace/item/${a.id}`);
+      navigate(`/catalogue/item/${a.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('addOgc.submitError'));
       setSaving(false);

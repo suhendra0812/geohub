@@ -589,7 +589,7 @@ export function ImportFilePage() {
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Link className="gh-btn" to={`/workspace/item/${result.dataset_id}`}>
+            <Link className="gh-btn" to={`/catalogue/item/${result.dataset_id}`}>
               {tx('Buka dataset', 'Open the dataset')}
             </Link>
             {toMapStudio && lastImport?.family && (

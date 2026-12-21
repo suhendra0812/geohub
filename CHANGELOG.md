@@ -9,6 +9,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Docker images are tagged with the release version as well as `latest` (`geohub/api:0.12.0`, `geohub/web:0.12.0`) and carry the `org.opencontainers.image.version` label. `scripts/bump-version.sh` keeps the default tag in `docker-compose.yml` in step, and the Release workflow checks it.
 
 ### Changed
+- Map Studio Catalogue tab: the scope is a dropdown with *All* (the default), *My assets* and *Shared with me*.
 - Map Studio toolbox is closed by default on every screen size; click the wrench button to open it.
 
 ### Fixed

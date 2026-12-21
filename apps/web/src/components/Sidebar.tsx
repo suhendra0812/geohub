@@ -83,8 +83,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [activeTab, setActiveTab] = useState<'layers' | 'catalog'>('layers');
   const [catalogFilter, setCatalogFilter] = useState('');
   const [catalogKind, setCatalogKind] = useState<CatalogKind | 'all'>('all');
-  // Pick the scope first (my assets or shared with me), then the type, then search; sorting applies throughout.
-  const [catalogScope, setCatalogScope] = useState<'mine' | 'shared'>('mine');
+  // Pick the scope first (all, my assets or shared with me), then the type, then search; sorting applies throughout.
+  const [catalogScope, setCatalogScope] = useState<'all' | 'mine' | 'shared'>('all');
   const [catalogSort, setCatalogSort] = useState<NonNullable<AssetQuery['sort']>>('modified');
   const [catalog, setCatalog] = useState<GeoDataset[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
@@ -382,14 +382,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               {/* 1 scope, 2 type (and sort), 3 search */}
               <div className="catalog-filters">
-                <div className="seg catalog-scope" role="group" aria-label={tx('Cakupan aset', 'Asset scope')}>
-                  <button type="button" className={catalogScope === 'mine' ? 'active' : ''} onClick={() => setCatalogScope('mine')}>
-                    {tx('Aset saya', 'My assets')}
-                  </button>
-                  <button type="button" className={catalogScope === 'shared' ? 'active' : ''} onClick={() => setCatalogScope('shared')}>
-                    {tx('Dibagikan', 'Shared with me')}
-                  </button>
-                </div>
+                <select
+                  value={catalogScope}
+                  onChange={(e) => setCatalogScope(e.target.value as 'all' | 'mine' | 'shared')}
+                  className="category-select"
+                  aria-label={tx('Cakupan aset', 'Asset scope')}
+                >
+                  <option value="all">{tx('Semua', 'All')}</option>
+                  <option value="mine">{tx('Aset saya', 'My assets')}</option>
+                  <option value="shared">{tx('Dibagikan', 'Shared with me')}</option>
+                </select>
                 <div className="catalog-filter-row">
                   <select
                     value={catalogKind}

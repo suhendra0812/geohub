@@ -29,7 +29,7 @@ Always pin a version on a server. Do not run `latest` in production.
 
 ## The front door
 
-Every environment that runs the containers has the same shape: `proxy` (Caddy) is the only service reachable from outside, `web` serves the static app and is internal, the API and the database stay on `127.0.0.1`.
+Staging and production run the containers with the same shape: `proxy` (Caddy) is the only service reachable from outside, `web` serves the static app and is internal, the API and the database stay on `127.0.0.1`.
 
 ```text
 browser ──▶ proxy ──┬─ /api /ogc /health ─▶ api ─▶ db
@@ -37,8 +37,8 @@ browser ──▶ proxy ──┬─ /api /ogc /health ─▶ api ─▶ db
 browser ──▶ proxy ──── s3 host ───────────▶ storage   (presigned uploads and downloads)
 ```
 
-- `docker-compose.yml` alone serves plain http on `WEB_PORT` (5173) and publishes the storage on `STORAGE_PORT`: for a local try-out.
-- `docker-compose.prod.yml` serves HTTPS on 80/443 for two hostnames, one for the app (`SITE_ADDRESS`) and one for the storage (`S3_SITE_ADDRESS`), because presigned URLs are signed for a host. Set `GEOHUB_PUBLIC_URL`, `S3_PUBLIC_ENDPOINT` and `CORS_ALLOWED_ORIGINS` to the matching `https://` URLs. Port 80 redirects to HTTPS. The storage host answers CORS (preflight, `PUT`, `GET`, `HEAD`) for the app origin only, because the bucket has no CORS rules of its own and the browser uploads from the app origin to the storage host.
+- `docker-compose.yml` has no front door: `api` and `web` are internal, and the storage is published on `STORAGE_PORT` for development on the host.
+- `docker-compose.prod.yml` adds `proxy`, which serves HTTPS on 80/443 for two hostnames, one for the app (`SITE_ADDRESS`) and one for the storage (`S3_SITE_ADDRESS`), because presigned URLs are signed for a host. Set `GEOHUB_PUBLIC_URL`, `S3_PUBLIC_ENDPOINT` and `CORS_ALLOWED_ORIGINS` to the matching `https://` URLs. Port 80 redirects to HTTPS. The storage host answers CORS (preflight, `PUT`, `GET`, `HEAD`) for the app origin only, because the bucket has no CORS rules of its own and the browser uploads from the app origin to the storage host.
 
 Staging and production use the same two compose files and differ only in their env file:
 

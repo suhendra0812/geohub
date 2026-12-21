@@ -2,6 +2,20 @@
 
 ## Local development
 
+Two ways to run the stack. Both need Docker for PostGIS and object storage.
+
+**Everything in containers** (closest to production, no Rust or Node toolchain needed):
+
+```sh
+cp .env.example .env                                  # first time: set the secrets
+docker compose up -d --build                          # db, storage, api, web
+docker compose up -d --build api web                  # after code changes: rebuild only these two
+```
+
+The images are tagged with the version in `docker-compose.yml` (`geohub/api:X.Y.Z`). The web app is a PWA, so after a rebuild clear the service worker (or hard refresh) to see the new build.
+
+**API and web on the host** (fast edit loop):
+
 ```sh
 docker compose up -d db storage                       # PostGIS + RustFS
 cd apps/api && cargo run                              # API on :8080 (reads .env / env vars)
@@ -10,8 +24,7 @@ cd apps/web && npm ci && npm run dev                  # Vite on :5173, proxies /
 
 API variables for a local run: `DATABASE_URL`, `JWT_SECRET`, `S3_ENDPOINT`,
 `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `GEOHUB_ADMIN_*` (see
-[`apps/api/src/config.rs`](../apps/api/src/config.rs)). `APP_ENV` selects development or
-production behaviour, see [runtime modes](modules/runtime-modes.md).
+[`apps/api/src/config.rs`](../apps/api/src/config.rs)). `APP_ENV=development` opens private hosts and plain http for trying external services; production stays closed, see [runtime modes](modules/runtime-modes.md). Deploying to a server is covered in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Testing
 
@@ -26,7 +39,10 @@ GEOHUB_E2E_URL=http://127.0.0.1:8080 GEOHUB_E2E_PASSWORD=... cargo test -p geohu
 GEOHUB_E2E_DB_URL=postgres://geohub:...@127.0.0.1:5432/geohub
 
 cd apps/web && npm run typecheck && npm run build
+cd apps/web && npm run format                          # Prettier, write; config in apps/web/.prettierrc
 ```
+
+CI (`.github/workflows/ci.yml`) runs the Rust checks, the web build and the end-to-end tests on every pull request that changes more than Markdown or `docs/`. The **Changelog** check runs on every pull request.
 
 Clippy rules live in `[workspace.lints]` in `Cargo.toml`, so `cargo clippy` in an editor uses the same rules as CI; format rules live in `rustfmt.toml` (rustfmt reads no other file).
 
@@ -52,14 +68,17 @@ links are only trustworthy with a fixed public URL.
 
 ```
 apps/api        Rust API (axum) + SQL migrations + E2E tests
+apps/ingest     File import reader (terrio, pure Rust): inspects and reads uploaded vector files
 apps/web        React + Vite + PWA (Map Studio, Catalogue, Field, App Builder, Admin)
 crates/policy   Pure authorization model (roles, sharing, row/column policies → parameterized SQL)
-docs/           Architecture, modules, milestones, versioning
+docs/           Architecture, modules, milestones, versioning, deployment
+infra/          Placeholder CA bundle for image builds (EXTRA_CA_FILE overrides it)
 scripts/        Maintenance scripts (version bump)
+.github/        CI, Changelog check and Release workflows
 ```
 
-The QGIS plugin lives in a separate private repository, `geohub-qgis`, and is built and
-released there as a zip; this repository does not build or serve it.
+## QGIS plugin
 
-The git history of `geohub-cms-backend` and `geohub-cms-frontend` is preserved
-(imported with `git subtree` into `apps/api` and `apps/web`).
+The QGIS plugin lives in its own repository, [`geohub-qgis`](https://github.com/suhendra0812/geohub-qgis), with its own version and release cycle (see its `docs/VERSIONING.md`). It talks to this API only: OGC API Features for reading, `/sync` for clone, edit and push, `/api/tiles` for large datasets, and the items API for publishing layers. It is released there as a zip (*Plugins > Manage and Install Plugins > Install from ZIP*); this repository does not build or serve it.
+
+A change to one of those endpoints can break the plugin, so check its stated compatibility range before changing them, and note the change in the CHANGELOG. How the plugin is tested and what it supports is in [modules/ogc-qgis.md](modules/ogc-qgis.md).

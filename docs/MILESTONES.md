@@ -115,7 +115,6 @@ These are candidates, not commitments.
 
 In progress outside the code:
 - QGIS plugin: manual acceptance in QGIS 4.4, which is the plugin's release condition.
-- ArcGIS cut-over of the Infrastructure layers, per the runbook in [MIGRATION.md](MIGRATION.md).
 
 Follow-ups to [hosted rasters](modules/raster.md): raster layers in App Builder's Map widget and a color ramp chooser remain.
 

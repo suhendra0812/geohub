@@ -140,7 +140,7 @@ export function CataloguePage() {
     return () => window.clearTimeout(h);
   }, [load]);
 
-  // Old deep link: /workspace?asset=<id> → the asset details page.
+  // Deep link: /catalogue?asset=<id> → the asset details page.
   useEffect(() => {
     const id = params.get('asset');
     if (id) navigate('/catalogue/item/' + id, { replace: true });
@@ -166,7 +166,7 @@ export function CataloguePage() {
   const remove = async (a: PortalAsset) => {
     const ok = await confirmDialog({
       title: tx('Hapus “{t}”?', 'Delete “{t}”?', { t: a.title }),
-      message: t('workspace.confirmDelete'),
+      message: t('catalogue.confirmDelete'),
       confirmLabel: tx('Hapus', 'Delete'),
       danger: true
     });
@@ -304,7 +304,7 @@ export function CataloguePage() {
   return (
     <div className="page">
       <PageHeader
-        title={t('nav.workspace')}
+        title={t('nav.catalogue')}
         subtitle={tx('Semua peta, dataset, layanan, dan file yang dapat Anda akses.', 'All maps, datasets, services and files you can access.')}
         actions={
           canCreate && (
@@ -405,9 +405,9 @@ export function CataloguePage() {
         onChange={setTab}
         items={[
           { id: 'all', label: tx('Semua', 'All'), icon: FolderOpen },
-          { id: 'mine', label: t('workspace.tab.myAssets'), icon: UserRound },
-          { id: 'shared', label: t('workspace.tab.shared'), icon: Users },
-          { id: 'favorites', label: t('workspace.tab.favorites'), icon: Star },
+          { id: 'mine', label: t('catalogue.tab.myAssets'), icon: UserRound },
+          { id: 'shared', label: t('catalogue.tab.shared'), icon: Users },
+          { id: 'favorites', label: t('catalogue.tab.favorites'), icon: Star },
         ]}
       />
 

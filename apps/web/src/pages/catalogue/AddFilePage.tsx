@@ -8,7 +8,7 @@ import { errMsg } from '../../components/asset/AssetPanels';
 import { tx } from '../../i18n';
 import '../../components/datasource/datasource.css';
 
-/** Workspace → Buat aset → Unggah file: any file kept as is (documents, reports, images). */
+/** Catalogue → Buat aset → Unggah file: any file kept as is (documents, reports, images). */
 export function AddFilePage() {
   const navigate = useNavigate();
   const basics = useAssetBasics();

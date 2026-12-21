@@ -1,7 +1,7 @@
 // Asset details: one page per content item with an overview (preview,
 // description, layers, metadata), a data view for datasets/forms (attribute
 // table and fields) and settings (general info, sharing, data security, file,
-// delete). Route: /workspace/item/:id?tab=overview|data|settings
+// delete). Route: /catalogue/item/:id?tab=overview|data|settings
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -184,7 +184,7 @@ export function AssetDetailsPage() {
   return (
     <div className="page ad">
       <nav className="ad-crumb" aria-label={tx('Navigasi', 'Breadcrumb')}>
-        <Link to="/catalogue">{t('nav.workspace')}</Link>
+        <Link to="/catalogue">{t('nav.catalogue')}</Link>
         {mine && (
           <>
             <span>/</span>

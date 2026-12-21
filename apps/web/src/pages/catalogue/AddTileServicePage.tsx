@@ -9,7 +9,7 @@ import { tx } from '../../i18n';
 import '../../components/datasource/datasource.css';
 
 /**
- * Workspace → Buat aset → Tile Service → XYZ / TMS (`?kind=xyz|tms`): raster tiles from a URL template, read live.
+ * Catalogue → Buat aset → Tile Service → XYZ / TMS (`?kind=xyz|tms`): raster tiles from a URL template, read live.
  * (WMTS has a capabilities document and uses the OGC page with `?service=wmts`.)
  */
 export function AddTileServicePage() {

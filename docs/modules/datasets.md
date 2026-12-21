@@ -67,4 +67,4 @@ GeoHub Field uses the choice lists, ranges and defaults in its forms.
 
 - `apps/api/migrations/0001_init.sql`
 - `apps/api/src/routes/features.rs`, `schema.rs`, `tiles.rs`, `files.rs`, `apps/api/src/storage.rs`
-- `apps/web/src/components/SchemaEditor.tsx`, `apps/web/src/components/AttributeTable.tsx`, `apps/web/src/pages/workspace/AddVectorAssetPage.tsx`
+- `apps/web/src/components/SchemaEditor.tsx`, `apps/web/src/components/AttributeTable.tsx`, `apps/web/src/pages/catalogue/AddVectorAssetPage.tsx`

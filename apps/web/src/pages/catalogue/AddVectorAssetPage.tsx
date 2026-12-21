@@ -23,7 +23,7 @@ const DATA_TYPES = ['text', 'integer', 'decimal', 'boolean', 'date'];
 
 let fieldCounter = 0;
 
-/** Workspace → Buat aset → Buat baru → Dataset vektor: an empty vector dataset (geometry, CRS, fields), same layout as the file-import flow. */
+/** Catalogue → Buat aset → Buat baru → Dataset vektor: an empty vector dataset (geometry, CRS, fields), same layout as the file-import flow. */
 export function AddVectorAssetPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();

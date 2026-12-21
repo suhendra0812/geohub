@@ -41,4 +41,4 @@ One model for all content (maps, datasets, apps, files, services, data sources),
 ## Code
 
 - `apps/api/src/routes/assets.rs`, `apps/api/src/routes/folders.rs`
-- `apps/web/src/pages/workspace/`, `apps/web/src/components/workspace/`, `apps/web/src/components/asset/AssetPanels.tsx`
+- `apps/web/src/pages/catalogue/`, `apps/web/src/components/catalogue/`, `apps/web/src/components/asset/AssetPanels.tsx`

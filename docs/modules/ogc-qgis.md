@@ -92,4 +92,4 @@ The plugin lives in the separate private repository `geohub-qgis` (QGIS 4, Pytho
 ## Code
 
 - `apps/api/src/routes/ogc.rs`, `apps/api/src/routes/ogc_features.rs`
-- `apps/web/src/components/OgcImportPanel.tsx`, `apps/web/src/pages/workspace/AddOgcAssetPage.tsx`, `apps/web/src/pages/settings/SecurityPage.tsx`
+- `apps/web/src/components/OgcImportPanel.tsx`, `apps/web/src/pages/catalogue/AddOgcAssetPage.tsx`, `apps/web/src/pages/settings/SecurityPage.tsx`

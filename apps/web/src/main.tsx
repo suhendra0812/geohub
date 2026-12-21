@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -83,12 +83,6 @@ function HomeRoute() {
 
 const Loading = () => <div className="app-loading">{tx('Memuat…', 'Loading…')}</div>;
 
-/** Old `/workspace` links (bookmarks, emails, shared URLs) keep working: same path under `/catalogue`. */
-function LegacyWorkspaceRedirect() {
-  const { pathname, search, hash } = useLocation();
-  return <Navigate to={pathname.replace(/^\/workspace/, '/catalogue') + search + hash} replace />;
-}
-
 const portal = (el: React.ReactNode) => (
   <RequireAuth>
     <PortalLayout>
@@ -113,8 +107,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                 <Route path="/" element={<HomeRoute />} />
                 <Route path="/p/:id" element={<Suspense fallback={<Loading />}><PublicAssetPage /></Suspense>} />
                 <Route path="/catalogue" element={portal(<CataloguePage />)} />
-                <Route path="/workspace" element={<LegacyWorkspaceRedirect />} />
-                <Route path="/workspace/*" element={<LegacyWorkspaceRedirect />} />
                 <Route path="/catalogue/item/:id" element={portal(<AssetDetailsPage />)} />
                 <Route path="/catalogue/asset/add-vector" element={portal(<AddVectorAssetPage />)} />
                 <Route path="/catalogue/asset/add-ogc" element={portal(<AddOgcAssetPage />)} />

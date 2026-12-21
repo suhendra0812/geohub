@@ -18,7 +18,7 @@ interface MapNavItem {
 
 const getNavItems = (t: (key: import('../i18n/translations').TranslationKey) => string): MapNavItem[] => [
   { to: '/', label: t('nav.home'), icon: <Home {...ICON} />, end: true },
-  { to: '/catalogue', label: t('nav.workspace'), icon: <FolderOpen {...ICON} /> },
+  { to: '/catalogue', label: t('nav.catalogue'), icon: <FolderOpen {...ICON} /> },
   { to: '/teams', label: t('nav.teams'), icon: <Users {...ICON} /> },
   { to: '/organization', label: t('nav.organization'), icon: <Building2 {...ICON} /> },
 ];

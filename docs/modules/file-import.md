@@ -103,4 +103,4 @@ Each upload holds at most one queued or running job (409 otherwise). Importing n
 - `apps/api/migrations/0010_file_imports.sql`
 - `apps/api/src/fileimport/`, `apps/api/src/routes/fileimports.rs`
 - `apps/ingest/`
-- `apps/web/src/pages/workspace/ImportFilePage.tsx`, `apps/web/src/services/api/fileImports.ts`
+- `apps/web/src/pages/catalogue/ImportFilePage.tsx`, `apps/web/src/services/api/fileImports.ts`

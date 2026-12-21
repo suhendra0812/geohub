@@ -4,7 +4,7 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 
 | Version | Date | Milestone | Modules | Pull requests |
 |---|---|---|---|---|
-| 0.1.0 | 2026-11-27 | Platform core | [access control](modules/access-control.md), [assets & Workspace](modules/assets-workspace.md), [datasets](modules/datasets.md), [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [App Builder](modules/app-builder.md) | — (monorepo rewrite) |
+| 0.1.0 | 2026-11-27 | Platform core | [access control](modules/access-control.md), [assets & Catalogue](modules/assets-catalogue.md), [datasets](modules/datasets.md), [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [App Builder](modules/app-builder.md) | — (monorepo rewrite) |
 | 0.2.0 | 2026-11-30 | Feature history & sync conflicts | [feature history](modules/feature-history.md) | #1 |
 | 0.3.0 | 2026-12-02 | Tables & asset relations | [relations](modules/relations.md) | #2 |
 | 0.4.0 | 2026-12-02 | Data sources & scheduled import | [data sources](modules/data-sources.md) | #3 |
@@ -14,8 +14,8 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 | 0.8.0 | 2026-12-11 | File import & export | [file import](modules/file-import.md), [file export](modules/file-export.md) | #15, #16 |
 | 0.9.0 | 2026-12-16 | Hosted rasters & design system | [hosted rasters](modules/raster.md), [design system](design-system.md) | #18, #19, #20 |
 | 0.10.0 | 2026-12-17 | Single sign-on, two-step verification & public home | [SSO and MFA](modules/sso-mfa.md), [public home](modules/public-home.md) | #22, #23 |
-| 0.11.0 | 2026-12-18 | Runtime modes, SSO settings & asset creation menu | [runtime modes](modules/runtime-modes.md), [assets & Workspace](modules/assets-workspace.md), [data sources](modules/data-sources.md) | #26, #27, #28, #29 |
-| 0.12.0 | 2026-12-21 | Catalogue and Map Studio redesign | [Map Studio](modules/map-studio.md), [assets & Workspace](modules/assets-workspace.md) | #31 |
+| 0.11.0 | 2026-12-18 | Runtime modes, SSO settings & asset creation menu | [runtime modes](modules/runtime-modes.md), [assets & Catalogue](modules/assets-catalogue.md), [data sources](modules/data-sources.md) | #26, #27, #28, #29 |
+| 0.12.0 | 2026-12-21 | Catalogue and Map Studio redesign | [Map Studio](modules/map-studio.md), [assets & Catalogue](modules/assets-catalogue.md) | #31 |
 | 0.13.0 | 2026-12-21 | Raster style & versioned images | [hosted rasters](modules/raster.md), [versioning](VERSIONING.md) | #34 |
 
 ## Before 0.1.0
@@ -27,7 +27,7 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 - **API**: a Rust API with one authorization path and a pure policy crate. Also row and column policies, API keys, and an append-only audit log.
 - **Storage**: object storage with presigned URLs and vector tiles built in PostGIS.
 - **GeoHub Field**: an offline PWA using the versioned sync protocol.
-- **Content**: Workspace with personal folders, an asset details page and a dataset schema editor.
+- **Content**: Catalogue with personal folders, an asset details page and a dataset schema editor.
 - **Apps**: Map Studio with Map Viewer–style layer properties and per-feature editing, and App Builder with templates and 21 widgets.
 
 ## 0.2.0 — Feature history & sync conflicts
@@ -39,7 +39,7 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 
 - **Tables**: datasets without geometry.
 - **Relations**: 1:N relations from a spatial parent to child tables, with key checks on every write path.
-- **One package**: a parent and its tables show as one unit in Workspace, sharing and delete.
+- **One package**: a parent and its tables show as one unit in Catalogue, sharing and delete.
 - **Field**: related records work offline, and children wait for their parent to sync.
 
 ## 0.4.0 — Data sources & scheduled import
@@ -96,7 +96,7 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 
 ## 0.12.0 — Catalogue and Map Studio redesign
 
-- **Catalogue**: *Workspace* is now *Catalogue*; ArcGIS REST and API data sources are labelled *Service*, and dataset, database and service have their own icons.
+- **Catalogue**: ArcGIS REST and API data sources are labelled *Service*, and dataset, database and service have their own icons.
 - **Map Studio data**: everything comes from the Catalogue (scope, type, sort, search); the Import tab and the built-in samples are gone.
 - **Layout**: a menu beside the logo, the map name in the top bar, a bottom dock and one panel at a time on phones, a grid toolbox.
 - **Per layer type**: rasters and tile services show only *Source* and no *Table* button.

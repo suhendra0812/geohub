@@ -16,7 +16,7 @@ const SERVICE_OPTIONS: { value: OgcServiceType; desc: TranslationKey }[] = [
 ];
 
 /**
- * Workspace → Buat aset → Layanan eksternal → Layanan OGC (WMS/WFS), or → Tile Service → Layanan WMTS (`?service=wmts`):
+ * Catalogue → Buat aset → Layanan eksternal → Layanan OGC (WMS/WFS), or → Tile Service → Layanan WMTS (`?service=wmts`):
  * a live, read-only layer from the server; same layout as the other new-asset pages. WMTS is saved as a Tile Service item.
  */
 export function AddOgcAssetPage() {

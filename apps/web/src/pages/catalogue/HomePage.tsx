@@ -60,7 +60,7 @@ export function HomePage() {
         actions={
           <>
             <button className="gh-btn ghost" onClick={() => navigate('/catalogue')}>
-              <FolderOpen size={16} strokeWidth={1.75} /> {t('hero.manageWorkspace')}
+              <FolderOpen size={16} strokeWidth={1.75} /> {t('hero.manageCatalogue')}
             </button>
             <button className="gh-btn" onClick={() => navigate('/apps/map-studio')}>
               <MapIcon size={16} strokeWidth={1.75} /> {t('hero.openMapStudio')}
@@ -164,7 +164,7 @@ export function HomePage() {
           <section className="panel">
             <div className="panel-head">{t('home.quickAccess')}</div>
             {[
-              { icon: FolderOpen, label: t('quick.workspace.label'), desc: t('quick.workspace.desc'), path: '/catalogue' },
+              { icon: FolderOpen, label: t('quick.catalogue.label'), desc: t('quick.catalogue.desc'), path: '/catalogue' },
               { icon: Users, label: t('quick.teams.label'), desc: t('quick.teams.desc'), path: '/teams' },
               { icon: Building2, label: t('quick.organization.label'), desc: t('quick.organization.desc'), path: '/organization' },
             ].map(({ icon: I, label, desc, path }) => (

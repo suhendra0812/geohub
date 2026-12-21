@@ -51,7 +51,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
 
   const nav = [
     { to: '/', label: t('nav.home'), icon: Home, end: true },
-    { to: '/workspace', label: t('nav.workspace'), icon: FolderOpen },
+    { to: '/catalogue', label: t('nav.catalogue'), icon: FolderOpen },
     { to: '/teams', label: t('nav.teams'), icon: Users },
     { to: '/organization', label: t('nav.organization'), icon: Building2 },
     ...(can(user, 'users:admin') ? [{ to: '/admin', label: 'Admin', icon: Shield }] : []),

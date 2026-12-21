@@ -3,13 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { createAsset } from '../../services/api';
 import { PageHeader } from '../../components/ui';
-import { AssetBasicsCard, useAssetBasics } from '../../components/workspace/AssetBasics';
+import { AssetBasicsCard, useAssetBasics } from '../../components/catalogue/AssetBasics';
 import { errMsg } from '../../components/asset/AssetPanels';
 import { tx } from '../../i18n';
 import '../../components/datasource/datasource.css';
 
 /**
- * Workspace → Buat aset → Tile Service → XYZ / TMS (`?kind=xyz|tms`): raster tiles from a URL template, read live.
+ * Catalogue → Buat aset → Tile Service → XYZ / TMS (`?kind=xyz|tms`): raster tiles from a URL template, read live.
  * (WMTS has a capabilities document and uses the OGC page with `?service=wmts`.)
  */
 export function AddTileServicePage() {
@@ -59,7 +59,7 @@ export function AddTileServicePage() {
           ]
         }
       });
-      navigate(`/workspace/item/${a.id}`);
+      navigate(`/catalogue/item/${a.id}`);
     } catch (e) {
       setErr(errMsg(e));
       setSaving(false);

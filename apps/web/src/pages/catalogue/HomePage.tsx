@@ -42,7 +42,7 @@ export function HomePage() {
 
   const open = (a: PortalAsset) => {
     if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id);
-    else navigate('/workspace/item/' + a.id);
+    else navigate('/catalogue/item/' + a.id);
   };
 
   const hour = new Date().getHours();
@@ -59,8 +59,8 @@ export function HomePage() {
         imageUrl={brandingAsset(branding.hero_image_url)}
         actions={
           <>
-            <button className="gh-btn ghost" onClick={() => navigate('/workspace')}>
-              <FolderOpen size={16} strokeWidth={1.75} /> {t('hero.manageWorkspace')}
+            <button className="gh-btn ghost" onClick={() => navigate('/catalogue')}>
+              <FolderOpen size={16} strokeWidth={1.75} /> {t('hero.manageCatalogue')}
             </button>
             <button className="gh-btn" onClick={() => navigate('/apps/map-studio')}>
               <MapIcon size={16} strokeWidth={1.75} /> {t('hero.openMapStudio')}
@@ -81,14 +81,14 @@ export function HomePage() {
           <section className="section">
             <div className="section-head">
               <h2>{t('home.recentAssets')}</h2>
-              <button className="link-btn" onClick={() => navigate('/workspace')}>
+              <button className="link-btn" onClick={() => navigate('/catalogue')}>
                 {t('home.seeAll')} <ArrowRight size={14} strokeWidth={1.75} />
               </button>
             </div>
             {assets.length === 0 ? (
               <EmptyState icon={Layers} title={tx('Belum ada aset', 'No items yet')}>
                 {can(user, 'content:create') && (
-                  <button className="gh-btn" onClick={() => navigate('/workspace/asset/add-vector')}>
+                  <button className="gh-btn" onClick={() => navigate('/catalogue/asset/add-vector')}>
                     <Plus size={16} strokeWidth={1.75} /> {tx('Buat dataset', 'Create dataset')}
                   </button>
                 )}
@@ -164,7 +164,7 @@ export function HomePage() {
           <section className="panel">
             <div className="panel-head">{t('home.quickAccess')}</div>
             {[
-              { icon: FolderOpen, label: t('quick.workspace.label'), desc: t('quick.workspace.desc'), path: '/workspace' },
+              { icon: FolderOpen, label: t('quick.catalogue.label'), desc: t('quick.catalogue.desc'), path: '/catalogue' },
               { icon: Users, label: t('quick.teams.label'), desc: t('quick.teams.desc'), path: '/teams' },
               { icon: Building2, label: t('quick.organization.label'), desc: t('quick.organization.desc'), path: '/organization' },
             ].map(({ icon: I, label, desc, path }) => (

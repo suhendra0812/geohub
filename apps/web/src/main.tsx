@@ -11,8 +11,8 @@ import './styles/gh.css';
 
 import { PortalLayout } from './layouts/PortalLayout';
 import { BrandingProvider } from './branding';
-import { HomePage } from './pages/workspace/HomePage';
-import { WorkspacePage } from './pages/workspace/WorkspacePage';
+import { HomePage } from './pages/catalogue/HomePage';
+import { CataloguePage } from './pages/catalogue/CataloguePage';
 import { LanguageProvider, tx } from './i18n';
 import { AuthProvider, RequireAuth, useAuth } from './auth';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -21,15 +21,15 @@ import { ThemeProvider } from './theme';
 import { DialogHost } from './components/dialogs';
 
 // Heavy or rarely used screens are split into their own chunks.
-const AddVectorAssetPage = lazy(() => import('./pages/workspace/AddVectorAssetPage').then((m) => ({ default: m.AddVectorAssetPage })));
-const AssetDetailsPage = lazy(() => import('./pages/workspace/AssetDetailsPage').then((m) => ({ default: m.AssetDetailsPage })));
-const AddDataSourcePage = lazy(() => import('./pages/workspace/AddDataSourcePage').then((m) => ({ default: m.AddDataSourcePage })));
-const ImportFilePage = lazy(() => import('./pages/workspace/ImportFilePage').then((m) => ({ default: m.ImportFilePage })));
-const AddRasterAssetPage = lazy(() => import('./pages/workspace/AddRasterAssetPage').then((m) => ({ default: m.AddRasterAssetPage })));
-const AddTablePage = lazy(() => import('./pages/workspace/AddTablePage').then((m) => ({ default: m.AddTablePage })));
-const AddTileServicePage = lazy(() => import('./pages/workspace/AddTileServicePage').then((m) => ({ default: m.AddTileServicePage })));
-const AddFilePage = lazy(() => import('./pages/workspace/AddFilePage').then((m) => ({ default: m.AddFilePage })));
-const AddOgcAssetPage = lazy(() => import('./pages/workspace/AddOgcAssetPage').then((m) => ({ default: m.AddOgcAssetPage })));
+const AddVectorAssetPage = lazy(() => import('./pages/catalogue/AddVectorAssetPage').then((m) => ({ default: m.AddVectorAssetPage })));
+const AssetDetailsPage = lazy(() => import('./pages/catalogue/AssetDetailsPage').then((m) => ({ default: m.AssetDetailsPage })));
+const AddDataSourcePage = lazy(() => import('./pages/catalogue/AddDataSourcePage').then((m) => ({ default: m.AddDataSourcePage })));
+const ImportFilePage = lazy(() => import('./pages/catalogue/ImportFilePage').then((m) => ({ default: m.ImportFilePage })));
+const AddRasterAssetPage = lazy(() => import('./pages/catalogue/AddRasterAssetPage').then((m) => ({ default: m.AddRasterAssetPage })));
+const AddTablePage = lazy(() => import('./pages/catalogue/AddTablePage').then((m) => ({ default: m.AddTablePage })));
+const AddTileServicePage = lazy(() => import('./pages/catalogue/AddTileServicePage').then((m) => ({ default: m.AddTileServicePage })));
+const AddFilePage = lazy(() => import('./pages/catalogue/AddFilePage').then((m) => ({ default: m.AddFilePage })));
+const AddOgcAssetPage = lazy(() => import('./pages/catalogue/AddOgcAssetPage').then((m) => ({ default: m.AddOgcAssetPage })));
 const TeamsPage = lazy(() => import('./pages/teams/TeamsPage').then((m) => ({ default: m.TeamsPage })));
 const OrganizationPage = lazy(() => import('./pages/organization/OrganizationPage').then((m) => ({ default: m.OrganizationPage })));
 const AppBuilderPage = lazy(() => import('./pages/appbuilder/AppBuilderPage').then((m) => ({ default: m.AppBuilderPage })));
@@ -82,6 +82,7 @@ function HomeRoute() {
 }
 
 const Loading = () => <div className="app-loading">{tx('Memuat…', 'Loading…')}</div>;
+
 const portal = (el: React.ReactNode) => (
   <RequireAuth>
     <PortalLayout>
@@ -105,16 +106,16 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
                 <Route path="/" element={<HomeRoute />} />
                 <Route path="/p/:id" element={<Suspense fallback={<Loading />}><PublicAssetPage /></Suspense>} />
-                <Route path="/workspace" element={portal(<WorkspacePage />)} />
-                <Route path="/workspace/item/:id" element={portal(<AssetDetailsPage />)} />
-                <Route path="/workspace/asset/add-vector" element={portal(<AddVectorAssetPage />)} />
-                <Route path="/workspace/asset/add-ogc" element={portal(<AddOgcAssetPage />)} />
-                <Route path="/workspace/asset/add-datasource" element={portal(<AddDataSourcePage />)} />
-                <Route path="/workspace/asset/import-file" element={portal(<ImportFilePage />)} />
-                <Route path="/workspace/asset/add-raster" element={portal(<AddRasterAssetPage />)} />
-                <Route path="/workspace/asset/add-table" element={portal(<AddTablePage />)} />
-                <Route path="/workspace/asset/add-file" element={portal(<AddFilePage />)} />
-                <Route path="/workspace/asset/add-tile" element={portal(<AddTileServicePage />)} />
+                <Route path="/catalogue" element={portal(<CataloguePage />)} />
+                <Route path="/catalogue/item/:id" element={portal(<AssetDetailsPage />)} />
+                <Route path="/catalogue/asset/add-vector" element={portal(<AddVectorAssetPage />)} />
+                <Route path="/catalogue/asset/add-ogc" element={portal(<AddOgcAssetPage />)} />
+                <Route path="/catalogue/asset/add-datasource" element={portal(<AddDataSourcePage />)} />
+                <Route path="/catalogue/asset/import-file" element={portal(<ImportFilePage />)} />
+                <Route path="/catalogue/asset/add-raster" element={portal(<AddRasterAssetPage />)} />
+                <Route path="/catalogue/asset/add-table" element={portal(<AddTablePage />)} />
+                <Route path="/catalogue/asset/add-file" element={portal(<AddFilePage />)} />
+                <Route path="/catalogue/asset/add-tile" element={portal(<AddTileServicePage />)} />
                 <Route path="/teams" element={portal(<TeamsPage />)} />
                 <Route path="/organization" element={portal(<OrganizationPage />)} />
                 <Route path="/apps/app-builder" element={portal(<AppBuilderPage />)} />

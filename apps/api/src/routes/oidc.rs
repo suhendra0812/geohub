@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn next_stays_on_this_site() {
-        assert_eq!(safe_next(Some("/workspace?x=1")), "/workspace?x=1");
+        assert_eq!(safe_next(Some("/catalogue?x=1")), "/catalogue?x=1");
         for bad in ["//evil.example", "https://evil.example", "/\\evil", "workspace"] {
             assert_eq!(safe_next(Some(bad)), "/", "{bad}");
         }

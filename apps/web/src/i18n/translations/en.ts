@@ -3,7 +3,7 @@ import type { TranslationKey } from './id';
 const enDict: Record<TranslationKey, string | readonly string[]> = {
   // Navigation
   'nav.home': 'Home',
-  'nav.workspace': 'Catalogue',
+  'nav.catalogue': 'Catalogue',
   'nav.teams': 'Teams',
   'nav.organization': 'Organization',
   'nav.appBuilder': 'App Builder',
@@ -23,7 +23,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'hero.welcome': 'Welcome back, {name}',
   'hero.subtitle': 'An integrated geospatial platform for spatial data analysis, collaboration, and visualization.',
   'hero.openMapStudio': 'Open Map Studio',
-  'hero.manageWorkspace': 'Manage Catalogue',
+  'hero.manageCatalogue': 'Manage Catalogue',
   'hero.favorited': 'Favorited',
 
   // Home stats
@@ -79,42 +79,42 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'activity.synced': 'synced field data to',
 
   // Quick nav
-  'quick.workspace.label': 'Catalogue',
-  'quick.workspace.desc': 'Manage assets & content',
+  'quick.catalogue.label': 'Catalogue',
+  'quick.catalogue.desc': 'Manage assets & content',
   'quick.teams.label': 'Teams',
   'quick.teams.desc': 'View & join teams',
   'quick.organization.label': 'Organization',
   'quick.organization.desc': 'Organization settings',
 
   // Titles
-  'title.workspace': 'Catalogue',
+  'title.catalogue': 'Catalogue',
   'title.teams': 'Teams',
   'title.organization': 'Organization',
   'title.appBuilder': 'App Builder',
 
-  // Workspace page
-  'workspace.subtitle': 'Manage your geospatial assets, layers, maps, and content',
-  'workspace.upload': 'Upload Asset',
-  'workspace.create': 'Create New',
-  'workspace.createOgc': 'Import OGC',
-  'workspace.tab.myAssets': 'My Assets',
-  'workspace.tab.shared': 'Shared',
-  'workspace.tab.favorites': 'Favorites',
-  'workspace.searchPlaceholder': 'Search assets, tags, or description...',
-  'workspace.allTypes': 'All Types',
-  'workspace.allAccess': 'All Access',
-  'workspace.sortModified': 'Last Modified',
-  'workspace.sortCreated': 'Date Created',
-  'workspace.sortTitle': 'Title A–Z',
-  'workspace.sortViews': 'Most Viewed',
-  'workspace.count': '{n} assets found',
-  'workspace.empty': 'No assets match your filters.',
-  'workspace.reset': 'Reset Filters',
-  'workspace.share': 'Share',
-  'workspace.download': 'Download',
-  'workspace.delete': 'Delete',
-  'workspace.open': 'Open',
-  'workspace.confirmDelete': 'Delete this asset? This action cannot be undone.',
+  // Catalogue page
+  'catalogue.subtitle': 'Manage your geospatial assets, layers, maps, and content',
+  'catalogue.upload': 'Upload Asset',
+  'catalogue.create': 'Create New',
+  'catalogue.createOgc': 'Import OGC',
+  'catalogue.tab.myAssets': 'My Assets',
+  'catalogue.tab.shared': 'Shared',
+  'catalogue.tab.favorites': 'Favorites',
+  'catalogue.searchPlaceholder': 'Search assets, tags, or description...',
+  'catalogue.allTypes': 'All Types',
+  'catalogue.allAccess': 'All Access',
+  'catalogue.sortModified': 'Last Modified',
+  'catalogue.sortCreated': 'Date Created',
+  'catalogue.sortTitle': 'Title A–Z',
+  'catalogue.sortViews': 'Most Viewed',
+  'catalogue.count': '{n} assets found',
+  'catalogue.empty': 'No assets match your filters.',
+  'catalogue.reset': 'Reset Filters',
+  'catalogue.share': 'Share',
+  'catalogue.download': 'Download',
+  'catalogue.delete': 'Delete',
+  'catalogue.open': 'Open',
+  'catalogue.confirmDelete': 'Delete this asset? This action cannot be undone.',
 
   // Teams page
   'teams.subtitle': 'Join and collaborate with geospatial teams in your organization',
@@ -273,7 +273,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'addAsset.reviewNoSchema': 'No schema columns added.',
   'addAsset.successTitle': 'Vector Asset Created Successfully',
   'addAsset.successDesc': 'Your temporary vector asset has been saved and is ready to be filled with data.',
-  'addAsset.backToWorkspace': 'Back to Catalogue',
+  'addAsset.backToCatalogue': 'Back to Catalogue',
 
   // Map Studio Navbar
   'navbar.bookmarks': 'Bookmarks',

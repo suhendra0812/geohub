@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { createAsset } from '../../services/api';
 import { PageHeader } from '../../components/ui';
-import { AssetBasicsCard, useAssetBasics } from '../../components/workspace/AssetBasics';
+import { AssetBasicsCard, useAssetBasics } from '../../components/catalogue/AssetBasics';
 import { errMsg } from '../../components/asset/AssetPanels';
 import { tx } from '../../i18n';
 import '../../components/datasource/datasource.css';
 
-/** Workspace → Buat aset → Buat baru → Tabel: data without geometry (inspection records, lookups); fields are added on its page. */
+/** Catalogue → Buat aset → Buat baru → Tabel: data without geometry (inspection records, lookups); fields are added on its page. */
 export function AddTablePage() {
   const navigate = useNavigate();
   const basics = useAssetBasics();
@@ -27,7 +27,7 @@ export function AddTablePage() {
         config: { kind: 'table', geometry_type: 'none', schema: [] },
         folder: basics.folder || undefined
       });
-      navigate(`/workspace/item/${a.id}?tab=data`);
+      navigate(`/catalogue/item/${a.id}?tab=data`);
     } catch (e) {
       setErr(errMsg(e));
       setSaving(false);

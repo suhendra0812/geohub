@@ -6,7 +6,7 @@ import { TranslationKey } from '../../i18n/translations';
 import { GeometryType } from '../../types/map';
 import { createAsset } from '../../services/api';
 import { PageHeader } from '../../components/ui';
-import { AssetBasicsCard, useAssetBasics } from '../../components/workspace/AssetBasics';
+import { AssetBasicsCard, useAssetBasics } from '../../components/catalogue/AssetBasics';
 import { errMsg } from '../../components/asset/AssetPanels';
 import '../../components/datasource/datasource.css';
 
@@ -23,7 +23,7 @@ const DATA_TYPES = ['text', 'integer', 'decimal', 'boolean', 'date'];
 
 let fieldCounter = 0;
 
-/** Workspace → Buat aset → Buat baru → Dataset vektor: an empty vector dataset (geometry, CRS, fields), same layout as the file-import flow. */
+/** Catalogue → Buat aset → Buat baru → Dataset vektor: an empty vector dataset (geometry, CRS, fields), same layout as the file-import flow. */
 export function AddVectorAssetPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -61,7 +61,7 @@ export function AddVectorAssetPage() {
           schema: fields.map((f) => ({ name: f.name.trim(), alias: f.alias.trim(), dataType: f.dataType, nullable: f.nullable }))
         }
       });
-      navigate(`/workspace/item/${a.id}`);
+      navigate(`/catalogue/item/${a.id}`);
     } catch (e) {
       setErr(errMsg(e));
       setSaving(false);

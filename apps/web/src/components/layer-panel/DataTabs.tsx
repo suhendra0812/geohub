@@ -345,7 +345,7 @@ export function SourceTab({ layer }: { layer: LayerItem }) {
         <div>
           <dt>{tx('Aset', 'Asset')}</dt>
           <dd>
-            <a href={`/workspace/item/${layer.assetId}`} target="_blank" rel="noreferrer" className="lp-link">
+            <a href={`/catalogue/item/${layer.assetId}`} target="_blank" rel="noreferrer" className="lp-link">
               {tx('Buka detail aset', 'Open asset details')} <ExternalLink size={12} strokeWidth={1.75} />
             </a>
           </dd>

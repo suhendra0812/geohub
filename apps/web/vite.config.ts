@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
           shortcuts: [
             { name: 'Field', url: '/field', description: 'Pengumpulan data lapangan' },
             { name: 'Map Studio', url: '/apps/map-studio' },
-            { name: 'Workspace', url: '/workspace' },
+            { name: 'Catalogue', url: '/catalogue' },
           ],
         },
         workbox: {

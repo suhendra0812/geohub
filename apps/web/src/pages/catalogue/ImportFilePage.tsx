@@ -43,7 +43,7 @@ function initialCrs(l: InspectLayer): string {
   return '';
 }
 
-/** Workspace → Buat aset → Impor file → Impor dari berkas: one layer of a geodata file into a new dataset. */
+/** Catalogue → Buat aset → Impor file → Impor dari berkas: one layer of a geodata file into a new dataset. */
 export function ImportFilePage() {
   const { tx } = useLanguage();
   const { user } = useAuth();
@@ -589,7 +589,7 @@ export function ImportFilePage() {
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Link className="gh-btn" to={`/workspace/item/${result.dataset_id}`}>
+            <Link className="gh-btn" to={`/catalogue/item/${result.dataset_id}`}>
               {tx('Buka dataset', 'Open the dataset')}
             </Link>
             {toMapStudio && lastImport?.family && (

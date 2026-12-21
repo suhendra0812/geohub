@@ -49,7 +49,7 @@ export function RelatedRecordsPanel(props: { child: string; relation: AssetRelat
           ))}
         </ul>
       )}
-      <Link className="gh-btn ghost small" to={`/workspace/item/${child}?tab=data`}>
+      <Link className="gh-btn ghost small" to={`/catalogue/item/${child}?tab=data`}>
         {tx('Buka tabel {n}', 'Open the {n} table', { n: relation.other.title })}
       </Link>
     </aside>

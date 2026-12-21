@@ -66,7 +66,7 @@ export function PublicAssetPage() {
             </p>
           </div>
           {!user && (
-            <Link className="gh-btn" to={`/login?next=${encodeURIComponent(`/workspace/item/${asset.id}`)}`}>
+            <Link className="gh-btn" to={`/login?next=${encodeURIComponent(`/catalogue/item/${asset.id}`)}`}>
               <LogIn size={15} strokeWidth={1.75} /> {tx('Masuk untuk membuka', 'Sign in to open')}
             </Link>
           )}

@@ -711,7 +711,7 @@ pub async fn put_share(
         sqlx::query("INSERT INTO notifications (user_id, message, link) VALUES ($1, $2, $3)")
             .bind(u)
             .bind(format!("{} shared \"{}\" with you ({})", p.username, head.title, perm.as_str()))
-            .bind(format!("/workspace?asset={id}"))
+            .bind(format!("/catalogue?asset={id}"))
             .execute(&state.db)
             .await
             .ok();

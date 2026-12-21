@@ -125,4 +125,4 @@ How some kinds behave:
 
 - `apps/api/migrations/0005_data_sources.sql`, `0006_datasource_asset_type.sql`, `0007_import_run_lease.sql`
 - `apps/api/src/datasource/`, `apps/api/src/secrets.rs`, `apps/api/src/net.rs`, `apps/api/src/routes/datasources.rs`, `apps/api/src/routes/imports.rs`
-- `apps/web/src/components/datasource/`, `apps/web/src/pages/workspace/AddDataSourcePage.tsx`
+- `apps/web/src/components/datasource/`, `apps/web/src/pages/catalogue/AddDataSourcePage.tsx`

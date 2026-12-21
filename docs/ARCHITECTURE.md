@@ -28,7 +28,7 @@ This page is the overview. Each module has its own page under [modules/](README.
 |---|---|---|
 | `config` | Configuration from env; rejects unsafe configuration in production | |
 | `auth`, `acl`, `audit`, `ratelimit` | Identity, API keys, asset permissions, policies, audit, rate limits | [access control](modules/access-control.md) |
-| `routes::assets`, `routes::folders` | Content, search, sharing, policies, favorites, folders | [assets and Catalogue](modules/assets-workspace.md) |
+| `routes::assets`, `routes::folders` | Content, search, sharing, policies, favorites, folders | [assets and Catalogue](modules/assets-catalogue.md) |
 | `routes::features`, `routes::schema`, `routes::tiles`, `routes::files`, `storage` | Feature reads/writes, sync protocol, schema edits, MVT, presigned files | [datasets](modules/datasets.md), [sync and Field](modules/sync-field.md) |
 | `routes::history`, `routes::conflicts` | Feature history, restore, stored sync conflicts | [feature history](modules/feature-history.md) |
 | `routes::relations` | Parent → child table relations | [relations](modules/relations.md) |
@@ -49,7 +49,7 @@ Migrations (`apps/api/migrations/*.sql`) run automatically on start (`sqlx::migr
 
 | Table | Holds | Page |
 |---|---|---|
-| `assets` | Every content type; `config` JSONB, `extent`, `storage_key`, `folder_id`, `search` tsvector | [assets](modules/assets-workspace.md) |
+| `assets` | Every content type; `config` JSONB, `extent`, `storage_key`, `folder_id`, `search` tsvector | [assets](modules/assets-catalogue.md) |
 | `features` | `(id, asset_id, geom 4326, props jsonb, version, seq, deleted)` for all hosted datasets and tables | [datasets](modules/datasets.md) |
 | `feature_history`, `history_meta`, `sync_conflicts` | Snapshots per change; conflicting sync edits | [feature history](modules/feature-history.md) |
 | `asset_relations` | Parent dataset → child table links | [relations](modules/relations.md) |
@@ -59,7 +59,7 @@ Migrations (`apps/api/migrations/*.sql`) run automatically on start (`sqlx::migr
 | `recovery_codes`, `user_identities` | One-time recovery codes (hashed) and the provider accounts linked to users; the TOTP secret is sealed in `users` | [single sign-on and two-step verification](modules/sso-mfa.md) |
 | `asset_shares`, `asset_policies` | Sharing and row/column policies | [access control](modules/access-control.md) |
 | `sessions`, `api_keys`, `audit_log` | Credentials (hashes only); append-only audit | [access control](modules/access-control.md) |
-| `attachments`, `folders` | Feature files in object storage; personal folders | [datasets](modules/datasets.md), [assets](modules/assets-workspace.md) |
+| `attachments`, `folders` | Feature files in object storage; personal folders | [datasets](modules/datasets.md), [assets](modules/assets-catalogue.md) |
 
 ## Web (`apps/web`)
 

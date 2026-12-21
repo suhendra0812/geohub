@@ -259,7 +259,7 @@ export function AppBuilderPage() {
                       </button>
                     )}
                     <span className="push" />
-                    <button className="ui-icon-btn sm" title={tx('Kelola akses', 'Manage access')} onClick={() => navigate('/workspace/item/' + a.id + '?tab=settings')}>
+                    <button className="ui-icon-btn sm" title={tx('Kelola akses', 'Manage access')} onClick={() => navigate('/catalogue/item/' + a.id + '?tab=settings')}>
                       <MoreHorizontal size={15} strokeWidth={1.75} />
                     </button>
                     {a.ownerId === user?.id && (

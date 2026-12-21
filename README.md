@@ -46,7 +46,7 @@ Current version: **0.7.0** (see [CHANGELOG.md](CHANGELOG.md) and [docs/MILESTONE
 | Module | What it does |
 |---|---|
 | [Access control](docs/modules/access-control.md) | Roles with per-user privileges, sharing to users/teams with expiry, deny-by-default row & column policies enforced in REST, tiles, sync, history and OGC; API keys; lockout, rate limits, append-only audit ([SECURITY.md](SECURITY.md)) |
-| [Assets & Catalogue](docs/modules/assets-workspace.md) | One model for all content, full-text search, personal folders, asset details |
+| [Assets & Catalogue](docs/modules/assets-catalogue.md) | One model for all content, full-text search, personal folders, asset details |
 | [Datasets](docs/modules/datasets.md) | Hosted vector data in PostGIS, safe schema editor, MVT tiles, presigned files and attachments |
 | [Sync & GeoHub Field](docs/modules/sync-field.md) | Offline PWA: GPS capture, schema-driven forms, photos, edit queue, per-feature conflict detection |
 | [Map Studio](docs/modules/map-studio.md) | Map Viewer–style layer styling, pop-ups, labels, expressions, and per-feature editing |

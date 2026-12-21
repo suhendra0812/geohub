@@ -350,9 +350,9 @@ mod tests {
     #[test]
     fn flow_state_roundtrip_and_pkce() {
         let secret = "x".repeat(32);
-        let f = FlowState::new("/workspace");
+        let f = FlowState::new("/catalogue");
         let back = FlowState::open(&secret, &f.seal(&secret).unwrap()).unwrap();
-        assert_eq!((back.state, back.next), (f.state.clone(), "/workspace".to_string()));
+        assert_eq!((back.state, back.next), (f.state.clone(), "/catalogue".to_string()));
         assert!(FlowState::open(&"y".repeat(32), &f.seal(&secret).unwrap()).is_none());
         // RFC 7636 appendix B.
         assert_eq!(challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");

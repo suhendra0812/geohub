@@ -3,6 +3,8 @@
 | Document | Content |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Containers, principles, API modules, data model |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Local development, testing, public URL, repository layout |
+| [NOMENCLATURE.md](NOMENCLATURE.md) | GeoHub terms and their ArcGIS Online equivalents |
 | [MILESTONES.md](MILESTONES.md) | What each version delivered, and what is next |
 | [VERSIONING.md](VERSIONING.md) | Version numbering and how to publish a version |
 | [MIGRATION.md](MIGRATION.md) | Moving from `geohub-cms`; cutting a layer over from ArcGIS |

@@ -19,8 +19,10 @@ The images are tagged with the version in `docker-compose.yml` (`geohub/api:X.Y.
 **API and web on the host** (fast edit loop). One command starts `db` and `storage` with compose, then the API (`cargo run`) and the web app (Vite) side by side, with prefixed logs:
 
 ```sh
-node scripts/dev.mjs
+node scripts/dev.mjs      # or: npm run dev
 ```
+
+The root `package.json` only holds shortcuts (no dependencies, no version): `npm run dev`, `npm run infra:up` (db and storage), `npm run infra:down` and `npm run infra:logs`. The API is Rust and `apps/web` is the only JavaScript package, so there is no workspace tooling (pnpm, Turborepo) to configure.
 
 - Web: <http://localhost:5173> (Vite's own dev server, no nginx). API: <http://localhost:8080>. Vite proxies `/api`, `/ogc` and `/health` to the API. Change the ports with `DEV_WEB_PORT` and `DEV_API_PORT` in `.env`.
 - It reads `.env` (the file compose uses), builds `DATABASE_URL` and the storage endpoints for `localhost`, and runs the API with `APP_ENV=development`. Ctrl+C stops the API and the web app; `db` and `storage` keep running (`docker compose stop db storage`).

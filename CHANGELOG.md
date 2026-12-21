@@ -4,6 +4,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-21
+
 ### Changed
 - *Workspace* is now *Catalogue* (*Katalog* in Indonesian). The routes keep the `/workspace` paths.
 - Map Studio: the Catalogue tab lists assets (datasets, rasters, external services, tile services) with a type filter, and the built-in sample datasets are gone. The *Source* tab of the layer panel shows only the layer name, its type and a link to the asset details page.
@@ -163,7 +165,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - App Builder with templates and 21 widgets.
 - Light and dark themes.
 
-[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/suhendra0812/geohub/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/suhendra0812/geohub/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/suhendra0812/geohub/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/suhendra0812/geohub/compare/v0.8.0...v0.9.0

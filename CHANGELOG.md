@@ -4,6 +4,9 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- The Release workflow publishes the API and web images to GHCR (`geohub-api` and `geohub-web`, tagged with the version and `latest`). `docker-compose.prod.yml` runs those images instead of building from source, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) describes environments, install, update, rollback and backups.
+
 ## [0.13.0] - 2026-12-21
 
 ### Added

@@ -118,7 +118,7 @@ the SSRF guard, and the audit log.
 
 ### Public URL
 
-**Production must set `GEOHUB_PUBLIC_URL`** (e.g. `https://gis.jababeka.com`). Without it the OGC API
+**Production must set `GEOHUB_PUBLIC_URL`** (e.g. `https://gis.example.com`). Without it the OGC API
 (`/ogc`, including the OpenAPI `servers` URL) builds its links from the request's
 `Host` and `X-Forwarded-Proto` headers, which a client controls; those responses
 are sent `Cache-Control: private, no-cache` so they are never shared, but the

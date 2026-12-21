@@ -60,7 +60,7 @@ Set `APP_VERSION` back to the previous version and run `up -d --no-build`. This 
 
 Back up two things, and test a restore once before going live:
 
-- **Database** (`pgdata` volume): `docker exec geohub-db pg_dump -U <user> -Fc <db> > geohub-$(date +%F).dump`
+- **Database** (`pgdata` volume; the container is `<COMPOSE_PROJECT_NAME>-db`, `geohub-db` by default): `docker exec geohub-db pg_dump -U <user> -Fc <db> > geohub-$(date +%F).dump`
 - **Object storage** (`objects` volume, the files, rasters and attachments): copy the volume or sync the bucket.
 
 Keep copies off the host. Restoring the database alone leaves files out of step with it, so restore both from the same moment.

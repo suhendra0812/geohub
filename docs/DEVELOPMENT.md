@@ -12,6 +12,8 @@ docker compose up -d --build                          # db, storage, api, web
 docker compose up -d --build api web                  # after code changes: rebuild only these two
 ```
 
+Container names are `<CONTAINER_PREFIX>-db`, `-storage`, `-api` and `-web` (default prefix `geohub`). To run two stacks on one machine, give each its own `CONTAINER_PREFIX`, ports and secrets, and its own project name (`docker compose -p <name> --env-file <file> ...`); for the end-to-end tests against a stack with another prefix, set `GEOHUB_E2E_API_CONTAINER` to its API container.
+
 The images are tagged with the version in `docker-compose.yml` (`geohub/api:X.Y.Z`). The web app is a PWA, so after a rebuild clear the service worker (or hard refresh) to see the new build.
 
 **API and web on the host** (fast edit loop):

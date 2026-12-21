@@ -12,9 +12,28 @@
 	import /etc/caddy/routes.caddy
 }
 
+# Browsers upload and download with presigned URLs, from the app's origin to this host: a cross-origin
+# request, so the storage host answers CORS for the app's origin only. The bucket has no CORS rules of its own.
 {$S3_SITE_ADDRESS} {
 	tls {$PROXY_TLS}
 	header Strict-Transport-Security "max-age=31536000"
-	# Uploads can be large: Caddy streams request bodies, nothing is buffered or capped here.
-	reverse_proxy storage:9000
+
+	@preflight method OPTIONS
+	handle @preflight {
+		header Access-Control-Allow-Origin "https://{$SITE_ADDRESS}"
+		header Access-Control-Allow-Methods "PUT, GET, HEAD"
+		header Access-Control-Allow-Headers "{http.request.header.Access-Control-Request-Headers}"
+		header Access-Control-Max-Age "86400"
+		header Vary "Origin, Access-Control-Request-Headers"
+		respond 204
+	}
+
+	handle {
+		# Caddy streams request bodies: large uploads are neither buffered nor capped here.
+		reverse_proxy storage:9000 {
+			header_down Access-Control-Allow-Origin "https://{$SITE_ADDRESS}"
+			header_down Access-Control-Expose-Headers "ETag"
+			header_down Vary "Origin"
+		}
+	}
 }

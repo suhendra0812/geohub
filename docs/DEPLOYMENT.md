@@ -38,7 +38,7 @@ browser ──▶ proxy ──── s3 host ───────────�
 ```
 
 - `docker-compose.yml` alone serves plain http on `WEB_PORT` (5173) and publishes the storage on `STORAGE_PORT`: for a local try-out.
-- `docker-compose.prod.yml` serves HTTPS on 80/443 for two hostnames, one for the app (`SITE_ADDRESS`) and one for the storage (`S3_SITE_ADDRESS`), because presigned URLs are signed for a host. Set `GEOHUB_PUBLIC_URL`, `S3_PUBLIC_ENDPOINT` and `CORS_ALLOWED_ORIGINS` to the matching `https://` URLs. Port 80 redirects to HTTPS.
+- `docker-compose.prod.yml` serves HTTPS on 80/443 for two hostnames, one for the app (`SITE_ADDRESS`) and one for the storage (`S3_SITE_ADDRESS`), because presigned URLs are signed for a host. Set `GEOHUB_PUBLIC_URL`, `S3_PUBLIC_ENDPOINT` and `CORS_ALLOWED_ORIGINS` to the matching `https://` URLs. Port 80 redirects to HTTPS. The storage host answers CORS (preflight, `PUT`, `GET`, `HEAD`) for the app origin only, because the bucket has no CORS rules of its own and the browser uploads from the app origin to the storage host.
 
 Staging and production use the same two compose files and differ only in their env file:
 

@@ -2,8 +2,8 @@
 // description, layers, metadata), a data view for datasets/forms (attribute
 // table and fields) and settings (general info, sharing, data security, file,
 // delete). Route: /catalogue/item/:id?tab=overview|data|settings
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -33,7 +33,7 @@ import {
   Trash2,
   Plug,
   RefreshCw
-} from 'lucide-react';
+} from 'lucide-react'
 import {
   createPolicy,
   deleteAsset,
@@ -61,125 +61,161 @@ import {
   setAccessWithRelated,
   deleteAssetWithRelated,
   type AssetRelation,
-  type RelatedResult,
-} from '../../services/api';
-import { useAuth } from '../../auth';
-import { getLocale, tx, useLanguage } from '../../i18n';
-import { can, type AssetPolicy, type AssetShare, type OrgMember, type PortalAsset, type PortalTeam } from '../../types/portal';
-import { AccessBadge, AssetTypeIcon, EmptyState, SearchInput, Tabs, formatBytes, timeAgo, assetFacet } from '../../components/ui';
-import { Markdown } from '../../components/Markdown';
-import { SchemaEditor } from '../../components/SchemaEditor';
-import { ExportDialog } from '../../components/ExportDialog';
-import { FilePanel, PoliciesPanel, SharingPanel, errMsg } from '../../components/asset/AssetPanels';
-import { FeatureHistoryPanel } from '../../components/asset/FeatureHistoryPanel';
-import { ConflictsPanel } from '../../components/asset/ConflictsPanel';
-import { RelationsPanel } from '../../components/asset/RelationsPanel';
-import { RelatedRecordsPanel } from '../../components/asset/RelatedRecordsPanel';
-import { RasterPanel } from '../../components/asset/RasterPanel';
-import { DataSourceView } from '../../components/datasource/ResourceBrowser';
-import { ImportPanel } from '../../components/datasource/ImportPanel';
-import { isImported } from '../../services/api';
-import { confirmDialog, errorDialog } from '../../components/dialogs';
-import '../../styles/asset-details.css';
+  type RelatedResult
+} from '../../services/api'
+import { useAuth } from '../../auth'
+import { getLocale, tx, useLanguage } from '../../i18n'
+import {
+  can,
+  type AssetPolicy,
+  type AssetShare,
+  type OrgMember,
+  type PortalAsset,
+  type PortalTeam
+} from '../../types/portal'
+import {
+  AccessBadge,
+  AssetTypeIcon,
+  EmptyState,
+  SearchInput,
+  Tabs,
+  formatBytes,
+  timeAgo,
+  assetFacet
+} from '../../components/ui'
+import { Markdown } from '../../components/Markdown'
+import { SchemaEditor } from '../../components/SchemaEditor'
+import { ExportDialog } from '../../components/ExportDialog'
+import { FilePanel, PoliciesPanel, SharingPanel, errMsg } from '../../components/asset/AssetPanels'
+import { FeatureHistoryPanel } from '../../components/asset/FeatureHistoryPanel'
+import { ConflictsPanel } from '../../components/asset/ConflictsPanel'
+import { RelationsPanel } from '../../components/asset/RelationsPanel'
+import { RelatedRecordsPanel } from '../../components/asset/RelatedRecordsPanel'
+import { RasterPanel } from '../../components/asset/RasterPanel'
+import { DataSourceView } from '../../components/datasource/ResourceBrowser'
+import { ImportPanel } from '../../components/datasource/ImportPanel'
+import { isImported } from '../../services/api'
+import { confirmDialog, errorDialog } from '../../components/dialogs'
+import '../../styles/asset-details.css'
 
-const AssetPreviewMap = lazy(() => import('../../components/asset/AssetPreviewMap'));
+const AssetPreviewMap = lazy(() => import('../../components/asset/AssetPreviewMap'))
 
-type TabId = 'overview' | 'data' | 'related' | 'source' | 'settings';
+type TabId = 'overview' | 'data' | 'related' | 'source' | 'settings'
 
-const isData = (a: PortalAsset) => a.type === 'dataset' || a.type === 'form';
-const cfg = (a: PortalAsset) => (a.config ?? {}) as Record<string, unknown>;
-const fmtDate = (iso: string) => (iso ? new Date(iso).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '—');
-const fmtNum = (n: number) => n.toLocaleString(getLocale());
+const isData = (a: PortalAsset) => a.type === 'dataset' || a.type === 'form'
+const cfg = (a: PortalAsset) => (a.config ?? {}) as Record<string, unknown>
+const fmtDate = (iso: string) =>
+  iso ? new Date(iso).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '—'
+const fmtNum = (n: number) => n.toLocaleString(getLocale())
 
 interface SchemaLite {
-  name: string;
-  alias?: string;
-  dataType?: string;
-  nullable?: boolean;
-  description?: string;
+  name: string
+  alias?: string
+  dataType?: string
+  nullable?: boolean
+  description?: string
 }
-const schemaOf = (a: PortalAsset): SchemaLite[] => (Array.isArray(cfg(a).schema) ? (cfg(a).schema as SchemaLite[]) : []);
+const schemaOf = (a: PortalAsset): SchemaLite[] =>
+  Array.isArray(cfg(a).schema) ? (cfg(a).schema as SchemaLite[]) : []
 
 const geomLabel = (g?: unknown) => {
-  const s = String(g ?? '').replace(/^Multi/, '');
-  return s === 'Point' ? tx('Titik', 'Point') : s === 'LineString' ? tx('Garis', 'Line') : s === 'Polygon' ? tx('Poligon', 'Polygon') : s || '—';
-};
+  const s = String(g ?? '').replace(/^Multi/, '')
+  return s === 'Point'
+    ? tx('Titik', 'Point')
+    : s === 'LineString'
+      ? tx('Garis', 'Line')
+      : s === 'Polygon'
+        ? tx('Poligon', 'Polygon')
+        : s || '—'
+}
 
 // ---------------------------------------------------------------- page
 
 export function AssetDetailsPage() {
-  const { id = '' } = useParams();
-  const { t, lang } = useLanguage();
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const [asset, setAsset] = useState<PortalAsset | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [folders, setFolders] = useState<ContentFolder[]>([]);
-  const [exporting, setExporting] = useState(false);
+  const { id = '' } = useParams()
+  const { t, lang } = useLanguage()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const [asset, setAsset] = useState<PortalAsset | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [folders, setFolders] = useState<ContentFolder[]>([])
+  const [exporting, setExporting] = useState(false)
 
-  const [relations, setRelations] = useState<AssetRelation[]>([]);
+  const [relations, setRelations] = useState<AssetRelation[]>([])
   const load = useCallback(async () => {
     listRelations(id)
       .then(setRelations)
-      .catch(() => setRelations([]));
+      .catch(() => setRelations([]))
     try {
-      setAsset(await fetchAsset(id));
-      setError(null);
+      setAsset(await fetchAsset(id))
+      setError(null)
     } catch (e) {
-      setError(errMsg(e));
+      setError(errMsg(e))
     }
-  }, [id]);
+  }, [id])
   useEffect(() => {
-    setAsset(null);
-    void load();
+    setAsset(null)
+    void load()
     fetchFolders()
       .then((r) => setFolders(r.folders))
-      .catch(() => setFolders([]));
-  }, [load]);
+      .catch(() => setFolders([]))
+  }, [load])
 
-  const canEdit = asset?.permission === 'edit' || asset?.permission === 'manage';
+  const canEdit = asset?.permission === 'edit' || asset?.permission === 'manage'
   const tabs = useMemo(() => {
-    if (!asset) return [];
-    const list: { id: TabId; label: string; icon: typeof Info }[] = [{ id: 'overview', label: tx('Ringkasan', 'Overview'), icon: Info }];
-    if (asset.type === 'datasource') list.push({ id: 'source', label: tx('Database', 'Database'), icon: Plug });
-    if (isData(asset)) list.push({ id: 'data', label: 'Data', icon: Table2 });
-    if (relations.some((r) => r.role === 'parent')) list.push({ id: 'related', label: tx('Tabel terkait', 'Related tables'), icon: Link2 });
-    if (canEdit) list.push({ id: 'settings', label: tx('Pengaturan', 'Settings'), icon: Settings2 });
-    return list;
-  }, [asset, canEdit, relations]);
-  const wanted = params.get('tab') as TabId | null;
-  const tab: TabId = tabs.some((x) => x.id === wanted) ? (wanted as TabId) : 'overview';
+    if (!asset) return []
+    const list: { id: TabId; label: string; icon: typeof Info }[] = [
+      { id: 'overview', label: tx('Ringkasan', 'Overview'), icon: Info }
+    ]
+    if (asset.type === 'datasource')
+      list.push({ id: 'source', label: tx('Database', 'Database'), icon: Plug })
+    if (isData(asset)) list.push({ id: 'data', label: 'Data', icon: Table2 })
+    if (relations.some((r) => r.role === 'parent'))
+      list.push({ id: 'related', label: tx('Tabel terkait', 'Related tables'), icon: Link2 })
+    if (canEdit) list.push({ id: 'settings', label: tx('Pengaturan', 'Settings'), icon: Settings2 })
+    return list
+  }, [asset, canEdit, relations])
+  const wanted = params.get('tab') as TabId | null
+  const tab: TabId = tabs.some((x) => x.id === wanted) ? (wanted as TabId) : 'overview'
   const setTab = (next: TabId) => {
-    const p = new URLSearchParams(params);
-    if (next === 'overview') p.delete('tab');
-    else p.set('tab', next);
-    setParams(p, { replace: true });
-  };
+    const p = new URLSearchParams(params)
+    if (next === 'overview') p.delete('tab')
+    else p.set('tab', next)
+    setParams(p, { replace: true })
+  }
 
   if (error && !asset)
     return (
       <div className="page">
-        <EmptyState icon={AlertTriangle} title={tx('Aset tidak ditemukan atau Anda tidak punya akses', 'Item not found or you have no access')}>
+        <EmptyState
+          icon={AlertTriangle}
+          title={tx(
+            'Aset tidak ditemukan atau Anda tidak punya akses',
+            'Item not found or you have no access'
+          )}
+        >
           <button className="gh-btn ghost" onClick={() => navigate('/catalogue')}>
-            <ArrowLeft size={15} strokeWidth={1.75} /> {tx('Kembali ke Katalog', 'Back to Catalogue')}
+            <ArrowLeft size={15} strokeWidth={1.75} />{' '}
+            {tx('Kembali ke Katalog', 'Back to Catalogue')}
           </button>
         </EmptyState>
       </div>
-    );
-  if (!asset) return <div className="page ad-loading">{tx('Memuat…', 'Loading…')}</div>;
+    )
+  if (!asset) return <div className="page ad-loading">{tx('Memuat…', 'Loading…')}</div>
 
-  const mine = asset.ownerId === user?.id;
-  const folderTitle = mine && asset.folderId ? folders.find((f) => f.id === asset.folderId)?.title : undefined;
+  const mine = asset.ownerId === user?.id
+  const folderTitle =
+    mine && asset.folderId ? folders.find((f) => f.id === asset.folderId)?.title : undefined
 
   const toggleFav = async () => {
-    setAsset({ ...asset, favorited: !asset.favorited });
+    setAsset({ ...asset, favorited: !asset.favorited })
     try {
-      await setFavorite(asset.id, !asset.favorited);
+      await setFavorite(asset.id, !asset.favorited)
     } catch {
-      void load();
+      void load()
     }
-  };
+  }
 
   return (
     <div className="page ad">
@@ -188,7 +224,15 @@ export function AssetDetailsPage() {
         {mine && (
           <>
             <span>/</span>
-            <Link to={asset.folderId ? `/catalogue?tab=mine&folder=${asset.folderId}` : '/catalogue?tab=mine&folder=root'}>{folderTitle ?? user?.username}</Link>
+            <Link
+              to={
+                asset.folderId
+                  ? `/catalogue?tab=mine&folder=${asset.folderId}`
+                  : '/catalogue?tab=mine&folder=root'
+              }
+            >
+              {folderTitle ?? user?.username}
+            </Link>
           </>
         )}
       </nav>
@@ -202,8 +246,16 @@ export function AssetDetailsPage() {
             <span>{t('typeLabel.' + assetFacet(asset))}</span>
             <AccessBadge access={asset.access} label={t('access.' + asset.access)} />
             {isImported(asset) && (
-              <Link className="ui-badge ad-import-badge" to={`?tab=settings&section=import`} title={tx('Hanya-baca; isinya mengikuti sumber data', 'Read-only; its content follows the data source')}>
-                <Plug size={12} strokeWidth={2} /> {tx('Diimpor dari sumber data', 'Imported from a data source')}
+              <Link
+                className="ui-badge ad-import-badge"
+                to={`?tab=settings&section=import`}
+                title={tx(
+                  'Hanya-baca; isinya mengikuti sumber data',
+                  'Read-only; its content follows the data source'
+                )}
+              >
+                <Plug size={12} strokeWidth={2} />{' '}
+                {tx('Diimpor dari sumber data', 'Imported from a data source')}
               </Link>
             )}
             {asset.shared && (
@@ -227,7 +279,10 @@ export function AssetDetailsPage() {
             </p>
           )}
           <p>
-            {tx('Oleh {o} · diperbarui {t}', 'By {o} · updated {t}', { o: asset.owner, t: timeAgo(asset.modified, lang) })}
+            {tx('Oleh {o} · diperbarui {t}', 'By {o} · updated {t}', {
+              o: asset.owner,
+              t: timeAgo(asset.modified, lang)
+            })}
           </p>
         </div>
         <div className="ad-hero-actions">
@@ -237,7 +292,12 @@ export function AssetDetailsPage() {
               <FileDown size={15} strokeWidth={1.75} /> {tx('Ekspor', 'Export')}
             </button>
           )}
-          <button className={`ui-icon-btn fav ${asset.favorited ? 'on' : ''}`} onClick={() => void toggleFav()} title={tx('Favorit', 'Favorite')} aria-pressed={asset.favorited}>
+          <button
+            className={`ui-icon-btn fav ${asset.favorited ? 'on' : ''}`}
+            onClick={() => void toggleFav()}
+            title={tx('Favorit', 'Favorite')}
+            aria-pressed={asset.favorited}
+          >
             <Star size={17} strokeWidth={1.75} />
           </button>
         </div>
@@ -245,10 +305,22 @@ export function AssetDetailsPage() {
 
       <Tabs value={tab} onChange={setTab} items={tabs} />
 
-      {tab === 'overview' && <Overview asset={asset} folderTitle={folderTitle} canEdit={canEdit} onEdit={() => setTab('settings')} onChanged={() => void load()} />}
-      {tab === 'data' && isData(asset) && <DataView asset={asset} relations={relations} onSchemaSaved={() => void load()} />}
+      {tab === 'overview' && (
+        <Overview
+          asset={asset}
+          folderTitle={folderTitle}
+          canEdit={canEdit}
+          onEdit={() => setTab('settings')}
+          onChanged={() => void load()}
+        />
+      )}
+      {tab === 'data' && isData(asset) && (
+        <DataView asset={asset} relations={relations} onSchemaSaved={() => void load()} />
+      )}
       {tab === 'related' && <RelatedTablesView asset={asset} relations={relations} />}
-      {tab === 'source' && asset.type === 'datasource' && <DataSourceView asset={asset} onChanged={() => void load()} />}
+      {tab === 'source' && asset.type === 'datasource' && (
+        <DataSourceView asset={asset} onChanged={() => void load()} />
+      )}
       {tab === 'settings' && canEdit && (
         <SettingsView
           asset={asset}
@@ -262,102 +334,169 @@ export function AssetDetailsPage() {
       )}
       {exporting && <ExportDialog asset={asset} onClose={() => setExporting(false)} />}
     </div>
-  );
+  )
 }
 
 function PrimaryAction({ asset }: { asset: PortalAsset }) {
-  const navigate = useNavigate();
+  const navigate = useNavigate()
   if (asset.type === 'map')
     return (
       <button className="gh-btn" onClick={() => navigate('/apps/map-studio?asset=' + asset.id)}>
         <MapIcon size={15} strokeWidth={1.75} /> {tx('Buka di Map Studio', 'Open in Map Studio')}
       </button>
-    );
+    )
   if (asset.type === 'app')
     return (
       <button className="gh-btn" onClick={() => navigate('/apps/view/' + asset.id)}>
         <ExternalLink size={15} strokeWidth={1.75} /> {tx('Buka aplikasi', 'Open app')}
       </button>
-    );
+    )
   if (asset.hasFile)
     return (
-      <a className="gh-btn" href={withToken(downloadUrl(asset.id))} target="_blank" rel="noreferrer">
+      <a
+        className="gh-btn"
+        href={withToken(downloadUrl(asset.id))}
+        target="_blank"
+        rel="noreferrer"
+      >
         <Download size={15} strokeWidth={1.75} /> {tx('Unduh', 'Download')}
       </a>
-    );
-  return null;
+    )
+  return null
 }
 
 // ---------------------------------------------------------------- overview
 
 interface LayerRow {
-  key: string;
-  title: string;
-  kind: string;
-  detail?: string;
-  link?: string;
+  key: string
+  title: string
+  kind: string
+  detail?: string
+  link?: string
 }
 
 function layersOf(a: PortalAsset): LayerRow[] {
-  const c = cfg(a);
+  const c = cfg(a)
   if (isData(a)) {
-    const n = a.featureCount;
+    const n = a.featureCount
     return [
       {
         key: a.id,
         title: a.title,
         kind: geomLabel(c.geometry_type),
-        detail: [n != null ? tx('{n} fitur', '{n} features', { n: fmtNum(n) }) : null, tx('{n} field', '{n} fields', { n: schemaOf(a).length })].filter(Boolean).join(' · ')
+        detail: [
+          n != null ? tx('{n} fitur', '{n} features', { n: fmtNum(n) }) : null,
+          tx('{n} field', '{n} fields', { n: schemaOf(a).length })
+        ]
+          .filter(Boolean)
+          .join(' · ')
       }
-    ];
+    ]
   }
   if (a.type === 'raster') {
-    const r = c.raster as { status?: string; width?: number; height?: number; bands?: number } | undefined;
-    if (r?.status !== 'ready') return [];
-    const detail = tx('{w} × {h} px · {b} band', '{w} × {h} px · {b} band(s)', { w: fmtNum(r.width ?? 0), h: fmtNum(r.height ?? 0), b: r.bands ?? 0 });
-    return [{ key: a.id, title: a.title, kind: 'Raster', detail }];
+    const r = c.raster as
+      { status?: string; width?: number; height?: number; bands?: number } | undefined
+    if (r?.status !== 'ready') return []
+    const detail = tx('{w} × {h} px · {b} band', '{w} × {h} px · {b} band(s)', {
+      w: fmtNum(r.width ?? 0),
+      h: fmtNum(r.height ?? 0),
+      b: r.bands ?? 0
+    })
+    return [{ key: a.id, title: a.title, kind: 'Raster', detail }]
   }
-  const raw = Array.isArray(c.layers) ? (c.layers as Record<string, unknown>[]) : [];
+  const raw = Array.isArray(c.layers) ? (c.layers as Record<string, unknown>[]) : []
   if (a.type === 'map')
     return raw
       .filter((l) => l && l.id)
       .map((l) => ({
         key: String(l.id),
         title: String(l.name ?? l.title ?? l.id),
-        kind: l.itemType === 'raster' ? 'Raster' : l.serviceType ? String(l.serviceType) : geomLabel(l.geometryType),
-        detail: l.assetId ? tx('Dataset terhubung', 'Linked dataset') : l.url ? tx('Sumber eksternal', 'External source') : tx('Tersimpan di peta', 'Stored in map'),
+        kind:
+          l.itemType === 'raster'
+            ? 'Raster'
+            : l.serviceType
+              ? String(l.serviceType)
+              : geomLabel(l.geometryType),
+        detail: l.assetId
+          ? tx('Dataset terhubung', 'Linked dataset')
+          : l.url
+            ? tx('Sumber eksternal', 'External source')
+            : tx('Tersimpan di peta', 'Stored in map'),
         link: l.assetId ? `/catalogue/item/${String(l.assetId)}` : undefined
-      }));
+      }))
   return raw.map((l, i) => ({
     key: String(l.name ?? i),
     title: String(l.title || l.name || `Layer ${i + 1}`),
     kind: c.service_type ? String(c.service_type) : geomLabel(l.geometry_type),
-    detail: [l.name ? String(l.name) : null, l.format ? String(l.format) : null, l.srs ? String(l.srs) : null].filter(Boolean).join(' · ')
-  }));
+    detail: [
+      l.name ? String(l.name) : null,
+      l.format ? String(l.format) : null,
+      l.srs ? String(l.srs) : null
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }))
 }
 
-function Overview({ asset, folderTitle, canEdit, onEdit, onChanged }: { asset: PortalAsset; folderTitle?: string; canEdit: boolean; onEdit: () => void; onChanged: () => void }) {
-  const { t } = useLanguage();
-  const c = cfg(asset);
-  const layers = layersOf(asset);
-  const hosted = isData(asset);
-  const showMap = hosted || !!asset.extent;
-  const [copied, setCopied] = useState(false);
-  const [ogcCopied, setOgcCopied] = useState(false);
-  const ogcUrl = `${window.location.origin}/ogc/collections/${asset.id}`;
+function Overview({
+  asset,
+  folderTitle,
+  canEdit,
+  onEdit,
+  onChanged
+}: {
+  asset: PortalAsset
+  folderTitle?: string
+  canEdit: boolean
+  onEdit: () => void
+  onChanged: () => void
+}) {
+  const { t } = useLanguage()
+  const c = cfg(asset)
+  const layers = layersOf(asset)
+  const hosted = isData(asset)
+  const showMap = hosted || !!asset.extent
+  const [copied, setCopied] = useState(false)
+  const [ogcCopied, setOgcCopied] = useState(false)
+  const ogcUrl = `${window.location.origin}/ogc/collections/${asset.id}`
 
   const facts: [string, ReactNode][] = [
     [tx('Tipe', 'Type'), t('typeLabel.' + assetFacet(asset))],
     [tx('Pemilik', 'Owner'), asset.owner],
-    ...(folderTitle ? ([[tx('Folder', 'Folder'), <span className="ad-inline" key="f"><FolderIcon size={13} strokeWidth={1.75} /> {folderTitle}</span>]] as [string, ReactNode][]) : []),
+    ...(folderTitle
+      ? ([
+          [
+            tx('Folder', 'Folder'),
+            <span className="ad-inline" key="f">
+              <FolderIcon size={13} strokeWidth={1.75} /> {folderTitle}
+            </span>
+          ]
+        ] as [string, ReactNode][])
+      : []),
     [tx('Dibuat', 'Created'), fmtDate(asset.created)],
     [tx('Diubah', 'Modified'), fmtDate(asset.modified)],
     [tx('Dilihat', 'Views'), fmtNum(asset.viewCount)],
-    ...(hosted && asset.featureCount != null ? ([[tx('Jumlah fitur', 'Features'), fmtNum(asset.featureCount)]] as [string, ReactNode][]) : []),
-    ...(hosted ? ([[tx('Geometri', 'Geometry'), geomLabel(c.geometry_type)]] as [string, ReactNode][]) : []),
+    ...(hosted && asset.featureCount != null
+      ? ([[tx('Jumlah fitur', 'Features'), fmtNum(asset.featureCount)]] as [string, ReactNode][])
+      : []),
+    ...(hosted
+      ? ([[tx('Geometri', 'Geometry'), geomLabel(c.geometry_type)]] as [string, ReactNode][])
+      : []),
     ...(c.crs ? ([['CRS', String(c.crs)]] as [string, ReactNode][]) : []),
-    ...(c.service_type ? ([[tx('Layanan', 'Service'), `${String(c.service_type)}${c.version ? ' ' + String(c.version) : ''}`]] as [string, ReactNode][]) : []),
-    ...(asset.hasFile ? ([[tx('Ukuran file', 'File size'), formatBytes(asset.sizeBytes ?? 0)]] as [string, ReactNode][]) : []),
+    ...(c.service_type
+      ? ([
+          [
+            tx('Layanan', 'Service'),
+            `${String(c.service_type)}${c.version ? ' ' + String(c.version) : ''}`
+          ]
+        ] as [string, ReactNode][])
+      : []),
+    ...(asset.hasFile
+      ? ([[tx('Ukuran file', 'File size'), formatBytes(asset.sizeBytes ?? 0)]] as [
+          string,
+          ReactNode
+        ][])
+      : []),
     ...(asset.type === 'dataset' && c.kind !== 'table'
       ? ([
           [
@@ -369,19 +508,28 @@ function Overview({ asset, folderTitle, canEdit, onEdit, onChanged }: { asset: P
                 title={tx('Salin URL', 'Copy URL')}
                 onClick={() => {
                   void navigator.clipboard?.writeText(ogcUrl).then(() => {
-                    setOgcCopied(true);
-                    window.setTimeout(() => setOgcCopied(false), 1500);
-                  });
+                    setOgcCopied(true)
+                    window.setTimeout(() => setOgcCopied(false), 1500)
+                  })
                 }}
               >
-                {ogcCopied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />}
+                {ogcCopied ? (
+                  <Check size={14} strokeWidth={2} />
+                ) : (
+                  <Copy size={14} strokeWidth={1.75} />
+                )}
               </button>
             </span>
           ]
         ] as [string, ReactNode][])
       : []),
-    [tx('Izin Anda', 'Your permission'), <span className="ad-perm" key="p">{permLabel(asset.permission)}</span>]
-  ];
+    [
+      tx('Izin Anda', 'Your permission'),
+      <span className="ad-perm" key="p">
+        {permLabel(asset.permission)}
+      </span>
+    ]
+  ]
 
   return (
     <div className="ad-overview">
@@ -412,17 +560,23 @@ function Overview({ asset, folderTitle, canEdit, onEdit, onChanged }: { asset: P
               <Markdown text={asset.description} breaks />
             </div>
           ) : (
-            <p className="gh-muted">{tx('Belum ada deskripsi untuk aset ini.', 'This item has no description yet.')}</p>
+            <p className="gh-muted">
+              {tx('Belum ada deskripsi untuk aset ini.', 'This item has no description yet.')}
+            </p>
           )}
         </section>
 
-        {asset.type === 'raster' && <RasterPanel asset={asset} canEdit={canEdit} onChanged={onChanged} />}
+        {asset.type === 'raster' && (
+          <RasterPanel asset={asset} canEdit={canEdit} onChanged={onChanged} />
+        )}
 
-        {(layers.length > 0 || ['map', 'service', 'tile', 'dataset', 'form', 'raster'].includes(asset.type)) && (
+        {(layers.length > 0 ||
+          ['map', 'service', 'tile', 'dataset', 'form', 'raster'].includes(asset.type)) && (
           <section className="ad-section">
             <div className="ad-section-head">
               <h2>
-                <Layers size={16} strokeWidth={1.75} /> {tx('Layer', 'Layers')} <span className="ad-count">{layers.length}</span>
+                <Layers size={16} strokeWidth={1.75} /> {tx('Layer', 'Layers')}{' '}
+                <span className="ad-count">{layers.length}</span>
               </h2>
             </div>
             {layers.length === 0 ? (
@@ -469,9 +623,9 @@ function Overview({ asset, folderTitle, canEdit, onEdit, onChanged }: { asset: P
               title={tx('Salin ID', 'Copy ID')}
               onClick={() => {
                 void navigator.clipboard?.writeText(asset.id).then(() => {
-                  setCopied(true);
-                  window.setTimeout(() => setCopied(false), 1500);
-                });
+                  setCopied(true)
+                  window.setTimeout(() => setCopied(false), 1500)
+                })
               }}
             >
               {copied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />}
@@ -495,25 +649,39 @@ function Overview({ asset, folderTitle, canEdit, onEdit, onChanged }: { asset: P
         </section>
       </aside>
     </div>
-  );
+  )
 }
 
 const permLabel = (p?: string) =>
-  p === 'manage' ? tx('Kelola', 'Manage') : p === 'edit' ? 'Edit' : p === 'view' ? tx('Lihat', 'View') : '—';
+  p === 'manage'
+    ? tx('Kelola', 'Manage')
+    : p === 'edit'
+      ? 'Edit'
+      : p === 'view'
+        ? tx('Lihat', 'View')
+        : '—'
 
 // ---------------------------------------------------------------- data
 
 /** Parent dataset: its related tables, each with the number of records the caller can read. */
-function RelatedTablesView({ asset, relations }: { asset: PortalAsset; relations: AssetRelation[] }) {
-  const parents = relations.filter((r) => r.role === 'parent');
-  const [counts, setCounts] = useState<Record<string, number | null>>({});
+function RelatedTablesView({
+  asset,
+  relations
+}: {
+  asset: PortalAsset
+  relations: AssetRelation[]
+}) {
+  const parents = relations.filter((r) => r.role === 'parent')
+  const [counts, setCounts] = useState<Record<string, number | null>>({})
   useEffect(() => {
     for (const r of parents)
       relationCounts(asset.id, r.id)
-        .then((c) => setCounts((cur) => ({ ...cur, [r.id]: Object.values(c).reduce((a, b) => a + b, 0) })))
-        .catch(() => setCounts((cur) => ({ ...cur, [r.id]: null })));
+        .then((c) =>
+          setCounts((cur) => ({ ...cur, [r.id]: Object.values(c).reduce((a, b) => a + b, 0) }))
+        )
+        .catch(() => setCounts((cur) => ({ ...cur, [r.id]: null })))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asset.id, relations]);
+  }, [asset.id, relations])
   return (
     <section className="ad-card ad-pad">
       <h2 className="ad-h">{tx('Tabel terkait', 'Related tables')}</h2>
@@ -524,7 +692,10 @@ function RelatedTablesView({ asset, relations }: { asset: PortalAsset; relations
             <div>
               <strong>{r.name}</strong>
               <span className="gh-muted small">
-                {r.other.title} · {counts[r.id] == null ? '—' : tx('{n} catatan', '{n} records', { n: fmtNum(counts[r.id] ?? 0) })}
+                {r.other.title} ·{' '}
+                {counts[r.id] == null
+                  ? '—'
+                  : tx('{n} catatan', '{n} records', { n: fmtNum(counts[r.id] ?? 0) })}
               </span>
             </div>
             <Link className="gh-btn ghost small" to={`/catalogue/item/${r.other.id}?tab=data`}>
@@ -534,26 +705,48 @@ function RelatedTablesView({ asset, relations }: { asset: PortalAsset; relations
         ))}
       </ul>
     </section>
-  );
+  )
 }
 
-function DataView({ asset, relations, onSchemaSaved }: { asset: PortalAsset; relations: AssetRelation[]; onSchemaSaved: () => void }) {
-  const [view, setView] = useState<'table' | 'fields'>('table');
-  const manage = asset.permission === 'manage';
+function DataView({
+  asset,
+  relations,
+  onSchemaSaved
+}: {
+  asset: PortalAsset
+  relations: AssetRelation[]
+  onSchemaSaved: () => void
+}) {
+  const [view, setView] = useState<'table' | 'fields'>('table')
+  const manage = asset.permission === 'manage'
   return (
     <div className="ad-data">
       <div className="ad-data-bar">
         <div className="gh-seg" role="tablist">
-          <button className={view === 'table' ? 'active' : ''} onClick={() => setView('table')} role="tab" aria-selected={view === 'table'}>
+          <button
+            className={view === 'table' ? 'active' : ''}
+            onClick={() => setView('table')}
+            role="tab"
+            aria-selected={view === 'table'}
+          >
             <Table2 size={14} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
           </button>
-          <button className={view === 'fields' ? 'active' : ''} onClick={() => setView('fields')} role="tab" aria-selected={view === 'fields'}>
+          <button
+            className={view === 'fields' ? 'active' : ''}
+            onClick={() => setView('fields')}
+            role="tab"
+            aria-selected={view === 'fields'}
+          >
             <ListTree size={14} strokeWidth={1.75} /> {tx('Field', 'Fields')}
           </button>
         </div>
       </div>
       {view === 'table' ? (
-        <FeatureTable asset={asset} relations={relations} canEdit={(asset.permission === 'edit' || manage) && !isImported(asset)} />
+        <FeatureTable
+          asset={asset}
+          relations={relations}
+          canEdit={(asset.permission === 'edit' || manage) && !isImported(asset)}
+        />
       ) : manage ? (
         <section className="ad-card ad-pad">
           {isImported(asset) && (
@@ -570,104 +763,147 @@ function DataView({ asset, relations, onSchemaSaved }: { asset: PortalAsset; rel
         <FieldList asset={asset} />
       )}
     </div>
-  );
+  )
 }
 
-const TABLE_LIMIT = 5000;
-const PAGE = 50;
+const TABLE_LIMIT = 5000
+const PAGE = 50
 
 function cellText(v: unknown): string {
-  if (v === null || v === undefined) return '';
-  if (typeof v === 'object') return JSON.stringify(v);
-  return String(v);
+  if (v === null || v === undefined) return ''
+  if (typeof v === 'object') return JSON.stringify(v)
+  return String(v)
 }
 
-function FeatureTable({ asset, relations, canEdit }: { asset: PortalAsset; relations: AssetRelation[]; canEdit: boolean }) {
-  const parentRels = relations.filter((r) => r.role === 'parent');
-  const childKeys = new Map(relations.filter((r) => r.role === 'child').map((r) => [r.child_key, r]));
-  const [relCounts, setRelCounts] = useState<Record<string, Record<string, number>>>({});
-  const [relatedFor, setRelatedFor] = useState<{ rel: AssetRelation; fid: string } | null>(null);
+function FeatureTable({
+  asset,
+  relations,
+  canEdit
+}: {
+  asset: PortalAsset
+  relations: AssetRelation[]
+  canEdit: boolean
+}) {
+  const parentRels = relations.filter((r) => r.role === 'parent')
+  const childKeys = new Map(
+    relations.filter((r) => r.role === 'child').map((r) => [r.child_key, r])
+  )
+  const [relCounts, setRelCounts] = useState<Record<string, Record<string, number>>>({})
+  const [relatedFor, setRelatedFor] = useState<{ rel: AssetRelation; fid: string } | null>(null)
   useEffect(() => {
     for (const r of parentRels)
       relationCounts(asset.id, r.id)
         .then((c) => setRelCounts((cur) => ({ ...cur, [r.id]: c })))
-        .catch(() => {});
+        .catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asset.id, relations]);
-  const [rows, setRows] = useState<GeoJSON.Feature[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [q, setQ] = useState('');
-  const [sort, setSort] = useState<{ col: string; dir: 1 | -1 } | null>(null);
-  const [page, setPage] = useState(0);
+  }, [asset.id, relations])
+  const [rows, setRows] = useState<GeoJSON.Feature[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState<{ col: string; dir: 1 | -1 } | null>(null)
+  const [page, setPage] = useState(0)
   // "View as of": a datetime-local value; empty = live data.
-  const [asOf, setAsOf] = useState('');
-  const [historyStart, setHistoryStart] = useState<string | null>(null);
-  const [historyFor, setHistoryFor] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
-  const asOfIso = asOf ? new Date(asOf).toISOString() : '';
+  const [asOf, setAsOf] = useState('')
+  const [historyStart, setHistoryStart] = useState<string | null>(null)
+  const [historyFor, setHistoryFor] = useState<string | null>(null)
+  const [reload, setReload] = useState(0)
+  const asOfIso = asOf ? new Date(asOf).toISOString() : ''
 
   useEffect(() => {
-    setRows(null);
-    setErr(null);
+    setRows(null)
+    setErr(null)
     const load = asOfIso
       ? fetchFeaturesAsOf(asset.id, asOfIso, TABLE_LIMIT).then((fc) => {
-          setHistoryStart(fc.history_start ?? null);
-          return fc;
+          setHistoryStart(fc.history_start ?? null)
+          return fc
         })
-      : fetchFeatures(asset.id, TABLE_LIMIT);
-    load.then((fc) => setRows(fc.features)).catch((e) => setErr(errMsg(e)));
-  }, [asset.id, asOfIso, reload]);
+      : fetchFeatures(asset.id, TABLE_LIMIT)
+    load.then((fc) => setRows(fc.features)).catch((e) => setErr(errMsg(e)))
+  }, [asset.id, asOfIso, reload])
 
-  const schema = schemaOf(asset);
+  const schema = schemaOf(asset)
   const cols = useMemo(() => {
-    const names = schema.map((f) => f.name);
-    const seen = new Set(names);
-    for (const f of rows ?? []) for (const k of Object.keys(f.properties ?? {})) if (!seen.has(k)) (seen.add(k), names.push(k));
-    return names;
-  }, [rows, schema]);
-  const alias = (c: string) => schema.find((f) => f.name === c)?.alias || c;
+    const names = schema.map((f) => f.name)
+    const seen = new Set(names)
+    for (const f of rows ?? [])
+      for (const k of Object.keys(f.properties ?? {}))
+        if (!seen.has(k)) (seen.add(k), names.push(k))
+    return names
+  }, [rows, schema])
+  const alias = (c: string) => schema.find((f) => f.name === c)?.alias || c
 
   const shown = useMemo(() => {
-    let list = rows ?? [];
-    const needle = q.trim().toLowerCase();
-    if (needle) list = list.filter((f) => Object.values(f.properties ?? {}).some((v) => cellText(v).toLowerCase().includes(needle)));
+    let list = rows ?? []
+    const needle = q.trim().toLowerCase()
+    if (needle)
+      list = list.filter((f) =>
+        Object.values(f.properties ?? {}).some((v) => cellText(v).toLowerCase().includes(needle))
+      )
     if (sort) {
-      const { col, dir } = sort;
+      const { col, dir } = sort
       list = [...list].sort((a, b) => {
-        const x = a.properties?.[col];
-        const y = b.properties?.[col];
-        if (x == null) return 1;
-        if (y == null) return -1;
-        return (typeof x === 'number' && typeof y === 'number' ? x - y : cellText(x).localeCompare(cellText(y), getLocale(), { numeric: true })) * dir;
-      });
+        const x = a.properties?.[col]
+        const y = b.properties?.[col]
+        if (x == null) return 1
+        if (y == null) return -1
+        return (
+          (typeof x === 'number' && typeof y === 'number'
+            ? x - y
+            : cellText(x).localeCompare(cellText(y), getLocale(), { numeric: true })) * dir
+        )
+      })
     }
-    return list;
-  }, [rows, q, sort]);
+    return list
+  }, [rows, q, sort])
 
-  useEffect(() => setPage(0), [q, sort]);
-  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
-  const slice = shown.slice(page * PAGE, page * PAGE + PAGE);
+  useEffect(() => setPage(0), [q, sort])
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE))
+  const slice = shown.slice(page * PAGE, page * PAGE + PAGE)
 
   const asOfBar = (
     <label className="ad-asof">
       <History size={14} strokeWidth={1.75} />
       <span>{tx('Lihat per tanggal', 'View as of')}</span>
-      <input type="datetime-local" value={asOf} max={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={(e) => setAsOf(e.target.value)} />
+      <input
+        type="datetime-local"
+        value={asOf}
+        max={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+          .toISOString()
+          .slice(0, 16)}
+        onChange={(e) => setAsOf(e.target.value)}
+      />
     </label>
-  );
+  )
   const asOfBanner = asOfIso && (
     <div className="ad-asof-banner">
       <span>
-        {tx('Menampilkan data per', 'Showing data as of')} <strong>{new Date(asOfIso).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</strong>
+        {tx('Menampilkan data per', 'Showing data as of')}{' '}
+        <strong>
+          {new Date(asOfIso).toLocaleString(getLocale(), {
+            dateStyle: 'medium',
+            timeStyle: 'short'
+          })}
+        </strong>
         {historyStart && asOfIso < historyStart && (
-          <> · {tx('Perkiraan: riwayat baru dicatat sejak', 'Approximate: history recorded only since')} {new Date(historyStart).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</>
+          <>
+            {' '}
+            ·{' '}
+            {tx(
+              'Perkiraan: riwayat baru dicatat sejak',
+              'Approximate: history recorded only since'
+            )}{' '}
+            {new Date(historyStart).toLocaleString(getLocale(), {
+              dateStyle: 'medium',
+              timeStyle: 'short'
+            })}
+          </>
         )}
       </span>
       <button className="gh-btn ghost small" onClick={() => setAsOf('')}>
         {tx('Kembali ke sekarang', 'Back to now')}
       </button>
     </div>
-  );
+  )
   const historyPanel = historyFor && (
     <FeatureHistoryPanel
       asset={asset}
@@ -677,119 +913,201 @@ function FeatureTable({ asset, relations, canEdit }: { asset: PortalAsset; relat
       onClose={() => setHistoryFor(null)}
       onRestored={() => setReload((n) => n + 1)}
     />
-  );
+  )
 
-  if (err) return <div className="gh-alert err">{err}</div>;
-  if (!rows) return <div className="ad-card ad-pad gh-muted">{tx('Memuat data…', 'Loading data…')}</div>;
+  if (err) return <div className="gh-alert err">{err}</div>
+  if (!rows)
+    return <div className="ad-card ad-pad gh-muted">{tx('Memuat data…', 'Loading data…')}</div>
   if (rows.length === 0)
     return (
       <>
         {asOfBanner}
         {asOfIso ? (
-          <EmptyState icon={History} title={tx('Tidak ada fitur pada waktu itu', 'No features at that time')}>
+          <EmptyState
+            icon={History}
+            title={tx('Tidak ada fitur pada waktu itu', 'No features at that time')}
+          >
             {asOfBar}
           </EmptyState>
         ) : (
           <EmptyState icon={Table2} title={tx('Belum ada fitur', 'No features yet')}>
-            <span className="gh-muted small">{tx('Tambah data lewat Map Studio atau aplikasi Field.', 'Add data from Map Studio or the Field app.')}</span>
+            <span className="gh-muted small">
+              {tx(
+                'Tambah data lewat Map Studio atau aplikasi Field.',
+                'Add data from Map Studio or the Field app.'
+              )}
+            </span>
           </EmptyState>
         )}
       </>
-    );
+    )
 
   return (
     <div className={`ad-table-wrap${historyFor || relatedFor ? ' with-history' : ''}`}>
-    <section className="ad-card ad-table-card">
-      {asOfBanner}
-      <div className="ad-table-tools">
-        <SearchInput value={q} onChange={setQ} placeholder={tx('Cari nilai…', 'Search values…')} />
-        {asOfBar}
-        <span className="toolbar-count">
-          {q ? tx('{a} dari {b} fitur', '{a} of {b} features', { a: fmtNum(shown.length), b: fmtNum(rows.length) }) : tx('{n} fitur', '{n} features', { n: fmtNum(rows.length) })}
-          {rows.length >= TABLE_LIMIT && ` · ${tx('menampilkan {n} pertama', 'showing first {n}', { n: fmtNum(TABLE_LIMIT) })}`}
-        </span>
-      </div>
-      <div className="ad-table-scroll">
-        <table className="ad-table">
-          <thead>
-            <tr>
-              <th className="ad-rownum">#</th>
-              <th className="ad-rowact" aria-label={tx('Riwayat', 'History')} />
-              {cols.map((c) => (
-                <th key={c}>
-                  <button onClick={() => setSort((s) => (s?.col === c ? (s.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 }))} title={c}>
-                    {alias(c)}
-                    <ArrowUpDown size={12} strokeWidth={1.75} className={sort?.col === c ? 'on' : ''} />
-                  </button>
-                </th>
-              ))}
-              {!asOfIso && parentRels.map((r) => <th key={r.id}>{r.name}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {slice.map((f, i) => (
-              <tr key={String(f.id ?? i)} className={historyFor && historyFor === f.id ? 'selected' : undefined}>
-                <td className="ad-rownum">{page * PAGE + i + 1}</td>
-                <td className="ad-rowact">
-                  {f.id != null && (
-                    <button className="ui-icon-btn sm" onClick={() => (setRelatedFor(null), setHistoryFor(String(f.id)))} title={tx('Riwayat', 'History')} aria-label={tx('Riwayat', 'History')}>
-                      <History size={14} strokeWidth={1.75} />
-                    </button>
-                  )}
-                </td>
-                {cols.map((c) => {
-                  const v = f.properties?.[c];
-                  const rel = childKeys.get(c);
-                  if (rel && typeof v === 'string' && v)
-                    return (
-                      <td key={c}>
-                        <Link to={`/catalogue/item/${rel.other.id}?tab=data`} title={`${rel.other.title} · ${v}`}>
-                          <code>{v.slice(0, 8)}</code>
-                        </Link>
-                      </td>
-                    );
-                  return (
-                    <td key={c} className={typeof v === 'number' ? 'num' : v == null ? 'nil' : undefined}>
-                      {v == null ? '—' : typeof v === 'boolean' ? (v ? tx('Ya', 'Yes') : tx('Tidak', 'No')) : cellText(v)}
-                    </td>
-                  );
-                })}
-                {!asOfIso &&
-                  parentRels.map((r) => (
-                    <td key={r.id}>
-                      {f.id != null && (
-                        <button className="gh-btn ghost small" onClick={() => (setHistoryFor(null), setRelatedFor({ rel: r, fid: String(f.id) }))}>
-                          {r.name} ({relCounts[r.id]?.[String(f.id)] ?? 0})
-                        </button>
-                      )}
-                    </td>
-                  ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {pages > 1 && (
-        <div className="ad-pager">
-          <button className="ui-icon-btn sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label={tx('Sebelumnya', 'Previous')}>
-            <ChevronLeft size={15} strokeWidth={1.75} />
-          </button>
-          <span>{tx('Halaman {a} dari {b}', 'Page {a} of {b}', { a: page + 1, b: pages })}</span>
-          <button className="ui-icon-btn sm" disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} aria-label={tx('Berikutnya', 'Next')}>
-            <ChevronRight size={15} strokeWidth={1.75} />
-          </button>
+      <section className="ad-card ad-table-card">
+        {asOfBanner}
+        <div className="ad-table-tools">
+          <SearchInput
+            value={q}
+            onChange={setQ}
+            placeholder={tx('Cari nilai…', 'Search values…')}
+          />
+          {asOfBar}
+          <span className="toolbar-count">
+            {q
+              ? tx('{a} dari {b} fitur', '{a} of {b} features', {
+                  a: fmtNum(shown.length),
+                  b: fmtNum(rows.length)
+                })
+              : tx('{n} fitur', '{n} features', { n: fmtNum(rows.length) })}
+            {rows.length >= TABLE_LIMIT &&
+              ` · ${tx('menampilkan {n} pertama', 'showing first {n}', { n: fmtNum(TABLE_LIMIT) })}`}
+          </span>
         </div>
+        <div className="ad-table-scroll">
+          <table className="ad-table">
+            <thead>
+              <tr>
+                <th className="ad-rownum">#</th>
+                <th className="ad-rowact" aria-label={tx('Riwayat', 'History')} />
+                {cols.map((c) => (
+                  <th key={c}>
+                    <button
+                      onClick={() =>
+                        setSort((s) =>
+                          s?.col === c
+                            ? s.dir === 1
+                              ? { col: c, dir: -1 }
+                              : null
+                            : { col: c, dir: 1 }
+                        )
+                      }
+                      title={c}
+                    >
+                      {alias(c)}
+                      <ArrowUpDown
+                        size={12}
+                        strokeWidth={1.75}
+                        className={sort?.col === c ? 'on' : ''}
+                      />
+                    </button>
+                  </th>
+                ))}
+                {!asOfIso && parentRels.map((r) => <th key={r.id}>{r.name}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {slice.map((f, i) => (
+                <tr
+                  key={String(f.id ?? i)}
+                  className={historyFor && historyFor === f.id ? 'selected' : undefined}
+                >
+                  <td className="ad-rownum">{page * PAGE + i + 1}</td>
+                  <td className="ad-rowact">
+                    {f.id != null && (
+                      <button
+                        className="ui-icon-btn sm"
+                        onClick={() => (setRelatedFor(null), setHistoryFor(String(f.id)))}
+                        title={tx('Riwayat', 'History')}
+                        aria-label={tx('Riwayat', 'History')}
+                      >
+                        <History size={14} strokeWidth={1.75} />
+                      </button>
+                    )}
+                  </td>
+                  {cols.map((c) => {
+                    const v = f.properties?.[c]
+                    const rel = childKeys.get(c)
+                    if (rel && typeof v === 'string' && v)
+                      return (
+                        <td key={c}>
+                          <Link
+                            to={`/catalogue/item/${rel.other.id}?tab=data`}
+                            title={`${rel.other.title} · ${v}`}
+                          >
+                            <code>{v.slice(0, 8)}</code>
+                          </Link>
+                        </td>
+                      )
+                    return (
+                      <td
+                        key={c}
+                        className={typeof v === 'number' ? 'num' : v == null ? 'nil' : undefined}
+                      >
+                        {v == null
+                          ? '—'
+                          : typeof v === 'boolean'
+                            ? v
+                              ? tx('Ya', 'Yes')
+                              : tx('Tidak', 'No')
+                            : cellText(v)}
+                      </td>
+                    )
+                  })}
+                  {!asOfIso &&
+                    parentRels.map((r) => (
+                      <td key={r.id}>
+                        {f.id != null && (
+                          <button
+                            className="gh-btn ghost small"
+                            onClick={() => (
+                              setHistoryFor(null),
+                              setRelatedFor({ rel: r, fid: String(f.id) })
+                            )}
+                          >
+                            {r.name} ({relCounts[r.id]?.[String(f.id)] ?? 0})
+                          </button>
+                        )}
+                      </td>
+                    ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {pages > 1 && (
+          <div className="ad-pager">
+            <button
+              className="ui-icon-btn sm"
+              disabled={page === 0}
+              onClick={() => setPage((p) => p - 1)}
+              aria-label={tx('Sebelumnya', 'Previous')}
+            >
+              <ChevronLeft size={15} strokeWidth={1.75} />
+            </button>
+            <span>{tx('Halaman {a} dari {b}', 'Page {a} of {b}', { a: page + 1, b: pages })}</span>
+            <button
+              className="ui-icon-btn sm"
+              disabled={page >= pages - 1}
+              onClick={() => setPage((p) => p + 1)}
+              aria-label={tx('Berikutnya', 'Next')}
+            >
+              <ChevronRight size={15} strokeWidth={1.75} />
+            </button>
+          </div>
+        )}
+      </section>
+      {historyPanel}
+      {relatedFor && (
+        <RelatedRecordsPanel
+          child={relatedFor.rel.other.id}
+          relation={relatedFor.rel}
+          parentFid={relatedFor.fid}
+          onClose={() => setRelatedFor(null)}
+        />
       )}
-    </section>
-    {historyPanel}
-    {relatedFor && <RelatedRecordsPanel child={relatedFor.rel.other.id} relation={relatedFor.rel} parentFid={relatedFor.fid} onClose={() => setRelatedFor(null)} />}
     </div>
-  );
+  )
 }
 
 function FieldList({ asset }: { asset: PortalAsset }) {
-  const schema = schemaOf(asset);
-  if (!schema.length) return <p className="gh-muted">{tx('Skema field belum didefinisikan.', 'No field schema defined yet.')}</p>;
+  const schema = schemaOf(asset)
+  if (!schema.length)
+    return (
+      <p className="gh-muted">
+        {tx('Skema field belum didefinisikan.', 'No field schema defined yet.')}
+      </p>
+    )
   return (
     <section className="ad-card ad-table-card">
       <div className="ad-table-scroll">
@@ -818,134 +1136,185 @@ function FieldList({ asset }: { asset: PortalAsset }) {
           </tbody>
         </table>
       </div>
-      <p className="gh-muted small ad-pad-x">{tx('Hanya pengelola dataset yang dapat mengubah field.', 'Only dataset managers can change fields.')}</p>
+      <p className="gh-muted small ad-pad-x">
+        {tx(
+          'Hanya pengelola dataset yang dapat mengubah field.',
+          'Only dataset managers can change fields.'
+        )}
+      </p>
     </section>
-  );
+  )
 }
 
 // ---------------------------------------------------------------- settings
 
-type Section = 'general' | 'import' | 'sharing' | 'security' | 'relations' | 'conflicts' | 'file' | 'danger';
+type Section =
+  'general' | 'import' | 'sharing' | 'security' | 'relations' | 'conflicts' | 'file' | 'danger'
 
 function SettingsView(props: {
-  asset: PortalAsset;
-  relations: AssetRelation[];
-  mine: boolean;
-  canPublic: boolean;
-  canOrg: boolean;
-  onChanged: () => Promise<void>;
-  onDeleted: () => void;
+  asset: PortalAsset
+  relations: AssetRelation[]
+  mine: boolean
+  canPublic: boolean
+  canOrg: boolean
+  onChanged: () => Promise<void>
+  onDeleted: () => void
 }) {
-  const { asset, mine } = props;
-  const childTables = props.relations.filter((r) => r.role === 'parent');
+  const { asset, mine } = props
+  const childTables = props.relations.filter((r) => r.role === 'parent')
   // Package actions: also apply sharing to related tables (ticked by default).
-  const [withRelated, setWithRelated] = useState(true);
-  const packaged = childTables.length > 0 && withRelated;
+  const [withRelated, setWithRelated] = useState(true)
+  const packaged = childTables.length > 0 && withRelated
   const skippedText = (r?: RelatedResult) =>
     r && r.skipped.length > 0
       ? ` ${tx('Dilewati (tidak punya akses kelola):', 'Skipped (no manage access):')} ${r.skipped.map((x) => x.title ?? x.id.slice(0, 8)).join(', ')}`
-      : '';
-  const manage = asset.permission === 'manage';
-  const [shares, setShares] = useState<AssetShare[]>([]);
-  const [policies, setPolicies] = useState<AssetPolicy[]>([]);
-  const [members, setMembers] = useState<OrgMember[]>([]);
-  const [teams, setTeams] = useState<PortalTeam[]>([]);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+      : ''
+  const manage = asset.permission === 'manage'
+  const [shares, setShares] = useState<AssetShare[]>([])
+  const [policies, setPolicies] = useState<AssetPolicy[]>([])
+  const [members, setMembers] = useState<OrgMember[]>([])
+  const [teams, setTeams] = useState<PortalTeam[]>([])
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
 
   const reload = useCallback(async () => {
-    if (!manage) return;
-    setShares(await listShares(asset.id));
-    if (isData(asset)) setPolicies(await listPolicies(asset.id));
+    if (!manage) return
+    setShares(await listShares(asset.id))
+    if (isData(asset)) setPolicies(await listPolicies(asset.id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asset.id, manage]);
+  }, [asset.id, manage])
   useEffect(() => {
-    void reload().catch(() => {});
-    fetchMembers().then(setMembers).catch(() => {});
-    fetchTeams().then(setTeams).catch(() => {});
-  }, [reload]);
+    void reload().catch(() => {})
+    fetchMembers()
+      .then(setMembers)
+      .catch(() => {})
+    fetchTeams()
+      .then(setTeams)
+      .catch(() => {})
+  }, [reload])
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
-    setNotice(null);
+    setNotice(null)
     try {
-      const res = (await fn()) as { related?: RelatedResult } | undefined;
-      await Promise.all([reload(), props.onChanged()]);
-      setNotice({ ok: true, text: ok + skippedText(res?.related) });
+      const res = (await fn()) as { related?: RelatedResult } | undefined
+      await Promise.all([reload(), props.onChanged()])
+      setNotice({ ok: true, text: ok + skippedText(res?.related) })
     } catch (e) {
-      setNotice({ ok: false, text: errMsg(e) });
+      setNotice({ ok: false, text: errMsg(e) })
     }
-  };
+  }
 
   const sections: { id: Section; label: string; icon: typeof Info; show: boolean }[] = [
     { id: 'general', label: tx('Umum', 'General'), icon: FileText, show: true },
     { id: 'import', label: tx('Impor', 'Import'), icon: RefreshCw, show: isImported(asset) },
     { id: 'sharing', label: tx('Berbagi', 'Sharing'), icon: Share2, show: manage },
-    { id: 'security', label: tx('Keamanan data', 'Data security'), icon: ShieldCheck, show: manage && isData(asset) },
-    { id: 'relations', label: tx('Relasi', 'Relations'), icon: Link2, show: manage && asset.type === 'dataset' },
-    { id: 'conflicts', label: tx('Konflik sinkron', 'Sync conflicts'), icon: GitMerge, show: manage && isData(asset) },
+    {
+      id: 'security',
+      label: tx('Keamanan data', 'Data security'),
+      icon: ShieldCheck,
+      show: manage && isData(asset)
+    },
+    {
+      id: 'relations',
+      label: tx('Relasi', 'Relations'),
+      icon: Link2,
+      show: manage && asset.type === 'dataset'
+    },
+    {
+      id: 'conflicts',
+      label: tx('Konflik sinkron', 'Sync conflicts'),
+      icon: GitMerge,
+      show: manage && isData(asset)
+    },
     { id: 'file', label: 'File', icon: Download, show: true },
     { id: 'danger', label: tx('Hapus aset', 'Delete item'), icon: Trash2, show: mine }
-  ];
-  const visible = sections.filter((s) => s.show);
-  const [params] = useSearchParams();
-  const [current, setCurrent] = useState<Section>((params.get('section') as Section) || 'general');
-  const [openConflicts, setOpenConflicts] = useState(0);
+  ]
+  const visible = sections.filter((s) => s.show)
+  const [params] = useSearchParams()
+  const [current, setCurrent] = useState<Section>((params.get('section') as Section) || 'general')
+  const [openConflicts, setOpenConflicts] = useState(0)
   useEffect(() => {
-    if (!manage || !isData(asset)) return;
+    if (!manage || !isData(asset)) return
     listConflicts(asset.id)
       .then((l) => setOpenConflicts(l.length))
-      .catch(() => {});
+      .catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asset.id, manage]);
-  const active = visible.some((s) => s.id === current) ? current : 'general';
+  }, [asset.id, manage])
+  const active = visible.some((s) => s.id === current) ? current : 'general'
 
   const remove = async () => {
     const ok = await confirmDialog({
       title: tx('Hapus “{t}”?', 'Delete “{t}”?', { t: asset.title }),
-      message: tx('Aset beserta data, file, dan pengaturan berbaginya dihapus permanen.', 'The item and its data, file and sharing settings are permanently deleted.'),
+      message: tx(
+        'Aset beserta data, file, dan pengaturan berbaginya dihapus permanen.',
+        'The item and its data, file and sharing settings are permanently deleted.'
+      ),
       confirmLabel: tx('Hapus', 'Delete'),
       danger: true
-    });
-    if (!ok) return;
+    })
+    if (!ok) return
     // Related tables are kept unless the user opts in (default: keep).
     const alsoTables =
       childTables.length > 0 &&
       (await confirmDialog({
-        title: tx('Hapus juga tabel terkait ({n})?', 'Also delete related tables ({n})?', { n: childTables.length }),
+        title: tx('Hapus juga tabel terkait ({n})?', 'Also delete related tables ({n})?', {
+          n: childTables.length
+        }),
         message: `${childTables.map((r) => r.other.title).join(', ')}. ${tx('Pilih “Simpan tabel” untuk menyimpan datanya.', 'Choose “Keep tables” to keep their data.')}`,
         confirmLabel: tx('Hapus juga', 'Delete them too'),
         cancelLabel: tx('Simpan tabel', 'Keep tables'),
-        danger: true,
-      }));
+        danger: true
+      }))
     try {
-      if (alsoTables) await deleteAssetWithRelated(asset.id);
-      else await deleteAsset(asset.id);
-      props.onDeleted();
+      if (alsoTables) await deleteAssetWithRelated(asset.id)
+      else await deleteAsset(asset.id)
+      props.onDeleted()
     } catch (e) {
-      void errorDialog(e);
+      void errorDialog(e)
     }
-  };
+  }
 
   return (
     <div className="ad-settings">
       <nav className="ad-subnav" aria-label={tx('Bagian pengaturan', 'Settings sections')}>
         {visible.map(({ id, label, icon: I }) => (
-          <button key={id} className={`${active === id ? 'active' : ''} ${id === 'danger' ? 'danger' : ''}`} onClick={() => (setCurrent(id), setNotice(null))}>
+          <button
+            key={id}
+            className={`${active === id ? 'active' : ''} ${id === 'danger' ? 'danger' : ''}`}
+            onClick={() => (setCurrent(id), setNotice(null))}
+          >
             <I size={15} strokeWidth={1.75} /> {label}
-            {id === 'conflicts' && openConflicts > 0 && <span className="ad-count-badge">{openConflicts}</span>}
+            {id === 'conflicts' && openConflicts > 0 && (
+              <span className="ad-count-badge">{openConflicts}</span>
+            )}
           </button>
         ))}
       </nav>
       <div className="ad-settings-body">
         {notice && <div className={`gh-alert ${notice.ok ? '' : 'err'}`}>{notice.text}</div>}
         <section className="ad-card ad-pad">
-          {active === 'general' && <GeneralForm asset={asset} onSave={(p) => run(() => updateAsset(asset.id, p), tx('Informasi aset disimpan.', 'Item details saved.'))} />}
+          {active === 'general' && (
+            <GeneralForm
+              asset={asset}
+              onSave={(p) =>
+                run(
+                  () => updateAsset(asset.id, p),
+                  tx('Informasi aset disimpan.', 'Item details saved.')
+                )
+              }
+            />
+          )}
           {active === 'sharing' && (
             <>
               <h2 className="ad-h">{tx('Berbagi', 'Sharing')}</h2>
               {childTables.length > 0 && (
                 <label className="gh-check ad-package-check">
-                  <input type="checkbox" checked={withRelated} onChange={(e) => setWithRelated(e.target.checked)} />{' '}
-                  {tx('Terapkan juga ke tabel terkait', 'Also apply to related tables')} ({childTables.length})
+                  <input
+                    type="checkbox"
+                    checked={withRelated}
+                    onChange={(e) => setWithRelated(e.target.checked)}
+                  />{' '}
+                  {tx('Terapkan juga ke tabel terkait', 'Also apply to related tables')} (
+                  {childTables.length})
                 </label>
               )}
               <SharingPanel
@@ -958,20 +1327,38 @@ function SettingsView(props: {
                 teams={teams}
                 nameOf={(s) => s.principal_name ?? s.principal_id.slice(0, 8)}
                 onVisibility={(v) =>
-                  run(() => (packaged ? setAccessWithRelated(asset.id, v) : updateAsset(asset.id, { access: v })), tx('Visibilitas diperbarui.', 'Visibility updated.'))
+                  run(
+                    () =>
+                      packaged
+                        ? setAccessWithRelated(asset.id, v)
+                        : updateAsset(asset.id, { access: v }),
+                    tx('Visibilitas diperbarui.', 'Visibility updated.')
+                  )
                 }
-                onShare={(s) => run(() => (packaged ? putShareWithRelated(asset.id, s) : putShare(asset.id, s)), tx('Akses dibagikan.', 'Access shared.'))}
+                onShare={(s) =>
+                  run(
+                    () => (packaged ? putShareWithRelated(asset.id, s) : putShare(asset.id, s)),
+                    tx('Akses dibagikan.', 'Access shared.')
+                  )
+                }
                 onUnshare={(s) =>
                   run(
-                    () => (packaged ? deleteShareWithRelated(asset.id, s.principal_type, s.principal_id) : deleteShare(asset.id, s.principal_type, s.principal_id)),
+                    () =>
+                      packaged
+                        ? deleteShareWithRelated(asset.id, s.principal_type, s.principal_id)
+                        : deleteShare(asset.id, s.principal_type, s.principal_id),
                     tx('Akses dicabut.', 'Access revoked.')
                   )
                 }
               />
             </>
           )}
-          {active === 'relations' && <RelationsPanel asset={asset} onChanged={() => void props.onChanged()} />}
-          {active === 'import' && <ImportPanel asset={asset} onChanged={() => void props.onChanged()} />}
+          {active === 'relations' && (
+            <RelationsPanel asset={asset} onChanged={() => void props.onChanged()} />
+          )}
+          {active === 'import' && (
+            <ImportPanel asset={asset} onChanged={() => void props.onChanged()} />
+          )}
           {active === 'conflicts' && <ConflictsPanel asset={asset} onCount={setOpenConflicts} />}
           {active === 'security' && (
             <>
@@ -982,15 +1369,33 @@ function SettingsView(props: {
                 policies={policies}
                 members={members}
                 teams={teams}
-                onCreate={(name, rule) => run(() => createPolicy(asset.id, name, rule), tx('Kebijakan ditambahkan.', 'Policy added.'))}
-                onDelete={(p) => run(() => deletePolicy(asset.id, p.id), tx('Kebijakan dihapus.', 'Policy deleted.'))}
+                onCreate={(name, rule) =>
+                  run(
+                    () => createPolicy(asset.id, name, rule),
+                    tx('Kebijakan ditambahkan.', 'Policy added.')
+                  )
+                }
+                onDelete={(p) =>
+                  run(
+                    () => deletePolicy(asset.id, p.id),
+                    tx('Kebijakan dihapus.', 'Policy deleted.')
+                  )
+                }
               />
             </>
           )}
           {active === 'file' && (
             <>
               <h2 className="ad-h">File</h2>
-              <FilePanel asset={asset} onUploaded={() => void run(async () => {}, tx('File tersimpan di object storage.', 'File saved to object storage.'))} />
+              <FilePanel
+                asset={asset}
+                onUploaded={() =>
+                  void run(
+                    async () => {},
+                    tx('File tersimpan di object storage.', 'File saved to object storage.')
+                  )
+                }
+              />
             </>
           )}
           {active === 'danger' && (
@@ -1010,49 +1415,79 @@ function SettingsView(props: {
         </section>
       </div>
     </div>
-  );
+  )
 }
 
-function GeneralForm({ asset, onSave }: { asset: PortalAsset; onSave: (p: { title: string; description: string; tags: string[] }) => Promise<void> }) {
-  const [title, setTitle] = useState(asset.title);
-  const [description, setDescription] = useState(asset.description);
-  const [tags, setTags] = useState(asset.tags.join(', '));
-  const [saving, setSaving] = useState(false);
+function GeneralForm({
+  asset,
+  onSave
+}: {
+  asset: PortalAsset
+  onSave: (p: { title: string; description: string; tags: string[] }) => Promise<void>
+}) {
+  const [title, setTitle] = useState(asset.title)
+  const [description, setDescription] = useState(asset.description)
+  const [tags, setTags] = useState(asset.tags.join(', '))
+  const [saving, setSaving] = useState(false)
   useEffect(() => {
-    setTitle(asset.title);
-    setDescription(asset.description);
-    setTags(asset.tags.join(', '));
-  }, [asset.title, asset.description, asset.tags]);
+    setTitle(asset.title)
+    setDescription(asset.description)
+    setTags(asset.tags.join(', '))
+  }, [asset.title, asset.description, asset.tags])
 
   const tagList = tags
     .split(',')
     .map((s) => s.trim())
-    .filter(Boolean);
-  const dirty = title !== asset.title || description !== asset.description || tagList.join('\u0000') !== asset.tags.join('\u0000');
+    .filter(Boolean)
+  const dirty =
+    title !== asset.title ||
+    description !== asset.description ||
+    tagList.join('\u0000') !== asset.tags.join('\u0000')
 
   return (
     <form
       className="ad-form"
       onSubmit={async (e) => {
-        e.preventDefault();
-        setSaving(true);
-        await onSave({ title: title.trim(), description, tags: tagList });
-        setSaving(false);
+        e.preventDefault()
+        setSaving(true)
+        await onSave({ title: title.trim(), description, tags: tagList })
+        setSaving(false)
       }}
     >
       <h2 className="ad-h">{tx('Informasi umum', 'General information')}</h2>
       <label>
         <span>{tx('Judul', 'Title')}</span>
-        <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
+        <input
+          className="input"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+          maxLength={200}
+        />
       </label>
       <label>
         <span>{tx('Deskripsi', 'Description')}</span>
-        <textarea className="input" rows={7} value={description} onChange={(e) => setDescription(e.target.value)} />
-        <small>{tx('Mendukung Markdown sederhana: **tebal**, *miring*, daftar, dan tautan.', 'Supports basic Markdown: **bold**, *italic*, lists and links.')}</small>
+        <textarea
+          className="input"
+          rows={7}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+        <small>
+          {tx(
+            'Mendukung Markdown sederhana: **tebal**, *miring*, daftar, dan tautan.',
+            'Supports basic Markdown: **bold**, *italic*, lists and links.'
+          )}
+        </small>
       </label>
       <label>
         <span>{tx('Tag', 'Tags')}</span>
-        <input className="input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={tx('pisahkan dengan koma', 'comma separated')} />
+        <input
+          className="input"
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+          placeholder={tx('pisahkan dengan koma', 'comma separated')}
+        />
       </label>
       <div className="ad-form-actions">
         <button
@@ -1060,9 +1495,9 @@ function GeneralForm({ asset, onSave }: { asset: PortalAsset; onSave: (p: { titl
           className="gh-btn ghost"
           disabled={!dirty || saving}
           onClick={() => {
-            setTitle(asset.title);
-            setDescription(asset.description);
-            setTags(asset.tags.join(', '));
+            setTitle(asset.title)
+            setDescription(asset.description)
+            setTags(asset.tags.join(', '))
           }}
         >
           {tx('Batal', 'Cancel')}
@@ -1072,5 +1507,5 @@ function GeneralForm({ asset, onSave }: { asset: PortalAsset; onSave: (p: { titl
         </button>
       </div>
     </form>
-  );
+  )
 }

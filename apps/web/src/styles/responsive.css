@@ -18,7 +18,6 @@
    phone-sized windows.
    ========================================================= */
 @media (max-width: 768px), (max-height: 620px) {
-
   /* ── App shell ── */
   .map-studio-app {
     height: 100vh;
@@ -30,19 +29,25 @@
     height: var(--header-height);
     padding: 0 var(--space-2-5);
   }
-  .navbar-brand { gap: var(--space-1-5); }
+  .navbar-brand {
+    gap: var(--space-1-5);
+  }
   .brand-icon {
     width: 30px;
     height: 30px;
     border-radius: var(--radius-lg);
     flex-shrink: 0;
   }
-  .brand-title { font-size: var(--text-md); }
+  .brand-title {
+    font-size: var(--text-md);
+  }
   .brand-project-name {
     max-width: 120px;
     font-size: var(--text-2xs);
   }
-  .status-indicator { display: none !important; }
+  .status-indicator {
+    display: none !important;
+  }
 
   /* ── Layer sidebar → bottom sheet ── */
   .map-studio-sidebar {
@@ -218,11 +223,22 @@
   }
 
   /* ── Touch target baseline ── */
-  .draw-btn { min-height: 46px; }
-  .primary-action-btn { min-height: 44px; }
-  .add-dataset-btn { min-height: 38px; }
-  .card-action-btn { min-width: 34px; min-height: 34px; }
-  .nav-btn { min-height: 42px; }
+  .draw-btn {
+    min-height: 46px;
+  }
+  .primary-action-btn {
+    min-height: 44px;
+  }
+  .add-dataset-btn {
+    min-height: 38px;
+  }
+  .card-action-btn {
+    min-width: 34px;
+    min-height: 34px;
+  }
+  .nav-btn {
+    min-height: 42px;
+  }
 }
 
 /* =========================================================
@@ -232,32 +248,53 @@
    drawer higher, and compact the app bar.
    ========================================================= */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 1024px) {
-  .brand-title { font-size: var(--text-base); }
-  .brand-project-name { max-width: 90px; }
+  .brand-title {
+    font-size: var(--text-base);
+  }
+  .brand-project-name {
+    max-width: 90px;
+  }
 
   .map-studio-sidebar .sidebar-content {
     padding: var(--space-2-5) var(--space-4) calc(var(--space-2-5) + env(safe-area-inset-bottom));
   }
-  .attribute-table-drawer { height: 60vh; height: 60dvh; }
+  .attribute-table-drawer {
+    height: 60vh;
+    height: 60dvh;
+  }
 }
 
 /* =========================================================
    SMALL PHONES (max-width: 480px) — extra compaction
    ========================================================= */
 @media (max-width: 480px) {
-  .map-studio-navbar { padding: 0 var(--space-2); }
-  .brand-title { font-size: var(--text-base); }
-  .brand-project-name { max-width: 92px; }
+  .map-studio-navbar {
+    padding: 0 var(--space-2);
+  }
+  .brand-title {
+    font-size: var(--text-base);
+  }
+  .brand-project-name {
+    max-width: 92px;
+  }
   /* Icon-only save button so the navbar never overflows 360px */
-  .navbar-save-btn span { display: none; }
-  .navbar-save-btn { padding: var(--space-2) var(--space-2-5); }
-  .navbar-right { gap: var(--space-1-5); }
+  .navbar-save-btn span {
+    display: none;
+  }
+  .navbar-save-btn {
+    padding: var(--space-2) var(--space-2-5);
+  }
+  .navbar-right {
+    gap: var(--space-1-5);
+  }
 
   .map-scale-bar {
     bottom: 6px;
     left: 6px;
   }
-  .map-scale-label { font-size: var(--text-2xs); }
+  .map-scale-label {
+    font-size: var(--text-2xs);
+  }
 
   .attribute-table-drawer {
     height: 52vh;
@@ -265,9 +302,13 @@
     max-height: none;
     font-size: var(--text-xs);
   }
-  .map-studio-table { font-size: var(--text-xs); }
+  .map-studio-table {
+    font-size: var(--text-xs);
+  }
   .map-studio-table th,
-  .map-studio-table td { padding: var(--space-1) var(--space-2); }
+  .map-studio-table td {
+    padding: var(--space-1) var(--space-2);
+  }
 }
 /* =========================================================
    MOBILE — sheets, dock and toolbox
@@ -375,7 +416,10 @@
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background 0.15s, color 0.15s, transform 0.15s;
+    transition:
+      background 0.15s,
+      color 0.15s,
+      transform 0.15s;
   }
   .map-dock-btn.on {
     background: var(--accent);

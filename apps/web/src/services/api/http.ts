@@ -5,46 +5,50 @@
 // token is an HttpOnly cookie scoped to /api/auth; on a 401 we refresh once
 // (single-flight) and retry.
 
-const BASE = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
+const BASE = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '')
 
-let accessToken: string | null = null;
-let refreshing: Promise<boolean> | null = null;
+let accessToken: string | null = null
+let refreshing: Promise<boolean> | null = null
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) {
-    super(message);
+  constructor(
+    public status: number,
+    public code: string,
+    message: string
+  ) {
+    super(message)
   }
 }
 
 export function getToken(): string | null {
-  return accessToken;
+  return accessToken
 }
 
 export function setToken(token: string | null): void {
-  accessToken = token;
+  accessToken = token
 }
 
 export function clearToken(): void {
-  accessToken = null;
+  accessToken = null
 }
 
 /** Kept for API compatibility; tokens are refreshed transparently. */
 export function isTokenExpired(token?: string | null): boolean {
-  const value = token ?? accessToken;
-  if (!value) return true;
+  const value = token ?? accessToken
+  if (!value) return true
   try {
-    const payload = JSON.parse(atob(value.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+    const payload = JSON.parse(atob(value.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()
   } catch {
-    return true;
+    return true
   }
 }
 
-type RefreshListener = (payload: Record<string, unknown> | null) => void;
-const refreshListeners = new Set<RefreshListener>();
+type RefreshListener = (payload: Record<string, unknown> | null) => void
+const refreshListeners = new Set<RefreshListener>()
 export function onRefresh(fn: RefreshListener): () => void {
-  refreshListeners.add(fn);
-  return () => refreshListeners.delete(fn);
+  refreshListeners.add(fn)
+  return () => refreshListeners.delete(fn)
 }
 
 /** Exchange the refresh cookie for a new access token. */
@@ -52,78 +56,81 @@ export function refreshSession(): Promise<boolean> {
   if (!refreshing) {
     refreshing = (async () => {
       try {
-        const res = await fetch(`${BASE}/api/auth/refresh`, { method: 'POST', credentials: 'include' });
+        const res = await fetch(`${BASE}/api/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include'
+        })
         if (!res.ok) {
-          accessToken = null;
-          refreshListeners.forEach((l) => l(null));
-          return false;
+          accessToken = null
+          refreshListeners.forEach((l) => l(null))
+          return false
         }
-        const body = (await res.json()) as Record<string, unknown>;
-        accessToken = String(body.access_token);
-        refreshListeners.forEach((l) => l(body));
-        return true;
+        const body = (await res.json()) as Record<string, unknown>
+        accessToken = String(body.access_token)
+        refreshListeners.forEach((l) => l(body))
+        return true
       } catch {
         // Network failure (offline): keep state, caller decides.
-        return false;
+        return false
       } finally {
-        setTimeout(() => (refreshing = null), 0);
+        setTimeout(() => (refreshing = null), 0)
       }
-    })();
+    })()
   }
-  return refreshing;
+  return refreshing
 }
 
 async function parseError(res: Response, path: string): Promise<ApiError> {
-  let code = 'error';
-  let message = `API ${res.status} on ${path}`;
+  let code = 'error'
+  let message = `API ${res.status} on ${path}`
   try {
-    const body = await res.json();
+    const body = await res.json()
     if (body?.error) {
-      code = body.error.code ?? code;
-      message = body.error.message ?? message;
+      code = body.error.code ?? code
+      message = body.error.message ?? message
     }
   } catch {
     /* non-JSON error */
   }
-  return new ApiError(res.status, code, message);
+  return new ApiError(res.status, code, message)
 }
 
 export async function raw(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
-  const headers = new Headers(init.headers);
+  const headers = new Headers(init.headers)
   if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
+    headers.set('Content-Type', 'application/json')
   }
-  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
-  const res = await fetch(`${BASE}${path}`, { ...init, headers, credentials: 'include' });
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  const res = await fetch(`${BASE}${path}`, { ...init, headers, credentials: 'include' })
   if (res.status === 401 && retry && !path.startsWith('/api/auth/')) {
-    if (await refreshSession()) return raw(path, init, false);
-    window.dispatchEvent(new Event('geohub:unauthorized'));
+    if (await refreshSession()) return raw(path, init, false)
+    window.dispatchEvent(new Event('geohub:unauthorized'))
   }
-  return res;
+  return res
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await raw(path, init);
-  if (!res.ok) throw await parseError(res, path);
-  if (res.status === 204) return undefined as T;
-  return res.json();
+  const res = await raw(path, init)
+  if (!res.ok) throw await parseError(res, path)
+  if (res.status === 204) return undefined as T
+  return res.json()
 }
 
 export async function get<T>(path: string): Promise<T> {
-  return request<T>(path);
+  return request<T>(path)
 }
 
 export async function getJson(path: string): Promise<unknown> {
-  return get(path);
+  return get(path)
 }
 
 export const send = <T>(method: string, path: string, body?: unknown) =>
-  request<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  request<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })
 
 /** Append the access token for URLs consumed by MapLibre / <img> (GET only). */
 export function withToken(url: string): string {
-  if (!accessToken) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(accessToken)}`;
+  if (!accessToken) return url
+  return `${url}${url.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(accessToken)}`
 }
 
-export { BASE };
+export { BASE }

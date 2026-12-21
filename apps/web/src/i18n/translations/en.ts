@@ -1,4 +1,4 @@
-import type { TranslationKey } from './id';
+import type { TranslationKey } from './id'
 
 const enDict: Record<TranslationKey, string | readonly string[]> = {
   // Navigation
@@ -21,7 +21,8 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   // Hero / misc
   'hero.eyebrow': 'Geospatial Platform',
   'hero.welcome': 'Welcome back, {name}',
-  'hero.subtitle': 'An integrated geospatial platform for spatial data analysis, collaboration, and visualization.',
+  'hero.subtitle':
+    'An integrated geospatial platform for spatial data analysis, collaboration, and visualization.',
   'hero.openMapStudio': 'Open Map Studio',
   'hero.manageCatalogue': 'Manage Catalogue',
   'hero.favorited': 'Favorited',
@@ -158,11 +159,35 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'org.members.you': 'You',
   'org.members.edit': 'Edit',
   'org.members.disable': 'Disable',
-  'org.access.subtitle': 'Set the permissions and capabilities for each access level in your organization.',
-  'org.access.perms.admin': ['Manage all members', 'Manage organization settings', 'Access all assets', 'Create & delete teams', 'Publish & manage all content'],
-  'org.access.perms.publisher': ['Create & publish assets', 'Manage own assets', 'Invite members to teams', 'Share content publicly', 'Access organization assets'],
-  'org.access.perms.member': ['Create private assets', 'Join public teams', 'View organization assets', 'Save favorites', 'Download public assets'],
-  'org.access.perms.viewer': ['View public assets', 'Open applications', 'Save favorites', 'View public teams'],
+  'org.access.subtitle':
+    'Set the permissions and capabilities for each access level in your organization.',
+  'org.access.perms.admin': [
+    'Manage all members',
+    'Manage organization settings',
+    'Access all assets',
+    'Create & delete teams',
+    'Publish & manage all content'
+  ],
+  'org.access.perms.publisher': [
+    'Create & publish assets',
+    'Manage own assets',
+    'Invite members to teams',
+    'Share content publicly',
+    'Access organization assets'
+  ],
+  'org.access.perms.member': [
+    'Create private assets',
+    'Join public teams',
+    'View organization assets',
+    'Save favorites',
+    'Download public assets'
+  ],
+  'org.access.perms.viewer': [
+    'View public assets',
+    'Open applications',
+    'Save favorites',
+    'View public teams'
+  ],
   'accessLevel.admin': 'Administrator',
   'accessLevel.publisher': 'Publisher',
   'accessLevel.member': 'Member',
@@ -194,14 +219,14 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'settings.security.publicDir': 'Show organization in the public directory',
   'settings.security.auditLog': 'Enable activity audit logs',
 
-
   // Add vector asset form
   'addAsset.title': 'Add Vector Asset',
   'addAsset.subtitle': 'Create a new vector data asset step by step with geometry and data schema.',
 
   // Add OGC service asset form
   'addOgc.title': 'Add OGC Service Asset',
-  'addOgc.subtitle': 'Import a layer from a WFS, WMS, or WMTS service as an asset in your catalogue.',
+  'addOgc.subtitle':
+    'Import a layer from a WFS, WMS, or WMTS service as an asset in your catalogue.',
   'addOgc.step.connect': 'Connect',
   'addOgc.step.info': 'Information',
   'addOgc.step.review': 'Review',
@@ -272,7 +297,8 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'addAsset.reviewDesc': 'Double-check the asset information before saving.',
   'addAsset.reviewNoSchema': 'No schema columns added.',
   'addAsset.successTitle': 'Vector Asset Created Successfully',
-  'addAsset.successDesc': 'Your temporary vector asset has been saved and is ready to be filled with data.',
+  'addAsset.successDesc':
+    'Your temporary vector asset has been saved and is ready to be filled with data.',
   'addAsset.backToCatalogue': 'Back to Catalogue',
 
   // Map Studio Navbar
@@ -373,8 +399,10 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'editor.delete': 'Delete',
   'editor.doneTitle': 'Stop the active editor tool',
   'editor.done': 'Done',
-  'editor.hint': 'Draw on the map to add features to the target layer. Attributes are collected in the panel on the right.',
-  'editor.hintNoTarget': 'Select a layer with the Edit button in the sidebar to edit its features, or draw directly to create a new layer.',
+  'editor.hint':
+    'Draw on the map to add features to the target layer. Attributes are collected in the panel on the right.',
+  'editor.hintNoTarget':
+    'Select a layer with the Edit button in the sidebar to edit its features, or draw directly to create a new layer.',
 
   'tools.distanceMeas': 'Distance Measurement',
   'tools.areaMeas': 'Area Measurement',
@@ -410,7 +438,8 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'attr.deleteTitle': 'Delete this feature',
   'attr.save': 'Save',
   'attr.cancel': 'Cancel',
-  'attr.editorNoFields': 'This dataset has no schema columns yet. Add columns to the schema to fill attributes.',
+  'attr.editorNoFields':
+    'This dataset has no schema columns yet. Add columns to the schema to fill attributes.',
   'attr.editorGeomHint': 'The new geometry is placed on the map using the controls above.',
   'attr.placePoint': 'Pick location on map',
   'attr.placePointHint': 'Click on the map to place the point...',
@@ -451,7 +480,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'styler.showLabels': 'Show Labels on Map',
   'styler.labelField': 'Label Property Column:',
   'styler.cancel': 'Cancel',
-  'styler.apply': 'Apply Style',
-};
+  'styler.apply': 'Apply Style'
+}
 
-export default enDict;
+export default enDict

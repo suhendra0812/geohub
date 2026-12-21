@@ -1,14 +1,14 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { LogIn } from 'lucide-react';
-import { ThemeToggle } from '../theme';
-import { Logo } from '../components/ui';
-import { useBranding } from '../branding';
-import { tx } from '../i18n';
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { LogIn } from 'lucide-react'
+import { ThemeToggle } from '../theme'
+import { Logo } from '../components/ui'
+import { useBranding } from '../branding'
+import { tx } from '../i18n'
 
 /** Header and page frame for visitors who are not signed in: the brand on the left, Sign in on the right. */
 export function PublicLayout({ children, next }: { children: ReactNode; next?: string }) {
-  const { appName } = useBranding();
+  const { appName } = useBranding()
   return (
     <div className="shell">
       <header className="shell-header">
@@ -26,5 +26,5 @@ export function PublicLayout({ children, next }: { children: ReactNode; next?: s
       </header>
       <main className="shell-main">{children}</main>
     </div>
-  );
+  )
 }

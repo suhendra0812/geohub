@@ -1,25 +1,104 @@
-import { Calculator, Database, Filter, ListChecks, MessageSquareText, Palette, Pencil, Tag, X } from 'lucide-react';
-import type { LayerItem } from '../../types/map';
-import { filterActive } from '../../lib/layerView';
-import { FilterTab } from './FilterTab';
-import { StyleTab } from './StyleTab';
-import { LabelTab, PopupTab } from './PopupLabelTabs';
-import { ExpressionTab, FieldsTab, SourceTab } from './DataTabs';
-import type { IconType } from '../ui';
-import { tx } from '../../i18n';
-import { isCogLayer } from '../../lib/cogUrl';
+import {
+  Calculator,
+  Database,
+  Filter,
+  ListChecks,
+  MessageSquareText,
+  Palette,
+  Pencil,
+  Tag,
+  X
+} from 'lucide-react'
+import type { LayerItem } from '../../types/map'
+import { filterActive } from '../../lib/layerView'
+import { FilterTab } from './FilterTab'
+import { StyleTab } from './StyleTab'
+import { LabelTab, PopupTab } from './PopupLabelTabs'
+import { ExpressionTab, FieldsTab, SourceTab } from './DataTabs'
+import type { IconType } from '../ui'
+import { tx } from '../../i18n'
+import { isCogLayer } from '../../lib/cogUrl'
 
-export type LayerTab = 'filter' | 'style' | 'popup' | 'labels' | 'fields' | 'expression' | 'source';
+export type LayerTab = 'filter' | 'style' | 'popup' | 'labels' | 'fields' | 'expression' | 'source'
 
 export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: IconType }[] = [
-  { id: 'filter', get label() { return tx('Filter', 'Filter'); }, get title() { return tx('Filter — atur data yang tampil', 'Filter — choose which data is shown'); }, icon: Filter },
-  { id: 'style', get label() { return tx('Gaya', 'Style'); }, get title() { return tx('Gaya — simbologi tunggal, kategori, atau gradasi', 'Style — single, category or graduated symbology'); }, icon: Palette },
-  { id: 'popup', get label() { return tx('Pop-up', 'Pop-up'); }, get title() { return tx('Pop-up — templat informasi fitur', 'Pop-up — feature info template'); }, icon: MessageSquareText },
-  { id: 'labels', get label() { return tx('Label', 'Labels'); }, get title() { return tx('Label — teks label pada fitur', 'Labels — text labels on features'); }, icon: Tag },
-  { id: 'fields', get label() { return tx('Kolom', 'Fields'); }, get title() { return tx('Kolom — alias, urutan, dan format', 'Fields — aliases, order and formats'); }, icon: ListChecks },
-  { id: 'expression', get label() { return tx('Ekspresi', 'Expressions'); }, get title() { return tx('Ekspresi — kolom hasil rumus', 'Expressions — calculated fields'); }, icon: Calculator },
-  { id: 'source', get label() { return tx('Sumber', 'Source'); }, get title() { return tx('Sumber — nama, jenis, dan tautan ke aset', 'Source — name, type and link to the asset'); }, icon: Database }
-];
+  {
+    id: 'filter',
+    get label() {
+      return tx('Filter', 'Filter')
+    },
+    get title() {
+      return tx('Filter — atur data yang tampil', 'Filter — choose which data is shown')
+    },
+    icon: Filter
+  },
+  {
+    id: 'style',
+    get label() {
+      return tx('Gaya', 'Style')
+    },
+    get title() {
+      return tx(
+        'Gaya — simbologi tunggal, kategori, atau gradasi',
+        'Style — single, category or graduated symbology'
+      )
+    },
+    icon: Palette
+  },
+  {
+    id: 'popup',
+    get label() {
+      return tx('Pop-up', 'Pop-up')
+    },
+    get title() {
+      return tx('Pop-up — templat informasi fitur', 'Pop-up — feature info template')
+    },
+    icon: MessageSquareText
+  },
+  {
+    id: 'labels',
+    get label() {
+      return tx('Label', 'Labels')
+    },
+    get title() {
+      return tx('Label — teks label pada fitur', 'Labels — text labels on features')
+    },
+    icon: Tag
+  },
+  {
+    id: 'fields',
+    get label() {
+      return tx('Kolom', 'Fields')
+    },
+    get title() {
+      return tx('Kolom — alias, urutan, dan format', 'Fields — aliases, order and formats')
+    },
+    icon: ListChecks
+  },
+  {
+    id: 'expression',
+    get label() {
+      return tx('Ekspresi', 'Expressions')
+    },
+    get title() {
+      return tx('Ekspresi — kolom hasil rumus', 'Expressions — calculated fields')
+    },
+    icon: Calculator
+  },
+  {
+    id: 'source',
+    get label() {
+      return tx('Sumber', 'Source')
+    },
+    get title() {
+      return tx(
+        'Sumber — nama, jenis, dan tautan ke aset',
+        'Source — name, type and link to the asset'
+      )
+    },
+    icon: Database
+  }
+]
 
 /**
  * The properties tabs a layer supports. A raster or tile layer has no features to filter,
@@ -27,29 +106,29 @@ export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: Ico
  * A vector layer drawn from tiles has no feature data to filter, list or calculate on.
  */
 export function layerTabs(layer: LayerItem | null): LayerTab[] {
-  const all = LAYER_TABS.map((t) => t.id);
-  if (!layer) return all;
+  const all = LAYER_TABS.map((t) => t.id)
+  if (!layer) return all
   // A hosted raster has a style of its own; services (WMS, WMTS, XYZ) take theirs from the server.
-  if (isCogLayer(layer)) return ['style', 'source'];
-  if (layer.itemType === 'raster') return ['source'];
-  if (!layer.data) return all.filter((t) => t !== 'filter' && t !== 'fields' && t !== 'expression');
-  return all;
+  if (isCogLayer(layer)) return ['style', 'source']
+  if (layer.itemType === 'raster') return ['source']
+  if (!layer.data) return all.filter((t) => t !== 'filter' && t !== 'fields' && t !== 'expression')
+  return all
 }
 
 /** Is this tab "on" for the layer (dot indicator in the strip)? */
 function tabActive(layer: LayerItem | null, tab: LayerTab): boolean {
-  if (!layer) return false;
+  if (!layer) return false
   switch (tab) {
     case 'filter':
-      return filterActive(layer.filter);
+      return filterActive(layer.filter)
     case 'style':
-      return !!layer.renderer && layer.renderer.type !== 'single';
+      return !!layer.renderer && layer.renderer.type !== 'single'
     case 'labels':
-      return layer.labels ? layer.labels.enabled : !!layer.style?.showLabels;
+      return layer.labels ? layer.labels.enabled : !!layer.style?.showLabels
     case 'expression':
-      return !!layer.expressions?.length;
+      return !!layer.expressions?.length
     default:
-      return false;
+      return false
   }
 }
 
@@ -62,13 +141,13 @@ export function LayerSettingsStrip({
   editOpen,
   onEdit
 }: {
-  layer: LayerItem | null;
-  tab: LayerTab;
-  open: boolean;
-  onPick: (tab: LayerTab) => void;
+  layer: LayerItem | null
+  tab: LayerTab
+  open: boolean
+  onPick: (tab: LayerTab) => void
   /** Map-level Edit tool (create / update / delete features). */
-  editOpen: boolean;
-  onEdit: () => void;
+  editOpen: boolean
+  onEdit: () => void
 }) {
   return (
     <nav className="lp-strip" aria-label={tx('Pengaturan layer', 'Layer settings')}>
@@ -76,7 +155,10 @@ export function LayerSettingsStrip({
         type="button"
         className={`lp-strip-btn ${editOpen ? 'on' : ''}`}
         onClick={onEdit}
-        title={tx('Edit — buat, ubah, dan hapus fitur', 'Edit — create, update and delete features')}
+        title={tx(
+          'Edit — buat, ubah, dan hapus fitur',
+          'Edit — create, update and delete features'
+        )}
         aria-pressed={editOpen}
       >
         <Pencil size={18} strokeWidth={1.6} />
@@ -90,7 +172,11 @@ export function LayerSettingsStrip({
           className={`lp-strip-btn ${open && tab === t.id ? 'on' : ''}`}
           onClick={() => onPick(t.id)}
           disabled={!layer}
-          title={layer ? t.title : tx('Pilih layer di daftar Layer dulu', 'Select a layer in the Layers list first')}
+          title={
+            layer
+              ? t.title
+              : tx('Pilih layer di daftar Layer dulu', 'Select a layer in the Layers list first')
+          }
           aria-pressed={open && tab === t.id}
         >
           <t.icon size={18} strokeWidth={1.6} />
@@ -99,7 +185,7 @@ export function LayerSettingsStrip({
         </button>
       ))}
     </nav>
-  );
+  )
 }
 
 export function LayerPanel({
@@ -109,15 +195,15 @@ export function LayerPanel({
   onChange,
   onClose
 }: {
-  layer: LayerItem;
-  tab: LayerTab;
-  onTab: (t: LayerTab) => void;
-  onChange: (patch: Partial<LayerItem>) => void;
-  onClose: () => void;
+  layer: LayerItem
+  tab: LayerTab
+  onTab: (t: LayerTab) => void
+  onChange: (patch: Partial<LayerItem>) => void
+  onClose: () => void
 }) {
-  const tabs = layerTabs(layer);
-  const tab = tabs.includes(wanted) ? wanted : tabs[0];
-  const meta = LAYER_TABS.find((t) => t.id === tab)!;
+  const tabs = layerTabs(layer)
+  const tab = tabs.includes(wanted) ? wanted : tabs[0]
+  const meta = LAYER_TABS.find((t) => t.id === tab)!
   return (
     <aside className="lp-panel" aria-label={`${meta.label} — ${layer.name}`}>
       <header className="lp-head">
@@ -133,7 +219,14 @@ export function LayerPanel({
       </header>
       <div className="lp-tabs" role="tablist">
         {LAYER_TABS.filter((t) => tabs.includes(t.id)).map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => onTab(t.id)} title={t.title}>
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? 'on' : ''}
+            onClick={() => onTab(t.id)}
+            title={t.title}
+          >
             <t.icon size={15} strokeWidth={1.75} />
             <span>{t.label}</span>
           </button>
@@ -149,5 +242,5 @@ export function LayerPanel({
         {tab === 'source' && <SourceTab layer={layer} />}
       </div>
     </aside>
-  );
+  )
 }

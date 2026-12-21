@@ -1,67 +1,88 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Link2, Plus, Trash2 } from 'lucide-react';
-import type { PortalAsset } from '../../types/portal';
-import { createRelation, deleteRelation, isTable, listRelations, searchAssets, type AssetRelation } from '../../services/api';
-import { tx } from '../../i18n';
-import { confirmDialog, errorDialog } from '../dialogs';
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Link2, Plus, Trash2 } from 'lucide-react'
+import type { PortalAsset } from '../../types/portal'
+import {
+  createRelation,
+  deleteRelation,
+  isTable,
+  listRelations,
+  searchAssets,
+  type AssetRelation
+} from '../../services/api'
+import { tx } from '../../i18n'
+import { confirmDialog, errorDialog } from '../dialogs'
 
 /** Settings → Relations: link this spatial dataset to child tables (1:N). */
-export function RelationsPanel({ asset, onChanged }: { asset: PortalAsset; onChanged?: () => void }) {
-  const [rels, setRels] = useState<AssetRelation[] | null>(null);
-  const [tables, setTables] = useState<PortalAsset[]>([]);
-  const [adding, setAdding] = useState(false);
-  const [childId, setChildId] = useState('');
-  const [name, setName] = useState('');
-  const [key, setKey] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const parentSide = !isTable(asset);
+export function RelationsPanel({
+  asset,
+  onChanged
+}: {
+  asset: PortalAsset
+  onChanged?: () => void
+}) {
+  const [rels, setRels] = useState<AssetRelation[] | null>(null)
+  const [tables, setTables] = useState<PortalAsset[]>([])
+  const [adding, setAdding] = useState(false)
+  const [childId, setChildId] = useState('')
+  const [name, setName] = useState('')
+  const [key, setKey] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const parentSide = !isTable(asset)
 
   const load = useCallback(async () => {
-    setRels(await listRelations(asset.id));
-  }, [asset.id]);
+    setRels(await listRelations(asset.id))
+  }, [asset.id])
   useEffect(() => {
-    void load().catch((e) => setErr((e as Error).message));
-  }, [load]);
+    void load().catch((e) => setErr((e as Error).message))
+  }, [load])
   useEffect(() => {
-    if (!adding) return;
+    if (!adding) return
     searchAssets({ type: 'dataset', limit: 200, sort: 'title' })
       // The listing carries no permission; the server refuses tables the caller does not manage.
       .then((r) => setTables(r.items.filter((a) => isTable(a) && a.id !== asset.id)))
-      .catch(() => setTables([]));
-  }, [adding, asset.id]);
+      .catch(() => setTables([]))
+  }, [adding, asset.id])
 
   const add = async () => {
-    setErr(null);
+    setErr(null)
     try {
-      await createRelation(asset.id, { child_id: childId, name: name.trim(), child_key: key.trim() || undefined });
-      setAdding(false);
-      setChildId('');
-      setName('');
-      setKey('');
-      await load();
-      onChanged?.();
+      await createRelation(asset.id, {
+        child_id: childId,
+        name: name.trim(),
+        child_key: key.trim() || undefined
+      })
+      setAdding(false)
+      setChildId('')
+      setName('')
+      setKey('')
+      await load()
+      onChanged?.()
     } catch (e) {
-      setErr((e as Error).message);
+      setErr((e as Error).message)
     }
-  };
+  }
 
   const remove = async (r: AssetRelation) => {
     const ok = await confirmDialog({
       title: tx('Hapus relasi “{n}”?', 'Remove relation “{n}”?', { n: r.name }),
-      message: tx('Data {n} tetap disimpan; field kunci menjadi field biasa.', '{n} records are kept; the key becomes an ordinary field.', { n: r.name }),
+      message: tx(
+        'Data {n} tetap disimpan; field kunci menjadi field biasa.',
+        '{n} records are kept; the key becomes an ordinary field.',
+        { n: r.name }
+      ),
       confirmLabel: tx('Hapus relasi', 'Remove relation'),
-      danger: true,
-    });
-    if (!ok) return;
+      danger: true
+    })
+    if (!ok) return
     try {
-      await deleteRelation(asset.id, r.id);
-      await load();
-      onChanged?.();
+      await deleteRelation(asset.id, r.id)
+      await load()
+      onChanged?.()
     } catch (e) {
-      void errorDialog(e);
+      void errorDialog(e)
     }
-  };
+  }
 
   return (
     <>
@@ -72,7 +93,10 @@ export function RelationsPanel({ asset, onChanged }: { asset: PortalAsset; onCha
               'Hubungkan dataset ini ke tabel (data tanpa geometri), misalnya hidran → inspeksi. Setiap baris tabel menyimpan id fitur induknya.',
               'Link this dataset to tables (data without geometry), e.g. hydrants → inspections. Each table row stores its parent feature id.'
             )
-          : tx('Tabel ini terhubung ke dataset induk berikut.', 'This table is linked to the following parent datasets.')}
+          : tx(
+              'Tabel ini terhubung ke dataset induk berikut.',
+              'This table is linked to the following parent datasets.'
+            )}
       </p>
       {err && <div className="gh-alert err">{err}</div>}
       {rels === null ? (
@@ -87,12 +111,19 @@ export function RelationsPanel({ asset, onChanged }: { asset: PortalAsset; onCha
               <div>
                 <strong>{r.name}</strong>
                 <span className="gh-muted small">
-                  {r.role === 'parent' ? tx('Tabel anak', 'Child table') : tx('Dataset induk', 'Parent dataset')}:{' '}
-                  <Link to={`/catalogue/item/${r.other.id}`}>{r.other.title}</Link> · {tx('field kunci', 'key field')} <code>{r.child_key}</code>
+                  {r.role === 'parent'
+                    ? tx('Tabel anak', 'Child table')
+                    : tx('Dataset induk', 'Parent dataset')}
+                  : <Link to={`/catalogue/item/${r.other.id}`}>{r.other.title}</Link> ·{' '}
+                  {tx('field kunci', 'key field')} <code>{r.child_key}</code>
                 </span>
               </div>
               {r.role === 'parent' && (
-                <button className="gh-btn ghost small" onClick={() => void remove(r)} title={tx('Hapus relasi', 'Remove relation')}>
+                <button
+                  className="gh-btn ghost small"
+                  onClick={() => void remove(r)}
+                  title={tx('Hapus relasi', 'Remove relation')}
+                >
                   <Trash2 size={14} strokeWidth={1.75} />
                 </button>
               )}
@@ -109,7 +140,13 @@ export function RelationsPanel({ asset, onChanged }: { asset: PortalAsset; onCha
         <div className="ad-rel-form">
           <label>
             {tx('Tabel anak', 'Child table')}
-            <select value={childId} onChange={(e) => (setChildId(e.target.value), !name && setName(tables.find((t) => t.id === e.target.value)?.title ?? ''))}>
+            <select
+              value={childId}
+              onChange={(e) => (
+                setChildId(e.target.value),
+                !name && setName(tables.find((t) => t.id === e.target.value)?.title ?? '')
+              )}
+            >
               <option value="">{tx('Pilih tabel…', 'Choose a table…')}</option>
               {tables.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -120,19 +157,35 @@ export function RelationsPanel({ asset, onChanged }: { asset: PortalAsset; onCha
           </label>
           {tables.length === 0 && (
             <p className="gh-muted small">
-              {tx('Belum ada tabel. Buat lewat Katalog → Buat aset → Buat baru → Tabel.', 'No tables yet. Create one via Catalogue → Create asset → Create new → Table.')}
+              {tx(
+                'Belum ada tabel. Buat lewat Katalog → Buat aset → Buat baru → Tabel.',
+                'No tables yet. Create one via Catalogue → Create asset → Create new → Table.'
+              )}
             </p>
           )}
           <label>
             {tx('Nama relasi', 'Relation name')}
-            <input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={tx('mis. Inspeksi', 'e.g. Inspections')} />
+            <input
+              value={name}
+              maxLength={120}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={tx('mis. Inspeksi', 'e.g. Inspections')}
+            />
           </label>
           <label>
             {tx('Nama field kunci (opsional)', 'Key field name (optional)')}
-            <input value={key} onChange={(e) => setKey(e.target.value)} placeholder={tx('otomatis: <nama induk>_id', 'automatic: <parent name>_id')} />
+            <input
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder={tx('otomatis: <nama induk>_id', 'automatic: <parent name>_id')}
+            />
           </label>
           <div className="ad-rel-actions">
-            <button className="gh-btn" disabled={!childId || !name.trim()} onClick={() => void add()}>
+            <button
+              className="gh-btn"
+              disabled={!childId || !name.trim()}
+              onClick={() => void add()}
+            >
               {tx('Simpan relasi', 'Save relation')}
             </button>
             <button className="gh-btn ghost" onClick={() => (setAdding(false), setErr(null))}>
@@ -142,5 +195,5 @@ export function RelationsPanel({ asset, onChanged }: { asset: PortalAsset; onCha
         </div>
       )}
     </>
-  );
+  )
 }

@@ -1,25 +1,41 @@
-import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Table2, X, ZoomIn } from 'lucide-react';
-import type { LayerItem } from '../types/map';
-import { formatValue, layerFeatures, layerFields, layerPopup, renderTemplate } from '../lib/layerView';
-import { Markdown } from './Markdown';
-import { tx } from '../i18n';
+import { useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, Copy, Table2, X, ZoomIn } from 'lucide-react'
+import type { LayerItem } from '../types/map'
+import {
+  formatValue,
+  layerFeatures,
+  layerFields,
+  layerPopup,
+  renderTemplate
+} from '../lib/layerView'
+import { Markdown } from './Markdown'
+import { tx } from '../i18n'
 
 export interface PopupHit {
-  layerId: string;
+  layerId: string
   /** index into layer.data.features */
-  fid: number;
-  coordinates?: [number, number];
+  fid: number
+  coordinates?: [number, number]
 }
 
 /** Pop-up content for one feature, following the layer's pop-up settings. */
-export function PopupBody({ layer, props, coordinates }: { layer: LayerItem; props: Record<string, unknown>; coordinates?: [number, number] }) {
-  const popup = layerPopup(layer);
-  const fields = layerFields(layer);
-  const title = renderTemplate(popup.title, props, fields).trim();
+export function PopupBody({
+  layer,
+  props,
+  coordinates
+}: {
+  layer: LayerItem
+  props: Record<string, unknown>
+  coordinates?: [number, number]
+}) {
+  const popup = layerPopup(layer)
+  const fields = layerFields(layer)
+  const title = renderTemplate(popup.title, props, fields).trim()
   const list = popup.fields
-    ? popup.fields.map((n) => fields.find((f) => f.name === n)).filter((f): f is NonNullable<typeof f> => !!f)
-    : fields.filter((f) => f.visible);
+    ? popup.fields
+        .map((n) => fields.find((f) => f.name === n))
+        .filter((f): f is NonNullable<typeof f> => !!f)
+    : fields.filter((f) => f.visible)
   return (
     <>
       <div className="fp-title">{title || layer.name}</div>
@@ -39,7 +55,9 @@ export function PopupBody({ layer, props, coordinates }: { layer: LayerItem; pro
             ))}
             {!list.length && (
               <tr>
-                <td className="fp-muted">{tx('Tidak ada field yang ditampilkan.', 'No fields are displayed.')}</td>
+                <td className="fp-muted">
+                  {tx('Tidak ada field yang ditampilkan.', 'No fields are displayed.')}
+                </td>
               </tr>
             )}
           </tbody>
@@ -51,7 +69,7 @@ export function PopupBody({ layer, props, coordinates }: { layer: LayerItem; pro
         </div>
       )}
     </>
-  );
+  )
 }
 
 export function FeaturePopup({
@@ -62,41 +80,53 @@ export function FeaturePopup({
   onZoom,
   onOpenTable
 }: {
-  hits: PopupHit[];
-  layers: LayerItem[];
-  onClose: () => void;
-  onActive: (hit: PopupHit | null) => void;
-  onZoom: (feature: GeoJSON.Feature) => void;
-  onOpenTable: (layerId: string) => void;
+  hits: PopupHit[]
+  layers: LayerItem[]
+  onClose: () => void
+  onActive: (hit: PopupHit | null) => void
+  onZoom: (feature: GeoJSON.Feature) => void
+  onOpenTable: (layerId: string) => void
 }) {
-  const [i, setI] = useState(0);
-  useEffect(() => setI(0), [hits]);
-  const hit = hits[Math.min(i, hits.length - 1)];
+  const [i, setI] = useState(0)
+  useEffect(() => setI(0), [hits])
+  const hit = hits[Math.min(i, hits.length - 1)]
   useEffect(() => {
-    onActive(hit ?? null);
-  }, [hit, onActive]);
-  if (!hit) return null;
-  const layer = layers.find((l) => l.id === hit.layerId);
-  const vf = layer ? layerFeatures(layer).all[hit.fid] : undefined;
-  if (!layer || !vf) return null;
+    onActive(hit ?? null)
+  }, [hit, onActive])
+  if (!hit) return null
+  const layer = layers.find((l) => l.id === hit.layerId)
+  const vf = layer ? layerFeatures(layer).all[hit.fid] : undefined
+  if (!layer || !vf) return null
 
   const copy = () => {
-    void navigator.clipboard?.writeText(JSON.stringify(vf.props, null, 2));
-  };
+    void navigator.clipboard?.writeText(JSON.stringify(vf.props, null, 2))
+  }
 
   return (
-    <div className="fp-card fp-floating" role="dialog" aria-label={tx('Pop-up fitur', 'Feature pop-up')}>
+    <div
+      className="fp-card fp-floating"
+      role="dialog"
+      aria-label={tx('Pop-up fitur', 'Feature pop-up')}
+    >
       <div className="fp-head">
         <span className="fp-layer" title={layer.name}>
           {layer.name}
         </span>
         {hits.length > 1 && (
           <span className="fp-nav">
-            <button className="lp-icon" onClick={() => setI((i - 1 + hits.length) % hits.length)} aria-label={tx('Sebelumnya', 'Previous')}>
+            <button
+              className="lp-icon"
+              onClick={() => setI((i - 1 + hits.length) % hits.length)}
+              aria-label={tx('Sebelumnya', 'Previous')}
+            >
               <ChevronLeft size={15} />
             </button>
             {i + 1} / {hits.length}
-            <button className="lp-icon" onClick={() => setI((i + 1) % hits.length)} aria-label={tx('Berikutnya', 'Next')}>
+            <button
+              className="lp-icon"
+              onClick={() => setI((i + 1) % hits.length)}
+              aria-label={tx('Berikutnya', 'Next')}
+            >
               <ChevronRight size={15} />
             </button>
           </span>
@@ -115,10 +145,14 @@ export function FeaturePopup({
         <button className="lp-btn ghost small" onClick={() => onOpenTable(layer.id)}>
           <Table2 size={14} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
         </button>
-        <button className="lp-icon" onClick={copy} title={tx('Salin atribut (JSON)', 'Copy attributes (JSON)')}>
+        <button
+          className="lp-icon"
+          onClick={copy}
+          title={tx('Salin atribut (JSON)', 'Copy attributes (JSON)')}
+        >
           <Copy size={14} strokeWidth={1.75} />
         </button>
       </div>
     </div>
-  );
+  )
 }

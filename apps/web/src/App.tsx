@@ -1,55 +1,67 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, AlertTriangle } from 'lucide-react';
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import 'maplibre-gl-geo-editor/style.css';
-import '@geoman-io/maplibre-geoman-free/dist/maplibre-geoman.css';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { X, AlertTriangle } from 'lucide-react'
+import * as maplibregl from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import 'maplibre-gl-geo-editor/style.css'
+import '@geoman-io/maplibre-geoman-free/dist/maplibre-geoman.css'
 
-import { BASEMAPS, DEFAULT_BASEMAP } from './services/basemaps';
-import { useTheme } from './theme';
-import { updateAsset, replaceFeatures, fetchAsset, isTable } from './services/api';
-import { assetToDataset } from './services/datasets';
-import { useSearchParams } from 'react-router-dom';
-import { applyHostedEdit, applyLocalEdit, isEditableLayer, isHostedLayer, type FeatureEdit } from './lib/featureEdits';
-import { EditPanel, type EditHit, type EditMapApi, type GeomKind } from './components/edit-panel/EditPanel';
-import { errorDialog } from './components/dialogs';
-import { syncLayersToMap, removeLayerFromMap, styleReady } from './lib/mapSync';
-import { buildMeasurementGeoJson } from './lib/geometry';
-import { computeScaleBar } from './lib/scaleBar';
-import { LayerItem, BasemapOption } from './types/map';
+import { BASEMAPS, DEFAULT_BASEMAP } from './services/basemaps'
+import { useTheme } from './theme'
+import { updateAsset, replaceFeatures, fetchAsset, isTable } from './services/api'
+import { assetToDataset } from './services/datasets'
+import { useSearchParams } from 'react-router-dom'
+import {
+  applyHostedEdit,
+  applyLocalEdit,
+  isEditableLayer,
+  isHostedLayer,
+  type FeatureEdit
+} from './lib/featureEdits'
+import {
+  EditPanel,
+  type EditHit,
+  type EditMapApi,
+  type GeomKind
+} from './components/edit-panel/EditPanel'
+import { errorDialog } from './components/dialogs'
+import { syncLayersToMap, removeLayerFromMap, styleReady } from './lib/mapSync'
+import { buildMeasurementGeoJson } from './lib/geometry'
+import { computeScaleBar } from './lib/scaleBar'
+import { LayerItem, BasemapOption } from './types/map'
 
-import { useMap } from './app/hooks/useMap';
-import { useLayers } from './app/hooks/useLayers';
-import { useMeasurement } from './app/hooks/useMeasurement';
-import { useMapProject } from './app/hooks/useMapProject';
-import { SaveMapModal } from './app/components/SaveMapModal';
-import { useLanguage, tx } from './i18n';
+import { useMap } from './app/hooks/useMap'
+import { useLayers } from './app/hooks/useLayers'
+import { useMeasurement } from './app/hooks/useMeasurement'
+import { useMapProject } from './app/hooks/useMapProject'
+import { SaveMapModal } from './app/components/SaveMapModal'
+import { useLanguage, tx } from './i18n'
 
-import { Navbar } from './components/Navbar';
-import { Sidebar } from './components/Sidebar';
-import { MapToolbox } from './components/MapToolbox';
-import { AttributeTable } from './components/AttributeTable';
-import { FeaturePopup, type PopupHit } from './components/FeaturePopup';
-import { LayerPanel, LayerSettingsStrip, type LayerTab } from './components/layer-panel/LayerPanel';
-import { layerPopup } from './lib/layerView';
-import { MapMenu } from './components/MapMenu';
-import { MapDock } from './components/MapDock';
-import { useMobile } from './lib/useMobile';
+import { Navbar } from './components/Navbar'
+import { Sidebar } from './components/Sidebar'
+import { MapToolbox } from './components/MapToolbox'
+import { AttributeTable } from './components/AttributeTable'
+import { FeaturePopup, type PopupHit } from './components/FeaturePopup'
+import { LayerPanel, LayerSettingsStrip, type LayerTab } from './components/layer-panel/LayerPanel'
+import { layerPopup } from './lib/layerView'
+import { MapMenu } from './components/MapMenu'
+import { MapDock } from './components/MapDock'
+import { useMobile } from './lib/useMobile'
 
 const backendUrl = (path: string): string => {
-  const base = import.meta.env.VITE_BACKEND_URL as string | undefined;
-  if (!base) return path;
-  return `${base.replace(/\/$/, '')}${path}`;
-};
-
+  const base = import.meta.env.VITE_BACKEND_URL as string | undefined
+  if (!base) return path
+  return `${base.replace(/\/$/, '')}${path}`
+}
 
 export default function MapStudioApp() {
-  const { t } = useLanguage();
-  const { theme } = useTheme();
+  const { t } = useLanguage()
+  const { theme } = useTheme()
   // Default basemap follows the UI theme; a saved map's basemap (applied later) wins.
   const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(
-    () => BASEMAPS.find((b) => b.id === (theme === 'dark' ? 'ofm-dark' : 'ofm-liberty')) ?? DEFAULT_BASEMAP
-  );
+    () =>
+      BASEMAPS.find((b) => b.id === (theme === 'dark' ? 'ofm-dark' : 'ofm-liberty')) ??
+      DEFAULT_BASEMAP
+  )
 
   const {
     mapContainer,
@@ -75,25 +87,27 @@ export default function MapStudioApp() {
     toggleFullscreen,
     locate,
     exportScreenshot
-  } = useMap(currentBasemap);
+  } = useMap(currentBasemap)
 
-  const [layers, setLayers] = useState<LayerItem[]>([]);
-  const layersRef = useRef<LayerItem[]>([]);
-  layersRef.current = layers;
+  const [layers, setLayers] = useState<LayerItem[]>([])
+  const layersRef = useRef<LayerItem[]>([])
+  layersRef.current = layers
 
   // ---- pop-up state (fed into map click context) ----
-  const [popupHits, setPopupHits] = useState<PopupHit[] | null>(null);
-  const [highlight, setHighlight] = useState<{ layerId: string; fid: number } | null>(null);
-  const [crudNotice, setCrudNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [popupHits, setPopupHits] = useState<PopupHit[] | null>(null)
+  const [highlight, setHighlight] = useState<{ layerId: string; fid: number } | null>(null)
+  const [crudNotice, setCrudNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
 
   // ---- layer selection, properties panel and attribute table (per layer) ----
-  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
-  const [panelTab, setPanelTab] = useState<LayerTab>('style');
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [tableLayerId, setTableLayerId] = useState<string | null>(null);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null)
+  const [panelTab, setPanelTab] = useState<LayerTab>('style')
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [tableLayerId, setTableLayerId] = useState<string | null>(null)
   const [tableHeight, setTableHeight] = useState(() =>
-    typeof window !== 'undefined' ? Math.round(Math.min(360, Math.max(220, window.innerHeight * 0.34))) : 300
-  );
+    typeof window !== 'undefined'
+      ? Math.round(Math.min(360, Math.max(220, window.innerHeight * 0.34)))
+      : 300
+  )
 
   const {
     measurementMode,
@@ -102,58 +116,61 @@ export default function MapStudioApp() {
     addMeasurePoint,
     clearMeasurement,
     measurementValue
-  } = useMeasurement();
+  } = useMeasurement()
 
   // ---- layer projection persistence (backend) ----
   const persistLayerData = useCallback(async (layer: LayerItem): Promise<boolean> => {
-    if (!layer.assetId || !layer.isUserDataset) return true;
+    if (!layer.assetId || !layer.isUserDataset) return true
     try {
-      const data = (layer.data as GeoJSON.FeatureCollection) || { type: 'FeatureCollection', features: [] };
+      const data = (layer.data as GeoJSON.FeatureCollection) || {
+        type: 'FeatureCollection',
+        features: []
+      }
       if (layer.config?.kind === 'ogc') {
         // OGC (WFS) edits are kept as a snapshot on the service asset.
-        await updateAsset(layer.assetId, { config: { ...(layer.config || {}), data } });
+        await updateAsset(layer.assetId, { config: { ...(layer.config || {}), data } })
       } else {
         // Hosted datasets: features table (versioned, policy-checked, sync-aware).
-        await replaceFeatures(layer.assetId, data);
+        await replaceFeatures(layer.assetId, data)
       }
-      return true;
+      return true
     } catch (err) {
-      console.error('Failed to persist layer data:', err);
-      return false;
+      console.error('Failed to persist layer data:', err)
+      return false
     }
-  }, []);
+  }, [])
 
   const onPersistNotice = useCallback((ok: boolean, silent = false) => {
     if (silent) {
-      setCrudNotice(null);
-      return;
+      setCrudNotice(null)
+      return
     }
     setCrudNotice(
       ok
         ? { kind: 'ok', text: tx('Data tersimpan di backend.', 'Data saved to the backend.') }
         : { kind: 'err', text: tx('Gagal menyimpan ke backend.', 'Failed to save to the backend.') }
-    );
-  }, []);
+    )
+  }, [])
 
   // ---- map actions shims ----
   const fitBounds = useCallback(
     (data?: GeoJSON.FeatureCollection, padding = 80, maxZoom = 14) =>
       fitBoundsToData(data, padding, maxZoom),
     [fitBoundsToData]
-  );
+  )
 
   const removeLayerFromMapCb = useCallback(
     (layerId: string) => removeLayerFromMap(mapRef.current, layerId),
     [mapRef]
-  );
+  )
 
   // ---- Edit panel (create / update / delete features) ----
-  const [editOpen, setEditOpen] = useState(false);
-  const [editFocus, setEditFocus] = useState<string | null>(null);
-  const [sketch, setSketch] = useState<GeoJSON.Feature | null>(null);
-  const [editPick, setEditPick] = useState<EditHit[] | null>(null);
-  const editOpenRef = useRef(false);
-  editOpenRef.current = editOpen;
+  const [editOpen, setEditOpen] = useState(false)
+  const [editFocus, setEditFocus] = useState<string | null>(null)
+  const [sketch, setSketch] = useState<GeoJSON.Feature | null>(null)
+  const [editPick, setEditPick] = useState<EditHit[] | null>(null)
+  const editOpenRef = useRef(false)
+  editOpenRef.current = editOpen
 
   const {
     replaceLayerData,
@@ -171,58 +188,66 @@ export default function MapStudioApp() {
     fitBounds,
     removeLayerFromMap: removeLayerFromMapCb,
     onPersistNotice
-  });
+  })
 
   // `?add=<dataset id>` (back from "Impor dari berkas"): add that dataset as a layer, once.
-  const [searchParams] = useSearchParams();
-  const addParam = searchParams.get('add');
-  const addedRef = useRef<string | null>(null);
+  const [searchParams] = useSearchParams()
+  const addParam = searchParams.get('add')
+  const addedRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!addParam || addedRef.current === addParam) return;
-    addedRef.current = addParam;
+    if (!addParam || addedRef.current === addParam) return
+    addedRef.current = addParam
     fetchAsset(addParam)
       .then((asset) => {
-        const dataset = isTable(asset) ? null : assetToDataset(asset);
-        if (dataset) return handleAddDataset(dataset);
+        const dataset = isTable(asset) ? null : assetToDataset(asset)
+        if (dataset) return handleAddDataset(dataset)
       })
       .catch((e) => void errorDialog(e))
       .finally(() => {
         // Drop the parameter without a router navigation, so a reload does not add it again
         // and the map project (which watches the search params) is not reloaded.
-        const url = new URL(window.location.href);
-        url.searchParams.delete('add');
-        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-      });
-  }, [addParam, handleAddDataset]);
+        const url = new URL(window.location.href)
+        url.searchParams.delete('add')
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+      })
+  }, [addParam, handleAddDataset])
 
   // One feature edit (Edit panel or attribute table). Hosted datasets are
   // saved per feature through the versioned sync API; other layers are
   // updated in memory and saved the usual way (map / OGC snapshot).
   const applyFeatureEdit = useCallback(
     async (layerId: string, edit: FeatureEdit) => {
-      const layer = layersRef.current.find((l) => l.id === layerId);
-      if (!layer) throw new Error(tx('Layer tidak ditemukan.', 'Layer not found.'));
+      const layer = layersRef.current.find((l) => l.id === layerId)
+      if (!layer) throw new Error(tx('Layer tidak ditemukan.', 'Layer not found.'))
       if (isHostedLayer(layer)) {
-        const next = await applyHostedEdit(layer, edit);
-        replaceLayerData(layerId, next, { silent: true, persist: false });
-        setCrudNotice({ kind: 'ok', text: tx('Perubahan fitur tersimpan.', 'Feature change saved.') });
-        window.setTimeout(() => setCrudNotice(null), 2500);
+        const next = await applyHostedEdit(layer, edit)
+        replaceLayerData(layerId, next, { silent: true, persist: false })
+        setCrudNotice({
+          kind: 'ok',
+          text: tx('Perubahan fitur tersimpan.', 'Feature change saved.')
+        })
+        window.setTimeout(() => setCrudNotice(null), 2500)
       } else {
-        replaceLayerData(layerId, applyLocalEdit(layer, edit));
+        replaceLayerData(layerId, applyLocalEdit(layer, edit))
       }
     },
     [replaceLayerData]
-  );
+  )
 
   const handleUpdateFeature = useCallback(
     (layerId: string, index: number, feature: GeoJSON.Feature) =>
-      void applyFeatureEdit(layerId, { type: 'update', fid: index, feature }).catch((e) => void errorDialog(e)),
+      void applyFeatureEdit(layerId, { type: 'update', fid: index, feature }).catch(
+        (e) => void errorDialog(e)
+      ),
     [applyFeatureEdit]
-  );
+  )
   const handleDeleteFeature = useCallback(
-    (layerId: string, index: number) => void applyFeatureEdit(layerId, { type: 'delete', fid: index }).catch((e) => void errorDialog(e)),
+    (layerId: string, index: number) =>
+      void applyFeatureEdit(layerId, { type: 'delete', fid: index }).catch(
+        (e) => void errorDialog(e)
+      ),
     [applyFeatureEdit]
-  );
+  )
 
   const {
     projectName,
@@ -250,169 +275,174 @@ export default function MapStudioApp() {
     setCurrentBasemap,
     setMapCoords,
     setLayers
-  });
+  })
 
   // Live edits from the layer properties panel (filter, style, pop-up, labels, fields, expressions).
   const handleUpdateLayer = useCallback((layerId: string, patch: Partial<LayerItem>) => {
-    setLayers((prev) => prev.map((l) => (l.id === layerId ? { ...l, ...patch } : l)));
-  }, []);
+    setLayers((prev) => prev.map((l) => (l.id === layerId ? { ...l, ...patch } : l)))
+  }, [])
 
   const openLayerSettings = useCallback((layerId: string, tab: LayerTab) => {
-    setSelectedLayerId(layerId);
-    setPanelTab(tab);
-    setPanelOpen(true);
-  }, []);
+    setSelectedLayerId(layerId)
+    setPanelTab(tab)
+    setPanelOpen(true)
+  }, [])
 
   const openTable = useCallback((layerId: string) => {
-    setSelectedLayerId(layerId);
-    setTableLayerId((cur) => (cur === layerId ? null : layerId));
-  }, []);
+    setSelectedLayerId(layerId)
+    setTableLayerId((cur) => (cur === layerId ? null : layerId))
+  }, [])
 
   // Keep selection / table / pop-up pointing at existing layers.
   useEffect(() => {
-    const ids = new Set(layers.map((l) => l.id));
-    if (selectedLayerId && !ids.has(selectedLayerId)) setSelectedLayerId(layers[0]?.id ?? null);
-    if (!selectedLayerId && layers.length) setSelectedLayerId(layers[0].id);
-    if (tableLayerId && !ids.has(tableLayerId)) setTableLayerId(null);
-    if (popupHits && popupHits.some((h) => !ids.has(h.layerId))) setPopupHits(null);
-  }, [layers, selectedLayerId, tableLayerId, popupHits]);
+    const ids = new Set(layers.map((l) => l.id))
+    if (selectedLayerId && !ids.has(selectedLayerId)) setSelectedLayerId(layers[0]?.id ?? null)
+    if (!selectedLayerId && layers.length) setSelectedLayerId(layers[0].id)
+    if (tableLayerId && !ids.has(tableLayerId)) setTableLayerId(null)
+    if (popupHits && popupHits.some((h) => !ids.has(h.layerId))) setPopupHits(null)
+  }, [layers, selectedLayerId, tableLayerId, popupHits])
 
-  const selectedLayer = layers.find((l) => l.id === selectedLayerId) ?? null;
-  const tableLayer = layers.find((l) => l.id === tableLayerId) ?? null;
+  const selectedLayer = layers.find((l) => l.id === selectedLayerId) ?? null
+  const tableLayer = layers.find((l) => l.id === tableLayerId) ?? null
 
   // Geo-editor -> Edit panel: a finished sketch becomes the new feature's shape.
   useEffect(() => {
     registerEditorSyncHandlers({
       onFeatureCreated: (feature) => {
-        if (editOpenRef.current && feature?.geometry) setSketch({ ...feature, properties: {} });
+        if (editOpenRef.current && feature?.geometry) setSketch({ ...feature, properties: {} })
       },
       onDataChanged: () => {}
-    });
-  }, [registerEditorSyncHandlers]);
+    })
+  }, [registerEditorSyncHandlers])
 
   // Editor calls are async (geoman import/delete); run them strictly in order
   // so a "clear" never lands after the next "load".
-  const editorQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const editorQueue = useRef<Promise<unknown>>(Promise.resolve())
   const enqueue = useCallback((fn: () => Promise<unknown>) => {
-    editorQueue.current = editorQueue.current.then(fn, fn).catch((e) => console.warn('Editor notice:', e));
-  }, []);
+    editorQueue.current = editorQueue.current
+      .then(fn, fn)
+      .catch((e) => console.warn('Editor notice:', e))
+  }, [])
   const editMapApi = useMemo<EditMapApi>(() => {
-    const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+    const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     return {
       startDraw: (kind: GeomKind) => {
-        setSketch(null);
+        setSketch(null)
         enqueue(async () => {
-          await setEditorMode(null);
-          await loadFeaturesIntoEditor(empty);
-          await setEditorMode(kind === 'point' ? 'marker' : kind);
-        });
+          await setEditorMode(null)
+          await loadFeaturesIntoEditor(empty)
+          await setEditorMode(kind === 'point' ? 'marker' : kind)
+        })
       },
       editGeometry: (feature) => {
-        const isPoint = /Point/.test(feature.geometry?.type ?? '');
+        const isPoint = /Point/.test(feature.geometry?.type ?? '')
         enqueue(async () => {
-          await setEditorMode(null);
-          await loadFeaturesIntoEditor({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: feature.geometry, properties: {} }] });
-          await setEditorMode(isPoint ? 'drag' : 'change');
-        });
+          await setEditorMode(null)
+          await loadFeaturesIntoEditor({
+            type: 'FeatureCollection',
+            features: [{ type: 'Feature', geometry: feature.geometry, properties: {} }]
+          })
+          await setEditorMode(isPoint ? 'drag' : 'change')
+        })
       },
       readGeometry: () => {
-        const fc = editorRef.current?.getAllFeatureCollection();
-        return fc?.features?.[0]?.geometry ?? null;
+        const fc = editorRef.current?.getAllFeatureCollection()
+        return fc?.features?.[0]?.geometry ?? null
       },
       stop: () => {
-        setSketch(null);
+        setSketch(null)
         enqueue(async () => {
-          await setEditorMode(null);
-          await loadFeaturesIntoEditor(empty);
-        });
+          await setEditorMode(null)
+          await loadFeaturesIntoEditor(empty)
+        })
       }
-    };
-  }, [enqueue, loadFeaturesIntoEditor, setEditorMode, editorRef]);
+    }
+  }, [enqueue, loadFeaturesIntoEditor, setEditorMode, editorRef])
 
   const openEdit = useCallback((focusLayerId: string | null = null) => {
-    setPanelOpen(false);
-    setPopupHits(null);
-    setEditFocus(focusLayerId);
-    setEditOpen(true);
-  }, []);
+    setPanelOpen(false)
+    setPopupHits(null)
+    setEditFocus(focusLayerId)
+    setEditOpen(true)
+  }, [])
   const closeEdit = useCallback(() => {
-    setEditOpen(false);
-    setEditFocus(null);
-    setEditPick(null);
-  }, []);
+    setEditOpen(false)
+    setEditFocus(null)
+    setEditPick(null)
+  }, [])
   // Sidebar pencil: open the Edit panel on that layer (again = close).
   const toggleEditingLayer = useCallback(
     (layer: LayerItem) => {
-      if (editOpen && editFocus === layer.id) closeEdit();
-      else openEdit(layer.id);
+      if (editOpen && editFocus === layer.id) closeEdit()
+      else openEdit(layer.id)
     },
     [editOpen, editFocus, openEdit, closeEdit]
-  );
+  )
 
   // ---- one panel at a time ----
   // The menu, the layers panel, the properties panel, the Edit panel and the attribute
   // table never pile up. On a phone every panel is a bottom sheet, so all of them
   // exclude each other. On a wide screen the layers panel (left) and the properties
   // panel (right) stay open together, and the menu opens over them without closing them.
-  const isMobile = useMobile();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [layersOpen, setLayersOpen] = useState(() => !isMobile);
+  const isMobile = useMobile()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [layersOpen, setLayersOpen] = useState(() => !isMobile)
   /* eslint-disable react-hooks/exhaustive-deps -- each effect reacts to one panel opening */
   useEffect(() => {
-    if (!menuOpen || !isMobile) return;
-    setLayersOpen(false);
-    setPanelOpen(false);
-    closeEdit();
-    setTableLayerId(null);
-  }, [menuOpen]);
+    if (!menuOpen || !isMobile) return
+    setLayersOpen(false)
+    setPanelOpen(false)
+    closeEdit()
+    setTableLayerId(null)
+  }, [menuOpen])
   useEffect(() => {
-    if (!layersOpen) return;
-    setMenuOpen(false);
+    if (!layersOpen) return
+    setMenuOpen(false)
     if (isMobile) {
-      setPanelOpen(false);
-      closeEdit();
-      setTableLayerId(null);
+      setPanelOpen(false)
+      closeEdit()
+      setTableLayerId(null)
     }
-  }, [layersOpen]);
+  }, [layersOpen])
   useEffect(() => {
-    if (!panelOpen) return;
-    setMenuOpen(false);
+    if (!panelOpen) return
+    setMenuOpen(false)
     if (isMobile) {
-      setLayersOpen(false);
-      setTableLayerId(null);
+      setLayersOpen(false)
+      setTableLayerId(null)
     }
-  }, [panelOpen]);
+  }, [panelOpen])
   useEffect(() => {
-    if (!editOpen) return;
-    setMenuOpen(false);
+    if (!editOpen) return
+    setMenuOpen(false)
     if (isMobile) {
-      setLayersOpen(false);
-      setTableLayerId(null);
+      setLayersOpen(false)
+      setTableLayerId(null)
     }
-  }, [editOpen]);
+  }, [editOpen])
   useEffect(() => {
-    if (!tableLayerId || !isMobile) return;
-    setMenuOpen(false);
-    setLayersOpen(false);
-    setPanelOpen(false);
-    closeEdit();
-  }, [tableLayerId]);
+    if (!tableLayerId || !isMobile) return
+    setMenuOpen(false)
+    setLayersOpen(false)
+    setPanelOpen(false)
+    closeEdit()
+  }, [tableLayerId])
   /* eslint-enable react-hooks/exhaustive-deps */
-  const propertiesShown = !editOpen && panelOpen && !!selectedLayer;
+  const propertiesShown = !editOpen && panelOpen && !!selectedLayer
   const toggleProperties = useCallback(() => {
-    if (propertiesShown) setPanelOpen(false);
+    if (propertiesShown) setPanelOpen(false)
     else if (selectedLayer) {
-      closeEdit();
-      openLayerSettings(selectedLayer.id, panelTab);
+      closeEdit()
+      openLayerSettings(selectedLayer.id, panelTab)
     }
-  }, [propertiesShown, selectedLayer, closeEdit, openLayerSettings, panelTab]);
+  }, [propertiesShown, selectedLayer, closeEdit, openLayerSettings, panelTab])
 
   // Feed the map click handler with the latest interactive context.
   useEffect(() => {
-    const layerNamesBySuffixId: Record<string, string> = {};
+    const layerNamesBySuffixId: Record<string, string> = {}
     layers.forEach((l) => {
-      layerNamesBySuffixId[l.id] = l.name;
-    });
+      layerNamesBySuffixId[l.id] = l.name
+    })
     setClickContext({
       measurementMode,
       layerNamesBySuffixId,
@@ -423,40 +453,40 @@ export default function MapStudioApp() {
       onAddMeasurePoint: addMeasurePoint,
       onInspect: (info) => {
         if (editOpen) {
-          if (info) setEditPick(info.hits.map((h) => ({ layerId: h.layerId, fid: h.fid })));
-          return;
+          if (info) setEditPick(info.hits.map((h) => ({ layerId: h.layerId, fid: h.fid })))
+          return
         }
-        setPopupHits(info ? info.hits : null);
+        setPopupHits(info ? info.hits : null)
       }
-    });
-  }, [layers, measurementMode, addMeasurePoint, setClickContext, editOpen]);
+    })
+  }, [layers, measurementMode, addMeasurePoint, setClickContext, editOpen])
 
   const onPopupActive = useCallback((hit: PopupHit | null) => {
-    setHighlight(hit ? { layerId: hit.layerId, fid: hit.fid } : null);
-  }, []);
+    setHighlight(hit ? { layerId: hit.layerId, fid: hit.fid } : null)
+  }, [])
 
   // Sync layer sources/styles to the map.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const syncFn = () => syncLayersToMap(map, layers, highlight);
+    const map = mapRef.current
+    if (!map) return
+    const syncFn = () => syncLayersToMap(map, layers, highlight)
     if (styleReady(map)) {
-      syncFn();
+      syncFn()
     } else {
-      map.once('style.load', syncFn);
+      map.once('style.load', syncFn)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, mapRef.current, highlight]);
+  }, [layers, mapRef.current, highlight])
 
   // Sync measurement overlay.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !styleReady(map)) return;
+    const map = mapRef.current
+    if (!map || !styleReady(map)) return
     try {
-      const sourceId = 'measurement-source';
-      const geoJson = buildMeasurementGeoJson(measurePoints, measurementMode);
+      const sourceId = 'measurement-source'
+      const geoJson = buildMeasurementGeoJson(measurePoints, measurementMode)
       if (!map.getSource(sourceId)) {
-        map.addSource(sourceId, { type: 'geojson', data: geoJson });
+        map.addSource(sourceId, { type: 'geojson', data: geoJson })
         map.addLayer({
           id: 'measurement-line-layer',
           type: measurementMode === 'area' ? 'fill' : 'line',
@@ -465,7 +495,7 @@ export default function MapStudioApp() {
             measurementMode === 'area'
               ? { 'fill-color': '#f43f5e', 'fill-opacity': 0.3 }
               : { 'line-color': '#f43f5e', 'line-width': 3, 'line-dasharray': [2, 2] }
-        } as any);
+        } as any)
         map.addLayer({
           id: 'measurement-point-layer',
           type: 'circle',
@@ -477,19 +507,19 @@ export default function MapStudioApp() {
             'circle-stroke-width': 2,
             'circle-stroke-color': '#ffffff'
           }
-        });
+        })
       } else {
-        (map.getSource(sourceId) as maplibregl.GeoJSONSource).setData(geoJson);
+        ;(map.getSource(sourceId) as maplibregl.GeoJSONSource).setData(geoJson)
       }
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measurePoints, measurementMode]);
+  }, [measurePoints, measurementMode])
 
   if (!isWebGLSupported) {
-    return <WebGLErrorScreen />;
+    return <WebGLErrorScreen />
   }
 
-  const scale = computeScaleBar(mapCoords.lat, mapCoords.zoom);
+  const scale = computeScaleBar(mapCoords.lat, mapCoords.zoom)
 
   return (
     <div className="map-studio-app">
@@ -503,7 +533,11 @@ export default function MapStudioApp() {
           onToggleMenu={() => setMenuOpen((v) => !v)}
         />
 
-        <MapMenu open={menuOpen} onClose={() => setMenuOpen(false)} onBeforeNavigate={handleBeforeNavigate} />
+        <MapMenu
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          onBeforeNavigate={handleBeforeNavigate}
+        />
 
         <div className="map-studio-main">
           <Sidebar
@@ -526,60 +560,65 @@ export default function MapStudioApp() {
           />
 
           <div className="map-center-col">
-          <div className="map-view-wrapper">
-            <div ref={mapContainer} className="map-canvas" />
+            <div className="map-view-wrapper">
+              <div ref={mapContainer} className="map-canvas" />
 
-            <MapToolbox
-              onZoomIn={zoomIn}
-              onZoomOut={zoomOut}
-              onLocate={locate}
-              onToggleFullscreen={toggleFullscreen}
-              isFullscreen={isFullscreen}
-              currentBasemap={currentBasemap}
-              onSelectBasemap={setCurrentBasemap}
-              onSelectBookmark={(bm) => selectBookmark(bm.center, bm.zoom, bm.pitch, bm.bearing)}
-              onExportScreenshot={exportScreenshot}
-              measurementMode={measurementMode}
-              onSetMeasurementMode={setMeasurementMode}
-              onClearMeasurement={clearMeasurement}
-              measurementValue={measurementValue}
-              is3d={is3d}
-              onToggle3d={toggle3d}
-              onResetBearing={resetBearing}
-              onResetExtent={resetExtent}
-            />
+              <MapToolbox
+                onZoomIn={zoomIn}
+                onZoomOut={zoomOut}
+                onLocate={locate}
+                onToggleFullscreen={toggleFullscreen}
+                isFullscreen={isFullscreen}
+                currentBasemap={currentBasemap}
+                onSelectBasemap={setCurrentBasemap}
+                onSelectBookmark={(bm) => selectBookmark(bm.center, bm.zoom, bm.pitch, bm.bearing)}
+                onExportScreenshot={exportScreenshot}
+                measurementMode={measurementMode}
+                onSetMeasurementMode={setMeasurementMode}
+                onClearMeasurement={clearMeasurement}
+                measurementValue={measurementValue}
+                is3d={is3d}
+                onToggle3d={toggle3d}
+                onResetBearing={resetBearing}
+                onResetExtent={resetExtent}
+              />
 
-            {popupHits && popupHits.length > 0 && (
-              <FeaturePopup
-                hits={popupHits}
-                layers={layers}
-                onClose={() => setPopupHits(null)}
-                onActive={onPopupActive}
-                onZoom={handleZoomToFeature}
-                onOpenTable={openTable}
+              {popupHits && popupHits.length > 0 && (
+                <FeaturePopup
+                  hits={popupHits}
+                  layers={layers}
+                  onClose={() => setPopupHits(null)}
+                  onActive={onPopupActive}
+                  onZoom={handleZoomToFeature}
+                  onOpenTable={openTable}
+                />
+              )}
+
+              <div
+                className="map-scale-bar"
+                title={tx('Perkiraan skala', tx('Perkiraan skala', 'Approximate scale'))}
+              >
+                <div className="map-scale-line" style={{ width: `${scale.width}px` }}></div>
+                <span className="map-scale-label">{scale.label}</span>
+              </div>
+            </div>
+
+            {tableLayer && (
+              <AttributeTable
+                layer={tableLayer}
+                height={tableHeight}
+                onResize={setTableHeight}
+                selectedFid={
+                  highlight && highlight.layerId === tableLayer.id ? highlight.fid : null
+                }
+                onSelectFeature={(fid) => setPopupHits([{ layerId: tableLayer.id, fid }])}
+                onZoomToFeature={handleZoomToFeature}
+                onUpdateFeature={handleUpdateFeature}
+                onDeleteFeature={handleDeleteFeature}
+                onOpenFilter={() => openLayerSettings(tableLayer.id, 'filter')}
+                onClose={() => setTableLayerId(null)}
               />
             )}
-
-            <div className="map-scale-bar" title={tx('Perkiraan skala', tx('Perkiraan skala', 'Approximate scale'))}>
-              <div className="map-scale-line" style={{ width: `${scale.width}px` }}></div>
-              <span className="map-scale-label">{scale.label}</span>
-            </div>
-          </div>
-
-          {tableLayer && (
-            <AttributeTable
-              layer={tableLayer}
-              height={tableHeight}
-              onResize={setTableHeight}
-              selectedFid={highlight && highlight.layerId === tableLayer.id ? highlight.fid : null}
-              onSelectFeature={(fid) => setPopupHits([{ layerId: tableLayer.id, fid }])}
-              onZoomToFeature={handleZoomToFeature}
-              onUpdateFeature={handleUpdateFeature}
-              onDeleteFeature={handleDeleteFeature}
-              onOpenFilter={() => openLayerSettings(tableLayer.id, 'filter')}
-              onClose={() => setTableLayerId(null)}
-            />
-          )}
           </div>
 
           {editOpen && (
@@ -610,10 +649,10 @@ export default function MapStudioApp() {
             tab={panelTab}
             open={!editOpen && panelOpen && !!selectedLayer}
             onPick={(tab) => {
-              if (!editOpen && panelOpen && tab === panelTab) setPanelOpen(false);
+              if (!editOpen && panelOpen && tab === panelTab) setPanelOpen(false)
               else if (selectedLayer) {
-                closeEdit();
-                openLayerSettings(selectedLayer.id, tab);
+                closeEdit()
+                openLayerSettings(selectedLayer.id, tab)
               }
             }}
             editOpen={editOpen}
@@ -656,7 +695,7 @@ export default function MapStudioApp() {
         )}
       </div>
     </div>
-  );
+  )
 }
 
 function WebGLErrorScreen() {
@@ -685,7 +724,14 @@ function WebGLErrorScreen() {
         }}
       >
         <h2 style={{ color: '#fcd34d', marginBottom: '12px', fontSize: '18px' }}>
-          <AlertTriangle size={18} strokeWidth={1.75} /> {tx('Akselerasi perangkat keras WebGL diperlukan', tx('Akselerasi perangkat keras WebGL diperlukan', 'WebGL Hardware Acceleration Required'))}
+          <AlertTriangle size={18} strokeWidth={1.75} />{' '}
+          {tx(
+            'Akselerasi perangkat keras WebGL diperlukan',
+            tx(
+              'Akselerasi perangkat keras WebGL diperlukan',
+              'WebGL Hardware Acceleration Required'
+            )
+          )}
         </h2>
         <p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: 1.5, marginBottom: '16px' }}>
           {tx(
@@ -710,5 +756,5 @@ function WebGLErrorScreen() {
         </button>
       </div>
     </div>
-  );
+  )
 }

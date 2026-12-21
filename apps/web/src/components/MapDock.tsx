@@ -1,19 +1,26 @@
-import React from 'react';
-import { Layers, SlidersHorizontal } from 'lucide-react';
-import { tx } from '../i18n';
+import React from 'react'
+import { Layers, SlidersHorizontal } from 'lucide-react'
+import { tx } from '../i18n'
 
 /**
  * Mobile only: the two panel buttons at the bottom centre of the map. Each one
  * opens its panel (or closes it again); the app keeps only one panel open.
  */
 export const MapDock: React.FC<{
-  layerCount: number;
-  layersOpen: boolean;
-  propertiesOpen: boolean;
-  canOpenProperties: boolean;
-  onToggleLayers: () => void;
-  onToggleProperties: () => void;
-}> = ({ layerCount, layersOpen, propertiesOpen, canOpenProperties, onToggleLayers, onToggleProperties }) => (
+  layerCount: number
+  layersOpen: boolean
+  propertiesOpen: boolean
+  canOpenProperties: boolean
+  onToggleLayers: () => void
+  onToggleProperties: () => void
+}> = ({
+  layerCount,
+  layersOpen,
+  propertiesOpen,
+  canOpenProperties,
+  onToggleLayers,
+  onToggleProperties
+}) => (
   <div className="map-dock">
     <button
       type="button"
@@ -38,4 +45,4 @@ export const MapDock: React.FC<{
       <SlidersHorizontal size={22} strokeWidth={1.75} />
     </button>
   </div>
-);
+)

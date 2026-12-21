@@ -1,20 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { fetchFolders, type ContentFolder } from '../../services/api';
-import { tx } from '../../i18n';
+import React, { useEffect, useState } from 'react'
+import { fetchFolders, type ContentFolder } from '../../services/api'
+import { tx } from '../../i18n'
 
 interface SaveMapModalProps {
-  saving: boolean;
-  title: string;
-  setTitle: (v: string) => void;
-  desc: string;
-  setDesc: (v: string) => void;
-  folder: string;
-  setFolder: (v: string) => void;
+  saving: boolean
+  title: string
+  setTitle: (v: string) => void
+  desc: string
+  setDesc: (v: string) => void
+  folder: string
+  setFolder: (v: string) => void
   /** A new map picks its folder; a map that is already saved keeps where it is. */
-  showFolder: boolean;
-  msg: { ok: boolean; text: string } | null;
-  onClose: () => void;
-  onSubmit: () => void;
+  showFolder: boolean
+  msg: { ok: boolean; text: string } | null
+  onClose: () => void
+  onSubmit: () => void
 }
 
 export const SaveMapModal: React.FC<SaveMapModalProps> = ({
@@ -30,17 +30,17 @@ export const SaveMapModal: React.FC<SaveMapModalProps> = ({
   onClose,
   onSubmit
 }) => {
-  const [folders, setFolders] = useState<ContentFolder[]>([]);
+  const [folders, setFolders] = useState<ContentFolder[]>([])
   useEffect(() => {
-    if (!showFolder) return;
-    let alive = true;
+    if (!showFolder) return
+    let alive = true
     fetchFolders()
       .then((r) => alive && setFolders(r.folders))
-      .catch(() => {});
+      .catch(() => {})
     return () => {
-      alive = false;
-    };
-  }, [showFolder]);
+      alive = false
+    }
+  }, [showFolder])
 
   return (
     <div className="save-map-overlay" onClick={() => !saving && onClose()}>
@@ -89,7 +89,11 @@ export const SaveMapModal: React.FC<SaveMapModalProps> = ({
           {msg && <div className={`save-map-msg ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</div>}
         </div>
         <div className="save-map-footer">
-          <button className="save-map-btn cancel" onClick={() => !saving && onClose()} disabled={saving}>
+          <button
+            className="save-map-btn cancel"
+            onClick={() => !saving && onClose()}
+            disabled={saving}
+          >
             {tx('Batal', 'Cancel')}
           </button>
           <button
@@ -102,5 +106,5 @@ export const SaveMapModal: React.FC<SaveMapModalProps> = ({
         </div>
       </div>
     </div>
-  );
-};
+  )
+}

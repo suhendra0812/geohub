@@ -1,22 +1,27 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { X } from 'lucide-react';
-import { fetchRelated, type AssetRelation } from '../../services/api';
-import { tx } from '../../i18n';
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { X } from 'lucide-react'
+import { fetchRelated, type AssetRelation } from '../../services/api'
+import { tx } from '../../i18n'
 
 /** Side panel: one parent feature's records in a related table (read with the table's own access). */
-export function RelatedRecordsPanel(props: { child: string; relation: AssetRelation; parentFid: string; onClose: () => void }) {
-  const { child, relation, parentFid, onClose } = props;
-  const [rows, setRows] = useState<GeoJSON.Feature[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+export function RelatedRecordsPanel(props: {
+  child: string
+  relation: AssetRelation
+  parentFid: string
+  onClose: () => void
+}) {
+  const { child, relation, parentFid, onClose } = props
+  const [rows, setRows] = useState<GeoJSON.Feature[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
-    setRows(null);
-    setErr(null);
+    setRows(null)
+    setErr(null)
     fetchRelated(child, relation.id, parentFid)
       .then((fc) => setRows(fc.features))
-      .catch((e) => setErr((e as Error).message));
-  }, [child, relation.id, parentFid]);
+      .catch((e) => setErr((e as Error).message))
+  }, [child, relation.id, parentFid])
 
   return (
     <aside className="ad-history ad-related" aria-label={relation.name}>
@@ -30,7 +35,11 @@ export function RelatedRecordsPanel(props: { child: string; relation: AssetRelat
       </header>
       {err && <div className="gh-alert err">{err}</div>}
       {!rows && !err && <p className="gh-muted small">{tx('Memuat…', 'Loading…')}</p>}
-      {rows && rows.length === 0 && <p className="gh-muted small">{tx('Belum ada catatan untuk fitur ini.', 'No records for this feature yet.')}</p>}
+      {rows && rows.length === 0 && (
+        <p className="gh-muted small">
+          {tx('Belum ada catatan untuk fitur ini.', 'No records for this feature yet.')}
+        </p>
+      )}
       {rows && rows.length > 0 && (
         <ul className="ad-related-list">
           {rows.map((f) => (
@@ -41,7 +50,9 @@ export function RelatedRecordsPanel(props: { child: string; relation: AssetRelat
                   .map(([k, v]) => (
                     <div key={k}>
                       <dt>{k}</dt>
-                      <dd>{v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)}</dd>
+                      <dd>
+                        {v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                      </dd>
                     </div>
                   ))}
               </dl>
@@ -53,5 +64,5 @@ export function RelatedRecordsPanel(props: { child: string; relation: AssetRelat
         {tx('Buka tabel {n}', 'Open the {n} table', { n: relation.other.title })}
       </Link>
     </aside>
-  );
+  )
 }

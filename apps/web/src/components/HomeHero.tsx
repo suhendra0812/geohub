@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode } from 'react'
 
 /**
  * The home-page jumbotron. Shared by the home page and the branding
@@ -10,17 +10,20 @@ export function HomeHero({
   subtitle,
   imageUrl,
   actions,
-  as: Heading = 'h1',
+  as: Heading = 'h1'
 }: {
-  eyebrow?: ReactNode;
-  title: ReactNode;
-  subtitle?: ReactNode;
-  imageUrl?: string | null;
-  actions?: ReactNode;
-  as?: 'h1' | 'h2';
+  eyebrow?: ReactNode
+  title: ReactNode
+  subtitle?: ReactNode
+  imageUrl?: string | null
+  actions?: ReactNode
+  as?: 'h1' | 'h2'
 }) {
   return (
-    <section className={`home-hero${imageUrl ? ' has-image' : ''}`} style={imageUrl ? { backgroundImage: `url("${imageUrl}")` } : undefined}>
+    <section
+      className={`home-hero${imageUrl ? ' has-image' : ''}`}
+      style={imageUrl ? { backgroundImage: `url("${imageUrl}")` } : undefined}
+    >
       <div className="home-hero-text">
         {eyebrow && <div className="home-eyebrow">{eyebrow}</div>}
         <Heading className="home-title">{title}</Heading>
@@ -28,5 +31,5 @@ export function HomeHero({
       </div>
       {actions && <div className="home-hero-actions">{actions}</div>}
     </section>
-  );
+  )
 }

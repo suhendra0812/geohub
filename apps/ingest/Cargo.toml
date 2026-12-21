@@ -8,6 +8,9 @@ publish.workspace = true
 # terrio 0.13.1 needs Rust 1.90.
 rust-version = "1.90"
 
+[lints]
+workspace = true
+
 [[bin]]
 name = "geohub-ingest"
 path = "src/main.rs"

@@ -1,6 +1,7 @@
 // Export a dataset to a file: choose a format and CRS, wait for the background job, download.
 import { useEffect, useRef, useState } from 'react';
 import { tx } from '../i18n';
+import { Modal } from './ui/Modal';
 import type { PortalAsset } from '../types/portal';
 import { downloadExport, getExport, startExport, XLSX_MAX_ROWS, type ExportFormat, type FileExport } from '../services/api/fileExports';
 import './datasource/datasource.css';
@@ -84,11 +85,7 @@ export function ExportDialog({ asset, onClose }: { asset: PortalAsset; onClose: 
   };
 
   return (
-    <div className="ds-modal" role="dialog" aria-modal="true" aria-labelledby="export-title">
-      <div className="ds-modal-box">
-        <h2 className="ad-h" id="export-title">
-          {tx('Ekspor ke berkas', 'Export to file')}
-        </h2>
+    <Modal title={tx('Ekspor ke berkas', 'Export to file')} onClose={onClose} busy={phase.kind === 'running'}>
 
         {phase.kind === 'choose' && (
           <div className="ds-form">
@@ -180,7 +177,6 @@ export function ExportDialog({ asset, onClose }: { asset: PortalAsset; onClose: 
             {phase.kind === 'done' ? tx('Tutup', 'Close') : tx('Batal', 'Cancel')}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

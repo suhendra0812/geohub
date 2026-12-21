@@ -1,0 +1,15 @@
+# Production override: run the released images from GHCR instead of building from source.
+#
+#   APP_VERSION=0.13.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+#   APP_VERSION=0.13.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+#
+# Set APP_VERSION in .env to pin the version. See docs/DEPLOYMENT.md.
+
+services:
+  api:
+    image: ${GEOHUB_REGISTRY:-ghcr.io/suhendra0812}/geohub-api:${APP_VERSION:?set APP_VERSION to a released version}
+    pull_policy: always
+
+  web:
+    image: ${GEOHUB_REGISTRY:-ghcr.io/suhendra0812}/geohub-web:${APP_VERSION:?set APP_VERSION to a released version}
+    pull_policy: always

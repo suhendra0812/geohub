@@ -20,6 +20,7 @@ While the major version is 0, a minor version may change an API or require a man
 | `apps/web/package.json` → `version` | Web version (`apps/web/src/config/version.ts`), shown in the status tooltip and saved in map configs |
 | Git tag `vX.Y.Z` on `main` | The release itself |
 | `docker-compose.yml` → default of `APP_VERSION` | Tag of the `geohub/api` and `geohub/web` images (also tagged `latest`) and their `org.opencontainers.image.version` label; `scripts/bump-version.sh` sets it and the Release workflow checks it |
+| `ghcr.io/<owner>/geohub-api`, `geohub-web` | Published by the Release workflow with the same version tag and `latest`; `docker-compose.prod.yml` pulls them |
 | `APP_VERSION` (env / compose build arg) | Optional override for both images and the image tags |
 
 CI fails when the Cargo and web versions differ.

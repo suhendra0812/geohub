@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -28,6 +28,7 @@ import {
 } from '../../lib/layerExpr'
 import { Row, Section, TemplateInput, Toggle, TypeBadge, TYPE_LABEL } from './controls'
 import { tx } from '../../i18n'
+import { fieldEditBlocked } from '../../lib/fieldLayers'
 import { confirmDialog } from '../dialogs'
 
 /* ------------------------------------------------------------------ */
@@ -587,33 +588,80 @@ function sourceKind(layer: LayerItem): string {
 }
 
 /** Where a layer comes from: its name, its type and a link to the asset's details page. */
-export function SourceTab({ layer }: { layer: LayerItem }) {
+export function SourceTab({
+  layer,
+  onChange
+}: {
+  layer: LayerItem
+  onChange: (patch: Partial<LayerItem>) => void
+}) {
   return (
-    <dl className="lp-dl">
-      <div>
-        <dt>{tx('Nama layer', 'Layer name')}</dt>
-        <dd>{layer.name}</dd>
-      </div>
-      <div>
-        <dt>{tx('Jenis layer', 'Layer type')}</dt>
-        <dd>{sourceKind(layer)}</dd>
-      </div>
-      {layer.assetId && (
+    <>
+      <dl className="lp-dl">
         <div>
-          <dt>{tx('Aset', 'Asset')}</dt>
-          <dd>
-            <a
-              href={`/catalogue/item/${layer.assetId}`}
-              target="_blank"
-              rel="noreferrer"
-              className="lp-link"
-            >
-              {tx('Buka detail aset', 'Open asset details')}{' '}
-              <ExternalLink size={12} strokeWidth={1.75} />
-            </a>
-          </dd>
+          <dt>{tx('Nama layer', 'Layer name')}</dt>
+          <dd>{layer.name}</dd>
         </div>
-      )}
-    </dl>
+        <div>
+          <dt>{tx('Jenis layer', 'Layer type')}</dt>
+          <dd>{sourceKind(layer)}</dd>
+        </div>
+        {layer.assetId && (
+          <div>
+            <dt>{tx('Aset', 'Asset')}</dt>
+            <dd>
+              <a
+                href={`/catalogue/item/${layer.assetId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="lp-link"
+              >
+                {tx('Buka detail aset', 'Open asset details')}{' '}
+                <ExternalLink size={12} strokeWidth={1.75} />
+              </a>
+            </dd>
+          </div>
+        )}
+      </dl>
+      <FieldEditToggle key={layer.id} layer={layer} onChange={onChange} />
+    </>
+  )
+}
+
+/** Whether officers may edit this layer in GeoHub Field, or the reason they cannot. */
+function FieldEditToggle({
+  layer,
+  onChange
+}: {
+  layer: LayerItem
+  onChange: (patch: Partial<LayerItem>) => void
+}) {
+  // undefined = still checking
+  const [blocked, setBlocked] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    let alive = true
+    void fieldEditBlocked(layer).then((r) => alive && setBlocked(r))
+    return () => {
+      alive = false
+    }
+    // Keyed by layer id: the source of a layer does not change while it is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return (
+    <Section title="GeoHub Field">
+      <Toggle
+        checked={!!layer.fieldEditable && !blocked}
+        disabled={blocked !== null}
+        onChange={(v) => onChange({ fieldEditable: v || undefined })}
+        label={tx('Bisa diedit di Field', 'Editable in Field')}
+      />
+      <span className="lp-hint block">
+        {blocked ??
+          tx(
+            'Petugas tetap membutuhkan izin edit pada datasetnya.',
+            'Officers still need edit permission on the dataset.'
+          )}
+      </span>
+    </Section>
   )
 }

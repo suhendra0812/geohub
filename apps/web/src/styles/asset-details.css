@@ -861,3 +861,30 @@ a.ad-layer-title:hover {
   margin: 0;
   word-break: break-word;
 }
+
+/* Field deployment: QR code and link for the phone */
+.ad-handoff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.ad-handoff > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.ad-handoff img {
+  width: 150px;
+  height: 150px;
+  image-rendering: pixelated;
+  border-radius: var(--radius-lg);
+}
+.ad-handoff code {
+  word-break: break-all;
+}
+.ad-access-check {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  overflow-x: auto;
+}

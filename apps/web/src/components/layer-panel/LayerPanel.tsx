@@ -239,7 +239,7 @@ export function LayerPanel({
         {tab === 'labels' && <LabelTab layer={layer} onChange={onChange} />}
         {tab === 'fields' && <FieldsTab layer={layer} onChange={onChange} />}
         {tab === 'expression' && <ExpressionTab layer={layer} onChange={onChange} />}
-        {tab === 'source' && <SourceTab layer={layer} />}
+        {tab === 'source' && <SourceTab layer={layer} onChange={onChange} />}
       </div>
     </aside>
   )

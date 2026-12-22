@@ -26,6 +26,7 @@ import {
   Map as MapIcon,
   Pencil,
   Settings2,
+  Smartphone,
   ShieldCheck,
   Share2,
   Star,
@@ -87,6 +88,8 @@ import { Markdown } from '../../components/Markdown'
 import { SchemaEditor } from '../../components/SchemaEditor'
 import { ExportDialog } from '../../components/ExportDialog'
 import { FilePanel, PoliciesPanel, SharingPanel, errMsg } from '../../components/asset/AssetPanels'
+import { FieldDeploymentPanel } from '../../components/asset/FieldDeploymentPanel'
+import { FieldAccessCheck } from '../../components/asset/FieldAccessCheck'
 import { FeatureHistoryPanel } from '../../components/asset/FeatureHistoryPanel'
 import { ConflictsPanel } from '../../components/asset/ConflictsPanel'
 import { RelationsPanel } from '../../components/asset/RelationsPanel'
@@ -351,6 +354,12 @@ function PrimaryAction({ asset }: { asset: PortalAsset }) {
         <ExternalLink size={15} strokeWidth={1.75} /> {tx('Buka aplikasi', 'Open app')}
       </button>
     )
+  if (asset.type === 'field')
+    return (
+      <button className="gh-btn" onClick={() => navigate('/field/' + asset.id)}>
+        <Smartphone size={15} strokeWidth={1.75} /> {tx('Buka di Field', 'Open in Field')}
+      </button>
+    )
   if (asset.hasFile)
     return (
       <a
@@ -565,6 +574,8 @@ function Overview({
             </p>
           )}
         </section>
+
+        {asset.type === 'field' && <FieldDeploymentPanel asset={asset} />}
 
         {asset.type === 'raster' && (
           <RasterPanel asset={asset} canEdit={canEdit} onChanged={onChanged} />
@@ -1351,6 +1362,7 @@ function SettingsView(props: {
                   )
                 }
               />
+              {asset.type === 'field' && <FieldAccessCheck asset={asset} shares={shares} />}
             </>
           )}
           {active === 'relations' && (

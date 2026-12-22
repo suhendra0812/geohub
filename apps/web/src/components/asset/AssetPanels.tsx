@@ -106,7 +106,10 @@ export function SharingPanel(props: {
     <>
       <h4>{tx('Visibilitas dasar', 'Base visibility')}</h4>
       <div className="gh-seg">
-        {(['private', 'org', 'public'] as const).map((v) => (
+        {(asset.type === 'field'
+          ? (['private', 'org'] as const) // Field needs a sign-in
+          : (['private', 'org', 'public'] as const)
+        ).map((v) => (
           <button
             key={v}
             className={asset.access === v ? 'active' : ''}

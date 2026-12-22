@@ -15,6 +15,7 @@ import {
   applyLocalEdit,
   isEditableLayer,
   isHostedLayer,
+  isServiceLayer,
   type FeatureEdit
 } from './lib/featureEdits'
 import {
@@ -23,7 +24,7 @@ import {
   type EditMapApi,
   type GeomKind
 } from './components/edit-panel/EditPanel'
-import { errorDialog } from './components/dialogs'
+import { confirmDialog, errorDialog } from './components/dialogs'
 import { syncLayersToMap, removeLayerFromMap, styleReady } from './lib/mapSync'
 import { buildMeasurementGeoJson } from './lib/geometry'
 import { computeScaleBar } from './lib/scaleBar'
@@ -34,6 +35,7 @@ import { useLayers } from './app/hooks/useLayers'
 import { useMeasurement } from './app/hooks/useMeasurement'
 import { useMapProject } from './app/hooks/useMapProject'
 import { SaveMapModal } from './app/components/SaveMapModal'
+import { DeployFieldDialog } from './components/DeployFieldDialog'
 import { useLanguage, tx } from './i18n'
 
 import { Navbar } from './components/Navbar'
@@ -70,7 +72,7 @@ export default function MapStudioApp() {
     setEditorMode,
     isWebGLSupported,
     mapCoords,
-    setMapCoords,
+    setView,
     is3d,
     isFullscreen,
     setClickContext,
@@ -121,6 +123,8 @@ export default function MapStudioApp() {
   // ---- layer projection persistence (backend) ----
   const persistLayerData = useCallback(async (layer: LayerItem): Promise<boolean> => {
     if (!layer.assetId || !layer.isUserDataset) return true
+    // A service layer of a reopened map has no asset config: its edits are saved with the map.
+    if (isServiceLayer(layer) && !layer.config) return true
     try {
       const data = (layer.data as GeoJSON.FeatureCollection) || {
         type: 'FeatureCollection',
@@ -250,6 +254,7 @@ export default function MapStudioApp() {
   )
 
   const {
+    currentAssetId,
     projectName,
     hasUnsavedChanges,
     assetLoading,
@@ -273,9 +278,24 @@ export default function MapStudioApp() {
     mapCoords,
     layers,
     setCurrentBasemap,
-    setMapCoords,
+    setView,
     setLayers
   })
+
+  // A deployment opens the saved map, so what is on screen has to be saved first.
+  const [deployOpen, setDeployOpen] = useState(false)
+  const handleDeployField = useCallback(async () => {
+    if (currentAssetId && !hasUnsavedChanges) return setDeployOpen(true)
+    const save = await confirmDialog({
+      title: tx('Simpan peta dulu?', 'Save the map first?'),
+      message: tx(
+        'Field membuka peta yang tersimpan. Simpan perubahan Anda, lalu pilih Deploy ke Field lagi.',
+        'Field opens the saved map. Save your changes, then choose Deploy to Field again.'
+      ),
+      confirmLabel: tx('Simpan peta', 'Save map')
+    })
+    if (save) handleSaveMap()
+  }, [currentAssetId, hasUnsavedChanges, handleSaveMap])
 
   // Live edits from the layer properties panel (filter, style, pop-up, labels, fields, expressions).
   const handleUpdateLayer = useCallback((layerId: string, patch: Partial<LayerItem>) => {
@@ -529,6 +549,7 @@ export default function MapStudioApp() {
           hasUnsavedChanges={hasUnsavedChanges}
           onSaveMap={handleSaveMap}
           onSaveAsMap={handleSaveAsMap}
+          onDeployField={() => void handleDeployField()}
           menuOpen={menuOpen}
           onToggleMenu={() => setMenuOpen((v) => !v)}
         />
@@ -691,6 +712,14 @@ export default function MapStudioApp() {
             msg={saveMsg}
             onClose={() => !saving && setShowSaveModal(false)}
             onSubmit={submitSaveMap}
+          />
+        )}
+        {deployOpen && currentAssetId && (
+          <DeployFieldDialog
+            mapId={currentAssetId}
+            mapTitle={projectName}
+            layers={layers}
+            onClose={() => setDeployOpen(false)}
           />
         )}
       </div>

@@ -36,7 +36,8 @@ export const ASSET_ICONS: Record<string, IconType> = {
   form: ClipboardList,
   datasource: Database,
   datasource_service: Server,
-  raster: ImageIcon
+  raster: ImageIcon,
+  field: Smartphone
 }
 
 /**

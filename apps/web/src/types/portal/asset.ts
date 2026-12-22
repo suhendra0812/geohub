@@ -1,5 +1,14 @@
 export type AssetType =
-  'map' | 'dataset' | 'service' | 'tile' | 'file' | 'app' | 'form' | 'datasource' | 'raster'
+  | 'map'
+  | 'dataset'
+  | 'service'
+  | 'tile'
+  | 'file'
+  | 'app'
+  | 'form'
+  | 'datasource'
+  | 'raster'
+  | 'field'
 export type Access = 'private' | 'org' | 'public'
 export type Permission = 'none' | 'view' | 'edit' | 'manage'
 

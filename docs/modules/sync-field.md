@@ -33,6 +33,16 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 - Conflicts keep the server copy and appear in the *Masalah* (Issues) tab. Nothing is dropped without the officer discarding it.
 - The service worker caches the app shell and basemaps (not `/api`), so the map works offline in areas visited before.
 
+### Field deployments
+
+A deployment is an asset of type `field` that points to a map (`config = {version: 1, mapId}`). It has its own title, sharing, link (`/field/<id>`) and QR code, so one map can serve several teams.
+
+- Creating it, or pointing it to another map, needs a map the author can view. The API gives the same error for a map that does not exist and one the author cannot see.
+- **It gives no access.** Officers need the deployment, its map and the datasets in it. The *Sharing* settings of a deployment check this for each person and team, related tables included, and can add the missing shares: *view*, or *edit* for layers marked *Editable in Field*. An existing share is never lowered or shortened. The check does not test a team against data policies; it says so where a dataset has them.
+- It is never public, because Field needs a sign-in. When it is open to the organization, members can only view its layers: visibility never gives edit.
+- The deployment page shows each layer as *editable*, *read-only* or *online only* (services, tiles and rasters).
+- GeoHub Field does not list deployments yet; it still works per dataset.
+
 ### Related tables
 
 - Downloading a parent dataset also downloads each related table the officer can view. The tables are refreshed on every sync, and are reached through the parent form instead of their own list entry.
@@ -56,10 +66,12 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 - `apps/api/tests/e2e.rs`:
   - `end_to_end` covers create/update/conflict/denial;
   - `feature_history` covers stored conflicts;
-  - `asset_relations` covers the parent-before-child ordering.
+  - `asset_relations` covers the parent-before-child ordering;
+  - `field_deployments` (inside `file_export_access`) covers the map check, and that a shared deployment does not open its map.
 - No web unit-test runner; Field is verified in the browser.
 
 ## Code
 
 - `apps/api/src/routes/features.rs` (`push`, `pull`, `apply_op`)
 - `apps/web/src/field/sync.ts`, `apps/web/src/field/db.ts`, `apps/web/src/pages/field/`
+- Deployments: `apps/api/src/routes/assets.rs` (`check_field_config`), `apps/web/src/services/api/fieldDeployments.ts`, `apps/web/src/lib/fieldLayers.ts`, `apps/web/src/components/asset/Field*.tsx`

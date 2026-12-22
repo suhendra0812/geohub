@@ -241,4 +241,6 @@ export interface LayerItemConfig {
   labels?: LayerLabels
   fields?: FieldSetting[]
   expressions?: ExpressionField[]
+  /** Officers may edit this layer in GeoHub Field. Only narrows: the server still decides who may write. */
+  fieldEditable?: boolean
 }

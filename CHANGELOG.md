@@ -5,6 +5,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Field deployments: *Deploy to Field* in the Map Studio save menu offers a saved map to GeoHub Field as an item of its own, with its own sharing, link and QR code. A map can have several. A deployment gives no access by itself: its *Sharing* settings list who still lacks the map or its datasets and can add that access.
+- Map Studio: *Editable in Field* in a layer's *Source* tab, off by default. Officers still need edit permission on the dataset.
 - A `proxy` service (Caddy) is the front door of the container stack: it routes `/api`, `/ogc` and `/health` to the API and everything else to the web image. It lives in `docker-compose.prod.yml` and serves HTTPS on ports 80 and 443 for the app and for the object storage (`SITE_ADDRESS`, `S3_SITE_ADDRESS`, `PROXY_TLS`): Caddy's own CA for staging (`geohub.test`), Let's Encrypt for production. Staging and production now use the same compose files. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - The Release workflow publishes the API and web images to GHCR (`geohub-api` and `geohub-web`, tagged with the version and `latest`). `docker-compose.prod.yml` runs those images instead of building from source, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) describes environments, install, update, rollback and backups.
 
@@ -12,6 +14,11 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Development reads `.env.local` (`scripts/dev.mjs` and the `infra:*` scripts); `.env` is for staging and production. Rename an existing development `.env` to `.env.local`.
 - `docker-compose.prod.yml` no longer publishes the API and database ports on the host.
 - The web image serves the static app with Caddy instead of nginx and no longer proxies the API (the `proxy` service does). It has no host port: `WEB_PORT` is gone, and `docker compose up` alone no longer serves the app (development runs on the host, see the README; staging and production use `docker-compose.prod.yml`). nginx is gone from the project.
+
+### Fixed
+- Map Studio opens a saved map at its saved position, zoom, pitch and bearing. It used to open at the default view, and saving again stored that view. Changing the basemap keeps the position too.
+- Map Studio no longer marks a map as changed as soon as it is opened.
+- Saving a reopened map keeps the features of its WFS layers and its description. Both used to be cleared. A map that already lost its WFS features needs the layer added again.
 
 ## [0.13.0] - 2026-12-21
 

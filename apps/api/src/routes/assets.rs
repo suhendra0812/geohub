@@ -18,8 +18,9 @@ use crate::error::{AppError, Result};
 use crate::routes::{features, relations};
 use crate::state::AppState;
 
-pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form", "datasource", "raster"];
+pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form", "datasource", "raster", "field"];
 const MAX_CONFIG_BYTES: usize = 1024 * 1024;
+const FIELD_NOT_PUBLIC: &str = "a field deployment cannot be public: GeoHub Field needs a sign-in";
 const IMPORT_ONLY_VIA_ROUTE: &str = "config.import is set by importing from a data source, not through this API";
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -302,6 +303,18 @@ fn check_config_size(config: &Value) -> Result<()> {
     Ok(())
 }
 
+/// A field deployment points to a map its author can view. It grants nobody access to that map.
+/// One message for every reason, so it does not reveal whether an asset exists.
+async fn check_field_config(state: &AppState, p: &Principal, config: &Value) -> Result<()> {
+    let bad = || AppError::bad("mapId must be a map you can view");
+    let map = config.get("mapId").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(bad)?;
+    match acl::require_permission(state, Some(p), map, Permission::View).await {
+        Ok((head, _)) if head.asset_type == "map" => Ok(()),
+        Ok(_) | Err(AppError::NotFound | AppError::Forbidden(_)) => Err(bad()),
+        Err(e) => Err(e),
+    }
+}
+
 fn clean_tags(tags: Option<Vec<String>>) -> Vec<String> {
     let mut out: Vec<String> = tags.unwrap_or_default().into_iter().map(|t| t.trim().to_string()).collect();
     out.sort();
@@ -331,6 +344,12 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
     }
     if config.get("import").is_some() {
         return Err(AppError::bad(IMPORT_ONLY_VIA_ROUTE));
+    }
+    if asset_type == "field" {
+        if access == Visibility::Public {
+            return Err(AppError::bad(FIELD_NOT_PUBLIC));
+        }
+        check_field_config(&state, &p, &config).await?;
     }
     let inline = if asset_type == "dataset" { split_inline_data(&mut config) } else { None };
     check_config_size(&config)?;
@@ -419,6 +438,16 @@ pub async fn update(
             inline = split_inline_data(c);
         }
         check_config_size(c)?;
+    }
+
+    if head.asset_type == "field" && b.access.as_deref() == Some("public") {
+        return Err(AppError::bad(FIELD_NOT_PUBLIC));
+    }
+    if let (true, Some(c)) = (head.asset_type == "field", &b.config) {
+        let (cur,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+        if c.get("mapId") != cur.get("mapId") {
+            check_field_config(&state, &p, c).await?;
+        }
     }
 
     // `config.import` is owned by the import routes: carried over as stored,

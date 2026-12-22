@@ -18,9 +18,13 @@ interface OpResult {
   message?: string
 }
 
+/** Layer of an external service (WFS …). A saved map does not keep the asset's `config`, only `ogc`. */
+export const isServiceLayer = (l: LayerItem) =>
+  !!l.ogc || !!l.serviceType || l.config?.kind === 'ogc'
+
 /** Hosted dataset layer whose features live in the features table. */
 export const isHostedLayer = (l: LayerItem) =>
-  !!l.assetId && !!l.isUserDataset && l.config?.kind !== 'ogc'
+  !!l.assetId && !!l.isUserDataset && !isServiceLayer(l)
 
 /** Vector layers with in-memory features that the Edit panel can work on. */
 export const isEditableLayer = (l: LayerItem) =>

@@ -4,8 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, ChevronRight, Download, RefreshCw, X } from 'lucide-react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-import { ThemeCycleButton } from '../../theme'
-import { Logo } from '../../components/ui'
+import { Avatar, Logo } from '../../components/ui'
 import { useAuth } from '../../auth'
 import { useBranding } from '../../branding'
 import {
@@ -17,7 +16,8 @@ import {
 } from '../../field/db'
 import { downloadDeployment, legacyDatasets } from '../../field/deployments'
 import { isGone, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync'
-import { tx } from '../../i18n'
+import { tx, useLanguage } from '../../i18n'
+import { AccountTab } from './AccountTab'
 import { FieldMap } from './FieldMap'
 import { IssuesTab } from './IssuesTab'
 import { MapsTab, datasetTitles, fmtTime } from './MapsTab'
@@ -28,8 +28,11 @@ export function FieldPage() {
   const { id: activeId } = useParams()
   const navigate = useNavigate()
   const { user, offline } = useAuth()
+  useLanguage() // draws the page again when the language is changed on it
   const { appName } = useBranding()
-  const showIssues = useSearchParams()[0].get('view') === 'issues'
+  const view = useSearchParams()[0].get('view')
+  const showIssues = view === 'issues'
+  const showAccount = view === 'account'
   const [hand, setHand] = useState<'left' | 'right'>(() =>
     localStorage.getItem(HAND) === 'left' ? 'left' : 'right'
   )
@@ -152,10 +155,6 @@ export function FieldPage() {
           sync={sync}
           issues={issues.length}
           hand={hand}
-          onHand={(h) => {
-            localStorage.setItem(HAND, h)
-            setHand(h)
-          }}
           onChanged={() => void reload()}
           onMessage={(text) => setMsg({ text })}
         />
@@ -166,7 +165,7 @@ export function FieldPage() {
   return (
     <div className="field-root">
       <header className="field-header">
-        {activeId || showIssues ? (
+        {activeId || showIssues || showAccount ? (
           <>
             <Link
               to="/field"
@@ -177,7 +176,11 @@ export function FieldPage() {
               <ArrowLeft size={20} strokeWidth={1.75} />
             </Link>
             <strong className="grow">
-              {showIssues ? tx('Masalah sinkron', 'Sync issues') : (active?.title ?? '')}
+              {showIssues
+                ? tx('Masalah sinkron', 'Sync issues')
+                : showAccount
+                  ? tx('Akun & pengaturan', 'Account & settings')
+                  : (active?.title ?? '')}
             </strong>
           </>
         ) : (
@@ -197,12 +200,31 @@ export function FieldPage() {
         >
           <RefreshCw size={18} strokeWidth={1.75} className={sync?.running ? 'spin' : ''} />
         </button>
-        <ThemeCycleButton className="field-icon" />
+        {!showAccount && user && (
+          <Link
+            to="/field?view=account"
+            className="field-icon"
+            title={tx('Akun & pengaturan', 'Account & settings')}
+            aria-label={tx('Akun & pengaturan', 'Account & settings')}
+          >
+            <Avatar name={user.name} size={32} />
+          </Link>
+        )}
       </header>
 
       <main className="field-main">
         {showIssues ? (
           <IssuesTab issues={issues} titleOf={(x) => titles.get(x)} onChanged={reload} />
+        ) : showAccount ? (
+          <AccountTab
+            online={online}
+            sync={sync}
+            hand={hand}
+            onHand={(h) => {
+              localStorage.setItem(HAND, h)
+              setHand(h)
+            }}
+          />
         ) : activeId ? (
           deployments && (
             <div className="field-empty">
@@ -263,7 +285,6 @@ export function FieldPage() {
               queued={queued}
               online={online}
               busy={busy}
-              footer={`${tx('Masuk sebagai', 'Signed in as')} ${user?.name}`}
               onOpen={(id) => navigate(`/field/${id}`)}
               onDownload={(id) => void download(id)}
               onChanged={reload}

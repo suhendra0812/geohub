@@ -246,6 +246,46 @@
   gap: var(--space-3);
 }
 
+/* ---- account and settings */
+.field-account {
+  padding-top: var(--space-4);
+}
+.field-account h3 {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.field-settings {
+  gap: 0;
+  padding: 0 var(--space-4);
+}
+.field-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.field-setting:last-child {
+  border-bottom: 0;
+}
+.field-setting small {
+  display: block;
+  font-size: var(--text-base);
+}
+.field-setting :is(.seg, .theme-toggle) button {
+  min-height: 40px;
+  min-width: 44px;
+}
+.field-signout {
+  width: 100%;
+  height: 44px;
+  margin-top: var(--space-4);
+}
+
 /* ---- notices */
 .field-note {
   display: flex;
@@ -430,6 +470,9 @@
   font-size: var(--text-sm);
   line-height: 1.3;
   color: var(--text-2);
+}
+a.field-round {
+  text-decoration: none;
 }
 .field-top-title + .field-round {
   margin-left: auto;

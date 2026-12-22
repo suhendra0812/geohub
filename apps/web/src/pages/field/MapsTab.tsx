@@ -29,7 +29,6 @@ export function MapsTab({
   queued,
   online,
   busy,
-  footer,
   onOpen,
   onDownload,
   onChanged,
@@ -42,7 +41,6 @@ export function MapsTab({
   online: boolean
   /** The running download, if any. */
   busy: { id: string; done: number; total: number } | null
-  footer: string
   onOpen: (id: string) => void
   onDownload: (id: string) => void
   onChanged: () => Promise<void>
@@ -236,7 +234,6 @@ export function MapsTab({
           ))}
         </>
       )}
-      <p className="muted small">{footer}</p>
     </section>
   )
 }

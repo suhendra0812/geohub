@@ -1,7 +1,7 @@
 // A deployed map in the field: the layers as styled in Map Studio, GPS, and
 // adding and editing features on the layers the map allows.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, MoreVertical, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
 import { maplibregl, transformRequest } from '../../lib/maplibre'
@@ -20,7 +20,6 @@ import { FeatureForm, draftOf, type Draft } from './FeatureForm'
 import { FeatureSheet, PickSheet, type Hit } from './FeatureSheet'
 import { LayersSheet, LegendSheet } from './LayersSheet'
 import { MapControls } from './MapControls'
-import { MoreSheet } from './MoreSheet'
 import { FieldSheet } from './FieldSheet'
 import { LayerSymbol } from '../../components/LayerLegend'
 import type { SyncState } from '../../field/sync'
@@ -99,7 +98,6 @@ const OVERLAYS: maplibregl.LayerSpecification[] = [
 type Sheet =
   | { kind: 'layers' }
   | { kind: 'legend' }
-  | { kind: 'more' }
   | { kind: 'add' }
   | { kind: 'pick'; hits: Hit[] }
   | { kind: 'feature'; hit: Hit }
@@ -143,7 +141,6 @@ export function FieldMap({
   sync,
   issues,
   hand,
-  onHand,
   onChanged,
   onMessage
 }: {
@@ -154,7 +151,6 @@ export function FieldMap({
   issues: number
   /** The side of the map buttons. */
   hand: 'left' | 'right'
-  onHand: (hand: 'left' | 'right') => void
   onChanged: () => void
   onMessage: (text: string) => void
 }) {
@@ -543,16 +539,17 @@ export function FieldMap({
           >
             <RefreshCw size={18} strokeWidth={1.75} className={sync?.running ? 'spin' : ''} />
           </button>
-          <button
-            type="button"
-            className="field-round small"
-            onClick={() => setSheet({ kind: 'more' })}
-            title={tx('Lainnya', 'More')}
-            aria-label={tx('Lainnya', 'More')}
-          >
-            <MoreVertical size={20} strokeWidth={1.75} />
-            {issues > 0 && <b className="field-count">{issues}</b>}
-          </button>
+          {issues > 0 && (
+            <Link
+              to="/field?view=issues"
+              className="field-round small"
+              title={tx('Masalah sinkron', 'Sync issues')}
+              aria-label={tx('Masalah sinkron', 'Sync issues')}
+            >
+              <AlertTriangle size={18} strokeWidth={1.75} />
+              <b className="field-count">{issues}</b>
+            </Link>
+          )}
         </header>
       )}
       <div className="field-under-top">
@@ -605,16 +602,6 @@ export function FieldMap({
         />
       )}
       {sheet?.kind === 'legend' && <LegendSheet layers={layers} onClose={close} />}
-      {sheet?.kind === 'more' && (
-        <MoreSheet
-          online={online}
-          sync={sync}
-          issues={issues}
-          hand={hand}
-          onHand={onHand}
-          onClose={close}
-        />
-      )}
       {sheet?.kind === 'add' && (
         <FieldSheet
           title={<strong>{tx('Tambah ke layer', 'Add to layer')}</strong>}

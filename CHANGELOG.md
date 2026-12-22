@@ -4,6 +4,16 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- GeoHub Field: the geometry of an existing feature can be changed. *Edit geometry* in the form makes its points movable: drag one, drag the middle of a segment to add one, remove one, or move it to the pin or the GPS position. Every step can be undone, and it works offline.
+- GeoHub Field: the form and the feature panel show the coordinates of a point, the length of a line or the area of a polygon.
+- GeoHub Field: a legend, a compass that turns the map back to north, *Copy* for a feature's attributes, and *Directions* to a feature (opens Google Maps).
+- GeoHub Field: an *Account & settings* page, opened from the avatar on the start page: who is signed in, theme, language, map buttons on the left, and sign out. Signing out warns when changes are not sent yet.
+
+### Changed
+- GeoHub Field has a new layout. The map fills the screen, with the compass, legend, layer list, GPS and add buttons in one stack near the thumb. The add button opens the form at once, and points are placed with the pin in the middle of the map. The tabs at the bottom are gone: the list of maps is the start page, and sync issues open from there or from the map when there are any.
+- GeoHub Field: the phone's back button closes the open panel instead of leaving the map, and a form with unsaved input asks before it is discarded.
+
 ## [0.14.0] - 2026-12-22
 
 ### Added

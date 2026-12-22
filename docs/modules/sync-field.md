@@ -28,12 +28,18 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 
 - Installable. Officers download a [field deployment](#field-deployments): its map and the datasets in it, kept in IndexedDB.
 - The map is drawn as configured in Map Studio: layer order, symbols, labels, pop-ups, filters, calculated fields, field aliases and field order, basemap and starting view. Layer visibility can be changed on the device and is remembered there; the saved map does not change.
-- Features can be added and edited on layers marked *Editable in Field*, when the officer may edit the dataset. Other layers are read-only. Points, lines and polygons are captured with GPS or the map centre, through forms generated from the dataset schema: choice lists, ranges, defaults and required fields.
+- Features can be added and edited on layers marked *Editable in Field*, when the officer may edit the dataset. Other layers are read-only. Forms are generated from the dataset schema: choice lists, ranges, defaults and required fields.
+- The add button opens the form over the lower half of the map (beside it on a wide screen). Points are placed where the pin is, in the middle of the free part of the map, or at the GPS fix itself while the map follows GPS. Tapping the map brings that spot under the pin.
+- *Edit geometry* makes the points of an existing feature movable, on every part and ring. Until then its shape cannot be changed by accident. The geometry is sent only when it changed.
+- `_gps_accuracy_m` is stored when a point feature was placed by GPS, and cleared when it is moved by hand.
+- The form shows the coordinates (latitude, longitude), length or area. They are calculated on the WGS84 ellipsoid on the device and agree with PostGIS `geography` at the size of field features.
+- Account and settings (theme, language, side of the map buttons, sign out) are on the start page, behind the avatar. The side of the buttons is remembered per device.
+- The phone's back button closes the top panel. One history entry stands for all open panels (`FieldSheet.tsx`).
 - Services, tiles and rasters are shown only when online. GeoJSON stored in the map works offline, read-only.
 - Edits are written locally first and queued. Consecutive edits to the same feature are merged.
 - `syncAll()` pushes the queue, then pulls.
 - Photos and audio are uploaded after their feature exists on the server (presigned PUT, then `complete`).
-- Conflicts keep the server copy and appear in the *Masalah* (Issues) tab. Nothing is dropped without the officer discarding it.
+- Conflicts keep the server copy and appear under *Masalah sinkron* (Sync issues). Nothing is dropped without the officer discarding it.
 - An edit or attachment the server refuses (row outside the officer's policy, share withdrawn, item deleted, server fault) stays queued, is shown in Issues and is tried again on every sync until the officer discards it. The other datasets still sync.
 - A save sends only the changed fields, based on the version the officer had opened. If someone else's change arrived while the form was open, the result is a conflict, not an overwrite.
 - The edit, its queue entry and its Issues card are written in one transaction, so a closed or crashed app never leaves half of them.
@@ -72,7 +78,8 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
 - No automatic merge of conflicting edits; a person chooses.
 - A dataset with more than 50,000 features is not downloaded; its layer is marked *too large for offline*. A related table above that size is not shown.
 - Everyone who signs in on a device shares its data and queue; edits are sent as the person signed in at that moment.
-- Geometry of an existing feature cannot be moved in Field, only its attributes.
+- Placing a point does not snap to other features.
+- A form that was not saved is not kept as a draft when the app closes.
 - The basemap works offline only in areas already viewed online.
 - Attachments sync only from Field. The QGIS plugin does not handle them.
 

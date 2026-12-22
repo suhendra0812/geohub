@@ -492,6 +492,7 @@ async function applyResult(assetId: string, op: QueuedOp, r: OpResult) {
     assetId,
     id: op.id,
     local: op.op === 'upsert' ? op.properties : undefined,
+    reshaped: op.op === 'upsert' && op.base_version !== null && !!op.geometry,
     at: new Date().toISOString()
   }
   await db.atomic(EDIT_STORES, async (s) => {

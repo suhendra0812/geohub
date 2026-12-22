@@ -1,34 +1,48 @@
 // GeoHub Field — offline-first data collection on deployed maps (installable PWA).
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, Download, Library, Map as MapIcon, RefreshCw } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { AlertTriangle, ArrowLeft, ChevronRight, Download, RefreshCw, X } from 'lucide-react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-import { ThemeCycleButton } from '../../theme'
-import { Logo } from '../../components/ui'
+import { Avatar, Logo } from '../../components/ui'
 import { useAuth } from '../../auth'
 import { useBranding } from '../../branding'
-import { db, type ConflictRecord, type DatasetMeta, type DeploymentMeta } from '../../field/db'
+import {
+  db,
+  type ConflictRecord,
+  type DatasetMeta,
+  type DeploymentMeta,
+  type QueuedOp
+} from '../../field/db'
 import { downloadDeployment, legacyDatasets } from '../../field/deployments'
 import { isGone, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync'
-import { tx } from '../../i18n'
+import { tx, useLanguage } from '../../i18n'
+import { AccountTab } from './AccountTab'
 import { FieldMap } from './FieldMap'
 import { IssuesTab } from './IssuesTab'
 import { MapsTab, datasetTitles, fmtTime } from './MapsTab'
 
-type Tab = 'maps' | 'map' | 'issues'
+const HAND = 'geohub_field_hand'
 
 export function FieldPage() {
   const { id: activeId } = useParams()
   const navigate = useNavigate()
   const { user, offline } = useAuth()
+  useLanguage() // draws the page again when the language is changed on it
   const { appName } = useBranding()
-  const [tab, setTab] = useState<Tab>(activeId ? 'map' : 'maps')
+  const view = useSearchParams()[0].get('view')
+  const showIssues = view === 'issues'
+  const showAccount = view === 'account'
+  const [hand, setHand] = useState<'left' | 'right'>(() =>
+    localStorage.getItem(HAND) === 'left' ? 'left' : 'right'
+  )
   const [sync, setSync] = useState<SyncState | null>(null)
   const [online, setOnline] = useState(navigator.onLine)
   const [deployments, setDeployments] = useState<DeploymentMeta[] | null>(null)
   const [legacy, setLegacy] = useState<DatasetMeta[]>([])
   const [titles, setTitles] = useState<Map<string, string>>(new Map())
+  /** Edits waiting to be sent, per dataset. */
+  const [queued, setQueued] = useState<Record<string, number>>({})
   const [issues, setIssues] = useState<ConflictRecord[]>([])
   const [busy, setBusy] = useState<{ id: string; done: number; total: number } | null>(null)
   const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null)
@@ -39,6 +53,10 @@ export function FieldPage() {
       setLegacy(await legacyDatasets())
       setTitles(await datasetTitles())
       setIssues(await db.all<ConflictRecord>('conflicts'))
+      const waiting: Record<string, number> = {}
+      for (const q of await db.all<QueuedOp>('queue'))
+        waiting[q.assetId] = (waiting[q.assetId] ?? 0) + 1
+      setQueued(waiting)
       setDeployments(list.sort((a, b) => a.title.localeCompare(b.title)))
     } catch (e) {
       setMsg({ text: (e as Error).message, err: true })
@@ -61,9 +79,12 @@ export function FieldPage() {
       window.removeEventListener('offline', off)
     }
   }, [reload])
+  // Good news goes away by itself; what went wrong stays until it is read.
   useEffect(() => {
-    if (activeId) setTab('map')
-  }, [activeId])
+    if (!msg || msg.err) return
+    const t = setTimeout(() => setMsg(null), 6000)
+    return () => clearTimeout(t)
+  }, [msg])
 
   const download = async (id: string) => {
     setBusy({ id, done: 0, total: 0 })
@@ -100,38 +121,8 @@ export function FieldPage() {
   }
 
   const active = deployments?.find((d) => d.id === activeId)
-  return (
-    <div className="field-root">
-      <header className="field-header">
-        <Link to="/" className="field-brand">
-          <Logo compact />
-          <span className="field-brand-name">
-            {appName} <span>Field</span>
-          </span>
-        </Link>
-        <div className="field-status">
-          <span
-            className={`field-dot ${online ? 'on' : 'off'}`}
-            title={online ? 'Online' : 'Offline'}
-          />
-          <span>{online ? 'Online' : 'Offline'}</span>
-          {!!sync?.pending && (
-            <span className="ui-badge warning">
-              {sync.pending} {tx('antre', 'queued')}
-            </span>
-          )}
-          <button
-            className="field-btn small"
-            disabled={!online || sync?.running}
-            onClick={() => void syncAll()}
-          >
-            <RefreshCw size={14} strokeWidth={1.75} className={sync?.running ? 'spin' : ''} />{' '}
-            {sync?.running ? tx('Sinkron…', 'Syncing…') : tx('Sinkron', 'Sync')}
-          </button>
-          <ThemeCycleButton className="field-btn small ghost icon" />
-        </div>
-      </header>
-
+  const notices = (
+    <div className="field-toasts" role="status">
       {offline && (
         <div className="field-note">
           {tx(
@@ -146,39 +137,96 @@ export function FieldPage() {
         </div>
       )}
       {msg && (
-        <div className={`field-note ${msg.err ? 'err' : ''}`} onClick={() => setMsg(null)}>
-          {msg.text}
-        </div>
+        <button className={`field-note ${msg.err ? 'err' : ''}`} onClick={() => setMsg(null)}>
+          <span className="grow">{msg.text}</span>
+          <X size={16} strokeWidth={1.75} />
+        </button>
       )}
+    </div>
+  )
+
+  if (activeId && active && active.status !== 'partial')
+    return (
+      <div className="field-root">
+        <FieldMap
+          key={active.id}
+          deployment={active}
+          online={online}
+          sync={sync}
+          issues={issues.length}
+          hand={hand}
+          onChanged={() => void reload()}
+          onMessage={(text) => setMsg({ text })}
+        />
+        {notices}
+      </div>
+    )
+
+  return (
+    <div className="field-root">
+      <header className="field-header">
+        {activeId || showIssues || showAccount ? (
+          <>
+            <Link
+              to="/field"
+              className="field-icon"
+              title={tx('Kembali ke daftar', 'Back to the list')}
+              aria-label={tx('Kembali ke daftar', 'Back to the list')}
+            >
+              <ArrowLeft size={20} strokeWidth={1.75} />
+            </Link>
+            <strong className="grow">
+              {showIssues
+                ? tx('Masalah sinkron', 'Sync issues')
+                : showAccount
+                  ? tx('Akun & pengaturan', 'Account & settings')
+                  : (active?.title ?? '')}
+            </strong>
+          </>
+        ) : (
+          <Link to="/" className="field-brand grow">
+            <Logo compact />
+            <span className="field-brand-name">
+              {appName} <span>Field</span>
+            </span>
+          </Link>
+        )}
+        <button
+          className="field-icon"
+          disabled={!online || sync?.running}
+          onClick={() => void syncAll()}
+          title={tx('Sinkronkan', 'Sync')}
+          aria-label={tx('Sinkronkan', 'Sync')}
+        >
+          <RefreshCw size={18} strokeWidth={1.75} className={sync?.running ? 'spin' : ''} />
+        </button>
+        {!showAccount && user && (
+          <Link
+            to="/field?view=account"
+            className="field-icon"
+            title={tx('Akun & pengaturan', 'Account & settings')}
+            aria-label={tx('Akun & pengaturan', 'Account & settings')}
+          >
+            <Avatar name={user.name} size={32} />
+          </Link>
+        )}
+      </header>
 
       <main className="field-main">
-        {tab === 'maps' && (
-          <MapsTab
-            deployments={deployments ?? []}
-            legacy={legacy}
+        {showIssues ? (
+          <IssuesTab issues={issues} titleOf={(x) => titles.get(x)} onChanged={reload} />
+        ) : showAccount ? (
+          <AccountTab
             online={online}
-            busy={busy}
-            footer={`${tx('Masuk sebagai', 'Signed in as')} ${user?.name} · ${tx('terakhir sinkron', 'last sync')} ${fmtTime(sync?.lastSync ?? null)}`}
-            onOpen={(id) => {
-              navigate(`/field/${id}`)
-              setTab('map')
+            sync={sync}
+            hand={hand}
+            onHand={(h) => {
+              localStorage.setItem(HAND, h)
+              setHand(h)
             }}
-            onDownload={(id) => void download(id)}
-            onChanged={reload}
-            onMessage={(text) => setMsg({ text })}
           />
-        )}
-
-        {tab === 'map' &&
-          deployments &&
-          (active && active.status !== 'partial' ? (
-            <FieldMap
-              key={active.id}
-              deployment={active}
-              onChanged={() => void reload()}
-              onMessage={(text) => setMsg({ text })}
-            />
-          ) : activeId ? (
+        ) : activeId ? (
+          deployments && (
             <div className="field-empty">
               <Download size={28} strokeWidth={1.75} />
               <span>
@@ -203,35 +251,49 @@ export function FieldPage() {
                     : tx('Butuh koneksi', 'Needs a connection')}
               </button>
             </div>
-          ) : (
-            <div className="field-empty">
-              <Library size={28} strokeWidth={1.75} />
-              <span>{tx('Pilih peta dari tab Daftar.', 'Choose a map from the List tab.')}</span>
+          )
+        ) : (
+          <>
+            <div className="field-summary">
+              <i className={`field-dot ${online ? 'on' : 'off'}`} />
+              <span className="grow">
+                {online ? 'Online' : 'Offline'} ·{' '}
+                {sync?.running
+                  ? tx('sinkron…', 'syncing…')
+                  : sync?.pending
+                    ? tx('{n} perubahan belum terkirim', '{n} changes not sent', {
+                        n: sync.pending
+                      })
+                    : tx('semua perubahan terkirim', 'all changes sent')}
+              </span>
+              <span className="muted">{fmtTime(sync?.lastSync ?? null)}</span>
             </div>
-          ))}
-
-        {tab === 'issues' && (
-          <IssuesTab issues={issues} titleOf={(x) => titles.get(x)} onChanged={reload} />
+            {issues.length > 0 && (
+              <Link to="/field?view=issues" className="field-alert">
+                <AlertTriangle size={18} strokeWidth={1.75} />
+                <span className="grow">
+                  {tx('{n} perubahan perlu diperiksa', '{n} changes need a look', {
+                    n: issues.length
+                  })}
+                </span>
+                <ChevronRight size={16} strokeWidth={1.75} />
+              </Link>
+            )}
+            <MapsTab
+              deployments={deployments ?? []}
+              legacy={legacy}
+              queued={queued}
+              online={online}
+              busy={busy}
+              onOpen={(id) => navigate(`/field/${id}`)}
+              onDownload={(id) => void download(id)}
+              onChanged={reload}
+              onMessage={(text) => setMsg({ text })}
+            />
+          </>
         )}
       </main>
-
-      <nav className="field-tabs">
-        <button className={tab === 'maps' ? 'active' : ''} onClick={() => setTab('maps')}>
-          <Library size={20} strokeWidth={1.75} />
-          <span>{tx('Daftar', 'List')}</span>
-        </button>
-        <button className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
-          <MapIcon size={20} strokeWidth={1.75} />
-          <span>{tx('Peta', 'Map')}</span>
-        </button>
-        <button className={tab === 'issues' ? 'active' : ''} onClick={() => setTab('issues')}>
-          <AlertTriangle size={20} strokeWidth={1.75} />
-          <span>
-            {tx('Masalah', 'Issues')}
-            {issues.length ? ` (${issues.length})` : ''}
-          </span>
-        </button>
-      </nav>
+      {notices}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 // The attribute form of a feature, with its attachments and related records.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Plus, Trash2 } from 'lucide-react'
 import {
   db,
   type CachedFeature,
@@ -9,8 +10,12 @@ import {
   type FieldRelation
 } from '../../field/db'
 import { attach, deleteFeature, saveFeature, syncAll } from '../../field/sync'
+import { isComplete, pathsOf } from '../../lib/geometryEdit'
 import { tx } from '../../i18n'
 import { confirmDialog } from '../../components/dialogs'
+import { FieldSheet } from './FieldSheet'
+import { GeometryBar } from './GeometryBar'
+import type { Reshape } from './useReshape'
 
 export type Draft = {
   id: string | null
@@ -45,12 +50,21 @@ export function FeatureForm({
   dataset,
   features,
   draft,
+  shape,
+  onPlace,
+  onStartShape,
+  onCover,
   onClose,
   onSaved
 }: {
   dataset: DatasetMeta
   features: CachedFeature[]
   draft: Draft
+  /** The shape on the map. A table record has none. */
+  shape?: Reshape
+  onPlace?: (how: 'add' | 'move') => void
+  onStartShape?: () => void
+  onCover?: (box: DOMRect) => void
   onClose: () => void
   /** The feature that was saved, or null after a deletion. */
   onSaved: (id: string | null) => void
@@ -68,6 +82,7 @@ export function FeatureForm({
           ...draft.props
         }
   )
+  const [initial] = useState(values)
   const [photos, setPhotos] = useState<File[]>([])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -98,6 +113,15 @@ export function FeatureForm({
 
   const save = async () => {
     if (busy.current) return
+    const step = shape?.step
+    if (step && !isComplete(step.geometry))
+      return setError(
+        step.geometry.type === 'Point'
+          ? tx('Lokasi belum diatur. Ketuk “Tambah titik”.', 'No location yet. Tap “Add point”.')
+          : pathsOf(step.geometry)[0].kind === 'line'
+            ? tx('Garis butuh minimal 2 titik.', 'A line needs at least 2 points.')
+            : tx('Poligon butuh minimal 3 titik.', 'A polygon needs at least 3 points.')
+      )
     const missing = fields.filter(
       (f) => f.nullable === false && (values[f.name] === undefined || values[f.name] === '')
     )
@@ -134,23 +158,29 @@ export function FeatureForm({
     if (!draft.id)
       for (const f of dataset.schema ?? [])
         if (f.relation && values[f.name] != null) props[f.name] = values[f.name]
+    // How the position was taken: a point moved by hand no longer has a GPS accuracy.
+    if (step?.geometry.type === 'Point' && step.accuracy !== undefined)
+      if (step.accuracy !== null || values._gps_accuracy_m != null)
+        props._gps_accuracy_m = step.accuracy
     if (!draft.id) props._collected_at = new Date().toISOString()
     // Only what changed: the other values may have been changed by someone else meanwhile.
     const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
     const changed = draft.id
       ? Object.fromEntries(Object.entries(props).filter(([k, v]) => !same(v, draft.props[k])))
       : props
+    const geometry = step?.geometry ?? draft.geometry
+    const reshaped = !same(geometry, draft.geometry)
     setBusy(true)
     setError(null)
     try {
       const known = draft.id ?? storedId.current
       const id =
-        draft.id && !Object.keys(changed).length
+        draft.id && !reshaped && !Object.keys(changed).length
           ? draft.id
           : await saveFeature(
               dataset.id,
               known,
-              draft.id ? null : draft.geometry,
+              draft.id && !reshaped ? null : geometry,
               changed,
               draft.seen
             )
@@ -188,123 +218,154 @@ export function FeatureForm({
     }
   }
 
+  // A complaint about the shape is out of date as soon as the shape changes.
+  useEffect(() => setError(null), [shape?.step?.geometry])
+  const dirty =
+    JSON.stringify(values) !== JSON.stringify(initial) || photos.length > 0 || !!shape?.canUndo
+  const close = async () => {
+    if (busy.current) return
+    if (
+      dirty &&
+      !(await confirmDialog({
+        title: tx('Buang isian ini?', 'Discard this form?'),
+        message: tx('Yang Anda isi belum disimpan.', 'What you entered is not saved.'),
+        confirmLabel: tx('Buang', 'Discard'),
+        danger: true
+      }))
+    )
+      return
+    onClose()
+  }
+
   return (
-    <div className="field-sheet">
-      <div className="field-sheet-head">
-        <strong>
-          {draft.id ? tx('Ubah fitur', 'Edit feature') : tx('Fitur baru', 'New feature')}
-          <span className="muted small"> · {dataset.title}</span>
-        </strong>
-        <button className="field-btn ghost small" onClick={onClose}>
-          {tx('Tutup', 'Close')}
-        </button>
-      </div>
-      <div className="field-form">
-        {fields.length === 0 && (
-          <p className="muted small">
-            {tx('Dataset tanpa skema atribut.', 'Dataset has no attribute schema.')}
-          </p>
-        )}
-        {fields.map((f) => {
-          const t = inputType(f)
-          return (
-            <label key={f.name} className={t === 'checkbox' ? 'check' : ''}>
-              <span>
-                {f.alias || f.name}
-                {f.nullable === false && ' *'}
-              </span>
-              {f.domain?.type === 'coded' ? (
-                <select
-                  disabled={!dataset.canWrite}
-                  value={
-                    values[f.name] === undefined || values[f.name] === null
-                      ? ''
-                      : String(values[f.name])
-                  }
-                  onChange={(e) => {
-                    const hit =
-                      f.domain?.type === 'coded'
-                        ? f.domain.values.find((v) => String(v.code) === e.target.value)
-                        : undefined
-                    set(f.name, hit ? hit.code : e.target.value === '' ? null : e.target.value)
-                  }}
-                >
-                  <option value="">{tx('— pilih —', '— choose —')}</option>
-                  {f.domain.values.map((v) => (
-                    <option key={String(v.code)} value={String(v.code)}>
-                      {v.label || String(v.code)}
-                    </option>
-                  ))}
-                </select>
-              ) : t === 'checkbox' ? (
-                <input
-                  type="checkbox"
-                  disabled={!dataset.canWrite}
-                  checked={Boolean(values[f.name])}
-                  onChange={(e) => set(f.name, e.target.checked)}
-                />
-              ) : (
-                <input
-                  type={t}
-                  step={f.dataType === 'decimal' ? 'any' : undefined}
-                  min={f.domain?.type === 'range' ? (f.domain.min ?? undefined) : undefined}
-                  max={f.domain?.type === 'range' ? (f.domain.max ?? undefined) : undefined}
-                  disabled={!dataset.canWrite}
-                  value={
-                    values[f.name] === undefined || values[f.name] === null
-                      ? ''
-                      : String(values[f.name])
-                  }
-                  onChange={(e) => set(f.name, e.target.value)}
-                />
-              )}
-              {f.description && <small className="muted small">{f.description}</small>}
-            </label>
-          )
-        })}
-        {dataset.canWrite && (
-          <label>
-            <span>{tx('Foto / lampiran', 'Photo / attachment')}</span>
-            <input
-              type="file"
-              accept="image/*,audio/*,application/pdf"
-              capture="environment"
-              multiple
-              onChange={(e) => setPhotos(Array.from(e.target.files ?? []))}
-            />
-            {photos.length > 0 && (
-              <span className="muted small">{photos.length} file akan diunggah saat sinkron</span>
-            )}
-          </label>
-        )}
-        {error && <div className="field-note err">{error}</div>}
-        {(dataset.relations ?? []).map((r) =>
-          draft.id ? (
-            <RelatedSection key={r.id} relation={r} parentId={draft.id} />
-          ) : (
-            <p key={r.id} className="muted small">
-              {tx(
-                'Simpan fitur ini dulu untuk menambah {n}.',
-                'Save this feature first to add {n}.',
-                { n: r.name }
-              )}
-            </p>
-          )
-        )}
-      </div>
-      {dataset.canWrite && (
-        <div className="field-sheet-foot">
-          {draft.id && (
-            <button className="field-btn danger" disabled={saving} onClick={() => void remove()}>
-              {tx('Hapus', 'Delete')}
-            </button>
-          )}
+    <FieldSheet
+      fixed
+      onClose={() => void close()}
+      onCover={onCover}
+      title={
+        <>
+          <strong>
+            {draft.id ? tx('Ubah fitur', 'Edit feature') : tx('Fitur baru', 'New feature')}
+          </strong>
+          <span className="muted small">{dataset.title}</span>
+        </>
+      }
+      action={
+        dataset.canWrite && (
           <button className="field-btn" disabled={saving} onClick={() => void save()}>
             {tx('Simpan', 'Save')}
           </button>
-        </div>
+        )
+      }
+    >
+      {error && <div className="field-note err">{error}</div>}
+      {shape && onPlace && onStartShape && dataset.canWrite && (
+        <GeometryBar shape={shape} disabled={saving} onPlace={onPlace} onStart={onStartShape} />
       )}
-    </div>
+      {fields.length === 0 && (
+        <p className="muted small">
+          {tx('Dataset tanpa skema atribut.', 'Dataset has no attribute schema.')}
+        </p>
+      )}
+      {fields.map((f) => {
+        const t = inputType(f)
+        return (
+          <label key={f.name} className={t === 'checkbox' ? 'check' : ''}>
+            <span>
+              {f.alias || f.name}
+              {f.nullable === false && ' *'}
+            </span>
+            {f.domain?.type === 'coded' ? (
+              <select
+                disabled={!dataset.canWrite}
+                value={
+                  values[f.name] === undefined || values[f.name] === null
+                    ? ''
+                    : String(values[f.name])
+                }
+                onChange={(e) => {
+                  const hit =
+                    f.domain?.type === 'coded'
+                      ? f.domain.values.find((v) => String(v.code) === e.target.value)
+                      : undefined
+                  set(f.name, hit ? hit.code : e.target.value === '' ? null : e.target.value)
+                }}
+              >
+                <option value="">{tx('— pilih —', '— choose —')}</option>
+                {f.domain.values.map((v) => (
+                  <option key={String(v.code)} value={String(v.code)}>
+                    {v.label || String(v.code)}
+                  </option>
+                ))}
+              </select>
+            ) : t === 'checkbox' ? (
+              <input
+                type="checkbox"
+                disabled={!dataset.canWrite}
+                checked={Boolean(values[f.name])}
+                onChange={(e) => set(f.name, e.target.checked)}
+              />
+            ) : (
+              <input
+                type={t}
+                step={f.dataType === 'decimal' ? 'any' : undefined}
+                min={f.domain?.type === 'range' ? (f.domain.min ?? undefined) : undefined}
+                max={f.domain?.type === 'range' ? (f.domain.max ?? undefined) : undefined}
+                disabled={!dataset.canWrite}
+                value={
+                  values[f.name] === undefined || values[f.name] === null
+                    ? ''
+                    : String(values[f.name])
+                }
+                onChange={(e) => set(f.name, e.target.value)}
+              />
+            )}
+            {f.description && <small className="muted small">{f.description}</small>}
+          </label>
+        )
+      })}
+      {dataset.canWrite && (
+        <label>
+          <span>{tx('Foto / lampiran', 'Photo / attachment')}</span>
+          <input
+            type="file"
+            accept="image/*,audio/*,application/pdf"
+            capture="environment"
+            multiple
+            onChange={(e) => setPhotos(Array.from(e.target.files ?? []))}
+          />
+          {photos.length > 0 && (
+            <span className="muted small">
+              {tx('{n} file akan diunggah saat sinkron', '{n} files will be uploaded on sync', {
+                n: photos.length
+              })}
+            </span>
+          )}
+        </label>
+      )}
+      {(dataset.relations ?? []).map((r) =>
+        draft.id ? (
+          <RelatedSection key={r.id} relation={r} parentId={draft.id} />
+        ) : (
+          <p key={r.id} className="muted small">
+            {tx(
+              'Simpan fitur ini dulu untuk menambah {n}.',
+              'Save this feature first to add {n}.',
+              { n: r.name }
+            )}
+          </p>
+        )
+      )}
+      {dataset.canWrite && draft.id && (
+        <button
+          className="field-btn ghost field-delete"
+          disabled={saving}
+          onClick={() => void remove()}
+        >
+          <Trash2 size={16} strokeWidth={1.75} /> {tx('Hapus fitur', 'Delete feature')}
+        </button>
+      )}
+    </FieldSheet>
   )
 }
 
@@ -361,19 +422,22 @@ export function RelatedSection({
           {f.dirty && <span className="ui-badge warning">{tx('belum sinkron', 'not synced')}</span>}
         </button>
       ))}
-      {open && (
-        <FeatureForm
-          dataset={child}
-          features={rows}
-          draft={open}
-          onClose={() => setOpen(null)}
-          onSaved={async () => {
-            setOpen(null)
-            await load()
-            void syncAll()
-          }}
-        />
-      )}
+      {open &&
+        createPortal(
+          <FeatureForm
+            dataset={child}
+            features={rows}
+            draft={open}
+            onClose={() => setOpen(null)}
+            onSaved={async () => {
+              setOpen(null)
+              await load()
+              void syncAll()
+            }}
+          />,
+          // Over the whole map, not inside the parent's panel.
+          document.querySelector('.field-collect') ?? document.body
+        )}
     </div>
   )
 }

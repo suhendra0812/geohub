@@ -140,6 +140,8 @@ export interface ConflictRecord {
   status: 'conflict' | 'denied' | 'error' | 'waiting'
   message?: string
   local?: Record<string, unknown>
+  /** The edit also changed the shape. */
+  reshaped?: boolean
   server?: unknown
   at: string
 }

@@ -67,6 +67,23 @@ feature history (per-snapshot policies, `as_of`, restore, stored conflicts),
 anonymous access, read-only API keys, presigned upload/download to object storage,
 the SSRF guard, and the audit log.
 
+### Test data
+
+Delete test data as soon as a test is done, so it does not fill the database and the object storage. This covers everything a test created: datasets, maps, apps, rasters, files, data sources, teams, users, API keys and unfinished uploads.
+
+The one exception is the use-case data: the real, public OpenStreetMap datasets and what is built on them stay.
+
+The E2E tests leave their users, teams and assets behind. Run them against a throwaway stack and remove it with its volumes afterwards, not against the development or staging stack:
+
+```sh
+export API_PORT=38080 DB_PORT=35432 STORAGE_PORT=39000   # free ports, next to the other stacks
+docker compose -p geohub-e2e up -d --build --wait db storage api
+GEOHUB_E2E_URL=http://127.0.0.1:38080 GEOHUB_E2E_PASSWORD=... cargo test -p geohub-api --test e2e
+docker compose -p geohub-e2e down -v                     # removes only the geohub-e2e containers and volumes
+```
+
+For manual testing, delete what you created from the app (Catalogue, then members and teams) when you finish.
+
 ## Pull requests
 
 A pull request adds an entry under `## [Unreleased]` in [CHANGELOG.md](../CHANGELOG.md), grouped as Added, Changed, Fixed or Removed, written for the people who use GeoHub. The **Changelog** check fails without one. A change that needs no entry (tooling, a refactor, tests, a docs-only edit) takes the `no-changelog` label instead; add the label and the check passes again. The release notes are built from the CHANGELOG, so an entry that is missing is a line missing from the release.

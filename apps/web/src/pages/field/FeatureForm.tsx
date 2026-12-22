@@ -1,5 +1,5 @@
 // The attribute form of a feature, with its attachments and related records.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import {
   db,
@@ -16,7 +16,16 @@ export type Draft = {
   id: string | null
   geometry: GeoJSON.Geometry | null
   props: Record<string, unknown>
+  /** The row being edited, as it was when the form opened. */
+  seen?: CachedFeature
 }
+
+export const draftOf = (row: CachedFeature): Draft => ({
+  id: row.id,
+  geometry: row.feature.geometry ?? null,
+  props: { ...(row.feature.properties ?? {}) },
+  seen: row
+})
 
 function inputType(f: FieldField) {
   switch (f.dataType) {
@@ -61,6 +70,16 @@ export function FeatureForm({
   )
   const [photos, setPhotos] = useState<File[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  // The state only disables the buttons after a render; a double tap can be faster.
+  const busy = useRef(false)
+  const setBusy = (on: boolean) => {
+    busy.current = on
+    setSaving(on)
+  }
+  // What an attempt that failed halfway already stored: trying again must not store it twice.
+  const storedId = useRef<string | null>(null)
+  const attached = useRef(new Set<File>())
 
   // Schema from the dataset definition; otherwise infer from cached rows.
   const fields: FieldField[] = useMemo(() => {
@@ -78,6 +97,7 @@ export function FeatureForm({
   const set = (k: string, v: unknown) => setValues((p) => ({ ...p, [k]: v }))
 
   const save = async () => {
+    if (busy.current) return
     const missing = fields.filter(
       (f) => f.nullable === false && (values[f.name] === undefined || values[f.name] === '')
     )
@@ -115,13 +135,41 @@ export function FeatureForm({
       for (const f of dataset.schema ?? [])
         if (f.relation && values[f.name] != null) props[f.name] = values[f.name]
     if (!draft.id) props._collected_at = new Date().toISOString()
-    const id = await saveFeature(dataset.id, draft.id, draft.geometry, props)
-    for (const p of photos) await attach(dataset.id, id, p, p.name || `foto-${Date.now()}.jpg`)
-    onSaved(id)
+    // Only what changed: the other values may have been changed by someone else meanwhile.
+    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+    const changed = draft.id
+      ? Object.fromEntries(Object.entries(props).filter(([k, v]) => !same(v, draft.props[k])))
+      : props
+    setBusy(true)
+    setError(null)
+    try {
+      const known = draft.id ?? storedId.current
+      const id =
+        draft.id && !Object.keys(changed).length
+          ? draft.id
+          : await saveFeature(
+              dataset.id,
+              known,
+              draft.id ? null : draft.geometry,
+              changed,
+              draft.seen
+            )
+      storedId.current = id
+      for (const p of photos) {
+        if (attached.current.has(p)) continue
+        await attach(dataset.id, id, p, p.name || `foto-${Date.now()}.jpg`)
+        attached.current.add(p)
+      }
+      onSaved(id)
+    } catch (e) {
+      setError(tx('Gagal menyimpan: {m}', 'Could not save: {m}', { m: (e as Error).message }))
+      setBusy(false)
+    }
   }
 
   const remove = async () => {
     if (
+      busy.current ||
       !draft.id ||
       !(await confirmDialog({
         title: tx('Hapus fitur ini?', 'Delete this feature?'),
@@ -130,8 +178,14 @@ export function FeatureForm({
       }))
     )
       return
-    await deleteFeature(dataset.id, draft.id)
-    onSaved(null)
+    setBusy(true)
+    try {
+      await deleteFeature(dataset.id, draft.id, draft.seen)
+      onSaved(null)
+    } catch (e) {
+      setError(tx('Gagal menghapus: {m}', 'Could not delete: {m}', { m: (e as Error).message }))
+      setBusy(false)
+    }
   }
 
   return (
@@ -139,6 +193,7 @@ export function FeatureForm({
       <div className="field-sheet-head">
         <strong>
           {draft.id ? tx('Ubah fitur', 'Edit feature') : tx('Fitur baru', 'New feature')}
+          <span className="muted small"> · {dataset.title}</span>
         </strong>
         <button className="field-btn ghost small" onClick={onClose}>
           {tx('Tutup', 'Close')}
@@ -240,11 +295,11 @@ export function FeatureForm({
       {dataset.canWrite && (
         <div className="field-sheet-foot">
           {draft.id && (
-            <button className="field-btn danger" onClick={() => void remove()}>
+            <button className="field-btn danger" disabled={saving} onClick={() => void remove()}>
               {tx('Hapus', 'Delete')}
             </button>
           )}
-          <button className="field-btn" onClick={() => void save()}>
+          <button className="field-btn" disabled={saving} onClick={() => void save()}>
             {tx('Simpan', 'Save')}
           </button>
         </div>
@@ -300,13 +355,7 @@ export function RelatedSection({
         )}
       </div>
       {rows.slice(0, 5).map((f) => (
-        <button
-          key={f.id}
-          className="field-related-row"
-          onClick={() =>
-            setOpen({ id: f.id, geometry: null, props: { ...(f.feature.properties ?? {}) } })
-          }
-        >
+        <button key={f.id} className="field-related-row" onClick={() => setOpen(draftOf(f))}>
           {shown.map((s) => String(f.feature.properties?.[s.name] ?? '—')).join(' · ') ||
             f.id.slice(0, 8)}
           {f.dirty && <span className="ui-badge warning">{tx('belum sinkron', 'not synced')}</span>}

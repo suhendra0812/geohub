@@ -13,6 +13,7 @@ import {
   type SavedMapConfig
 } from './db'
 import {
+  ensureSession,
   exclusive,
   fetchDataset,
   hasUnsent,
@@ -120,6 +121,7 @@ export function downloadDeployment(
   onProgress?: (done: number, total: number) => void
 ): Promise<DeploymentMeta> {
   return exclusive(async () => {
+    await ensureSession()
     let d = await readDeployment(id)
     await db.put('deployments', d)
     const ids = Object.keys(d.datasets)

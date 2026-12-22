@@ -34,7 +34,10 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 - `syncAll()` pushes the queue, then pulls.
 - Photos and audio are uploaded after their feature exists on the server (presigned PUT, then `complete`).
 - Conflicts keep the server copy and appear in the *Masalah* (Issues) tab. Nothing is dropped without the officer discarding it.
-- When the server refuses a whole dataset (share withdrawn, item deleted, now read-only) or an attachment, it stays queued, is shown in Issues and is tried again on every sync. The other datasets still sync.
+- An edit or attachment the server refuses (row outside the officer's policy, share withdrawn, item deleted, server fault) stays queued, is shown in Issues and is tried again on every sync until the officer discards it. The other datasets still sync.
+- A save sends only the changed fields, based on the version the officer had opened. If someone else's change arrived while the form was open, the result is a conflict, not an overwrite.
+- The edit, its queue entry and its Issues card are written in one transaction, so a closed or crashed app never leaves half of them.
+- Field can start without a session (offline, or a dead connection). Syncing gets one first: signed out, the API answers *not found* for every private item, which must not be read as "access withdrawn".
 - Datasets are stored once per device, so deployments that share a dataset share its copy and its queue.
 - Removing a deployment deletes the datasets no other deployment uses. One with unsent edits is deleted after they are sent.
 - A deployment that was withdrawn or deleted stays on the device, read-only, and its queue is still sent.
@@ -67,7 +70,8 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
 ## Limits
 
 - No automatic merge of conflicting edits; a person chooses.
-- A dataset with more than 50,000 features is not downloaded; its layer is marked *too large for offline*.
+- A dataset with more than 50,000 features is not downloaded; its layer is marked *too large for offline*. A related table above that size is not shown.
+- Everyone who signs in on a device shares its data and queue; edits are sent as the person signed in at that moment.
 - Geometry of an existing feature cannot be moved in Field, only its attributes.
 - The basemap works offline only in areas already viewed online.
 - Attachments sync only from Field. The QGIS plugin does not handle them.

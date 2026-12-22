@@ -381,7 +381,7 @@
   right: 10px;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  background: var(--warning-soft);
+  background: linear-gradient(var(--warning-soft), var(--warning-soft)), var(--surface);
   color: var(--text);
   font-size: var(--text-sm);
 }
@@ -410,4 +410,11 @@
   align-items: center;
   gap: var(--space-2);
   color: var(--text);
+}
+.field-map-lost {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: linear-gradient(var(--warning-soft), var(--warning-soft)), var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
 }

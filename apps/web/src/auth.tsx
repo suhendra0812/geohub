@@ -10,7 +10,7 @@ import {
   MfaChallenge,
   needsMfa
 } from './services/api'
-import { onRefresh } from './services/api/http'
+import { isSessionEnded, onRefresh } from './services/api/http'
 import { mapUser } from './services/api/auth'
 import { UserProfile } from './types/portal'
 import { tx } from './i18n'
@@ -42,8 +42,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (u) {
           setUser(u)
           setOffline(false)
-        } else if (!navigator.onLine && cachedProfile()) {
-          // Field use: open read-only from cache; queued edits sync once online.
+        } else if (!isSessionEnded() && cachedProfile()) {
+          // Server not reached (offline or a dead connection): open from cache; queued edits sync later.
           setUser(cachedProfile())
           setOffline(true)
         }
@@ -62,7 +62,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const off = onRefresh((payload) => {
-      if (payload?.user) setUser(mapUser(payload.user as Record<string, unknown>))
+      if (!payload?.user) return
+      setUser(mapUser(payload.user as Record<string, unknown>))
+      setOffline(false)
     })
     const onUnauthorized = () => {
       if (navigator.onLine) setUser(null)

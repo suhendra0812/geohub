@@ -18,6 +18,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - The web image serves the static app with Caddy instead of nginx and no longer proxies the API (the `proxy` service does). It has no host port: `WEB_PORT` is gone, and `docker compose up` alone no longer serves the app (development runs on the host, see the README; staging and production use `docker-compose.prod.yml`). nginx is gone from the project.
 
 ### Fixed
+- GeoHub Field no longer overwrites a change someone else made while the form was open; it reports a conflict. A server fault or a refused row no longer deletes the feature from the device.
+- GeoHub Field no longer signs the officer out when the connection drops while the session is being renewed, and opens from the device when the server cannot be reached.
 - Map Studio opens a saved map at its saved position, zoom, pitch and bearing. It used to open at the default view, and saving again stored that view. Changing the basemap keeps the position too.
 - Map Studio no longer marks a map as changed as soon as it is opened.
 - Saving a reopened map keeps the features of its WFS layers and its description. Both used to be cleared. A map that already lost its WFS features needs the layer added again.

@@ -7,13 +7,13 @@ import { maplibregl, transformRequest } from '../../lib/maplibre'
 import { queryableLayerIds, resetLayerOrder, styleReady, syncLayersToMap } from '../../lib/mapSync'
 import { buildRenderData, layerPopup } from '../../lib/layerView'
 import { BASEMAPS } from '../../services/basemaps'
-import type { DeploymentMeta } from '../../field/db'
+import type { CachedFeature, DatasetMeta, DeploymentMeta } from '../../field/db'
 import { basemapOf } from '../../field/deployments'
 import { syncAll } from '../../field/sync'
 import type { LayerItem } from '../../types/map'
 import { alertDialog } from '../../components/dialogs'
 import { tx } from '../../i18n'
-import { FeatureForm, type Draft } from './FeatureForm'
+import { FeatureForm, draftOf, type Draft } from './FeatureForm'
 import { FeatureSheet, PickSheet, type Hit } from './FeatureSheet'
 import { LayersSheet } from './LayersSheet'
 import { formDataset, useFieldLayers } from './useFieldLayers'
@@ -80,7 +80,8 @@ type Sheet =
   | { kind: 'add' }
   | { kind: 'pick'; hits: Hit[] }
   | { kind: 'feature'; hit: Hit }
-  | { kind: 'form'; layerId: string; draft: Draft }
+  // With its own copy of the dataset: a sync may take the layer away while someone is typing.
+  | { kind: 'form'; layerId: string; draft: Draft; dataset: DatasetMeta; rows: CachedFeature[] }
 
 const geometryKind = (l: LayerItem) =>
   /Polygon/i.test(l.geometryType) ? 'polygon' : /Line/i.test(l.geometryType) ? 'line' : 'point'
@@ -125,9 +126,14 @@ export function FieldMap({
     localStorage.setItem(visibilityKey(d.id), JSON.stringify(next))
   }
   const editable = layers.filter(canEdit)
-  const targetLayer =
-    editable.find((l) => l.id === target) ?? (editable.length === 1 ? editable[0] : undefined)
-  const geomKind = targetLayer ? geometryKind(targetLayer) : 'point'
+  // Once chosen it never moves to another layer by itself: a shape would end up in the wrong dataset.
+  const targetLayer = target
+    ? editable.find((l) => l.id === target)
+    : editable.length === 1
+      ? editable[0]
+      : undefined
+  const drawn = layers.find((l) => l.id === target) ?? targetLayer
+  const geomKind = drawn ? geometryKind(drawn) : 'point'
 
   // ---- map
   const basemap = basemapOf(d.config.basemapId)
@@ -206,27 +212,34 @@ export function FieldMap({
     return { type: 'FeatureCollection', features }
   }, [vertices, geomKind])
 
+  // Field's own sources change often (GPS), so they are updated without touching the map's layers.
+  const overlay = useRef<Record<string, GeoJSON.FeatureCollection>>({})
+  const show = useCallback((id: string, fc: GeoJSON.FeatureCollection) => {
+    overlay.current[id] = fc
+    const src = mapRef.current?.getSource(id) as maplibregl.GeoJSONSource | undefined
+    src?.setData(fc)
+  }, [])
+  useEffect(
+    () => show('field-unsent', { type: 'FeatureCollection', features: unsent }),
+    [show, unsent]
+  )
+  useEffect(() => show('field-draft', draftData), [show, draftData])
+  useEffect(() => show('field-gps', gpsData), [show, gpsData])
+
   useEffect(() => {
     draw.current = () => {
       const map = mapRef.current
       if (!map || !styleReady(map)) return
       syncLayersToMap(map, layers, lit ? { layerId: lit, fid: litFid } : null)
-      const data: Record<string, GeoJSON.FeatureCollection> = {
-        'field-unsent': { type: 'FeatureCollection', features: unsent },
-        'field-draft': draftData,
-        'field-gps': gpsData
-      }
-      for (const [id, fc] of Object.entries(data)) {
-        const src = map.getSource(id) as maplibregl.GeoJSONSource | undefined
-        if (src) src.setData(fc)
-        else map.addSource(id, { type: 'geojson', data: fc })
-      }
+      for (const id of ['field-unsent', 'field-draft', 'field-gps'])
+        if (!map.getSource(id))
+          map.addSource(id, { type: 'geojson', data: overlay.current[id] ?? EMPTY })
       for (const layer of OVERLAYS)
         if (map.getLayer(layer.id)) map.moveLayer(layer.id)
         else map.addLayer(layer)
     }
     draw.current()
-  }, [layers, lit, litFid, unsent, draftData, gpsData])
+  }, [layers, lit, litFid])
 
   // ---- tapping a feature
   const onTap = useRef<(e: maplibregl.MapMouseEvent) => void>(() => {})
@@ -298,15 +311,23 @@ export function FieldMap({
     const c = mapRef.current!.getCenter()
     return [c.lng, c.lat]
   }
-  const openForm = (draft: Draft) => {
-    if (targetLayer) setSheet({ kind: 'form', layerId: targetLayer.id, draft })
+  const openForm = (layer: LayerItem | undefined, draft: Draft) => {
+    const ds = layer && datasetOf(layer.id)
+    if (layer && ds)
+      setSheet({
+        kind: 'form',
+        layerId: layer.id,
+        draft,
+        dataset: formDataset(ds.meta, layer, canEdit(layer)),
+        rows: ds.rows
+      })
   }
   const startPoint = (where: 'gps' | 'center') => {
     const c = position(where)
     if (!c) return
     const props: Record<string, unknown> = {}
     if (where === 'gps' && gps) props._gps_accuracy_m = Math.round(gps.coords.accuracy * 10) / 10
-    openForm({ id: null, geometry: { type: 'Point', coordinates: c }, props })
+    openForm(targetLayer, { id: null, geometry: { type: 'Point', coordinates: c }, props })
   }
   const addVertex = (where: 'gps' | 'center') => {
     const c = position(where)
@@ -321,7 +342,7 @@ export function FieldMap({
         tx('Poligon butuh minimal 3 titik.', 'A polygon needs at least 3 points.')
       )
     setVertices(null)
-    openForm({
+    openForm(targetLayer, {
       id: null,
       geometry:
         geomKind === 'polygon'
@@ -367,19 +388,12 @@ export function FieldMap({
   const edit = (h: Hit) => {
     const row = datasetOf(h.layerId)?.rows.find((r) => r.id === h.featureId)
     if (row)
-      setSheet({
-        kind: 'form',
-        layerId: h.layerId,
-        draft: {
-          id: row.id,
-          geometry: row.feature.geometry,
-          props: { ...(row.feature.properties ?? {}) }
-        }
-      })
+      openForm(
+        layers.find((l) => l.id === h.layerId),
+        draftOf(row)
+      )
   }
 
-  const formLayer = sheet?.kind === 'form' ? layers.find((l) => l.id === sheet.layerId) : undefined
-  const formData = formLayer && datasetOf(formLayer.id)
   const hitLayer = hit ? layers.find((l) => l.id === hit.layerId) : undefined
 
   return (
@@ -422,9 +436,22 @@ export function FieldMap({
         </div>
       )}
 
-      {editable.length > 0 && !sheet && (
+      {(editable.length > 0 || vertices) && !sheet && (
         <div className="field-actions">
-          {!targetLayer ? (
+          {vertices && !targetLayer ? (
+            <>
+              <span className="field-map-lost">
+                {tx(
+                  'Layer “{t}” tidak bisa diedit lagi, jadi gambar ini tidak bisa disimpan.',
+                  'Layer “{t}” is no longer editable, so this shape cannot be saved.',
+                  { t: drawn?.name ?? '' }
+                )}
+              </span>
+              <button className="field-btn ghost" onClick={() => setVertices(null)}>
+                {tx('Batal', 'Cancel')}
+              </button>
+            </>
+          ) : !targetLayer ? (
             <button className="field-btn" onClick={() => setSheet({ kind: 'add' })}>
               <Plus size={16} strokeWidth={1.75} /> {tx('Tambah fitur', 'Add feature')}
             </button>
@@ -463,7 +490,13 @@ export function FieldMap({
                   </button>
                 </>
               ) : (
-                <button className="field-btn" onClick={() => setVertices([])}>
+                <button
+                  className="field-btn"
+                  onClick={() => {
+                    setTarget(targetLayer.id)
+                    setVertices([])
+                  }}
+                >
                   <PenLine size={16} strokeWidth={1.75} />{' '}
                   {geomKind === 'polygon'
                     ? tx('Gambar poligon', 'Draw polygon')
@@ -519,14 +552,14 @@ export function FieldMap({
           onClose={() => setSheet(null)}
         />
       )}
-      {sheet?.kind === 'form' && formLayer && formData && (
+      {sheet?.kind === 'form' && (
         <FeatureForm
           key={sheet.draft.id ?? 'new'}
-          dataset={formDataset(formData.meta, formLayer, canEdit(formLayer))}
-          features={formData.rows}
+          dataset={sheet.dataset}
+          features={sheet.rows}
           draft={sheet.draft}
           onClose={() => setSheet(null)}
-          onSaved={(id) => void saved(formLayer.id, id)}
+          onSaved={(id) => void saved(sheet.layerId, id)}
         />
       )}
     </div>

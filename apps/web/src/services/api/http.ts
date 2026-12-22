@@ -26,6 +26,7 @@ export function getToken(): string | null {
 
 export function setToken(token: string | null): void {
   accessToken = token
+  if (token) sessionEnded = false
 }
 
 export function clearToken(): void {
@@ -51,6 +52,10 @@ export function onRefresh(fn: RefreshListener): () => void {
   return () => refreshListeners.delete(fn)
 }
 
+/** The server refused to renew the session, as opposed to not being reached. */
+let sessionEnded = false
+export const isSessionEnded = () => sessionEnded
+
 /** Exchange the refresh cookie for a new access token. */
 export function refreshSession(): Promise<boolean> {
   if (!refreshing) {
@@ -62,11 +67,13 @@ export function refreshSession(): Promise<boolean> {
         })
         if (!res.ok) {
           accessToken = null
+          sessionEnded = res.status === 401 || res.status === 403
           refreshListeners.forEach((l) => l(null))
           return false
         }
         const body = (await res.json()) as Record<string, unknown>
         accessToken = String(body.access_token)
+        sessionEnded = false
         refreshListeners.forEach((l) => l(body))
         return true
       } catch {
@@ -104,7 +111,8 @@ export async function raw(path: string, init: RequestInit = {}, retry = true): P
   const res = await fetch(`${BASE}${path}`, { ...init, headers, credentials: 'include' })
   if (res.status === 401 && retry && !path.startsWith('/api/auth/')) {
     if (await refreshSession()) return raw(path, init, false)
-    window.dispatchEvent(new Event('geohub:unauthorized'))
+    // A lost connection must not sign anyone out: open forms would go with it.
+    if (sessionEnded) window.dispatchEvent(new Event('geohub:unauthorized'))
   }
   return res
 }

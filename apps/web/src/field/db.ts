@@ -33,6 +33,8 @@ export interface FieldRelation {
   name: string
   childId: string
   childKey: string
+  /** The table is above the offline limit; not tried again while its parent is on the device. */
+  tooLarge?: boolean
 }
 
 export interface DatasetMeta {
@@ -198,6 +200,32 @@ function wrap<T>(req: IDBRequest<T>): Promise<T> {
   })
 }
 
+/** Settles with the transaction, not with a request: a full disk only shows at commit. */
+function finished(t: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    t.oncomplete = () => resolve()
+    t.onabort = () =>
+      reject(
+        t.error?.name === 'QuotaExceededError'
+          ? new Error(
+              tx(
+                'Penyimpanan perangkat penuh. Kosongkan ruang, lalu coba lagi.',
+                'The device storage is full. Free some space, then try again.'
+              )
+            )
+          : (t.error ?? new Error('IndexedDB transaction aborted'))
+      )
+  })
+}
+
+/** Reads and writes inside one transaction; see `db.atomic`. */
+export interface AtomicStores {
+  get<T>(name: string, key: IDBValidKey): Promise<T | undefined>
+  byIndex<T>(name: string, index: string, value: IDBValidKey): Promise<T[]>
+  put(name: string, value: unknown): void
+  del(name: string, key: IDBValidKey): void
+}
+
 async function store(name: string, mode: IDBTransactionMode = 'readonly') {
   return (await open()).transaction(name, mode).objectStore(name)
 }
@@ -213,29 +241,50 @@ export const db = {
     return wrap((await store(name)).index(index).getAll(value)) as Promise<T[]>
   },
   async put(name: string, value: unknown): Promise<void> {
-    await wrap((await store(name, 'readwrite')).put(value))
+    await db.putMany(name, [value])
   },
   async del(name: string, key: IDBValidKey): Promise<void> {
-    await wrap((await store(name, 'readwrite')).delete(key))
+    await db.delMany(name, [key])
   },
   /** Bulk put in a single transaction (fast for thousands of features). */
   async putMany(name: string, values: unknown[]): Promise<void> {
-    const tx = (await open()).transaction(name, 'readwrite')
-    const s = tx.objectStore(name)
+    const t = (await open()).transaction(name, 'readwrite')
+    const s = t.objectStore(name)
     values.forEach((v) => s.put(v))
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-    })
+    await finished(t)
   },
   async delMany(name: string, keys: IDBValidKey[]): Promise<void> {
-    const tx = (await open()).transaction(name, 'readwrite')
-    const s = tx.objectStore(name)
+    const t = (await open()).transaction(name, 'readwrite')
+    const s = t.objectStore(name)
     keys.forEach((k) => s.delete(k))
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-    })
+    await finished(t)
+  },
+  /**
+   * All or nothing, and nobody else writes in between. `job` may only await the
+   * stores it is given: waiting for anything else ends the transaction.
+   */
+  async atomic<T>(names: string[], job: (s: AtomicStores) => Promise<T>): Promise<T> {
+    const t = (await open()).transaction(names, 'readwrite')
+    const done = finished(t)
+    done.catch(() => {}) // reported below
+    let result: T
+    try {
+      result = await job({
+        get: (name, key) => wrap(t.objectStore(name).get(key)),
+        byIndex: (name, index, value) => wrap(t.objectStore(name).index(index).getAll(value)),
+        put: (name, value) => void t.objectStore(name).put(value),
+        del: (name, key) => void t.objectStore(name).delete(key)
+      })
+    } catch (e) {
+      try {
+        t.abort()
+      } catch {
+        /* already over */
+      }
+      throw e
+    }
+    await done
+    return result
   },
   async count(name: string): Promise<number> {
     return wrap((await store(name)).count())

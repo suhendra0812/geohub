@@ -9,11 +9,19 @@
 // * Photos/audio are uploaded after their feature exists on the server,
 //   straight to object storage via presigned URLs.
 
-import { ApiError, request, send } from '../services/api/http'
+import {
+  ApiError,
+  getToken,
+  isSessionEnded,
+  refreshSession,
+  request,
+  send
+} from '../services/api/http'
 import { putWithProgress } from '../services/api/assets'
 import {
   db,
   featureKey,
+  type AtomicStores,
   type CachedFeature,
   type ConflictRecord,
   type DatasetMeta,
@@ -89,11 +97,30 @@ export function exclusive<T>(job: () => Promise<T>): Promise<T> {
 
 const statusOf = (e: unknown) => (e instanceof ApiError ? e.status : 0)
 /** The server answers, but not for this person or item (any more). */
-export const isGone = (e: unknown) => [403, 404].includes(statusOf(e))
+export const isGone = (e: unknown) =>
+  // Signed out, the API answers 404 for every private item.
+  !!getToken() &&
+  // A proxy or firewall in between has no error code of ours: that says nothing about the item.
+  [403, 404].includes(statusOf(e)) &&
+  (e as ApiError).code !== 'error'
+
+/** Field can be open without a session (started offline): get one before asking for private items. */
+export async function ensureSession(): Promise<void> {
+  if (getToken() || (await refreshSession())) return
+  throw new Error(
+    isSessionEnded()
+      ? tx('Sesi berakhir. Masuk lagi untuk sinkron.', 'Your session ended. Sign in again to sync.')
+      : tx('Server tidak terjangkau.', 'The server cannot be reached.')
+  )
+}
 
 /** Above this a dataset is not kept on the device (Map Studio reads no more either). */
 export const MAX_OFFLINE_FEATURES = 50_000
-export class TooLargeError extends Error {}
+export class TooLargeError extends Error {
+  constructor() {
+    super(tx('terlalu besar untuk offline', 'too large for offline'))
+  }
+}
 
 export const newId = () =>
   (crypto as Crypto & { randomUUID?: () => string }).randomUUID?.() ??
@@ -105,25 +132,27 @@ export const newId = () =>
 // ------------------------------------------------------------------ download / pull
 
 async function applyChanges(assetId: string, changes: PullResponse['changes']) {
-  const queued = new Set((await db.byIndex<QueuedOp>('queue', 'assetId', assetId)).map((q) => q.id))
-  const puts: CachedFeature[] = []
-  const dels: string[] = []
-  for (const c of changes) {
-    if (queued.has(c.id)) continue // local edit pending: push decides (conflict check)
-    if (c.deleted || !c.feature) dels.push(featureKey(assetId, c.id))
-    else
-      puts.push({
-        key: featureKey(assetId, c.id),
-        assetId,
-        id: c.id,
-        version: c.version,
-        feature: c.feature,
-        dirty: false
-      })
-  }
-  if (puts.length) await db.putMany('features', puts)
-  if (dels.length) await db.delMany('features', dels)
-  if (puts.length || dels.length) touch(assetId)
+  if (!changes.length) return
+  await db.atomic(['features', 'queue'], async (s) => {
+    const queued = new Set(
+      (await s.byIndex<QueuedOp>('queue', 'assetId', assetId)).map((q) => q.id)
+    )
+    for (const c of changes) {
+      if (queued.has(c.id)) continue // local edit pending: push decides (conflict check)
+      const key = featureKey(assetId, c.id)
+      if (c.deleted || !c.feature) s.del('features', key)
+      else
+        s.put('features', {
+          key,
+          assetId,
+          id: c.id,
+          version: c.version,
+          feature: c.feature,
+          dirty: false
+        } satisfies CachedFeature)
+    }
+  })
+  touch(assetId)
 }
 
 async function pull(assetId: string): Promise<DatasetMeta> {
@@ -188,22 +217,47 @@ async function ensureChildren(meta: DatasetMeta): Promise<DatasetMeta> {
   } catch {
     return meta // offline or no access: keep what we have
   }
+  const before = meta.relations ?? []
   const relations: FieldRelation[] = rels
     .filter((r) => r.role === 'parent')
-    .map((r) => ({ id: r.id, name: r.name, childId: r.other.id, childKey: r.child_key }))
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      childId: r.other.id,
+      childKey: r.child_key,
+      tooLarge: before.find((b) => b.childId === r.other.id)?.tooLarge
+    }))
   for (const r of relations) {
-    if (await db.get<DatasetMeta>('datasets', r.childId)) continue
+    const child = await db.get<DatasetMeta>('datasets', r.childId)
+    // Wanted again after an earlier removal.
+    if (child?.released) await db.put('datasets', { ...child, released: undefined })
+    if (child || r.tooLarge) continue
     try {
       await download(r.childId)
     } catch (e) {
       // A child table the user cannot read (or that is too large) is simply not shown.
       if (!isGone(e) && !(e instanceof TooLargeError)) throw e
-      if (e instanceof TooLargeError) await removeDownload(r.childId)
+      if (e instanceof TooLargeError) {
+        r.tooLarge = true
+        await removeDownload(r.childId)
+      }
     }
   }
   const updated = { ...meta, relations }
   await db.put('datasets', updated)
+  // Tables that left the list (access withdrawn, relation deleted) have no other way off the device.
+  for (const b of before)
+    if (!relations.some((r) => r.childId === b.childId)) await dropChild(b.childId)
   return updated
+}
+
+/** Delete a related table no parent uses any more; with unsent records, after they are sent. */
+async function dropChild(id: string) {
+  const metas = await db.all<DatasetMeta>('datasets')
+  const child = metas.find((m) => m.id === id)
+  if (!child || metas.some((m) => m.relations?.some((r) => r.childId === id))) return
+  if (await hasUnsent(id)) await db.put('datasets', { ...child, released: true })
+  else await removeDownload(id)
 }
 
 /** Edits or attachments of a dataset that have not reached the server. */
@@ -232,52 +286,126 @@ export async function removeDownload(assetId: string) {
 
 // ------------------------------------------------------------------ local edits
 
+const canonical = (v: unknown): unknown =>
+  typeof v === 'number'
+    ? Number(v.toFixed(7)) // the server returns coordinates with 7 decimals
+    : Array.isArray(v)
+      ? v.map(canonical)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.entries(v)
+              .filter(([, x]) => x !== null && x !== undefined)
+              .sort(([a], [b]) => (a < b ? -1 : 1))
+              .map(([k, x]) => [k, canonical(x)])
+          )
+        : v
+const sameContent = (a: GeoJSON.Feature, b: GeoJSON.Feature) =>
+  JSON.stringify(canonical([a.geometry, a.properties])) ===
+  JSON.stringify(canonical([b.geometry, b.properties]))
+
+/**
+ * The version an edit is based on: the one the officer was looking at. When a
+ * sync brought someone else's change while the form was open, the old version
+ * is sent, so the server reports a conflict instead of overwriting that change.
+ */
+function baseVersion(now: CachedFeature | undefined, seen: CachedFeature | undefined) {
+  if (!seen) return now?.version ?? null
+  if (!now || now.version === seen.version) return seen.version
+  // Only our own edit was sent in the meantime: nothing of anyone else is at stake.
+  if (sameContent(now.feature, seen.feature)) return now.version
+  return seen.version ?? 0 // 0 is never a stored version, so it always conflicts
+}
+
+const EDIT_STORES = ['features', 'queue', 'conflicts']
+
+/** Queue an op, merged with the one already queued for the feature: the server sees one. */
+async function enqueue(s: AtomicStores, op: QueuedOp) {
+  const queued = (await s.byIndex<QueuedOp>('queue', 'assetId', op.assetId)).filter(
+    (q) => q.id === op.id
+  )
+  for (const q of queued) if (q.seq !== undefined) s.del('queue', q.seq)
+  // A "waiting" or "held" card describes the replaced op; the next push re-evaluates the new one.
+  s.del('conflicts', `wait:${op.id}`)
+  s.del('conflicts', `held:${op.id}`)
+  const first = queued[0]
+  if (first && op.op === 'upsert' && first.op === 'upsert')
+    op = {
+      ...op,
+      geometry: op.geometry ?? first.geometry,
+      properties: { ...first.properties, ...op.properties }
+    }
+  // A deletion is sent even for a feature the server may not have: it may have
+  // arrived without the device hearing back.
+  s.put('queue', first ? { ...op, base_version: first.base_version } : op)
+}
+
+/**
+ * Save a new feature, or the changed `properties` of an existing one.
+ * `seen` is the row the officer started from.
+ */
 export async function saveFeature(
   assetId: string,
   id: string | null,
   geometry: GeoJSON.Geometry | null,
-  properties: Record<string, unknown>
+  properties: Record<string, unknown>,
+  seen?: CachedFeature
 ): Promise<string> {
   const fid = id ?? newId()
-  const existing = await db.get<CachedFeature>('features', featureKey(assetId, fid))
-  const feature: GeoJSON.Feature = {
-    type: 'Feature',
-    id: fid,
-    geometry: geometry ?? existing?.feature.geometry ?? null,
-    properties: { ...(existing?.feature.properties ?? {}), ...properties }
-  } as GeoJSON.Feature
-  await db.put('features', {
-    key: featureKey(assetId, fid),
-    assetId,
-    id: fid,
-    version: existing?.version ?? null,
-    feature,
-    dirty: true
-  } satisfies CachedFeature)
-  touch(assetId)
-  await enqueue({
-    assetId,
-    op: 'upsert',
-    id: fid,
-    base_version: existing?.version ?? null,
-    geometry: feature.geometry,
-    properties,
-    at: new Date().toISOString()
+  const key = featureKey(assetId, fid)
+  await db.atomic(EDIT_STORES, async (s) => {
+    const now = await s.get<CachedFeature>('features', key)
+    const from = (now ?? seen)?.feature
+    const base = baseVersion(now, seen)
+    const feature = {
+      type: 'Feature',
+      id: fid,
+      geometry: geometry ?? from?.geometry ?? null,
+      properties: { ...(from?.properties ?? {}), ...properties }
+    } as GeoJSON.Feature
+    s.put('features', {
+      key,
+      assetId,
+      id: fid,
+      version: now?.version ?? base,
+      feature,
+      dirty: true
+    } satisfies CachedFeature)
+    await enqueue(s, {
+      assetId,
+      op: 'upsert',
+      id: fid,
+      base_version: base,
+      // The server keeps what is not sent; a feature it does not know yet goes complete.
+      geometry: base === null ? feature.geometry : geometry,
+      properties: base === null ? (feature.properties ?? {}) : properties,
+      at: new Date().toISOString()
+    })
   })
+  touch(assetId)
+  await refreshPending()
   return fid
 }
 
-export async function deleteFeature(assetId: string, id: string) {
-  const existing = await db.get<CachedFeature>('features', featureKey(assetId, id))
-  await db.del('features', featureKey(assetId, id))
-  touch(assetId)
-  await enqueue({
-    assetId,
-    op: 'delete',
-    id,
-    base_version: existing?.version ?? null,
-    at: new Date().toISOString()
+export async function deleteFeature(assetId: string, id: string, seen?: CachedFeature) {
+  const key = featureKey(assetId, id)
+  await db.atomic([...EDIT_STORES, 'blobs'], async (s) => {
+    const now = await s.get<CachedFeature>('features', key)
+    s.del('features', key)
+    // Its attachments have nothing left to belong to.
+    for (const b of await s.byIndex<PendingBlob>('blobs', 'featureId', id)) {
+      s.del('blobs', b.id)
+      s.del('conflicts', `blob:${b.id}`)
+    }
+    await enqueue(s, {
+      assetId,
+      op: 'delete',
+      id,
+      base_version: baseVersion(now, seen),
+      at: new Date().toISOString()
+    })
   })
+  touch(assetId)
+  await refreshPending()
 }
 
 export async function attach(assetId: string, featureId: string, file: Blob, filename: string) {
@@ -290,32 +418,6 @@ export async function attach(assetId: string, featureId: string, file: Blob, fil
     blob: file,
     at: new Date().toISOString()
   } satisfies PendingBlob)
-  await refreshPending()
-}
-
-async function enqueue(op: QueuedOp) {
-  // Collapse consecutive edits of the same feature so the server sees one op.
-  const queued = (await db.byIndex<QueuedOp>('queue', 'assetId', op.assetId)).filter(
-    (q) => q.id === op.id
-  )
-  for (const q of queued) {
-    if (q.seq !== undefined) await db.del('queue', q.seq)
-  }
-  // A "waiting" or "held" card describes the replaced op; the next push re-evaluates the new one.
-  await db.del('conflicts', `wait:${op.id}`)
-  await db.del('conflicts', `held:${op.id}`)
-  const first = queued[0]
-  if (first && op.op === 'upsert' && first.op === 'upsert') {
-    op = {
-      ...op,
-      base_version: first.base_version,
-      properties: { ...first.properties, ...op.properties }
-    }
-  } else if (first) {
-    op = { ...op, base_version: first.base_version }
-  }
-  // Created and deleted while offline → nothing to send.
-  if (!(op.op === 'delete' && op.base_version === null)) await db.put('queue', op)
   await refreshPending()
 }
 
@@ -355,27 +457,104 @@ export async function waitingParent(op: QueuedOp, metas: DatasetMeta[]): Promise
 export const isQueued = (c: ConflictRecord) => /^(wait|held|blob):/.test(c.key)
 
 /** Drop an edit or attachment that is still waiting to be sent (explicit user action only). */
-export async function discardQueued(c: ConflictRecord) {
-  if (c.key.startsWith('blob:')) {
-    await db.del('blobs', c.key.slice('blob:'.length))
-    await db.del('conflicts', c.key)
-    return refreshPending()
+export function discardQueued(c: ConflictRecord): Promise<void> {
+  // Not during a sync: it may be sending this very edit, or be about to store its cursor.
+  return exclusive(async () => {
+    const stores = ['features', 'queue', 'conflicts', 'blobs', 'datasets']
+    await db.atomic(stores, async (s) => {
+      // Sent or replaced while the officer was deciding.
+      if (!(await s.get('conflicts', c.key))) return
+      s.del('conflicts', c.key)
+      if (c.key.startsWith('blob:')) return s.del('blobs', c.key.slice('blob:'.length))
+      let known = false // does the server have this feature?
+      for (const q of await s.byIndex<QueuedOp>('queue', 'assetId', c.assetId))
+        if (q.id === c.id && q.seq !== undefined) {
+          known ||= q.base_version !== null
+          s.del('queue', q.seq)
+        }
+      if (!known)
+        for (const b of await s.byIndex<PendingBlob>('blobs', 'featureId', c.id))
+          s.del('blobs', b.id)
+      // The server copy comes back by reading the dataset again from the start.
+      const meta = await s.get<DatasetMeta>('datasets', c.assetId)
+      if (known && meta) s.put('datasets', { ...meta, cursor: 0 })
+      s.del('features', featureKey(c.assetId, c.id))
+    })
+    touch(c.assetId)
+    await refreshPending()
+  })
+}
+
+/** The server's answer to one op. */
+async function applyResult(assetId: string, op: QueuedOp, r: OpResult) {
+  const key = featureKey(assetId, op.id)
+  const card = {
+    assetId,
+    id: op.id,
+    local: op.op === 'upsert' ? op.properties : undefined,
+    at: new Date().toISOString()
   }
-  let known = false // does the server have this feature?
-  for (const q of await db.byIndex<QueuedOp>('queue', 'assetId', c.assetId))
-    if (q.id === c.id && q.seq !== undefined) {
-      known ||= q.base_version !== null
-      await db.del('queue', q.seq)
+  await db.atomic(EDIT_STORES, async (s) => {
+    // Edited again while this op was on its way: that op replaced it in the queue.
+    const newer = (await s.byIndex<QueuedOp>('queue', 'assetId', assetId)).find(
+      (q) => q.id === op.id && q.seq !== op.seq
+    )
+    if (r.status === 'ok') {
+      if (op.seq !== undefined) s.del('queue', op.seq)
+      s.del('conflicts', `wait:${op.id}`)
+      s.del('conflicts', `held:${op.id}`)
+      s.del('conflicts', key)
+      // The newer op builds on the version just written.
+      if (newer && r.version !== undefined) s.put('queue', { ...newer, base_version: r.version })
+      const cached = await s.get<CachedFeature>('features', key)
+      if (cached)
+        s.put('features', { ...cached, version: r.version ?? cached.version, dirty: !!newer })
+      return
     }
-  for (const b of await db.byIndex<PendingBlob>('blobs', 'featureId', c.id))
-    if (!known) await db.del('blobs', b.id)
-  const meta = await db.get<DatasetMeta>('datasets', c.assetId)
-  // The server copy comes back by reading the dataset again from the start.
-  if (known && meta) await db.put('datasets', { ...meta, cursor: 0 })
-  touch(c.assetId)
-  await db.del('features', featureKey(c.assetId, c.id))
-  await db.del('conflicts', c.key)
-  await refreshPending()
+    if (newer) return // it meets the same answer on the next push
+    if (r.status !== 'conflict') {
+      // Refused, or a fault on the server: stays queued and is tried again on
+      // every sync until the officer discards it.
+      s.put('conflicts', {
+        ...card,
+        key: `held:${op.id}`,
+        status: r.status,
+        message: tx(
+          '{m} Perubahan tetap disimpan dan dicoba lagi saat sinkron.',
+          '{m} The change is kept and tried again on sync.',
+          {
+            m:
+              r.status === 'denied'
+                ? tx('Di luar baris yang boleh Anda ubah.', 'Outside the rows you may edit.')
+                : `${r.message ?? tx('Galat server', 'Server error')}.`
+          }
+        )
+      } satisfies ConflictRecord)
+      return
+    }
+    if (op.seq !== undefined) s.del('queue', op.seq)
+    s.del('conflicts', `wait:${op.id}`)
+    s.del('conflicts', `held:${op.id}`)
+    s.put('conflicts', {
+      ...card,
+      key,
+      status: 'conflict',
+      message: r.message,
+      server: r.server
+    } satisfies ConflictRecord)
+    // The server version wins locally too.
+    if (r.server && !r.server.deleted)
+      s.put('features', {
+        key,
+        assetId,
+        id: op.id,
+        version: r.server.version ?? r.version ?? null,
+        feature: r.server,
+        dirty: false
+      } satisfies CachedFeature)
+    else s.del('features', key)
+  })
+  touch(assetId)
 }
 
 async function push(assetId: string) {
@@ -437,55 +616,7 @@ async function push(assetId: string) {
         } satisfies ConflictRecord)
       return
     }
-    touch(assetId)
-    for (let j = 0; j < results.length; j++) {
-      const r = results[j]
-      const op = batch[j]
-      if (op.seq !== undefined) await db.del('queue', op.seq)
-      await db.del('conflicts', `wait:${op.id}`)
-      await db.del('conflicts', `held:${op.id}`)
-      const key = featureKey(assetId, r.id)
-      if (r.status === 'ok') {
-        const cached = await db.get<CachedFeature>('features', key)
-        // Edited again while this op was on its way: the newer op builds on the version just written.
-        const newer = (await db.byIndex<QueuedOp>('queue', 'assetId', assetId)).find(
-          (q) => q.id === r.id
-        )
-        if (newer && r.version !== undefined)
-          await db.put('queue', { ...newer, base_version: r.version })
-        if (cached)
-          await db.put('features', {
-            ...cached,
-            version: r.version ?? cached.version,
-            dirty: !!newer
-          })
-        await db.del('conflicts', key)
-      } else {
-        await db.put('conflicts', {
-          key,
-          assetId,
-          id: r.id,
-          status: r.status,
-          message: r.message,
-          local: op.op === 'upsert' ? op.properties : undefined,
-          server: r.server,
-          at: new Date().toISOString()
-        } satisfies ConflictRecord)
-        // Restore the authoritative server copy locally.
-        if (r.server && !r.server.deleted) {
-          await db.put('features', {
-            key,
-            assetId,
-            id: r.id,
-            version: r.server.version ?? null,
-            feature: r.server,
-            dirty: false
-          } satisfies CachedFeature)
-        } else if (r.status !== 'conflict') {
-          await db.del('features', key)
-        }
-      }
-    }
+    for (let j = 0; j < results.length; j++) await applyResult(assetId, batch[j], results[j])
   }
 }
 
@@ -569,7 +700,8 @@ async function syncDataset(id: string, queued: boolean, legacy: boolean) {
     try {
       await download(id)
     } catch (e) {
-      if (!isGone(e)) throw e
+      if (e instanceof TooLargeError && !(await hasUnsent(id))) await removeDownload(id)
+      else if (!isGone(e)) throw e
     }
     return
   }
@@ -588,6 +720,7 @@ export async function syncAll(): Promise<void> {
   try {
     const problems: string[] = []
     await exclusive(async () => {
+      await ensureSession()
       const datasets = await db.all<DatasetMeta>('datasets')
       const queuedAssets = new Set((await db.all<QueuedOp>('queue')).map((q) => q.assetId))
       const used = await usedDatasets()

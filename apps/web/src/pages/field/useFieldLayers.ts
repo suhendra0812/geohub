@@ -35,7 +35,7 @@ export function formDataset(meta: DatasetMeta, layer: LayerItem, canWrite: boole
   const schema = (meta.schema ?? [])
     .map((f) => ({ ...f, alias: settings.find((s) => s.name === f.name)?.alias || f.alias }))
     .sort((a, b) => place(a.name) - place(b.name))
-  return { ...meta, schema, canWrite }
+  return { ...meta, title: layer.name, schema, canWrite }
 }
 
 export function useFieldLayers(d: DeploymentMeta) {
@@ -68,19 +68,24 @@ export function useFieldLayers(d: DeploymentMeta) {
   }, [d])
   useEffect(() => void reload(), [reload])
 
+  // One collection object per layer: the prepared view is cached per object, and
+  // two layers of one dataset would keep evicting each other's.
+  const own = useRef(new Map<string, { of: object; data: GeoJSON.FeatureCollection }>())
   const layers = useMemo(
     () =>
       normalizeLayers(d.config.layers).map((l): LayerItem => {
         if (fieldLayerMode(l) !== 'dataset') return l
         const ds = local[l.assetId!]
         const visible = ds?.meta.fields
+        const of = ds?.data ?? NO_DATA
+        if (own.current.get(l.id)?.of !== of) own.current.set(l.id, { of, data: { ...of } })
         return {
           ...l,
           // Also when the map draws it from tiles: those need a connection.
           sourceType: 'geojson',
           tileUrl: undefined,
           sourceLayer: undefined,
-          data: ds?.data ?? NO_DATA,
+          data: own.current.get(l.id)!.data,
           schema: ds?.meta.schema.filter((f) => !visible || visible.includes(f.name))
         }
       }),

@@ -9,6 +9,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - The Release workflow publishes the API and web images to GHCR (`geohub-api` and `geohub-web`, tagged with the version and `latest`). `docker-compose.prod.yml` runs those images instead of building from source, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) describes environments, install, update, rollback and backups.
 
 ### Changed
+- Development reads `.env.local` (`scripts/dev.mjs` and the `infra:*` scripts); `.env` is for staging and production. Rename an existing development `.env` to `.env.local`.
+- `docker-compose.prod.yml` no longer publishes the API and database ports on the host.
 - The web image serves the static app with Caddy instead of nginx and no longer proxies the API (the `proxy` service does). It has no host port: `WEB_PORT` is gone, and `docker compose up` alone no longer serves the app (development runs on the host, see the README; staging and production use `docker-compose.prod.yml`). nginx is gone from the project.
 
 ## [0.13.0] - 2026-12-21

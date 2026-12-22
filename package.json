@@ -4,8 +4,8 @@
   "description": "Shortcuts for local development. The API is Rust (cargo) and the web app lives in apps/web, so this file has no dependencies and no version.",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "infra:up": "docker compose up -d --wait db storage",
-    "infra:down": "docker compose stop db storage",
-    "infra:logs": "docker compose logs -f db storage"
+    "infra:up": "docker compose --env-file .env.local up -d --wait db storage",
+    "infra:down": "docker compose --env-file .env.local stop db storage",
+    "infra:logs": "docker compose --env-file .env.local logs -f db storage"
   }
 }

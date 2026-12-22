@@ -1,6 +1,6 @@
 # GeoHub — single-host stack (production-like).
-#   cp .env.example .env   # set secrets
-#   npm run infra:up       # db + storage for development (API and web run on the host: docs/DEVELOPMENT.md)
+#   cp .env.example .env.local   # development: npm run infra:up (db + storage; API and web run on the host)
+#   cp .env.example .env         # staging and production: with docker-compose.prod.yml (docs/DEPLOYMENT.md)
 #
 # Services: db (PostGIS) · storage (RustFS, S3-compatible) · api (Rust) · web (Caddy, static PWA)
 # api and web are internal: the HTTPS front door is the `proxy` service of docker-compose.prod.yml, which

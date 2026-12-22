@@ -2,6 +2,8 @@
 
 ## Local development
 
+Two env files, both from `.env.example` and both ignored by git: **`.env.local`** for development on your machine, **`.env`** for the containers of staging and production (what `docker compose` reads on its own).
+
 Two ways to run the stack. Both need Docker for PostGIS and object storage.
 
 **Everything in containers** (closest to production, no Rust or Node toolchain needed). The stack has no plain-http front door: the app is reached through the HTTPS `proxy` of `docker-compose.prod.yml`, exactly as in staging. Set `SITE_ADDRESS`, `S3_SITE_ADDRESS`, `PROXY_TLS`, the three `https://` URLs and `GEOHUB_PULL_POLICY=build` in `.env` as described in [DEPLOYMENT.md](DEPLOYMENT.md) (*Staging on one machine*), then:
@@ -25,14 +27,14 @@ node scripts/dev.mjs      # or: npm run dev
 The root `package.json` only holds shortcuts (no dependencies, no version): `npm run dev`, `npm run infra:up` (db and storage), `npm run infra:down` and `npm run infra:logs`. The API is Rust and `apps/web` is the only JavaScript package, so there is no workspace tooling (pnpm, Turborepo) to configure.
 
 - Web: <http://localhost:5173> (Vite's own dev server, no proxy). API: <http://localhost:8080>. Vite proxies `/api`, `/ogc` and `/health` to the API. Change the ports with `DEV_WEB_PORT` and `DEV_API_PORT` in `.env`.
-- It reads `.env` (the file compose uses), builds `DATABASE_URL` and the storage endpoints for `localhost`, and runs the API with `APP_ENV=development`. Ctrl+C stops the API and the web app; `db` and `storage` keep running (`docker compose stop db storage`).
+- It reads `.env.local` (`cp .env.example .env.local`, then set the secrets), builds `DATABASE_URL` and the storage endpoints for `localhost`, and runs the API with `APP_ENV=development`. Ctrl+C stops the API and the web app; `db` and `storage` keep running (`npm run infra:down`).
 - It builds `geohub-ingest` first, because file import runs that binary and `cargo run` builds only the API. The first build takes a few minutes; later ones are incremental.
-- Do not run it next to the full container stack on the same database: stop `api` and `web` first (`docker compose stop api web`), or two APIs run migrations and schedulers twice. The script warns when it sees the container.
+- Do not run it next to the full container stack on the same database: stop `api` and `web` first (`docker compose --env-file .env.local stop api web`), or two APIs run migrations and schedulers twice. The script warns when it sees the container.
 
 By hand, the same thing is:
 
 ```sh
-docker compose up -d db storage
+docker compose --env-file .env.local up -d db storage
 cd apps/api && cargo build -p geohub-ingest && cargo run -p geohub-api   # needs the env vars below
 cd apps/web && npm ci && npm run dev                                      # Vite on :5173, proxies /api → :8080
 ```
@@ -77,9 +79,9 @@ The E2E tests leave their users, teams and assets behind. Run them against a thr
 
 ```sh
 export API_PORT=38080 DB_PORT=35432 STORAGE_PORT=39000   # free ports, next to the other stacks
-docker compose -p geohub-e2e up -d --build --wait db storage api
+docker compose --env-file .env.local -p geohub-e2e up -d --build --wait db storage api
 GEOHUB_E2E_URL=http://127.0.0.1:38080 GEOHUB_E2E_PASSWORD=... cargo test -p geohub-api --test e2e
-docker compose -p geohub-e2e down -v                     # removes only the geohub-e2e containers and volumes
+docker compose --env-file .env.local -p geohub-e2e down -v                     # removes only the geohub-e2e containers and volumes
 ```
 
 For manual testing, delete what you created from the app (Catalogue, then members and teams) when you finish.

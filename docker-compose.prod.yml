@@ -10,6 +10,8 @@
 
 services:
   api:
+    # Only `proxy` publishes ports: the API and the database are reachable inside the compose network only.
+    ports: !reset []
     image: ${GEOHUB_REGISTRY:-ghcr.io/suhendra0812}/geohub-api:${APP_VERSION:?set APP_VERSION to a released version}
     pull_policy: ${GEOHUB_PULL_POLICY:-always}
 
@@ -37,6 +39,9 @@ services:
     ports:
       - "${PROXY_HTTP_PORT:-80}:80"
       - "${PROXY_HTTPS_PORT:-443}:443"
+
+  db:
+    ports: !reset []
 
   # Browsers reach the storage through the proxy (S3_SITE_ADDRESS), not through a published port.
   storage:

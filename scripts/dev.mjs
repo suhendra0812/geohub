@@ -3,13 +3,13 @@
 //
 //   node scripts/dev.mjs
 //
-// Reads .env (the same file docker compose uses), starts `db` and `storage` with compose, then runs
+// Reads .env.local (staging and production use .env), starts `db` and `storage` with compose, then runs
 // the API and the Vite dev server side by side with prefixed logs. Ctrl+C stops both; db and storage
-// keep running (`docker compose stop db storage` stops them). See docs/DEVELOPMENT.md.
+// keep running (`npm run infra:down` stops them). See docs/DEVELOPMENT.md.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -27,10 +27,11 @@ function readEnv(file) {
   return out
 }
 
-const dotenv = readEnv(join(root, '.env'))
+const envFile = '.env.local'
+const dotenv = readEnv(join(root, envFile))
 const env = (k, d) => process.env[k] || dotenv[k] || d
-if (!existsSync(join(root, '.env'))) {
-  console.error(red('No .env found. Run: cp .env.example .env  (set the secrets), then try again.'))
+if (!existsSync(join(root, envFile))) {
+  console.error(red(`No ${envFile} found. Run: cp .env.example ${envFile}  (set the secrets), then try again.`))
   process.exit(1)
 }
 
@@ -39,6 +40,9 @@ const webPort = env('DEV_WEB_PORT', '5173')
 const dbPort = env('DB_PORT', '5432')
 const storagePort = env('STORAGE_PORT', '9000')
 const scratch = join(tmpdir(), 'geohub-dev')
+
+// npm sits next to node, which is not always on PATH (version managers)
+process.env.PATH = `${dirname(process.execPath)}${delimiter}${process.env.PATH}`
 
 const need = (cmd, hint) => {
   const r = spawnSync(cmd, ['--version'], { stdio: 'ignore', shell: isWin })
@@ -55,14 +59,14 @@ const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { cwd: root, stdio: '
 
 // 1. db and storage
 console.log(cyan('› starting db and storage'))
-if (run('docker', ['compose', 'up', '-d', '--wait', 'db', 'storage']).status !== 0) {
+if (run('docker', ['compose', '--env-file', envFile, 'up', '-d', '--wait', 'db', 'storage']).status !== 0) {
   console.error(red('docker compose could not start db and storage.'))
   process.exit(1)
 }
 const project = env('COMPOSE_PROJECT_NAME', 'geohub')
 const clash = spawnSync('docker', ['ps', '--filter', `name=^${project}-api$`, '--format', '{{.Names}}'], { encoding: 'utf8', shell: isWin })
 if (clash.stdout?.trim()) {
-  console.warn(red(`! the ${project}-api container is also running on the same database; two APIs run migrations and schedulers twice. Stop it with: docker compose stop api web`))
+  console.warn(red(`! the ${project}-api container is also running on the same database; two APIs run migrations and schedulers twice. Stop it with: docker compose --env-file .env.local stop api web`))
 }
 
 // 2. the import worker binary sits next to the API binary, and `cargo run` builds only the API
@@ -75,6 +79,7 @@ if (!existsSync(join(root, 'apps/web/node_modules'))) {
 }
 
 const apiEnv = {
+  ...dotenv,
   ...process.env,
   APP_ENV: 'development',
   BIND_ADDR: `127.0.0.1:${apiPort}`,
@@ -139,7 +144,7 @@ function stop(code = 0) {
   if (stopping) return
   stopping = true
   children.forEach(kill)
-  console.log(dim('\nstopped the API and the web app. db and storage are still running (docker compose stop db storage).'))
+  console.log(dim('\nstopped the API and the web app. db and storage are still running (npm run infra:down).'))
   setTimeout(() => process.exit(code), 300)
 }
 process.on('SIGINT', () => stop(0))

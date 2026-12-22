@@ -9,7 +9,7 @@ import {
   type FieldField,
   type FieldRelation
 } from '../../field/db'
-import { attach, deleteFeature, saveFeature, syncAll } from '../../field/sync'
+import { attach, deleteFeature, saveFeature, subscribe, syncAll } from '../../field/sync'
 import { isComplete, pathsOf } from '../../lib/geometryEdit'
 import { tx } from '../../i18n'
 import { confirmDialog } from '../../components/dialogs'
@@ -50,6 +50,7 @@ export function FeatureForm({
   dataset,
   features,
   draft,
+  record,
   shape,
   onPlace,
   onStartShape,
@@ -60,6 +61,8 @@ export function FeatureForm({
   dataset: DatasetMeta
   features: CachedFeature[]
   draft: Draft
+  /** What a record of a related table is called; it is not a feature on the map. */
+  record?: string
   /** The shape on the map. A table record has none. */
   shape?: Reshape
   onPlace?: (how: 'add' | 'move') => void
@@ -109,7 +112,10 @@ export function FeatureForm({
     return list
   }, [dataset, features])
 
-  const set = (k: string, v: unknown) => setValues((p) => ({ ...p, [k]: v }))
+  const set = (k: string, v: unknown) => {
+    setValues((p) => ({ ...p, [k]: v }))
+    setError(null)
+  }
 
   const save = async () => {
     if (busy.current) return
@@ -202,7 +208,9 @@ export function FeatureForm({
       busy.current ||
       !draft.id ||
       !(await confirmDialog({
-        title: tx('Hapus fitur ini?', 'Delete this feature?'),
+        title: record
+          ? tx('Hapus {n} ini?', 'Delete this {n}?', { n: record })
+          : tx('Hapus fitur ini?', 'Delete this feature?'),
         confirmLabel: tx('Hapus', 'Delete'),
         danger: true
       }))
@@ -245,7 +253,13 @@ export function FeatureForm({
       title={
         <>
           <strong>
-            {draft.id ? tx('Ubah fitur', 'Edit feature') : tx('Fitur baru', 'New feature')}
+            {record
+              ? draft.id
+                ? tx('Ubah {n}', 'Edit {n}', { n: record })
+                : tx('{n} baru', 'New {n}', { n: record })
+              : draft.id
+                ? tx('Ubah fitur', 'Edit feature')
+                : tx('Fitur baru', 'New feature')}
           </strong>
           <span className="muted small">{dataset.title}</span>
         </>
@@ -362,7 +376,10 @@ export function FeatureForm({
           disabled={saving}
           onClick={() => void remove()}
         >
-          <Trash2 size={16} strokeWidth={1.75} /> {tx('Hapus fitur', 'Delete feature')}
+          <Trash2 size={16} strokeWidth={1.75} />{' '}
+          {record
+            ? tx('Hapus {n}', 'Delete {n}', { n: record })
+            : tx('Hapus fitur', 'Delete feature')}
         </button>
       )}
     </FieldSheet>
@@ -394,6 +411,8 @@ export function RelatedSection({
     setRows(mine.sort((a, b) => at(b).localeCompare(at(a))))
   }, [relation.childId, relation.childKey, parentId, readOnly])
   useEffect(() => void load(), [load])
+  // A sync gives the records their server version and may bring in new ones.
+  useEffect(() => subscribe((s) => void (s.running || load())), [load])
   if (!child) return null
   const shown = (child.schema ?? [])
     .filter((f) => !f.relation && !f.name.startsWith('_'))
@@ -428,6 +447,7 @@ export function RelatedSection({
             dataset={child}
             features={rows}
             draft={open}
+            record={relation.name}
             onClose={() => setOpen(null)}
             onSaved={async () => {
               setOpen(null)

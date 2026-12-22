@@ -382,7 +382,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'tools.pitch': 'Pitch',
   'tools.northTitle': 'Reset Map Orientation to North (0°)',
   'tools.north': 'North',
-  'tools.resetTitle': 'Reset Zoom Extent to Global Overview',
+  'tools.resetTitle': 'Back to the saved map view',
   'tools.reset': 'Reset',
 
   // Geoman simple editor window

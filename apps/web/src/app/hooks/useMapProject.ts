@@ -23,6 +23,18 @@ export interface MapCoordsLike {
 const viewKey = (lng: number, lat: number, zoom = 0, pitch = 0, bearing = 0): string =>
   [lng.toFixed(5), lat.toFixed(5), zoom.toFixed(1), Math.round(pitch), Math.round(bearing)].join()
 
+/** The view stored in a map's configuration, or null when it has none. */
+const viewOf = (config: Partial<MapProjectConfig>): MapCoordsLike | null =>
+  Array.isArray(config?.center)
+    ? {
+        lng: config.center[0],
+        lat: config.center[1],
+        zoom: config.zoom ?? 10,
+        pitch: config.pitch ?? 0,
+        bearing: config.bearing ?? 0
+      }
+    : null
+
 /** What a saved map keeps of a layer. Also what counts as a change: loaded features do not. */
 const savedLayer = (l: LayerItem) => ({
   id: l.id,
@@ -73,6 +85,8 @@ export function useMapProject(options: {
   const [projectName, setProjectName] = useState<string>('')
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [assetLoading, setAssetLoading] = useState(false)
+  /** The view of the map as it was last saved: where the home button goes. */
+  const [savedView, setSavedView] = useState<MapCoordsLike | null>(null)
 
   // Save modal state
   const [showSaveModal, setShowSaveModal] = useState(false)
@@ -132,6 +146,7 @@ export function useMapProject(options: {
       }
       setProjectName(title || config.title || '')
       if (markClean) {
+        setSavedView(viewOf(config))
         baselineSnapshotRef.current = JSON.stringify({
           basemapId: config.basemapId,
           view: Array.isArray(config.center)
@@ -168,6 +183,11 @@ export function useMapProject(options: {
             applyConfig(saved.config, saved.projectName, false)
             setCurrentAssetId(saved.assetId || null)
             setHasUnsavedChanges(true)
+            // The restored view is the unsaved one; home is the view of the saved map.
+            if (saved.assetId)
+              fetchAsset(saved.assetId)
+                .then((a) => setSavedView(viewOf(a.config as Partial<MapProjectConfig>)))
+                .catch(() => {})
           }
         }
       } catch {}
@@ -306,6 +326,7 @@ export function useMapProject(options: {
       setCurrentAssetId(asset.id)
       setProjectName(asset.title)
       baselineSnapshotRef.current = currentSnapshotString()
+      setSavedView(viewOf(config))
       setHasUnsavedChanges(false)
       try {
         localStorage.removeItem(AUTOSAVE_KEY)
@@ -331,6 +352,7 @@ export function useMapProject(options: {
   return {
     currentAssetId,
     projectName,
+    savedView,
     hasUnsavedChanges,
     assetLoading,
     showSaveModal,

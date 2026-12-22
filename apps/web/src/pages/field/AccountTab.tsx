@@ -11,12 +11,16 @@ export function AccountTab({
   online,
   sync,
   hand,
-  onHand
+  onHand,
+  snapping,
+  onSnapping
 }: {
   online: boolean
   sync: SyncState | null
   hand: 'left' | 'right'
   onHand: (hand: 'left' | 'right') => void
+  snapping: boolean
+  onSnapping: (on: boolean) => void
 }) {
   const { user, logout } = useAuth()
   const { lang, setLang } = useLanguage()
@@ -84,6 +88,23 @@ export function AccountTab({
             className="field-switch"
             checked={hand === 'left'}
             onChange={(e) => onHand(e.target.checked ? 'left' : 'right')}
+          />
+        </label>
+        <label className="field-setting">
+          <span>
+            {tx('Tempel ke fitur lain', 'Snap to features')}
+            <small className="muted">
+              {tx(
+                'Titik baru dan titik yang digeser menempel ke sudut atau sisi terdekat. Lokasi GPS tidak ikut menempel.',
+                'New and dragged points snap to the nearest corner or edge. A GPS position does not snap.'
+              )}
+            </small>
+          </span>
+          <input
+            type="checkbox"
+            className="field-switch"
+            checked={snapping}
+            onChange={(e) => onSnapping(e.target.checked)}
           />
         </label>
       </div>

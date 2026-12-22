@@ -28,6 +28,7 @@ import { confirmDialog, errorDialog } from './components/dialogs'
 import { syncLayersToMap, removeLayerFromMap, styleReady } from './lib/mapSync'
 import { buildMeasurementGeoJson } from './lib/geometry'
 import { computeScaleBar } from './lib/scaleBar'
+import { snappingSetting } from './lib/snapping'
 import { LayerItem, BasemapOption } from './types/map'
 
 import { useMap } from './app/hooks/useMap'
@@ -40,7 +41,8 @@ import { useLanguage, tx } from './i18n'
 
 import { Navbar } from './components/Navbar'
 import { Sidebar } from './components/Sidebar'
-import { MapToolbox } from './components/MapToolbox'
+import { MapControls } from './components/MapControls'
+import { MapTools } from './components/MapTools'
 import { AttributeTable } from './components/AttributeTable'
 import { FeaturePopup, type PopupHit } from './components/FeaturePopup'
 import { LayerPanel, LayerSettingsStrip, type LayerTab } from './components/layer-panel/LayerPanel'
@@ -48,6 +50,8 @@ import { layerPopup } from './lib/layerView'
 import { MapMenu } from './components/MapMenu'
 import { MapDock } from './components/MapDock'
 import { useMobile } from './lib/useMobile'
+
+const studioSnapping = snappingSetting('geohub_studio_snapping')
 
 const backendUrl = (path: string): string => {
   const base = import.meta.env.VITE_BACKEND_URL as string | undefined
@@ -76,6 +80,8 @@ export default function MapStudioApp() {
     is3d,
     isFullscreen,
     setClickContext,
+    setSnapContext,
+    snapperRef,
     registerEditorSyncHandlers,
     loadFeaturesIntoEditor,
     flyToView,
@@ -83,7 +89,7 @@ export default function MapStudioApp() {
     selectBookmark,
     toggle3d,
     resetBearing,
-    resetExtent,
+    goHome,
     zoomIn,
     zoomOut,
     toggleFullscreen,
@@ -256,6 +262,7 @@ export default function MapStudioApp() {
   const {
     currentAssetId,
     projectName,
+    savedView,
     hasUnsavedChanges,
     assetLoading,
     showSaveModal,
@@ -348,6 +355,7 @@ export default function MapStudioApp() {
     return {
       startDraw: (kind: GeomKind) => {
         setSketch(null)
+        snapperRef.current?.reset()
         enqueue(async () => {
           await setEditorMode(null)
           await loadFeaturesIntoEditor(empty)
@@ -356,6 +364,7 @@ export default function MapStudioApp() {
       },
       editGeometry: (feature) => {
         const isPoint = /Point/.test(feature.geometry?.type ?? '')
+        if (feature.geometry) snapperRef.current?.keep(feature.geometry)
         enqueue(async () => {
           await setEditorMode(null)
           await loadFeaturesIntoEditor({
@@ -367,17 +376,19 @@ export default function MapStudioApp() {
       },
       readGeometry: () => {
         const fc = editorRef.current?.getAllFeatureCollection()
-        return fc?.features?.[0]?.geometry ?? null
+        const geometry = fc?.features?.[0]?.geometry ?? null
+        return geometry && (snapperRef.current?.exact(geometry) ?? geometry)
       },
       stop: () => {
         setSketch(null)
+        snapperRef.current?.reset()
         enqueue(async () => {
           await setEditorMode(null)
           await loadFeaturesIntoEditor(empty)
         })
       }
     }
-  }, [enqueue, loadFeaturesIntoEditor, setEditorMode, editorRef])
+  }, [enqueue, loadFeaturesIntoEditor, setEditorMode, editorRef, snapperRef])
 
   const openEdit = useCallback((focusLayerId: string | null = null) => {
     setPanelOpen(false)
@@ -481,6 +492,12 @@ export default function MapStudioApp() {
     })
   }, [layers, measurementMode, addMeasurePoint, setClickContext, editOpen])
 
+  // Editing snaps to every visible layer; the feature being reshaped is the highlighted one.
+  const [snapping, setSnapping] = useState(studioSnapping.read)
+  useEffect(() => {
+    setSnapContext({ on: editOpen && snapping, layers, skip: highlight })
+  }, [setSnapContext, editOpen, snapping, layers, highlight])
+
   const onPopupActive = useCallback((hit: PopupHit | null) => {
     setHighlight(hit ? { layerId: hit.layerId, fid: hit.fid } : null)
   }, [])
@@ -552,6 +569,16 @@ export default function MapStudioApp() {
           onDeployField={() => void handleDeployField()}
           menuOpen={menuOpen}
           onToggleMenu={() => setMenuOpen((v) => !v)}
+          tools={
+            <MapTools
+              currentBasemap={currentBasemap}
+              onSelectBasemap={setCurrentBasemap}
+              onSelectBookmark={(bm) => selectBookmark(bm.center, bm.zoom, bm.pitch, bm.bearing)}
+              onExportScreenshot={exportScreenshot}
+              measurementMode={measurementMode}
+              onSetMeasurementMode={setMeasurementMode}
+            />
+          }
         />
 
         <MapMenu
@@ -584,24 +611,21 @@ export default function MapStudioApp() {
             <div className="map-view-wrapper">
               <div ref={mapContainer} className="map-canvas" />
 
-              <MapToolbox
+              <MapControls
                 onZoomIn={zoomIn}
                 onZoomOut={zoomOut}
+                onHome={() => goHome(savedView)}
+                bearing={mapCoords.bearing}
+                onResetBearing={resetBearing}
                 onLocate={locate}
-                onToggleFullscreen={toggleFullscreen}
-                isFullscreen={isFullscreen}
-                currentBasemap={currentBasemap}
-                onSelectBasemap={setCurrentBasemap}
-                onSelectBookmark={(bm) => selectBookmark(bm.center, bm.zoom, bm.pitch, bm.bearing)}
-                onExportScreenshot={exportScreenshot}
-                measurementMode={measurementMode}
-                onSetMeasurementMode={setMeasurementMode}
-                onClearMeasurement={clearMeasurement}
-                measurementValue={measurementValue}
                 is3d={is3d}
                 onToggle3d={toggle3d}
-                onResetBearing={resetBearing}
-                onResetExtent={resetExtent}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={toggleFullscreen}
+                measurementMode={measurementMode}
+                onClearMeasurement={clearMeasurement}
+                onEndMeasurement={() => setMeasurementMode('none')}
+                measurementValue={measurementValue}
               />
 
               {popupHits && popupHits.length > 0 && (
@@ -650,6 +674,11 @@ export default function MapStudioApp() {
               pickHits={editPick}
               onPickConsumed={() => setEditPick(null)}
               map={editMapApi}
+              snapping={snapping}
+              onSnapping={(on) => {
+                studioSnapping.write(on)
+                setSnapping(on)
+              }}
               onApply={applyFeatureEdit}
               onHighlight={(h) => setHighlight(h)}
               onZoom={handleZoomToFeature}

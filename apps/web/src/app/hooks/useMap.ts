@@ -4,11 +4,17 @@ import { Map as MapLibreMap } from 'maplibre-gl'
 import { GeoEditor } from 'maplibre-gl-geo-editor'
 import { Geoman } from '@geoman-io/maplibre-geoman-free'
 import type { GeoEditorOptions } from 'maplibre-gl-geo-editor'
-import { BasemapOption, EditorGeomanTool } from '../../types/map'
+import { BasemapOption, EditorGeomanTool, LayerItem } from '../../types/map'
 import { getGeoJsonBounds } from '../../services/gisUtils'
 import { queryableLayerIds } from '../../lib/mapSync'
+import { Snapper } from '../../lib/snapping'
 import { tx } from '../../i18n'
 import { alertDialog } from '../../components/dialogs'
+
+/** The part of Geoman's snapping helper that is used here. */
+interface SnappingHelper {
+  getCustomLngLatsSnapping: (p: [number, number]) => [number, number] | null
+}
 
 export interface MapCoords {
   lng: number
@@ -20,6 +26,13 @@ export interface MapCoords {
 
 export const DEFAULT_CENTER: [number, number] = [116.75, -1.05]
 export const DEFAULT_ZOOM = 5.2
+const DEFAULT_VIEW: MapCoords = {
+  lng: DEFAULT_CENTER[0],
+  lat: DEFAULT_CENTER[1],
+  zoom: DEFAULT_ZOOM,
+  pitch: 0,
+  bearing: 0
+}
 
 /** Features under a map click (top-most first), as layer id + feature index. */
 export interface InspectedFeature {
@@ -32,6 +45,73 @@ export interface EditorSyncHandlers {
   onFeatureCreated: (feature: GeoJSON.Feature) => void
   /** Any create/edit/delete/attribute change occurred: sync the editor data back. */
   onDataChanged: () => void
+}
+
+/**
+ * Dragging a point asks Geoman's pointer where it is, but this version of Geoman leaves the
+ * pointer off in that mode, so the point only follows the mouse. This stands in for the pointer,
+ * with snapping. It listens before the map does, so it is never one move behind.
+ *
+ * Geoman's own pointer, used in the other modes, only follows a mouse: a finger moves it here.
+ */
+function dragPointer(
+  map: MapLibreMap,
+  geoman: Geoman,
+  pull: (at: [number, number], p: [number, number]) => [number, number]
+) {
+  const box = map.getCanvasContainer()
+  let at: [number, number] = [0, 0]
+  let held = false
+  const down = () => {
+    held = true
+  }
+  const up = () => {
+    held = false
+  }
+  const under = (e: MouseEvent | Touch) => {
+    const { left, top } = box.getBoundingClientRect()
+    const p: [number, number] = [e.clientX - left, e.clientY - top]
+    return pull(map.unproject(p).toArray(), p)
+  }
+  const move = (e: MouseEvent) => {
+    if (held) at = under(e)
+  }
+  // The box goes away with the map, and this listener with it.
+  box.addEventListener(
+    'touchmove',
+    (e) => {
+      if (e.touches.length === 1) geoman.markerPointer.marker?.setLngLat(under(e.touches[0]))
+    },
+    true
+  )
+  const pointer = {
+    getLngLat: () => at,
+    setLngLat: (to: [number, number]) => {
+      at = to
+    },
+    remove: () => {}
+  }
+  const listen = (change: 'addEventListener' | 'removeEventListener') => {
+    box[change]('mousedown', down, true)
+    box[change]('mousemove', move as EventListener, true)
+    window[change]('mouseup', up, true)
+  }
+  let on = false
+  return {
+    start: () => {
+      if (on) return
+      on = true
+      geoman.markerPointer.marker = pointer as unknown as typeof geoman.markerPointer.marker
+      listen('addEventListener')
+    },
+    stop: () => {
+      if (!on) return
+      on = false
+      held = false
+      geoman.markerPointer.marker = null
+      listen('removeEventListener')
+    }
+  }
 }
 
 // Map a geoman/geo-editor mode name back to the toolbox editor tool.
@@ -61,6 +141,14 @@ interface ClickContext {
   popupLayerIds?: string[]
   onAddMeasurePoint: (pt: [number, number]) => void
   onInspect: (feat: InspectedFeature | null) => void
+}
+
+/** Snapping of the Edit panel: what to snap to, read at every move of the pointer. */
+export interface SnapContext {
+  on: boolean
+  layers: LayerItem[]
+  /** The feature being reshaped. */
+  skip: { layerId: string; fid: number } | null
 }
 
 // The geo-editor / geoman tools that consume map clicks so we skip feature inspect.
@@ -98,13 +186,7 @@ export function useMap(basemap: BasemapOption) {
   const [isWebGLSupported, setIsWebGLSupported] = useState<boolean>(true)
   // Geoman mode currently driven by the toolbox editor panel.
   const [activeEditorTool, setActiveEditorTool] = useState<EditorGeomanTool | null>(null)
-  const [mapCoords, setMapCoords] = useState<MapCoords>({
-    lng: DEFAULT_CENTER[0],
-    lat: DEFAULT_CENTER[1],
-    zoom: DEFAULT_ZOOM,
-    pitch: 0,
-    bearing: 0
-  })
+  const [mapCoords, setMapCoords] = useState<MapCoords>(DEFAULT_VIEW)
   // The view a (re)created map starts with: the map is rebuilt when the basemap changes.
   const viewRef = useRef(mapCoords)
   useEffect(() => {
@@ -129,6 +211,9 @@ export function useMap(basemap: BasemapOption) {
     onAddMeasurePoint: () => {},
     onInspect: () => {}
   })
+  const snapContextRef = useRef<SnapContext>({ on: false, layers: [], skip: null })
+  const snapperRef = useRef<Snapper | null>(null)
+  const dragPointerRef = useRef<ReturnType<typeof dragPointer> | null>(null)
   // True while a geo-editor draw/edit tool is active (those modes consume clicks).
   const activeToolRef = useRef(false)
   const syncHandlersRef = useRef<EditorSyncHandlers>({
@@ -226,6 +311,43 @@ export function useMap(basemap: BasemapOption) {
       geoman.removeControls = async () => {}
       geomanRef.current = geoman
       editor.setGeoman(geoman)
+
+      // Geoman only snaps to the shape it is editing. Its pointer asks this helper where to go,
+      // so the map's layers are added here. Its own points come first: they close a shape.
+      const snapper = new Snapper(mapInstance)
+      snapperRef.current = snapper
+      const pull = (at: [number, number], p: [number, number]): [number, number] => {
+        const { on, layers, skip } = snapContextRef.current
+        if (on) return snapper.snap(layers, { x: p[0], y: p[1] }, { skip })?.at ?? at
+        snapper.clearLive()
+        return at
+      }
+      Object.defineProperty(geoman.markerPointer, 'snappingHelper', {
+        configurable: true,
+        get: () => {
+          const own = geoman.actionInstances.helper__snapping as SnappingHelper | undefined
+          return (
+            own && {
+              getSnappedLngLat: (at: [number, number], p: [number, number]) => {
+                const closing = own.getCustomLngLatsSnapping(p)
+                if (!closing) return pull(at, p)
+                snapper.clearLive()
+                return closing
+              }
+            }
+          )
+        }
+      })
+      dragPointerRef.current = dragPointer(mapInstance, geoman, pull)
+      // The shape has settled: show which of its points are on a snap.
+      mapInstance.on('idle', () => {
+        const shapes = geoman.features.asGeoJsonFeatureCollection({
+          sourceNames: ['gm_main', 'gm_temporary']
+        })
+        snapper.mark(shapes.features.map((f) => f.geometry as GeoJSON.Geometry))
+      })
+      mapInstance.on('mouseup', () => snapper.clearLive())
+      mapInstance.on('touchend', () => snapper.clearLive())
 
       if (typeof ResizeObserver !== 'undefined' && mapContainer.current) {
         resizeObserver = new ResizeObserver(() => {
@@ -345,6 +467,8 @@ export function useMap(basemap: BasemapOption) {
       activeToolRef.current = false
       editorRef.current = null
       geomanRef.current = null
+      snapperRef.current = null
+      dragPointerRef.current = null
       setActiveEditorTool(null)
       if (resizeObserver) resizeObserver.disconnect()
       if (mapInstance) {
@@ -364,6 +488,11 @@ export function useMap(basemap: BasemapOption) {
   // Expose latest context to the map click closure.
   const setClickContext = useCallback((ctx: ClickContext) => {
     clickContextRef.current = ctx
+  }, [])
+
+  const setSnapContext = useCallback((ctx: SnapContext) => {
+    snapContextRef.current = ctx
+    if (!ctx.on) snapperRef.current?.clearLive()
   }, [])
 
   // Let the App choose what to do when the geo-editor creates/edits features.
@@ -399,12 +528,17 @@ export function useMap(basemap: BasemapOption) {
       const editor = editorRef.current
       if (!editor) return
       try {
+        dragPointerRef.current?.stop()
         await editor.disableAllModes()
         activeToolRef.current = false
         setActiveEditorTool(null)
+        snapperRef.current?.clearLive()
         if (!mode) return
         if (mode === 'marker' || mode === 'line' || mode === 'polygon') editor.enableDrawMode(mode)
-        else editor.enableEditMode(mode)
+        else {
+          if (mode === 'drag') dragPointerRef.current?.start()
+          editor.enableEditMode(mode)
+        }
         activeToolRef.current = true
         setActiveEditorTool(modeToGeomanTool(mode))
       } catch (err) {
@@ -510,15 +644,11 @@ export function useMap(basemap: BasemapOption) {
     mapRef.current?.resetNorth({ duration: 800 })
   }, [])
 
-  const resetExtent = useCallback(() => {
-    mapRef.current?.flyTo({
-      center: DEFAULT_CENTER,
-      zoom: DEFAULT_ZOOM,
-      pitch: 0,
-      bearing: 0,
-      duration: 1500
-    })
-    setIs3d(false)
+  /** Back to the view the map was saved with; a map that was never saved has the default one. */
+  const goHome = useCallback((saved: MapCoords | null) => {
+    const { lng, lat, zoom, pitch, bearing } = saved ?? DEFAULT_VIEW
+    mapRef.current?.flyTo({ center: [lng, lat], zoom, pitch, bearing, duration: 1500 })
+    setIs3d(pitch > 0)
   }, [])
 
   const zoomIn = useCallback(() => mapRef.current?.zoomIn({ duration: 400 }), [])
@@ -657,6 +787,8 @@ export function useMap(basemap: BasemapOption) {
     setIs3d,
     isFullscreen,
     setClickContext,
+    setSnapContext,
+    snapperRef,
     registerEditorSyncHandlers,
     loadFeaturesIntoEditor,
     clearEditorFeatures,
@@ -665,7 +797,7 @@ export function useMap(basemap: BasemapOption) {
     selectBookmark,
     toggle3d,
     resetBearing,
-    resetExtent,
+    goHome,
     zoomIn,
     zoomOut,
     toggleFullscreen,

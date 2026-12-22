@@ -1,4 +1,4 @@
-/* Map toolbox: the 12 map tools in an even 4 × 3 grid (the show/hide button spans the top), in the top-left corner of the map */
+/* Buttons on the map that move the view: one column in the top-left corner of the map. */
 .map-toolbox {
   position: absolute;
   top: 12px;
@@ -7,29 +7,19 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  max-height: calc(100% - 64px);
 }
 .map-toolbox .mt-col {
   display: grid;
-  grid-template-columns: repeat(4, max-content);
-  justify-items: center;
-  align-content: start;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
   padding: var(--space-1);
-  max-height: 100%;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
   background: var(--surface-overlay);
   backdrop-filter: blur(8px);
-  border: 1px solid var(--border, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
 }
-.map-toolbox .mt-col::-webkit-scrollbar {
-  display: none;
-}
-.map-toolbox .mt-btn {
+.map-toolbox .mt-btn,
+.map-tools-btn {
   display: grid;
   place-items: center;
   width: 36px;
@@ -39,21 +29,24 @@
   border: 0;
   border-radius: var(--radius-lg);
   background: transparent;
-  color: var(--text-2, var(--text-2));
+  color: var(--text-2);
   cursor: pointer;
   transition:
     background 0.12s ease,
     color 0.12s ease;
 }
-.map-toolbox .mt-btn:hover {
-  background: var(--surface-hover, var(--surface-hover));
-  color: var(--text, var(--text));
+.map-toolbox .mt-btn:hover,
+.map-tools-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
 }
-.map-toolbox .mt-btn.active {
+.map-toolbox .mt-btn.active,
+.map-tools-btn.active {
   background: var(--accent);
-  color: var(--accent-fg, #fff);
+  color: var(--accent-fg);
 }
-.map-toolbox .mt-btn:focus-visible {
+.map-toolbox .mt-btn:focus-visible,
+.map-tools-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--ring);
 }
@@ -62,23 +55,84 @@
   font-weight: 800;
   letter-spacing: 0.02em;
 }
-.map-toolbox .mt-sep {
-  display: block;
-  grid-column: 1 / -1;
-  width: 100%;
-  height: 1px;
-  margin: var(--space-1) 0;
-  background: var(--border, var(--border));
+.map-toolbox .readout-actions {
+  display: flex;
+  gap: var(--space-2);
 }
-.map-toolbox .map-tool-dropdown.mt-menu {
+
+/* Map tools in the top bar, beside the save buttons. */
+.map-tools {
   position: relative;
-  top: auto;
-  right: auto;
-  bottom: auto;
-  left: auto;
-  flex: none;
+  display: flex;
+  gap: var(--space-0-5);
+}
+.map-tools-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 240px;
   max-height: min(70vh, 460px);
   overflow-y: auto;
+  padding: var(--space-1-5);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+  animation: fadeIn 0.12s ease-out;
+}
+.map-tools-menu.wide {
+  width: 300px;
+}
+.map-tools-menu .basemap-item-text {
+  flex: 1;
+  min-width: 0;
+}
+.map-tools-menu .basemap-item-desc {
+  white-space: normal;
+}
+.map-tools-menu .dropdown-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.map-tools-back {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.navbar-deploy-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.navbar-deploy-btn:hover {
+  background: var(--surface-hover);
+}
+
+/* Not enough room for the label beside the tools and a map name. */
+@media (max-width: 960px) {
+  .navbar-deploy-btn span {
+    display: none;
+  }
+  .navbar-deploy-btn {
+    padding: var(--space-2) var(--space-2-5);
+  }
 }
 
 @media (max-width: 768px), (max-height: 620px) {
@@ -89,42 +143,40 @@
   .map-toolbox .mt-btn {
     width: 42px;
     height: 42px;
-    border-radius: var(--radius-lg);
   }
-  .map-toolbox .mt-sep {
-    width: 26px;
+  .map-tools-menu,
+  .map-tools-menu.wide {
+    position: fixed;
+    top: calc(var(--header-height) + 6px);
+    right: 8px;
+    width: min(300px, calc(100vw - 16px));
+    max-height: calc(100dvh - var(--header-height) - var(--dock-h) - 20px);
   }
-  .map-toolbox .map-tool-dropdown.mt-menu,
-  .map-toolbox .mt-readout {
-    position: absolute;
-    top: calc(100% + var(--space-2));
-    left: 0;
-    margin-top: 0 !important;
+  .map-tools-menu .dropdown-item {
+    min-height: 44px;
   }
-  .map-toolbox .map-tool-dropdown.mt-menu {
-    width: min(240px, calc(100vw - 16px));
-    min-width: 0;
-    max-height: calc(100vh - 140px);
+}
+/* A phone on its side: two columns, so the buttons stay above the dock. */
+@media (max-height: 620px) {
+  .map-toolbox .mt-col {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(4, max-content);
   }
-  .map-toolbox .mt-readout {
-    width: min(248px, calc(100vw - 16px));
+}
+@media (max-width: 480px) {
+  .map-studio-navbar .brand-icon {
+    display: none;
   }
 }
 
-/* Even grid: no separators. The show/hide button has its own box, to the left. */
-.map-toolbox .mt-col .mt-sep {
-  display: none;
+/* A long map name gives way to the buttons. */
+.map-studio-navbar .navbar-brand {
+  flex: 1;
+  min-width: 0;
 }
-.map-toolbox .mt-toggle-box {
+.map-studio-navbar .navbar-right {
   flex: none;
-  padding: var(--space-1);
-  background: var(--surface-overlay);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
 }
-.map-toolbox .mt-toggle.active {
-  background: var(--surface-hover);
-  color: var(--text);
+.map-studio-navbar .brand-title {
+  max-width: 100%;
 }

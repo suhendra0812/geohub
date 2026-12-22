@@ -6,7 +6,8 @@ import { Link } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
 import { maplibregl, transformRequest } from '../../lib/maplibre'
 import { queryableLayerIds, resetLayerOrder, styleReady, syncLayersToMap } from '../../lib/mapSync'
-import { emptyGeometry } from '../../lib/geometryEdit'
+import { emptyGeometry, ownTargets, type Handle } from '../../lib/geometryEdit'
+import { Snapper } from '../../lib/snapping'
 import { getGeoJsonBounds } from '../../services/gisUtils'
 import { buildRenderData, layerPopup } from '../../lib/layerView'
 import { BASEMAPS } from '../../services/basemaps'
@@ -141,6 +142,7 @@ export function FieldMap({
   sync,
   issues,
   hand,
+  snapping,
   onChanged,
   onMessage
 }: {
@@ -151,11 +153,14 @@ export function FieldMap({
   issues: number
   /** The side of the map buttons. */
   hand: 'left' | 'right'
+  /** Placed and dragged points snap to the features of the map. */
+  snapping: boolean
   onChanged: () => void
   onMessage: (text: string) => void
 }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
+  const snapper = useRef<Snapper | null>(null)
   const { layers: base, datasetOf, state, canEdit, unsent, reload } = useFieldLayers(d)
   const [visibility, setVisibility] = useState(() => readVisibility(d.id))
   const [gps, setGps] = useState<GeolocationPosition | null>(null)
@@ -196,6 +201,7 @@ export function FieldMap({
       attributionControl: false
     })
     mapRef.current = map
+    snapper.current = new Snapper(map)
     // On the side away from the buttons (see the styles for the left hand).
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 90 }), 'bottom-left')
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left')
@@ -210,6 +216,7 @@ export function FieldMap({
     map.on('click', (e) => onTap.current(e))
     return () => {
       mapRef.current = null
+      snapper.current = null
       map.remove()
     }
     // A refreshed copy of the same basemap must not rebuild the map under the officer.
@@ -253,7 +260,37 @@ export function FieldMap({
     () => show('field-unsent', { type: 'FeatureCollection', features: unsent }),
     [show, unsent]
   )
-  const shape = useReshape(mapRef, show)
+  const editing = useMemo(() => {
+    if (sheet?.kind !== 'form' || !sheet.draft.id) return null
+    const fid = datasetOf(sheet.layerId)?.rows.findIndex((r) => r.id === sheet.draft.id) ?? -1
+    return { layerId: sheet.layerId, fid }
+  }, [sheet, datasetOf])
+  const snap = useCallback(
+    (p: { x: number; y: number }, g: GeoJSON.Geometry, moving: Handle | null) =>
+      (snapping &&
+        snapper.current?.snap(layers, p, { skip: editing, extra: ownTargets(g, moving) })?.at) ||
+      null,
+    [snapping, layers, editing]
+  )
+  const endSnap = useCallback(() => snapper.current?.clearLive(), [])
+  const shape = useReshape(mapRef, show, snap, endSnap)
+  // The pin snaps too: show to what, while the map moves under it.
+  const drawn = shape.step?.geometry
+  const picked = shape.step?.picked ?? null
+  const pinned = shape.canAdd || shape.canMove
+  useEffect(() => {
+    if (!drawn) return snapper.current?.reset()
+    snapper.current?.mark([drawn])
+    const map = mapRef.current
+    if (!map || !pinned || follow) return endSnap()
+    const look = () => void snap(map.project(map.getCenter()), drawn, picked)
+    look()
+    map.on('move', look)
+    return () => {
+      map.off('move', look)
+      endSnap()
+    }
+  }, [drawn, picked, pinned, follow, snap, endSnap])
   useEffect(() => show('field-gps', gpsData), [show, gpsData])
 
   useEffect(() => {
@@ -385,7 +422,8 @@ export function FieldMap({
       return shape[how]([longitude, latitude], Math.round(accuracy * 10) / 10)
     }
     const c = map.getCenter()
-    shape[how]([c.lng, c.lat], null)
+    const at = drawn && snap(map.project(c), drawn, picked)
+    shape[how](at ?? [c.lng, c.lat], null)
   }
   const startShape = () => {
     const map = mapRef.current

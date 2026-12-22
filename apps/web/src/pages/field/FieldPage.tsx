@@ -17,12 +17,14 @@ import {
 import { downloadDeployment, legacyDatasets } from '../../field/deployments'
 import { isGone, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync'
 import { tx, useLanguage } from '../../i18n'
+import { snappingSetting } from '../../lib/snapping'
 import { AccountTab } from './AccountTab'
 import { FieldMap } from './FieldMap'
 import { IssuesTab } from './IssuesTab'
 import { MapsTab, datasetTitles, fmtTime } from './MapsTab'
 
 const HAND = 'geohub_field_hand'
+const fieldSnapping = snappingSetting('geohub_field_snapping')
 
 export function FieldPage() {
   const { id: activeId } = useParams()
@@ -36,6 +38,7 @@ export function FieldPage() {
   const [hand, setHand] = useState<'left' | 'right'>(() =>
     localStorage.getItem(HAND) === 'left' ? 'left' : 'right'
   )
+  const [snapping, setSnapping] = useState(fieldSnapping.read)
   const [sync, setSync] = useState<SyncState | null>(null)
   const [online, setOnline] = useState(navigator.onLine)
   const [deployments, setDeployments] = useState<DeploymentMeta[] | null>(null)
@@ -155,6 +158,7 @@ export function FieldPage() {
           sync={sync}
           issues={issues.length}
           hand={hand}
+          snapping={snapping}
           onChanged={() => void reload()}
           onMessage={(text) => setMsg({ text })}
         />
@@ -223,6 +227,11 @@ export function FieldPage() {
             onHand={(h) => {
               localStorage.setItem(HAND, h)
               setHand(h)
+            }}
+            snapping={snapping}
+            onSnapping={(on) => {
+              fieldSnapping.write(on)
+              setSnapping(on)
             }}
           />
         ) : activeId ? (

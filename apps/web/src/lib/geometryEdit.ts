@@ -57,6 +57,24 @@ export const emptyGeometry = (kind: 'point' | 'line' | 'polygon'): GeoJSON.Geome
       ? { type: 'LineString', coordinates: [] }
       : { type: 'Polygon', coordinates: [[]] }
 
+/**
+ * What a point of a line may snap to on its own line: every other point, and the segments it is
+ * not an end of. A line can so end where it began. A polygon has none: it would touch itself.
+ */
+export function ownTargets(g: GeoJSON.Geometry, moving: Handle | null): GeoJSON.Geometry[] {
+  return pathsOf(g).flatMap(({ points, kind }, path): GeoJSON.Geometry[] => {
+    if (kind !== 'line') return []
+    const cut = moving?.path === path && !moving.mid ? moving.index : points.length
+    return [points.slice(0, cut), points.slice(cut + 1)]
+      .filter((run) => run.length)
+      .map((run) =>
+        run.length > 1
+          ? { type: 'LineString', coordinates: run }
+          : { type: 'Point', coordinates: run[0] }
+      )
+  })
+}
+
 export const isComplete = (g: GeoJSON.Geometry) =>
   pathsOf(g).every((p) => p.points.length >= FEWEST[p.kind])
 

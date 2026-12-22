@@ -72,7 +72,7 @@ Touch devices get larger targets automatically. Don't add per-page mobile height
 | `max-width: 480px` | Narrow phone |
 | `max-width: 768px` | Mobile shell / tablet portrait. Map Studio also switches to its mobile layout below a height of 620px (`MOBILE_QUERY`) |
 | `max-width: 1024px` | Tablet landscape / compact desktop |
-| `min-width: 1280px` | Wide desktop (map toolbox docks open) |
+| `min-width: 1280px` | Wide desktop |
 
 CSS media queries can't read custom properties, so the numbers are repeated in `tokens.css` and `breakpoints.ts`. Change both together.
 

@@ -68,7 +68,7 @@
   /* Breakpoints (media queries can't read custom properties; these values are
      mirrored in src/lib/breakpoints.ts — keep them in sync):
        480px  narrow phone      768px  mobile shell / tablet portrait
-       1024px tablet landscape  1280px wide desktop (map toolbox) */
+       1024px tablet landscape  1280px wide desktop */
 
   --header-height: 56px;
   --sidebar-width: 360px;

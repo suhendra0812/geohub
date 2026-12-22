@@ -61,11 +61,19 @@ const outline = (g: GeoJSON.Geometry): GeoJSON.Geometry[] =>
 
 export function useReshape(
   mapRef: React.RefObject<maplibregl.Map | null>,
-  show: (id: string, fc: GeoJSON.FeatureCollection) => void
+  show: (id: string, fc: GeoJSON.FeatureCollection) => void,
+  /** Where a dragged point snaps to; null leaves it under the finger. */
+  snap: (p: { x: number; y: number }, g: GeoJSON.Geometry, moving: Handle) => Pos | null,
+  onDrop: () => void
 ): Reshape {
   const [steps, setSteps] = useState<Step[]>([])
   const [live, setLive] = useState(false)
   const grabbed = useRef(false)
+  // A sync may bring new layers during a drag: that must not end the drag.
+  const snapNow = useRef(snap)
+  useEffect(() => {
+    snapNow.current = snap
+  }, [snap])
   const step: Step | undefined = steps[steps.length - 1]
 
   const handles = useCallback(
@@ -130,6 +138,7 @@ export function useReshape(
     const cancel = () => {
       if (!drag) return
       drag = null
+      onDrop()
       redraw()
     }
     const down = (e: Press) => {
@@ -161,14 +170,17 @@ export function useReshape(
       if ('points' in e && e.points.length > 1) return cancel()
       // A finger never lies still: a few pixels are a tap.
       if (!drag.moved && drag.start.dist(e.point) < 4) return
-      const c = map.unproject([e.point.x + drag.offset.x, e.point.y + drag.offset.y])
-      drag.moved = moveHandle(drag.from, drag.handle, [c.lng, c.lat])
+      const p = { x: e.point.x + drag.offset.x, y: e.point.y + drag.offset.y }
+      const c = map.unproject([p.x, p.y])
+      const at = snapNow.current(p, drag.from, drag.handle) ?? [c.lng, c.lat]
+      drag.moved = moveHandle(drag.from, drag.handle, at)
       render({ geometry: drag.moved, picked: landed(drag.handle) }, true)
     }
     const up = () => {
       if (!drag) return
       const { handle, from, moved } = drag
       drag = null
+      onDrop()
       const picked = landed(handle)
       if (moved) push({ geometry: moved, accuracy: null, picked })
       else if (handle.mid)
@@ -195,7 +207,7 @@ export function useReshape(
       window.removeEventListener('mouseup', up)
       window.removeEventListener('touchend', up)
     }
-  }, [mapRef, live, handles, render, push])
+  }, [mapRef, live, handles, render, push, onDrop])
 
   return useMemo(() => {
     const g = step?.geometry

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Menu } from 'lucide-react'
+import { Menu, Smartphone } from 'lucide-react'
 import { useLanguage } from '../i18n'
 
 interface NavbarProps {
@@ -10,6 +10,8 @@ interface NavbarProps {
   onDeployField: () => void
   menuOpen: boolean
   onToggleMenu: () => void
+  /** Map tools, left of the save buttons. */
+  tools: React.ReactNode
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -19,7 +21,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSaveAsMap,
   onDeployField,
   menuOpen,
-  onToggleMenu
+  onToggleMenu,
+  tools
 }) => {
   const { t } = useLanguage()
   const [saveMenuOpen, setSaveMenuOpen] = useState(false)
@@ -64,8 +67,19 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Right: Save actions */}
+      {/* Right: map tools, deploy and save */}
       <div className="navbar-right">
+        {tools}
+        <button
+          type="button"
+          className="navbar-deploy-btn"
+          onClick={onDeployField}
+          title={t('navbar.deployField')}
+          aria-label={t('navbar.deployField')}
+        >
+          <Smartphone size={16} strokeWidth={1.75} />
+          <span>{t('navbar.deployField')}</span>
+        </button>
         <div className="navbar-save-group">
           <button className="navbar-save-btn" onClick={onSaveMap} title={t('navbar.saveMapTitle')}>
             <svg
@@ -119,15 +133,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
               >
                 {t('navbar.saveAsMapTitle')}
-              </button>
-              <button
-                className="navbar-save-menu-item"
-                onClick={() => {
-                  setSaveMenuOpen(false)
-                  onDeployField()
-                }}
-              >
-                {t('navbar.deployField')}
               </button>
             </div>
           )}

@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   Crosshair,
   Lock,
+  Magnet,
   MapPin,
   MousePointerClick,
   Pencil,
@@ -164,6 +165,8 @@ export function EditPanel(props: {
   pickHits: EditHit[] | null
   onPickConsumed: () => void
   map: EditMapApi
+  snapping: boolean
+  onSnapping: (on: boolean) => void
   onApply: (layerId: string, edit: FeatureEdit) => Promise<void>
   onHighlight: (hit: EditHit | null) => void
   onZoom: (feature: GeoJSON.Feature) => void
@@ -388,6 +391,27 @@ export function EditPanel(props: {
     </header>
   )
 
+  const snapSwitch = (
+    <label className="ep-snap">
+      <Magnet size={15} strokeWidth={1.75} />
+      <span>
+        {tx('Tempel ke fitur lain', 'Snap to features')}
+        <small>
+          {tx(
+            'Titik menempel ke sudut atau sisi terdekat dari layer yang tampil.',
+            'Points snap to the nearest corner or edge of any visible layer.'
+          )}
+        </small>
+      </span>
+      <input
+        type="checkbox"
+        className="ep-switch"
+        checked={props.snapping}
+        onChange={(e) => props.onSnapping(e.target.checked)}
+      />
+    </label>
+  )
+
   const errorBox = error && <div className="ep-error">{error}</div>
 
   if (mode.kind === 'drawing') {
@@ -416,6 +440,7 @@ export function EditPanel(props: {
               </span>
             </div>
           </div>
+          {snapSwitch}
           {errorBox}
           <button className="lp-btn ghost" onClick={reset}>
             {tx('Selesai menambah', 'Done adding')}
@@ -475,6 +500,7 @@ export function EditPanel(props: {
             void submit()
           }}
         >
+          {snapSwitch}
           {fields.length === 0 && (
             <p className="lp-empty">
               {tx('Layer ini belum punya kolom.', 'This layer has no fields yet.')}
@@ -580,6 +606,7 @@ export function EditPanel(props: {
             )}
           </span>
         </div>
+        {snapSwitch}
         {errorBox}
 
         <section className="ep-create">

@@ -379,7 +379,7 @@ const idDict = {
   'tools.pitch': 'Miring',
   'tools.northTitle': 'Reset Orientasi Peta ke Utara (0°)',
   'tools.north': 'Utara',
-  'tools.resetTitle': 'Reset Skala Zoom ke Ikhtisar Global',
+  'tools.resetTitle': 'Kembali ke tampilan peta yang tersimpan',
   'tools.reset': 'Reset',
 
   // Geoman simple editor window

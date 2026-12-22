@@ -33,7 +33,8 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 - *Edit geometry* makes the points of an existing feature movable, on every part and ring. Until then its shape cannot be changed by accident. The geometry is sent only when it changed.
 - `_gps_accuracy_m` is stored when a point feature was placed by GPS, and cleared when it is moved by hand.
 - The form shows the coordinates (latitude, longitude), length or area. They are calculated on the WGS84 ellipsoid on the device and agree with PostGIS `geography` at the size of field features.
-- Account and settings (theme, language, side of the map buttons, sign out) are on the start page, behind the avatar. The side of the buttons is remembered per device.
+- The pin and dragged points snap to the features of every visible layer (see [Snapping](map-studio.md#snapping)); a GPS position does not. It can be turned off in the settings.
+- Account and settings (theme, language, side of the map buttons, snapping, sign out) are on the start page, behind the avatar. The side of the buttons and snapping are remembered per device.
 - The phone's back button closes the top panel. One history entry stands for all open panels (`FieldSheet.tsx`).
 - Services, tiles and rasters are shown only when online. GeoJSON stored in the map works offline, read-only.
 - Edits are written locally first and queued. Consecutive edits to the same feature are merged.

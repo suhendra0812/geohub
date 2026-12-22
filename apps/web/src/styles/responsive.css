@@ -101,33 +101,9 @@
     padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
   }
 
-  /* ── Map floating GIS toolbox (top-left) ── */
+  /* ── Measurement readout ── */
   .measurement-readout-card {
     width: min(248px, 72vw);
-  }
-
-  /* ── Canvas toolbar (top-right) ── */
-
-  /* ── Tool dropdowns: constrain, scroll, never overflow viewport ── */
-  .map-tool-dropdown,
-  .map-tool-dropdown-basemap {
-    position: fixed;
-    top: auto;
-    bottom: calc(84px + env(safe-area-inset-bottom));
-    right: 64px;
-    min-width: 0;
-    max-width: calc(100vw - 84px);
-    width: 220px;
-    max-height: calc(100vh - 130px);
-    overflow-y: auto;
-    border-radius: var(--radius-xl);
-    padding: var(--space-1-5);
-  }
-  .map-tool-dropdown-basemap {
-    width: 240px;
-  }
-  .map-tool-dropdown .dropdown-item {
-    min-height: 44px;
   }
 
   /* ── Scale bar ── */
@@ -453,12 +429,5 @@
   /* The attribute table stops above the dock too. */
   .attribute-table-drawer {
     bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
-  }
-
-  /* Map toolbox: top-left corner of the map. */
-  .map-studio-app .map-toolbox {
-    top: 8px;
-    left: 8px;
-    max-height: calc(100% - var(--dock-h) - 24px);
   }
 }

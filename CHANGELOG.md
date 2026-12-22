@@ -14,6 +14,9 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - GeoHub Field has a new layout. The map fills the screen, with the compass, legend, layer list, GPS and add buttons in one stack near the thumb. The add button opens the form at once, and points are placed with the pin in the middle of the map. The tabs at the bottom are gone: the list of maps is the start page, and sync issues open from there or from the map when there are any.
 - GeoHub Field: the phone's back button closes the open panel instead of leaving the map, and a form with unsaved input asks before it is discarded.
 
+### Fixed
+- GeoHub Field: a related record no longer keeps its *not synced* mark after it was sent, its form is named after the relation (*New Inspection*) instead of *New feature*, and an error in a form goes away as soon as a value is changed.
+
 ## [0.14.0] - 2026-12-22
 
 ### Added

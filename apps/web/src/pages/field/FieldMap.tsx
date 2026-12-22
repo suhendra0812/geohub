@@ -1,0 +1,534 @@
+// A deployed map in the field: the layers as styled in Map Studio, GPS, and
+// adding and editing features on the layers the map allows.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Crosshair, Layers, LocateFixed, Navigation, PenLine, Plus, Satellite } from 'lucide-react'
+import type { StyleSpecification } from 'maplibre-gl'
+import { maplibregl, transformRequest } from '../../lib/maplibre'
+import { queryableLayerIds, resetLayerOrder, styleReady, syncLayersToMap } from '../../lib/mapSync'
+import { buildRenderData, layerPopup } from '../../lib/layerView'
+import { BASEMAPS } from '../../services/basemaps'
+import type { DeploymentMeta } from '../../field/db'
+import { basemapOf } from '../../field/deployments'
+import { syncAll } from '../../field/sync'
+import type { LayerItem } from '../../types/map'
+import { alertDialog } from '../../components/dialogs'
+import { tx } from '../../i18n'
+import { FeatureForm, type Draft } from './FeatureForm'
+import { FeatureSheet, PickSheet, type Hit } from './FeatureSheet'
+import { LayersSheet } from './LayersSheet'
+import { formDataset, useFieldLayers } from './useFieldLayers'
+
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+const UNSENT = '#f59e0b'
+const PLAIN = BASEMAPS.find((b) => b.id === 'offline-grid')!.styleSpec as StyleSpecification
+
+/** Layers of Field itself, bottom to top; always above the map's layers. */
+const OVERLAYS: maplibregl.LayerSpecification[] = [
+  {
+    id: 'field-unsent-line',
+    type: 'line',
+    source: 'field-unsent',
+    filter: ['!=', ['geometry-type'], 'Point'],
+    paint: { 'line-color': UNSENT, 'line-width': 3, 'line-dasharray': [2, 1] }
+  },
+  {
+    id: 'field-unsent-pt',
+    type: 'circle',
+    source: 'field-unsent',
+    filter: ['==', ['geometry-type'], 'Point'],
+    paint: {
+      'circle-radius': 13,
+      'circle-opacity': 0,
+      'circle-stroke-color': UNSENT,
+      'circle-stroke-width': 3
+    }
+  },
+  {
+    id: 'field-draft-line',
+    type: 'line',
+    source: 'field-draft',
+    paint: { 'line-color': UNSENT, 'line-width': 3, 'line-dasharray': [2, 1] }
+  },
+  {
+    id: 'field-draft-pt',
+    type: 'circle',
+    source: 'field-draft',
+    filter: ['==', ['geometry-type'], 'Point'],
+    paint: { 'circle-radius': 5, 'circle-color': UNSENT }
+  },
+  {
+    id: 'field-gps-acc',
+    type: 'circle',
+    source: 'field-gps',
+    paint: { 'circle-radius': ['get', 'px'], 'circle-color': '#3b82f6', 'circle-opacity': 0.12 }
+  },
+  {
+    id: 'field-gps-dot',
+    type: 'circle',
+    source: 'field-gps',
+    paint: {
+      'circle-radius': 7,
+      'circle-color': '#2563eb',
+      'circle-stroke-color': '#fff',
+      'circle-stroke-width': 2
+    }
+  }
+]
+
+type Sheet =
+  | { kind: 'layers' }
+  | { kind: 'add' }
+  | { kind: 'pick'; hits: Hit[] }
+  | { kind: 'feature'; hit: Hit }
+  | { kind: 'form'; layerId: string; draft: Draft }
+
+const geometryKind = (l: LayerItem) =>
+  /Polygon/i.test(l.geometryType) ? 'polygon' : /Line/i.test(l.geometryType) ? 'line' : 'point'
+
+const visibilityKey = (id: string) => `geohub_field_layers_${id}`
+const readVisibility = (id: string): Record<string, boolean> => {
+  try {
+    return JSON.parse(localStorage.getItem(visibilityKey(id)) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+export function FieldMap({
+  deployment: d,
+  onChanged,
+  onMessage
+}: {
+  deployment: DeploymentMeta
+  onChanged: () => void
+  onMessage: (text: string) => void
+}) {
+  const container = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<maplibregl.Map | null>(null)
+  const { layers: base, datasetOf, state, canEdit, unsent, reload } = useFieldLayers(d)
+  const [visibility, setVisibility] = useState(() => readVisibility(d.id))
+  const [gps, setGps] = useState<GeolocationPosition | null>(null)
+  const [follow, setFollow] = useState(false)
+  const [sheet, setSheet] = useState<Sheet | null>(null)
+  /** Layer that new features go to, once chosen. */
+  const [target, setTarget] = useState<string | null>(null)
+  const [vertices, setVertices] = useState<[number, number][] | null>(null)
+  const [justSaved, setJustSaved] = useState<{ layerId: string; id: string } | null>(null)
+
+  const layers = useMemo(
+    () => base.map((l) => ({ ...l, visible: visibility[l.id] ?? l.visible })),
+    [base, visibility]
+  )
+  const toggle = (layerId: string, visible: boolean) => {
+    const next = { ...visibility, [layerId]: visible }
+    setVisibility(next)
+    localStorage.setItem(visibilityKey(d.id), JSON.stringify(next))
+  }
+  const editable = layers.filter(canEdit)
+  const targetLayer =
+    editable.find((l) => l.id === target) ?? (editable.length === 1 ? editable[0] : undefined)
+  const geomKind = targetLayer ? geometryKind(targetLayer) : 'point'
+
+  // ---- map
+  const basemap = basemapOf(d.config.basemapId)
+  const stored = d.basemapStyle?.id === basemap.id ? d.basemapStyle.style : undefined
+  const noBasemap = !stored && typeof basemap.styleSpec === 'string' && !navigator.onLine
+  const draw = useRef<() => void>(() => {})
+  const view = useRef(d.config)
+  useEffect(() => {
+    if (!container.current) return
+    const { center, zoom, pitch, bearing } = view.current
+    const map = new maplibregl.Map({
+      container: container.current,
+      style: stored ?? (noBasemap ? PLAIN : basemap.styleSpec),
+      transformRequest,
+      center: center ?? [106.8, -6.2],
+      zoom: zoom ?? 10,
+      pitch: pitch ?? 0,
+      bearing: bearing ?? 0,
+      attributionControl: { compact: true }
+    })
+    mapRef.current = map
+    // Not `load`: offline, tiles that never arrive must not hold back the data.
+    map.on('style.load', () => {
+      resetLayerOrder(map)
+      draw.current()
+    })
+    map.on('error', () => {}) // missing tiles are normal offline
+    map.on('click', (e) => onTap.current(e))
+    return () => {
+      mapRef.current = null
+      map.remove()
+    }
+    // A refreshed copy of the same basemap must not rebuild the map under the officer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.id, basemap.id])
+
+  const hit = sheet?.kind === 'feature' ? sheet.hit : null
+  // Data may have changed since the tap: find the feature again by its id.
+  const hitRows = hit ? datasetOf(hit.layerId)?.rows : undefined
+  const current =
+    hit?.featureId && hitRows
+      ? { ...hit, fid: hitRows.findIndex((r) => r.id === hit.featureId) }
+      : hit
+  const lit = current?.layerId
+  const litFid = current?.fid ?? -1
+  const gpsData = useMemo<GeoJSON.FeatureCollection>(() => {
+    if (!gps) return EMPTY
+    const { longitude, latitude, accuracy } = gps.coords
+    const mPerPx =
+      (40075016.686 * Math.abs(Math.cos((latitude * Math.PI) / 180))) /
+      Math.pow(2, (mapRef.current?.getZoom() ?? 15) + 9)
+    return {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { px: Math.min(accuracy / mPerPx, 300) },
+          geometry: { type: 'Point', coordinates: [longitude, latitude] }
+        }
+      ]
+    }
+  }, [gps])
+  const draftData = useMemo<GeoJSON.FeatureCollection>(() => {
+    const v = vertices ?? []
+    const features: GeoJSON.Feature[] = v.map((c) => ({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Point', coordinates: c }
+    }))
+    if (v.length > 1)
+      features.push({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates: geomKind === 'polygon' ? [...v, v[0]] : v }
+      })
+    return { type: 'FeatureCollection', features }
+  }, [vertices, geomKind])
+
+  useEffect(() => {
+    draw.current = () => {
+      const map = mapRef.current
+      if (!map || !styleReady(map)) return
+      syncLayersToMap(map, layers, lit ? { layerId: lit, fid: litFid } : null)
+      const data: Record<string, GeoJSON.FeatureCollection> = {
+        'field-unsent': { type: 'FeatureCollection', features: unsent },
+        'field-draft': draftData,
+        'field-gps': gpsData
+      }
+      for (const [id, fc] of Object.entries(data)) {
+        const src = map.getSource(id) as maplibregl.GeoJSONSource | undefined
+        if (src) src.setData(fc)
+        else map.addSource(id, { type: 'geojson', data: fc })
+      }
+      for (const layer of OVERLAYS)
+        if (map.getLayer(layer.id)) map.moveLayer(layer.id)
+        else map.addLayer(layer)
+    }
+    draw.current()
+  }, [layers, lit, litFid, unsent, draftData, gpsData])
+
+  // ---- tapping a feature
+  const onTap = useRef<(e: maplibregl.MapMouseEvent) => void>(() => {})
+  useEffect(() => {
+    onTap.current = (e) => {
+      const map = mapRef.current
+      // While a shape or a form is open a tap must not replace it.
+      if (!map || vertices || sheet?.kind === 'form') return
+      const ids = queryableLayerIds(
+        map,
+        layers.filter((l) => l.visible && (layerPopup(l).enabled || canEdit(l))).map((l) => l.id)
+      )
+      if (!ids.length) return
+      const found = map.queryRenderedFeatures(
+        [
+          [e.point.x - 10, e.point.y - 10],
+          [e.point.x + 10, e.point.y + 10]
+        ],
+        { layers: ids }
+      )
+      const hits = new Map<string, Hit>()
+      for (const f of found) {
+        const layerId = f.layer.id.replace(/-(fill|stroke|circle|line|label|hl)$/, '')
+        const fid = Number(f.properties?.__fid)
+        if (!Number.isInteger(fid)) continue
+        hits.set(`${layerId}:${fid}`, {
+          layerId,
+          fid,
+          featureId: datasetOf(layerId)?.rows[fid]?.id,
+          coordinates: [e.lngLat.lng, e.lngLat.lat]
+        })
+      }
+      const list = [...hits.values()]
+      setSheet(
+        list.length > 1
+          ? { kind: 'pick', hits: list }
+          : list.length
+            ? { kind: 'feature', hit: list[0] }
+            : null
+      )
+    }
+  })
+
+  // ---- GPS
+  useEffect(() => {
+    if (!('geolocation' in navigator)) return
+    const watch = navigator.geolocation.watchPosition(setGps, () => setGps(null), {
+      enableHighAccuracy: true,
+      maximumAge: 5000,
+      timeout: 20000
+    })
+    return () => navigator.geolocation.clearWatch(watch)
+  }, [])
+  useEffect(() => {
+    if (follow && gps)
+      mapRef.current?.easeTo({
+        center: [gps.coords.longitude, gps.coords.latitude],
+        duration: 300
+      })
+  }, [gps, follow])
+
+  // ---- adding
+  const position = (where: 'gps' | 'center'): [number, number] | null => {
+    if (where === 'gps') {
+      if (gps) return [gps.coords.longitude, gps.coords.latitude]
+      void alertDialog(tx('Lokasi GPS belum tersedia.', 'GPS location not available yet.'))
+      return null
+    }
+    const c = mapRef.current!.getCenter()
+    return [c.lng, c.lat]
+  }
+  const openForm = (draft: Draft) => {
+    if (targetLayer) setSheet({ kind: 'form', layerId: targetLayer.id, draft })
+  }
+  const startPoint = (where: 'gps' | 'center') => {
+    const c = position(where)
+    if (!c) return
+    const props: Record<string, unknown> = {}
+    if (where === 'gps' && gps) props._gps_accuracy_m = Math.round(gps.coords.accuracy * 10) / 10
+    openForm({ id: null, geometry: { type: 'Point', coordinates: c }, props })
+  }
+  const addVertex = (where: 'gps' | 'center') => {
+    const c = position(where)
+    if (c) setVertices((v) => [...(v ?? []), c])
+  }
+  const finishShape = () => {
+    const v = vertices ?? []
+    if (geomKind === 'line' && v.length < 2)
+      return void alertDialog(tx('Garis butuh minimal 2 titik.', 'A line needs at least 2 points.'))
+    if (geomKind === 'polygon' && v.length < 3)
+      return void alertDialog(
+        tx('Poligon butuh minimal 3 titik.', 'A polygon needs at least 3 points.')
+      )
+    setVertices(null)
+    openForm({
+      id: null,
+      geometry:
+        geomKind === 'polygon'
+          ? { type: 'Polygon', coordinates: [[...v, v[0]]] }
+          : { type: 'LineString', coordinates: v },
+      props: {}
+    })
+  }
+  const choose = (layerId: string) => {
+    setTarget(layerId)
+    setVertices(null)
+    setSheet(null)
+    if (!layers.find((l) => l.id === layerId)?.visible) toggle(layerId, true)
+  }
+
+  // ---- after saving
+  const saved = useCallback(
+    async (layerId: string, id: string | null) => {
+      setSheet(null)
+      await reload()
+      if (id) setJustSaved({ layerId, id })
+      onChanged()
+      void syncAll()
+    },
+    [reload, onChanged]
+  )
+  useEffect(() => {
+    if (!justSaved) return
+    setJustSaved(null)
+    const layer = layers.find((l) => l.id === justSaved.layerId)
+    const index = datasetOf(justSaved.layerId)?.rows.findIndex((r) => r.id === justSaved.id) ?? -1
+    if (layer && index >= 0 && !buildRenderData(layer).features.some((f) => f.id === index))
+      onMessage(
+        tx(
+          'Tersimpan, tetapi tidak tampil karena filter atau gaya layer “{t}”.',
+          'Saved, but hidden by the filter or style of layer “{t}”.',
+          { t: layer.name }
+        )
+      )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [justSaved])
+
+  const edit = (h: Hit) => {
+    const row = datasetOf(h.layerId)?.rows.find((r) => r.id === h.featureId)
+    if (row)
+      setSheet({
+        kind: 'form',
+        layerId: h.layerId,
+        draft: {
+          id: row.id,
+          geometry: row.feature.geometry,
+          props: { ...(row.feature.properties ?? {}) }
+        }
+      })
+  }
+
+  const formLayer = sheet?.kind === 'form' ? layers.find((l) => l.id === sheet.layerId) : undefined
+  const formData = formLayer && datasetOf(formLayer.id)
+  const hitLayer = hit ? layers.find((l) => l.id === hit.layerId) : undefined
+
+  return (
+    <div className="field-collect">
+      <div className="field-map" ref={container} />
+      {targetLayer && !sheet && (
+        <div className="field-crosshair">
+          <Crosshair size={26} strokeWidth={1.5} />
+        </div>
+      )}
+      <div className="field-chip right">
+        <Satellite size={14} strokeWidth={1.75} />
+        {gps ? `±${Math.round(gps.coords.accuracy)} m` : tx('Mencari GPS…', 'Finding GPS…')}
+        <button
+          className={`field-btn small icon ${follow ? '' : 'ghost'}`}
+          onClick={() => setFollow((f) => !f)}
+          title={tx('Ikuti posisi', 'Follow position')}
+        >
+          <Navigation size={14} strokeWidth={1.75} />
+        </button>
+      </div>
+      <button
+        className="field-chip left field-chip-btn"
+        onClick={() => setSheet(sheet?.kind === 'layers' ? null : { kind: 'layers' })}
+        title={tx('Layer dan legenda', 'Layers and legend')}
+      >
+        <Layers size={14} strokeWidth={1.75} /> <span>{d.title}</span>
+      </button>
+      {(d.status === 'unavailable' || noBasemap) && (
+        <div className="field-map-note">
+          {d.status === 'unavailable'
+            ? tx(
+                'Peta ini tidak tersedia lagi untuk Anda. Data di perangkat hanya bisa dilihat.',
+                'This map is no longer available to you. The data on this device is read-only.'
+              )
+            : tx(
+                'Basemap belum tersimpan di perangkat ini.',
+                'The basemap is not on this device yet.'
+              )}
+        </div>
+      )}
+
+      {editable.length > 0 && !sheet && (
+        <div className="field-actions">
+          {!targetLayer ? (
+            <button className="field-btn" onClick={() => setSheet({ kind: 'add' })}>
+              <Plus size={16} strokeWidth={1.75} /> {tx('Tambah fitur', 'Add feature')}
+            </button>
+          ) : (
+            <>
+              {editable.length > 1 && !vertices && (
+                <button
+                  className="field-btn ghost field-target"
+                  onClick={() => setSheet({ kind: 'add' })}
+                >
+                  {targetLayer.name}
+                </button>
+              )}
+              {geomKind === 'point' ? (
+                <>
+                  <button className="field-btn" onClick={() => startPoint('gps')}>
+                    <LocateFixed size={16} strokeWidth={1.75} /> {tx('Titik GPS', 'GPS point')}
+                  </button>
+                  <button className="field-btn ghost" onClick={() => startPoint('center')}>
+                    <Plus size={16} strokeWidth={1.75} /> {tx('Titik di tengah', 'Point at center')}
+                  </button>
+                </>
+              ) : vertices ? (
+                <>
+                  <button className="field-btn ghost" onClick={() => addVertex('center')}>
+                    <Plus size={16} strokeWidth={1.75} /> Vertex
+                  </button>
+                  <button className="field-btn ghost" onClick={() => addVertex('gps')}>
+                    <LocateFixed size={16} strokeWidth={1.75} /> {tx('Vertex GPS', 'GPS vertex')}
+                  </button>
+                  <button className="field-btn" onClick={finishShape}>
+                    {tx('Selesai', 'Finish')} ({vertices.length})
+                  </button>
+                  <button className="field-btn ghost" onClick={() => setVertices(null)}>
+                    {tx('Batal', 'Cancel')}
+                  </button>
+                </>
+              ) : (
+                <button className="field-btn" onClick={() => setVertices([])}>
+                  <PenLine size={16} strokeWidth={1.75} />{' '}
+                  {geomKind === 'polygon'
+                    ? tx('Gambar poligon', 'Draw polygon')
+                    : tx('Gambar garis', 'Draw line')}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {sheet?.kind === 'layers' && (
+        <LayersSheet
+          layers={layers}
+          state={state}
+          canEdit={canEdit}
+          onToggle={toggle}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.kind === 'add' && (
+        <div className="field-sheet">
+          <div className="field-sheet-head">
+            <strong>{tx('Tambah ke layer', 'Add to layer')}</strong>
+            <button className="field-btn ghost small" onClick={() => setSheet(null)}>
+              {tx('Tutup', 'Close')}
+            </button>
+          </div>
+          <div className="field-form field-picks">
+            {editable.map((l) => (
+              <button key={l.id} className="field-related-row" onClick={() => choose(l.id)}>
+                {l.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {sheet?.kind === 'pick' && (
+        <PickSheet
+          hits={sheet.hits}
+          layers={layers}
+          onPick={(h) => setSheet({ kind: 'feature', hit: h })}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {current && hitLayer && (
+        <FeatureSheet
+          hit={current}
+          layer={hitLayer}
+          dataset={datasetOf(hitLayer.id)?.meta}
+          canEdit={!!current.featureId && canEdit(hitLayer)}
+          onEdit={() => edit(current)}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.kind === 'form' && formLayer && formData && (
+        <FeatureForm
+          key={sheet.draft.id ?? 'new'}
+          dataset={formDataset(formData.meta, formLayer, canEdit(formLayer))}
+          features={formData.rows}
+          draft={sheet.draft}
+          onClose={() => setSheet(null)}
+          onSaved={(id) => void saved(formLayer.id, id)}
+        />
+      )}
+    </div>
+  )
+}

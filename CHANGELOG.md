@@ -11,6 +11,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - The Release workflow publishes the API and web images to GHCR (`geohub-api` and `geohub-web`, tagged with the version and `latest`). `docker-compose.prod.yml` runs those images instead of building from source, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) describes environments, install, update, rollback and backups.
 
 ### Changed
+- GeoHub Field works with maps instead of datasets. Officers download a field deployment and see the map as configured in Map Studio: symbols, labels, pop-ups, filters, calculated fields, legend, basemap and starting view. Offline editing stays, on the layers marked *Editable in Field*. **Field is empty until maps are deployed and shared.** Datasets already on a device are listed under *Old data*, and their unsent edits are still sent.
+- GeoHub Field keeps an edit or attachment the server refuses until the officer discards it, and one refused dataset no longer stops the others from syncing.
 - Development reads `.env.local` (`scripts/dev.mjs` and the `infra:*` scripts); `.env` is for staging and production. Rename an existing development `.env` to `.env.local`.
 - `docker-compose.prod.yml` no longer publishes the API and database ports on the host.
 - The web image serves the static app with Caddy instead of nginx and no longer proxies the API (the `proxy` service does). It has no host port: `WEB_PORT` is gone, and `docker compose up` alone no longer serves the app (development runs on the host, see the README; staging and production use `docker-compose.prod.yml`). nginx is gone from the project.

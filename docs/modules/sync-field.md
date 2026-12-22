@@ -1,6 +1,6 @@
 # Sync protocol and GeoHub Field
 
-Since 0.1.0; related tables since 0.3.0. Related: [feature history](feature-history.md) (stored conflicts), [relations](relations.md), [OGC and QGIS](ogc-qgis.md) (the QGIS plugin uses the same protocol).
+Since 0.1.0; related tables since 0.3.0; maps instead of datasets since the release after 0.13.0. Related: [feature history](feature-history.md) (stored conflicts), [relations](relations.md), [OGC and QGIS](ogc-qgis.md) (the QGIS plugin uses the same protocol).
 
 ## Purpose
 
@@ -26,11 +26,20 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 
 ### GeoHub Field (`/field`, PWA)
 
-- Installable. Datasets are downloaded to IndexedDB. Points, lines and polygons are captured with GPS through forms generated from the dataset schema: choice lists, ranges, defaults and required fields.
+- Installable. Officers download a [field deployment](#field-deployments): its map and the datasets in it, kept in IndexedDB.
+- The map is drawn as configured in Map Studio: layer order, symbols, labels, pop-ups, filters, calculated fields, field aliases and field order, basemap and starting view. Layer visibility can be changed on the device and is remembered there; the saved map does not change.
+- Features can be added and edited on layers marked *Editable in Field*, when the officer may edit the dataset. Other layers are read-only. Points, lines and polygons are captured with GPS or the map centre, through forms generated from the dataset schema: choice lists, ranges, defaults and required fields.
+- Services, tiles and rasters are shown only when online. GeoJSON stored in the map works offline, read-only.
 - Edits are written locally first and queued. Consecutive edits to the same feature are merged.
 - `syncAll()` pushes the queue, then pulls.
 - Photos and audio are uploaded after their feature exists on the server (presigned PUT, then `complete`).
 - Conflicts keep the server copy and appear in the *Masalah* (Issues) tab. Nothing is dropped without the officer discarding it.
+- When the server refuses a whole dataset (share withdrawn, item deleted, now read-only) or an attachment, it stays queued, is shown in Issues and is tried again on every sync. The other datasets still sync.
+- Datasets are stored once per device, so deployments that share a dataset share its copy and its queue.
+- Removing a deployment deletes the datasets no other deployment uses. One with unsent edits is deleted after they are sent.
+- A deployment that was withdrawn or deleted stays on the device, read-only, and its queue is still sent.
+- An interrupted download continues where it stopped (*Resume*).
+- Datasets downloaded by the version that worked per dataset are listed under *Old data*: unsent edits are still sent, and the copy can only be removed.
 - The service worker caches the app shell and basemaps (not `/api`), so the map works offline in areas visited before.
 
 ### Field deployments
@@ -41,7 +50,6 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
 - **It gives no access.** Officers need the deployment, its map and the datasets in it. The *Sharing* settings of a deployment check this for each person and team, related tables included, and can add the missing shares: *view*, or *edit* for layers marked *Editable in Field*. An existing share is never lowered or shortened. The check does not test a team against data policies; it says so where a dataset has them.
 - It is never public, because Field needs a sign-in. When it is open to the organization, members can only view its layers: visibility never gives edit.
 - The deployment page shows each layer as *editable*, *read-only* or *online only* (services, tiles and rasters).
-- GeoHub Field does not list deployments yet; it still works per dataset.
 
 ### Related tables
 
@@ -59,6 +67,9 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
 ## Limits
 
 - No automatic merge of conflicting edits; a person chooses.
+- A dataset with more than 50,000 features is not downloaded; its layer is marked *too large for offline*.
+- Geometry of an existing feature cannot be moved in Field, only its attributes.
+- The basemap works offline only in areas already viewed online.
 - Attachments sync only from Field. The QGIS plugin does not handle them.
 
 ## Tests
@@ -73,5 +84,5 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
 ## Code
 
 - `apps/api/src/routes/features.rs` (`push`, `pull`, `apply_op`)
-- `apps/web/src/field/sync.ts`, `apps/web/src/field/db.ts`, `apps/web/src/pages/field/`
+- `apps/web/src/field/sync.ts`, `apps/web/src/field/deployments.ts`, `apps/web/src/field/db.ts`, `apps/web/src/pages/field/`
 - Deployments: `apps/api/src/routes/assets.rs` (`check_field_config`), `apps/web/src/services/api/fieldDeployments.ts`, `apps/web/src/lib/fieldLayers.ts`, `apps/web/src/components/asset/Field*.tsx`

@@ -181,7 +181,8 @@
   position: absolute;
   inset: 0;
 }
-.field-map {
+/* Beats `.maplibregl-map { position: relative }`, whose stylesheet may load after this one. */
+.field-collect .field-map {
   position: absolute;
   inset: 0;
 }
@@ -225,7 +226,7 @@
   z-index: 3;
   left: 0;
   right: 0;
-  bottom: 16px;
+  bottom: 44px; /* above the map attribution */
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -292,7 +293,8 @@
 .field-form input[type='text'],
 .field-form input[type='number'],
 .field-form input[type='date'],
-.field-form input[type='file'] {
+.field-form input[type='file'],
+.field-form select {
   min-height: 42px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-md);
@@ -354,4 +356,65 @@
   text-align: left;
   font: inherit;
   cursor: pointer;
+}
+
+/* ---- deployed maps */
+.field-card .meta.warn {
+  color: var(--warning);
+}
+.field-chip-btn {
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  min-height: 36px;
+}
+.field-chip-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.field-map-note {
+  position: absolute;
+  z-index: 3;
+  top: 56px;
+  left: 10px;
+  right: 10px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: linear-gradient(var(--warning-soft), var(--warning-soft)), var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.field-target {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.field-picks {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+}
+.field-layer {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.field-layer:last-child {
+  border-bottom: 0;
+}
+.field-form .field-layer label.check {
+  margin-bottom: 0;
+}
+.field-layer-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+}
+.field-map-lost {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: linear-gradient(var(--warning-soft), var(--warning-soft)), var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
 }

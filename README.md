@@ -20,7 +20,7 @@ PostGIS through the API, so no separate tile server is needed.
 - **Access control**: roles, sharing with expiry, deny-by-default row and column policies, API keys, audit log
 - **Catalogue and datasets**: one model for all content, hosted vector data, tiles, files
 - **Map Studio**: layer styling, pop-ups, labels, expressions, editing, hosted rasters
-- **GeoHub Field**: offline PWA with GPS capture, forms, photos and conflict detection
+- **GeoHub Field**: offline PWA on maps deployed from Map Studio, with GPS capture, forms, photos and conflict detection
 - **App Builder**: no-code apps and dashboards
 - **Data in and out**: file import and export, scheduled imports from databases and services, OGC and QGIS
 - **Sign-in and branding**: single sign-on, two-step verification, themes

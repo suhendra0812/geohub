@@ -553,10 +553,16 @@ a.ad-layer-title:hover {
     position: static;
     flex-direction: row;
     overflow-x: auto;
-    scrollbar-width: none;
+    /* A visible, thin scrollbar: the menu is wider than the screen and mouse users can drag it. */
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+    padding-bottom: var(--space-1);
+    /* Fade the right edge so the cut-off items read as "more to the right". */
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   }
   .ad-subnav button {
     white-space: nowrap;
+    flex: none;
   }
   .ad-subnav button.danger {
     margin-top: 0;

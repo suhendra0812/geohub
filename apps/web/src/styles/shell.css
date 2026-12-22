@@ -374,7 +374,8 @@
   margin-bottom: var(--space-4);
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 .ui-tabs button {
   display: inline-flex;
@@ -398,6 +399,11 @@
 .ui-tabs button.active {
   color: var(--text);
   border-bottom-color: var(--text);
+}
+@media (max-width: 768px) {
+  .ui-tabs {
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
 }
 .ui-tab-count {
   font-size: var(--text-xs);

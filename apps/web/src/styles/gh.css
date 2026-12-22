@@ -359,7 +359,8 @@ input[type='file']::file-selector-button {
   margin: var(--space-2) 0 var(--space-3);
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 .gh-tabs button {
   display: inline-flex;

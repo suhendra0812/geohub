@@ -2755,7 +2755,7 @@ async fn export_housekeeping_removes_old(c: &HistoryCtx, db: &sqlx::PgPool) {
     delete_asset(&c.admin, &ds).await;
 }
 
-/// The export and raster access checks share one context: each context logs in three users, and
+/// The export, raster and field deployment checks share one context: each context logs in three users, and
 /// the login rate limit is per IP.
 #[tokio::test]
 async fn file_export_access() {
@@ -2768,6 +2768,7 @@ async fn file_export_access() {
     export_anonymous_401(&c).await;
     download_refused_after_policy_change(&c).await;
     raster_cog_flow(&c).await;
+    field_deployments(&c).await;
     let Some(db) = export_db().await else { return };
     export_limit_429(&c, &db).await;
     export_stale_job_is_failed(&c, &db).await;
@@ -3109,4 +3110,57 @@ async fn sso_settings() {
     assert_eq!(after["source"], before["source"], "back to where it was");
     let (_, p) = anon.get("/api/auth/providers").await;
     assert_eq!(p["oidc"].is_null(), before["source"] == "none");
+}
+
+// ======================================================================== field deployments
+
+/// A deployment needs a map its author can view, and gives nobody access to that map.
+/// Runs from `file_export_access`, which shares its logins.
+async fn field_deployments(c: &HistoryCtx) {
+    const BAD_MAP: &str = "mapId must be a map you can view";
+    let deploy =
+        |map: Value| json!({ "title": format!("Deployment {}", c.run), "type": "field", "config": { "version": 1, "mapId": map } });
+    let (s, m) =
+        c.admin.post("/api/assets", json!({ "title": format!("Field map {}", c.run), "type": "map", "config": { "layers": [] } })).await;
+    assert_eq!(s, StatusCode::OK, "{m}");
+    let map = uid(&m);
+    let ds = new_dataset(&c.admin, &format!("Field data {}", c.run), vec![point("a", "x", json!(1))]).await;
+
+    let (s, d) = c.admin.post("/api/assets", deploy(json!(map))).await;
+    assert_eq!(s, StatusCode::OK, "{d}");
+    let dep = uid(&d);
+
+    // Only a map the caller can view; the reason never tells which check failed.
+    for bad in [json!("x"), Value::Null, json!(ds), json!(uuid::Uuid::new_v4())] {
+        let (s, e) = c.admin.post("/api/assets", deploy(bad.clone())).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{bad}: {e}");
+        assert!(e.to_string().contains(BAD_MAP), "{bad}: {e}");
+    }
+    let (s, e) = c.admin.post("/api/assets", json!({ "title": "no config", "type": "field" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{e}");
+    let (s, e) = c.worker.post("/api/assets", deploy(json!(map))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{e}");
+    assert!(e.to_string().contains(BAD_MAP), "{e}");
+
+    // Sharing a deployment gives no access to its map.
+    let share = json!({ "principal_type": "user", "principal_id": c.viewer_id, "permission": "view" });
+    let (s, e) = c.admin.put(&format!("/api/assets/{dep}/shares"), share).await;
+    assert_eq!(s, StatusCode::OK, "{e}");
+    assert_eq!(c.viewer.get(&format!("/api/assets/{dep}")).await.0, StatusCode::OK);
+    assert_eq!(c.viewer.get(&format!("/api/assets/{map}")).await.0, StatusCode::NOT_FOUND);
+    let (_, seen) = c.viewer.get("/api/assets?type=field&limit=100").await;
+    assert!(seen.to_string().contains(&dep), "{seen}");
+    let (_, unseen) = c.worker.get("/api/assets?type=field&limit=100").await;
+    assert!(!unseen.to_string().contains(&dep), "{unseen}");
+
+    // A changed map is checked; an unchanged one is not, so the rest stays editable once it is gone.
+    let (s, e) = c.admin.put(&format!("/api/assets/{dep}"), json!({ "config": { "version": 1, "mapId": ds } })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{e}");
+    delete_asset(&c.admin, &map).await;
+    let same = json!({ "title": "Renamed", "config": { "version": 1, "mapId": map } });
+    let (s, e) = c.admin.put(&format!("/api/assets/{dep}"), same).await;
+    assert_eq!(s, StatusCode::OK, "{e}");
+
+    delete_asset(&c.admin, &dep).await;
+    delete_asset(&c.admin, &ds).await;
 }

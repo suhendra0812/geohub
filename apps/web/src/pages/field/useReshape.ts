@@ -1,11 +1,14 @@
-// Editing the shape of one feature on the map: drag a point, drag the middle of a
-// segment to add one, or tap a point and place it with the crosshair or GPS.
+// The shape of the feature in the form, drawn on the map. Points are placed with the
+// pin in the middle of the map (or GPS), or dragged; the middle of a segment adds one.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { maplibregl } from '../../lib/maplibre'
 import {
+  addPoint,
   canRemovePoint,
   handlesOf,
+  isComplete,
   moveHandle,
+  pathsOf,
   removePoint,
   type Handle
 } from '../../lib/geometryEdit'
@@ -17,6 +20,27 @@ export interface Step {
   geometry: GeoJSON.Geometry
   /** GPS accuracy in metres when a point was placed by GPS, null when it was placed by hand. */
   accuracy?: number | null
+  /** The chosen point: buttons move or remove it, and new points come after it. */
+  picked: Handle | null
+}
+
+export interface Reshape {
+  step?: Step
+  /** Points can be moved. Off for an existing feature until the officer asks for it. */
+  live: boolean
+  canUndo: boolean
+  canRemove: boolean
+  canAdd: boolean
+  canMove: boolean
+  begin: (geometry: GeoJSON.Geometry, live: boolean) => void
+  goLive: () => void
+  end: () => void
+  add: (to: Pos, accuracy: number | null) => void
+  move: (to: Pos, accuracy: number | null) => void
+  remove: () => void
+  undo: () => void
+  /** The last press was on a point of the shape, so the click after it is not for the map. */
+  grabbed: React.RefObject<boolean>
 }
 
 /** How far from a point a finger still grabs it, in pixels. */
@@ -26,15 +50,23 @@ const MID_ROOM = 48
 
 const same = (a: Handle | null, b: Handle) =>
   !!a && a.path === b.path && a.index === b.index && a.mid === b.mid
+/** The middle of a segment becomes the point after it. */
+const landed = (h: Handle): Handle => (h.mid ? { ...h, mid: false, index: h.index + 1 } : h)
+const outline = (g: GeoJSON.Geometry): GeoJSON.Geometry[] =>
+  isComplete(g)
+    ? [g]
+    : pathsOf(g)
+        .filter((p) => p.points.length > 1)
+        .map((p) => ({ type: 'LineString', coordinates: p.points }))
 
 export function useReshape(
   mapRef: React.RefObject<maplibregl.Map | null>,
   show: (id: string, fc: GeoJSON.FeatureCollection) => void
-) {
-  const [steps, setSteps] = useState<Step[] | null>(null)
-  const [picked, setPicked] = useState<Handle | null>(null)
-  const step = steps?.[steps.length - 1]
-  const active = !!steps
+): Reshape {
+  const [steps, setSteps] = useState<Step[]>([])
+  const [live, setLive] = useState(false)
+  const grabbed = useRef(false)
+  const step: Step | undefined = steps[steps.length - 1]
 
   const handles = useCallback(
     (g: GeoJSON.Geometry) => {
@@ -51,35 +83,36 @@ export function useReshape(
     [mapRef]
   )
   const render = useCallback(
-    (g: GeoJSON.Geometry, selected: Handle | null) =>
+    (s: Step | undefined, on: boolean) =>
       show('field-draft', {
         type: 'FeatureCollection',
-        features: [
-          { type: 'Feature', properties: { role: 'shape' }, geometry: g },
-          ...handles(g).map((h): GeoJSON.Feature => ({
-            type: 'Feature',
-            properties: { role: same(selected, h) ? 'picked' : h.mid ? 'mid' : 'point' },
-            geometry: { type: 'Point', coordinates: h.at }
-          }))
-        ]
+        features: s
+          ? [
+              ...outline(s.geometry).map((geometry): GeoJSON.Feature => ({
+                type: 'Feature',
+                properties: {},
+                geometry
+              })),
+              ...(on ? handles(s.geometry) : []).map((h): GeoJSON.Feature => ({
+                type: 'Feature',
+                properties: { role: same(s.picked, h) ? 'picked' : h.mid ? 'mid' : 'point' },
+                geometry: { type: 'Point', coordinates: h.at }
+              }))
+            ]
+          : []
       }),
     [show, handles]
   )
-
-  const push = useCallback((next: Step, selected: Handle | null) => {
-    setSteps((s) => s && [...s, next])
-    setPicked(selected)
-  }, [])
-
-  const now = useRef({ step, picked })
+  const push = useCallback((next: Step) => setSteps((s) => [...s, next]), [])
+  const now = useRef(step)
   useEffect(() => {
-    now.current = { step, picked }
-    if (step) render(step.geometry, picked)
-  }, [step, picked, render])
+    now.current = step
+    render(step, live)
+  }, [step, live, render])
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !active) return
+    if (!map || !live) return
     let drag: {
       handle: Handle
       from: GeoJSON.Geometry
@@ -88,23 +121,31 @@ export function useReshape(
       start: maplibregl.Point
       moved: GeoJSON.Geometry | null
     } | null = null
-
     // After a tap the browser also sends the mouse events of that tap.
     let touched = -Infinity
+
+    const redraw = () => {
+      if (!drag) render(now.current, true)
+    }
+    const cancel = () => {
+      if (!drag) return
+      drag = null
+      redraw()
+    }
     const down = (e: Press) => {
+      const several = 'points' in e && e.points.length > 1
       if ('points' in e) touched = e.originalEvent.timeStamp
       else if (e.originalEvent.timeStamp - touched < 1000) return
-      const geometry = now.current.step?.geometry
-      if (!geometry || ('points' in e && e.points.length > 1)) {
-        cancel()
-        return
-      }
+      grabbed.current = false
+      const geometry = now.current?.geometry
+      if (!geometry || several) return cancel()
       let best: { h: Handle; d: number } | null = null
       for (const h of handles(geometry)) {
         const d = map.project(h.at).dist(e.point) + (h.mid ? REACH / 2 : 0)
         if (d <= REACH && (!best || d < best.d)) best = { h, d }
       }
       if (!best) return
+      grabbed.current = true
       e.preventDefault() // the map itself must not pan
       const p = map.project(best.h.at)
       drag = {
@@ -122,26 +163,18 @@ export function useReshape(
       if (!drag.moved && drag.start.dist(e.point) < 4) return
       const c = map.unproject([e.point.x + drag.offset.x, e.point.y + drag.offset.y])
       drag.moved = moveHandle(drag.from, drag.handle, [c.lng, c.lat])
-      render(drag.moved, landed(drag.handle))
+      render({ geometry: drag.moved, picked: landed(drag.handle) }, true)
     }
-    /** The middle of a segment has become the point after it. */
-    const landed = (h: Handle): Handle => (h.mid ? { ...h, mid: false, index: h.index + 1 } : h)
     const up = () => {
       if (!drag) return
       const { handle, from, moved } = drag
       drag = null
-      if (moved) push({ geometry: moved, accuracy: null }, landed(handle))
-      else if (handle.mid) push({ geometry: moveHandle(from, handle, handle.at) }, landed(handle))
-      else setPicked(handle)
-    }
-    const cancel = () => {
-      if (!drag) return
-      drag = null
-      redraw()
-    }
-    const redraw = () => {
-      const s = now.current
-      if (!drag && s.step) render(s.step.geometry, s.picked)
+      const picked = landed(handle)
+      if (moved) push({ geometry: moved, accuracy: null, picked })
+      else if (handle.mid)
+        push({ geometry: moveHandle(from, handle, handle.at), accuracy: null, picked })
+      // Choosing a point changes nothing, so there is nothing to undo.
+      else setSteps((s) => [...s.slice(0, -1), { ...s[s.length - 1], picked }])
     }
     map.on('mousedown', down)
     map.on('touchstart', down)
@@ -162,35 +195,51 @@ export function useReshape(
       window.removeEventListener('mouseup', up)
       window.removeEventListener('touchend', up)
     }
-  }, [mapRef, active, handles, render, push])
+  }, [mapRef, live, handles, render, push])
 
   return useMemo(() => {
     const g = step?.geometry
-    // A single point needs no choosing.
-    const selected = picked ?? (g?.type === 'Point' ? handlesOf(g)[0] : null)
+    const picked = step?.picked ?? null
+    const single = g?.type === 'Point'
+    const empty = !!g && pathsOf(g).every((p) => !p.points.length)
     return {
       step,
-      selected,
-      canUndo: (steps?.length ?? 0) > 1,
-      canRemove: !!g && !!selected && canRemovePoint(g, selected),
-      start: (from: Step) => {
-        setPicked(null)
-        setSteps([from])
+      live,
+      grabbed,
+      canUndo: steps.length > 1,
+      canRemove: !!g && !!picked && !single && canRemovePoint(g, picked),
+      canAdd: live && (empty || (!single && !!picked)),
+      canMove: live && !!picked,
+      begin: (geometry, on) => {
+        const own = handlesOf(geometry)
+        setSteps([{ geometry, picked: geometry.type === 'Point' && own.length ? own[0] : null }])
+        setLive(on)
       },
-      stop: () => {
-        setPicked(null)
-        setSteps(null)
+      goLive: () => setLive(true),
+      end: () => {
+        setSteps([])
+        setLive(false)
       },
-      place: (to: Pos, accuracy: number | null) => {
-        if (g && selected) push({ geometry: moveHandle(g, selected, to), accuracy }, picked)
+      add: (to, accuracy) => {
+        if (!g) return
+        const { geometry, handle } = addPoint(g, picked, to)
+        push({ geometry, accuracy, picked: handle })
+      },
+      move: (to, accuracy) => {
+        if (g && picked)
+          push({ geometry: moveHandle(g, picked, to), accuracy, picked: { ...picked, at: to } })
       },
       remove: () => {
-        if (g && selected) push({ geometry: removePoint(g, selected), accuracy: null }, null)
+        if (!g || !picked) return
+        // The one before it is next in line, so a run of points can be taken back.
+        const index = Math.max(picked.index - 1, 0)
+        const geometry = removePoint(g, picked)
+        const next = handlesOf(geometry).find(
+          (h) => !h.mid && h.path === picked.path && h.index === index
+        )
+        push({ geometry, accuracy: null, picked: next ?? null })
       },
-      undo: () => {
-        setPicked(null)
-        setSteps((s) => (s && s.length > 1 ? s.slice(0, -1) : s))
-      }
+      undo: () => setSteps((s) => (s.length > 1 ? s.slice(0, -1) : s))
     }
-  }, [step, steps, picked, push])
+  }, [step, steps.length, live, push])
 }

@@ -1,21 +1,12 @@
 // A deployed map in the field: the layers as styled in Map Studio, GPS, and
 // adding and editing features on the layers the map allows.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Crosshair,
-  Layers,
-  LocateFixed,
-  Navigation,
-  PenLine,
-  Plus,
-  Satellite,
-  Trash2,
-  Undo2
-} from 'lucide-react'
+import { ArrowLeft, MoreVertical, RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
 import { maplibregl, transformRequest } from '../../lib/maplibre'
 import { queryableLayerIds, resetLayerOrder, styleReady, syncLayersToMap } from '../../lib/mapSync'
-import { describeGeometry } from '../../lib/geometryEdit'
+import { emptyGeometry } from '../../lib/geometryEdit'
 import { getGeoJsonBounds } from '../../services/gisUtils'
 import { buildRenderData, layerPopup } from '../../lib/layerView'
 import { BASEMAPS } from '../../services/basemaps'
@@ -27,9 +18,14 @@ import { alertDialog } from '../../components/dialogs'
 import { tx } from '../../i18n'
 import { FeatureForm, draftOf, type Draft } from './FeatureForm'
 import { FeatureSheet, PickSheet, type Hit } from './FeatureSheet'
-import { LayersSheet } from './LayersSheet'
+import { LayersSheet, LegendSheet } from './LayersSheet'
+import { MapControls } from './MapControls'
+import { MoreSheet } from './MoreSheet'
+import { FieldSheet } from './FieldSheet'
+import { LayerSymbol } from '../../components/LayerLegend'
+import type { SyncState } from '../../field/sync'
 import { formDataset, useFieldLayers } from './useFieldLayers'
-import { useReshape, type Step } from './useReshape'
+import { useReshape } from './useReshape'
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 const UNSENT = '#f59e0b'
@@ -55,6 +51,13 @@ const OVERLAYS: maplibregl.LayerSpecification[] = [
       'circle-stroke-color': UNSENT,
       'circle-stroke-width': 3
     }
+  },
+  {
+    id: 'field-draft-fill',
+    type: 'fill',
+    source: 'field-draft',
+    filter: ['==', ['geometry-type'], 'Polygon'],
+    paint: { 'fill-color': UNSENT, 'fill-opacity': 0.18 }
   },
   {
     id: 'field-draft-line',
@@ -95,22 +98,35 @@ const OVERLAYS: maplibregl.LayerSpecification[] = [
 
 type Sheet =
   | { kind: 'layers' }
+  | { kind: 'legend' }
+  | { kind: 'more' }
   | { kind: 'add' }
   | { kind: 'pick'; hits: Hit[] }
   | { kind: 'feature'; hit: Hit }
   // With its own copy of the dataset: a sync may take the layer away while someone is typing.
   | {
       kind: 'form'
+      n: number
       layerId: string
       draft: Draft
       dataset: DatasetMeta
       rows: CachedFeature[]
-      /** The shape as it will be saved; `draft` keeps the one the form opened with. */
-      shape: Step | null
     }
+
+/** Part of the map covered by a panel, in pixels from each edge. */
+type Cover = { top: number; right: number; bottom: number; left: number }
+const UNCOVERED: Cover = { top: 0, right: 0, bottom: 0, left: 0 }
 
 const geometryKind = (l: LayerItem) =>
   /Polygon/i.test(l.geometryType) ? 'polygon' : /Line/i.test(l.geometryType) ? 'line' : 'point'
+
+const middleOf = (geometry: GeoJSON.Geometry): [number, number] | null => {
+  const box = getGeoJsonBounds({
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties: {}, geometry }]
+  })
+  return box && [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]
+}
 
 const visibilityKey = (id: string) => `geohub_field_layers_${id}`
 const readVisibility = (id: string): Record<string, boolean> => {
@@ -123,10 +139,22 @@ const readVisibility = (id: string): Record<string, boolean> => {
 
 export function FieldMap({
   deployment: d,
+  online,
+  sync,
+  issues,
+  hand,
+  onHand,
   onChanged,
   onMessage
 }: {
   deployment: DeploymentMeta
+  online: boolean
+  sync: SyncState | null
+  /** Edits that need the officer's attention. */
+  issues: number
+  /** The side of the map buttons. */
+  hand: 'left' | 'right'
+  onHand: (hand: 'left' | 'right') => void
   onChanged: () => void
   onMessage: (text: string) => void
 }) {
@@ -137,9 +165,8 @@ export function FieldMap({
   const [gps, setGps] = useState<GeolocationPosition | null>(null)
   const [follow, setFollow] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
-  /** Layer that new features go to, once chosen. */
-  const [target, setTarget] = useState<string | null>(null)
-  const [vertices, setVertices] = useState<[number, number][] | null>(null)
+  const [bearing, setBearing] = useState(d.config.bearing ?? 0)
+  const [cover, setCover] = useState<Cover>(UNCOVERED)
   const [justSaved, setJustSaved] = useState<{ layerId: string; id: string } | null>(null)
 
   const layers = useMemo(
@@ -152,14 +179,6 @@ export function FieldMap({
     localStorage.setItem(visibilityKey(d.id), JSON.stringify(next))
   }
   const editable = layers.filter(canEdit)
-  // Once chosen it never moves to another layer by itself: a shape would end up in the wrong dataset.
-  const targetLayer = target
-    ? editable.find((l) => l.id === target)
-    : editable.length === 1
-      ? editable[0]
-      : undefined
-  const drawn = layers.find((l) => l.id === target) ?? targetLayer
-  const geomKind = drawn ? geometryKind(drawn) : 'point'
 
   // ---- map
   const basemap = basemapOf(d.config.basemapId)
@@ -178,9 +197,14 @@ export function FieldMap({
       zoom: zoom ?? 10,
       pitch: pitch ?? 0,
       bearing: bearing ?? 0,
-      attributionControl: { compact: true }
+      attributionControl: false
     })
     mapRef.current = map
+    // On the side away from the buttons (see the styles for the left hand).
+    map.addControl(new maplibregl.ScaleControl({ maxWidth: 90 }), 'bottom-left')
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left')
+    map.on('rotate', () => setBearing(map.getBearing()))
+    map.on('dragstart', () => setFollow(false))
     // Not `load`: offline, tiles that never arrive must not hold back the data.
     map.on('style.load', () => {
       resetLayerOrder(map)
@@ -222,28 +246,6 @@ export function FieldMap({
       ]
     }
   }, [gps])
-  const formShape = sheet?.kind === 'form' ? sheet.shape : null
-  const draftData = useMemo<GeoJSON.FeatureCollection>(() => {
-    if (formShape)
-      return {
-        type: 'FeatureCollection',
-        features: [{ type: 'Feature', properties: {}, geometry: formShape.geometry }]
-      }
-    const v = vertices ?? []
-    const features: GeoJSON.Feature[] = v.map((c) => ({
-      type: 'Feature',
-      properties: {},
-      geometry: { type: 'Point', coordinates: c }
-    }))
-    if (v.length > 1)
-      features.push({
-        type: 'Feature',
-        properties: {},
-        geometry: { type: 'LineString', coordinates: geomKind === 'polygon' ? [...v, v[0]] : v }
-      })
-    return { type: 'FeatureCollection', features }
-  }, [formShape, vertices, geomKind])
-
   // Field's own sources change often (GPS), so they are updated without touching the map's layers.
   const overlay = useRef<Record<string, GeoJSON.FeatureCollection>>({})
   const show = useCallback((id: string, fc: GeoJSON.FeatureCollection) => {
@@ -255,11 +257,7 @@ export function FieldMap({
     () => show('field-unsent', { type: 'FeatureCollection', features: unsent }),
     [show, unsent]
   )
-  const reshape = useReshape(mapRef, show)
-  const reshaping = !!reshape.step
-  useEffect(() => {
-    if (!reshaping) show('field-draft', draftData)
-  }, [show, draftData, reshaping])
+  const shape = useReshape(mapRef, show)
   useEffect(() => show('field-gps', gpsData), [show, gpsData])
 
   useEffect(() => {
@@ -282,8 +280,15 @@ export function FieldMap({
   useEffect(() => {
     onTap.current = (e) => {
       const map = mapRef.current
-      // While a shape or a form is open a tap must not replace it.
-      if (!map || vertices || sheet?.kind === 'form') return
+      if (!map) return
+      if (sheet?.kind === 'form') {
+        // The spot that was tapped comes under the pin; the form stays.
+        if (shape.live && !shape.grabbed.current) {
+          setFollow(false)
+          map.easeTo({ center: e.lngLat, duration: 300 })
+        }
+        return
+      }
       const ids = queryableLayerIds(
         map,
         layers.filter((l) => l.visible && (layerPopup(l).enabled || canEdit(l))).map((l) => l.id)
@@ -337,105 +342,119 @@ export function FieldMap({
       })
   }, [gps, follow])
 
-  // ---- adding
-  const position = (where: 'gps' | 'center'): [number, number] | null => {
-    if (where === 'gps') {
-      if (gps) return [gps.coords.longitude, gps.coords.latitude]
-      void alertDialog(tx('Lokasi GPS belum tersedia.', 'GPS location not available yet.'))
-      return null
-    }
-    const c = mapRef.current!.getCenter()
-    return [c.lng, c.lat]
-  }
-  const openForm = (layer: LayerItem | undefined, draft: Draft) => {
-    const ds = layer && datasetOf(layer.id)
-    if (layer && ds)
-      setSheet({
-        kind: 'form',
-        layerId: layer.id,
-        draft,
-        dataset: formDataset(ds.meta, layer, canEdit(layer)),
-        rows: ds.rows,
-        shape: draft.geometry && { geometry: draft.geometry }
-      })
-  }
-  const startPoint = (where: 'gps' | 'center') => {
-    const c = position(where)
-    if (!c) return
-    const props: Record<string, unknown> = {}
-    if (where === 'gps' && gps) props._gps_accuracy_m = Math.round(gps.coords.accuracy * 10) / 10
-    openForm(targetLayer, { id: null, geometry: { type: 'Point', coordinates: c }, props })
-  }
-  const addVertex = (where: 'gps' | 'center') => {
-    const c = position(where)
-    if (c) setVertices((v) => [...(v ?? []), c])
-  }
-  const finishShape = () => {
-    const v = vertices ?? []
-    if (geomKind === 'line' && v.length < 2)
-      return void alertDialog(tx('Garis butuh minimal 2 titik.', 'A line needs at least 2 points.'))
-    if (geomKind === 'polygon' && v.length < 3)
-      return void alertDialog(
-        tx('Poligon butuh minimal 3 titik.', 'A polygon needs at least 3 points.')
-      )
-    setVertices(null)
-    openForm(targetLayer, {
-      id: null,
-      geometry:
-        geomKind === 'polygon'
-          ? { type: 'Polygon', coordinates: [[...v, v[0]]] }
-          : { type: 'LineString', coordinates: v },
-      props: {}
+  const locate = () => {
+    const map = mapRef.current
+    if (!map) return
+    if (!gps)
+      return void alertDialog(tx('Lokasi GPS belum tersedia.', 'GPS location not available yet.'))
+    if (follow && !shape.live) return setFollow(false)
+    setFollow(true)
+    map.easeTo({
+      center: [gps.coords.longitude, gps.coords.latitude],
+      zoom: Math.max(map.getZoom(), 16),
+      duration: 600
     })
   }
-  // ---- the shape of the feature in the form
-  const startReshape = () => {
+
+  // ---- the form and its shape
+  const forms = useRef(0)
+  const openForm = (layer: LayerItem | undefined, draft: Draft) => {
+    const ds = layer && datasetOf(layer.id)
+    if (!layer || !ds) return
+    if (!layer.visible) toggle(layer.id, true)
+    shape.begin(draft.geometry ?? emptyGeometry(geometryKind(layer)), !draft.geometry)
+    setSheet({
+      kind: 'form',
+      n: ++forms.current,
+      layerId: layer.id,
+      draft,
+      dataset: formDataset(ds.meta, layer, canEdit(layer)),
+      rows: ds.rows
+    })
+  }
+  const add = () => {
+    if (editable.length === 1) openForm(editable[0], { id: null, geometry: null, props: {} })
+    else setSheet({ kind: 'add' })
+  }
+  const closeForm = () => {
+    shape.end()
+    setSheet(null)
+  }
+  /** Where the pin is; the GPS fix itself while the map follows it. */
+  const place = (how: 'add' | 'move') => {
     const map = mapRef.current
-    if (!map || !formShape) return
+    if (!map) return
+    if (follow && gps) {
+      const { longitude, latitude, accuracy } = gps.coords
+      return shape[how]([longitude, latitude], Math.round(accuracy * 10) / 10)
+    }
+    const c = map.getCenter()
+    shape[how]([c.lng, c.lat], null)
+  }
+  const startShape = () => {
+    const map = mapRef.current
+    const g = shape.step?.geometry
+    if (!map || !g) return
     setFollow(false) // the map must stay where the officer puts it
-    const g = formShape.geometry
+    shape.goLive()
     const box = getGeoJsonBounds({
       type: 'FeatureCollection',
       features: [{ type: 'Feature', properties: {}, geometry: g }]
     })
     if (g.type === 'Point')
       map.easeTo({ center: g.coordinates as [number, number], zoom: Math.max(map.getZoom(), 17) })
-    else if (box)
-      map.fitBounds(box, {
-        // Clear of the buttons at the bottom.
-        padding: { top: 70, right: 50, bottom: 200, left: 50 },
-        maxZoom: 20,
-        duration: 500
-      })
-    reshape.start(formShape)
+    else if (box) map.fitBounds(box, { padding: 40, maxZoom: 20, duration: 500 })
   }
-  const placePoint = (where: 'gps' | 'center') => {
-    const c = position(where)
-    if (c)
-      reshape.place(c, where === 'gps' && gps ? Math.round(gps.coords.accuracy * 10) / 10 : null)
-  }
-  const finishReshape = () => {
-    const { step } = reshape
-    if (step) setSheet((s) => (s?.kind === 'form' ? { ...s, shape: step } : s))
-    reshape.stop()
-  }
-  const choose = (layerId: string) => {
-    setTarget(layerId)
-    setVertices(null)
-    setSheet(null)
-    if (!layers.find((l) => l.id === layerId)?.visible) toggle(layerId, true)
-  }
+
+  // The pin is in the middle of what a panel leaves free, and so is the map's centre.
+  const measure = useCallback((box: DOMRect) => {
+    const map = container.current?.getBoundingClientRect()
+    if (!map) return
+    const next =
+      box.width > map.width * 0.7
+        ? { ...UNCOVERED, bottom: Math.min(map.bottom - box.top, map.height * 0.7) }
+        : box.left - map.left < map.right - box.right
+          ? { ...UNCOVERED, left: box.right - map.left }
+          : { ...UNCOVERED, right: map.right - box.left }
+    setCover((c) => (JSON.stringify(c) === JSON.stringify(next) ? c : next))
+  }, [])
+  const covered = sheet?.kind === 'form' || sheet?.kind === 'feature'
+  const inset = covered ? cover : UNCOVERED
+  useEffect(() => {
+    const map = mapRef.current
+    const { width = 0, height = 0 } = container.current?.getBoundingClientRect() ?? {}
+    if (!map || !width) return
+    // Moves the centre, not the picture.
+    const center = map.unproject([
+      (width + inset.left - inset.right) / 2,
+      (height + inset.top - inset.bottom) / 2
+    ])
+    map.jumpTo({ center, padding: inset })
+    // The feature must not end up behind its own panel.
+    const at =
+      sheet?.kind === 'feature'
+        ? sheet.hit.coordinates
+        : sheet?.kind === 'form' && sheet.draft.geometry && inset !== UNCOVERED
+          ? middleOf(sheet.draft.geometry)
+          : null
+    if (!at) return
+    const p = map.project(at)
+    if (p.y > height - inset.bottom - 30 || p.x < inset.left + 30 || p.x > width - inset.right - 30)
+      map.easeTo({ center: at, duration: 300 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inset])
 
   // ---- after saving
   const saved = useCallback(
     async (layerId: string, id: string | null) => {
+      shape.end()
       setSheet(null)
       await reload()
       if (id) setJustSaved({ layerId, id })
       onChanged()
       void syncAll()
     },
-    [reload, onChanged]
+    [reload, onChanged, shape]
   )
   useEffect(() => {
     if (!justSaved) return
@@ -462,167 +481,118 @@ export function FieldMap({
       )
   }
 
+  /** A new feature with the same attributes, to be placed somewhere else. */
+  const copy = (h: Hit) => {
+    const row = datasetOf(h.layerId)?.rows.find((r) => r.id === h.featureId)
+    if (!row) return
+    const props = Object.fromEntries(
+      Object.entries(row.feature.properties ?? {}).filter(([k]) => !k.startsWith('_'))
+    )
+    openForm(
+      layers.find((l) => l.id === h.layerId),
+      { id: null, geometry: null, props }
+    )
+  }
+
   const hitLayer = hit ? layers.find((l) => l.id === hit.layerId) : undefined
+  const close = () => setSheet(null)
+  const form = sheet?.kind === 'form'
+  const accuracy = gps && Math.round(gps.coords.accuracy)
 
   return (
-    <div className="field-collect">
+    <div
+      className={`field-collect hand-${hand}${form ? ' capturing' : ''}${sheet ? ' with-sheet' : ''}`}
+      style={{ '--covered': `${inset.bottom}px` } as React.CSSProperties}
+    >
       <div className="field-map" ref={container} />
-      {((targetLayer && !sheet) || reshape.selected) && (
-        <div className="field-crosshair">
-          <Crosshair size={26} strokeWidth={1.5} />
-        </div>
-      )}
-      <div className="field-chip right">
-        <Satellite size={14} strokeWidth={1.75} />
-        {gps ? `±${Math.round(gps.coords.accuracy)} m` : tx('Mencari GPS…', 'Finding GPS…')}
-        <button
-          className={`field-btn small icon ${follow ? '' : 'ghost'}`}
-          onClick={() => setFollow((f) => !f)}
-          title={tx('Ikuti posisi', 'Follow position')}
-        >
-          <Navigation size={14} strokeWidth={1.75} />
-        </button>
-      </div>
-      <button
-        className="field-chip left field-chip-btn"
-        disabled={sheet?.kind === 'form'}
-        onClick={() => setSheet(sheet?.kind === 'layers' ? null : { kind: 'layers' })}
-        title={tx('Layer dan legenda', 'Layers and legend')}
-      >
-        <Layers size={14} strokeWidth={1.75} /> <span>{d.title}</span>
-      </button>
-      {(d.status === 'unavailable' || noBasemap) && (
-        <div className="field-map-note">
-          {d.status === 'unavailable'
-            ? tx(
-                'Peta ini tidak tersedia lagi untuk Anda. Data di perangkat hanya bisa dilihat.',
-                'This map is no longer available to you. The data on this device is read-only.'
-              )
-            : tx(
-                'Basemap belum tersimpan di perangkat ini.',
-                'The basemap is not on this device yet.'
-              )}
-        </div>
+      {shape.live && (
+        <div
+          className="field-pin"
+          aria-hidden
+          style={{
+            left: `calc((100% + ${inset.left - inset.right}px) / 2)`,
+            top: `calc((100% - ${inset.bottom}px) / 2)`
+          }}
+        />
       )}
 
-      {(editable.length > 0 || vertices) && !sheet && (
-        <div className="field-actions">
-          {vertices && !targetLayer ? (
-            <>
-              <span className="field-map-lost">
-                {tx(
-                  'Layer “{t}” tidak bisa diedit lagi, jadi gambar ini tidak bisa disimpan.',
-                  'Layer “{t}” is no longer editable, so this shape cannot be saved.',
-                  { t: drawn?.name ?? '' }
-                )}
-              </span>
-              <button className="field-btn ghost" onClick={() => setVertices(null)}>
-                {tx('Batal', 'Cancel')}
-              </button>
-            </>
-          ) : !targetLayer ? (
-            <button className="field-btn" onClick={() => setSheet({ kind: 'add' })}>
-              <Plus size={16} strokeWidth={1.75} /> {tx('Tambah fitur', 'Add feature')}
-            </button>
-          ) : (
-            <>
-              {editable.length > 1 && !vertices && (
-                <button
-                  className="field-btn ghost field-target"
-                  onClick={() => setSheet({ kind: 'add' })}
-                >
-                  {targetLayer.name}
-                </button>
-              )}
-              {geomKind === 'point' ? (
-                <>
-                  <button className="field-btn" onClick={() => startPoint('gps')}>
-                    <LocateFixed size={16} strokeWidth={1.75} /> {tx('Titik GPS', 'GPS point')}
-                  </button>
-                  <button className="field-btn ghost" onClick={() => startPoint('center')}>
-                    <Plus size={16} strokeWidth={1.75} /> {tx('Titik di tengah', 'Point at center')}
-                  </button>
-                </>
-              ) : vertices ? (
-                <>
-                  <button className="field-btn ghost" onClick={() => addVertex('center')}>
-                    <Plus size={16} strokeWidth={1.75} /> Vertex
-                  </button>
-                  <button className="field-btn ghost" onClick={() => addVertex('gps')}>
-                    <LocateFixed size={16} strokeWidth={1.75} /> {tx('Vertex GPS', 'GPS vertex')}
-                  </button>
-                  <button className="field-btn" onClick={finishShape}>
-                    {tx('Selesai', 'Finish')} ({vertices.length})
-                  </button>
-                  <button className="field-btn ghost" onClick={() => setVertices(null)}>
-                    {tx('Batal', 'Cancel')}
-                  </button>
-                </>
-              ) : (
-                <button
-                  className="field-btn"
-                  onClick={() => {
-                    setTarget(targetLayer.id)
-                    setVertices([])
-                  }}
-                >
-                  <PenLine size={16} strokeWidth={1.75} />{' '}
-                  {geomKind === 'polygon'
-                    ? tx('Gambar poligon', 'Draw polygon')
-                    : tx('Gambar garis', 'Draw line')}
-                </button>
-              )}
-            </>
-          )}
-        </div>
+      {!form && (
+        <header className="field-top">
+          <Link
+            to="/field"
+            className="field-round small"
+            title={tx('Kembali ke daftar', 'Back to the list')}
+            aria-label={tx('Kembali ke daftar', 'Back to the list')}
+          >
+            <ArrowLeft size={20} strokeWidth={1.75} />
+          </Link>
+          <div className="field-top-title">
+            <strong>{d.title}</strong>
+            <span>
+              <i className={`field-dot ${online ? 'on' : 'off'}`} /> {online ? 'Online' : 'Offline'}
+              {!!sync?.pending && ` · ${sync.pending} ${tx('belum terkirim', 'not sent')}`}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="field-round small"
+            disabled={!online || sync?.running}
+            onClick={() => void syncAll()}
+            title={tx('Sinkronkan', 'Sync')}
+            aria-label={tx('Sinkronkan', 'Sync')}
+          >
+            <RefreshCw size={18} strokeWidth={1.75} className={sync?.running ? 'spin' : ''} />
+          </button>
+          <button
+            type="button"
+            className="field-round small"
+            onClick={() => setSheet({ kind: 'more' })}
+            title={tx('Lainnya', 'More')}
+            aria-label={tx('Lainnya', 'More')}
+          >
+            <MoreVertical size={20} strokeWidth={1.75} />
+            {issues > 0 && <b className="field-count">{issues}</b>}
+          </button>
+        </header>
       )}
-
-      {reshape.step && (
-        <div className="field-actions">
-          <span className="field-map-hint">
-            <strong>{describeGeometry(reshape.step.geometry)?.value}</strong>{' '}
-            {reshape.step.geometry.type === 'Point'
-              ? tx(
-                  'Geser titiknya, atau geser peta lalu pilih “Ke tengah”.',
-                  'Drag the point, or move the map and choose “To center”.'
-                )
-              : reshape.selected
-                ? tx(
-                    'Geser titik biru, atau pindahkan dengan tombol.',
-                    'Drag the blue point, or move it with the buttons.'
-                  )
-                : tx(
-                    'Geser titik untuk memindahkan, titik putih untuk menambah.',
-                    'Drag a point to move it, a white point to add one.'
-                  )}
+      <div className="field-under-top">
+        {(gps || form) && (
+          <span
+            className={`field-gps ${accuracy === null ? '' : accuracy <= 5 ? 'good' : accuracy <= 15 ? 'fair' : 'poor'}`}
+          >
+            {accuracy === null
+              ? tx('Mencari GPS…', 'Finding GPS…')
+              : tx('Akurasi GPS ±{n} m', 'GPS accuracy ±{n} m', { n: accuracy })}
           </span>
-          {reshape.selected && (
-            <>
-              <button className="field-btn ghost" onClick={() => placePoint('center')}>
-                <Crosshair size={16} strokeWidth={1.75} /> {tx('Ke tengah', 'To center')}
-              </button>
-              <button className="field-btn ghost" onClick={() => placePoint('gps')}>
-                <LocateFixed size={16} strokeWidth={1.75} /> {tx('Ke posisi GPS', 'To GPS')}
-              </button>
-            </>
-          )}
-          {reshape.canRemove && (
-            <button className="field-btn ghost" onClick={reshape.remove}>
-              <Trash2 size={16} strokeWidth={1.75} /> {tx('Hapus titik', 'Remove point')}
-            </button>
-          )}
-          {reshape.canUndo && (
-            <button className="field-btn ghost" onClick={reshape.undo}>
-              <Undo2 size={16} strokeWidth={1.75} /> {tx('Urungkan', 'Undo')}
-            </button>
-          )}
-          <button className="field-btn ghost" onClick={reshape.stop}>
-            {tx('Batal', 'Cancel')}
-          </button>
-          <button className="field-btn" onClick={finishReshape}>
-            {tx('Selesai', 'Finish')}
-          </button>
-        </div>
+        )}
+        {!form && (d.status === 'unavailable' || noBasemap) && (
+          <div className="field-map-note">
+            {d.status === 'unavailable'
+              ? tx(
+                  'Peta ini tidak tersedia lagi untuk Anda. Data di perangkat hanya bisa dilihat.',
+                  'This map is no longer available to you. The data on this device is read-only.'
+                )
+              : tx(
+                  'Basemap belum tersimpan di perangkat ini.',
+                  'The basemap is not on this device yet.'
+                )}
+          </div>
+        )}
+      </div>
+
+      {(!sheet || form) && (
+        <MapControls
+          bearing={bearing}
+          follow={follow}
+          hasFix={!!gps}
+          capturing={form}
+          onNorth={() => mapRef.current?.easeTo({ bearing: 0, pitch: 0 })}
+          onZoom={(by) => mapRef.current?.zoomTo(mapRef.current.getZoom() + by)}
+          onLegend={() => setSheet({ kind: 'legend' })}
+          onLayers={() => setSheet({ kind: 'layers' })}
+          onLocate={locate}
+          onAdd={editable.length ? add : undefined}
+        />
       )}
 
       {sheet?.kind === 'layers' && (
@@ -631,32 +601,45 @@ export function FieldMap({
           state={state}
           canEdit={canEdit}
           onToggle={toggle}
-          onClose={() => setSheet(null)}
+          onClose={close}
+        />
+      )}
+      {sheet?.kind === 'legend' && <LegendSheet layers={layers} onClose={close} />}
+      {sheet?.kind === 'more' && (
+        <MoreSheet
+          online={online}
+          sync={sync}
+          issues={issues}
+          hand={hand}
+          onHand={onHand}
+          onClose={close}
         />
       )}
       {sheet?.kind === 'add' && (
-        <div className="field-sheet">
-          <div className="field-sheet-head">
-            <strong>{tx('Tambah ke layer', 'Add to layer')}</strong>
-            <button className="field-btn ghost small" onClick={() => setSheet(null)}>
-              {tx('Tutup', 'Close')}
-            </button>
-          </div>
-          <div className="field-form field-picks">
+        <FieldSheet
+          title={<strong>{tx('Tambah ke layer', 'Add to layer')}</strong>}
+          onClose={close}
+        >
+          <div className="field-picks">
             {editable.map((l) => (
-              <button key={l.id} className="field-related-row" onClick={() => choose(l.id)}>
-                {l.name}
+              <button
+                key={l.id}
+                className="field-pick"
+                onClick={() => openForm(l, { id: null, geometry: null, props: {} })}
+              >
+                <LayerSymbol layer={l} />
+                <span className="grow">{l.name}</span>
               </button>
             ))}
           </div>
-        </div>
+        </FieldSheet>
       )}
       {sheet?.kind === 'pick' && (
         <PickSheet
           hits={sheet.hits}
           layers={layers}
           onPick={(h) => setSheet({ kind: 'feature', hit: h })}
-          onClose={() => setSheet(null)}
+          onClose={close}
         />
       )}
       {current && hitLayer && (
@@ -666,19 +649,22 @@ export function FieldMap({
           dataset={datasetOf(hitLayer.id)?.meta}
           canEdit={!!current.featureId && canEdit(hitLayer)}
           onEdit={() => edit(current)}
-          onClose={() => setSheet(null)}
+          onCopy={() => copy(current)}
+          onCover={measure}
+          onClose={close}
         />
       )}
       {sheet?.kind === 'form' && (
         <FeatureForm
-          key={sheet.draft.id ?? 'new'}
+          key={sheet.n}
           dataset={sheet.dataset}
           features={sheet.rows}
           draft={sheet.draft}
-          shape={sheet.shape}
-          hidden={reshaping}
-          onReshape={startReshape}
-          onClose={() => setSheet(null)}
+          shape={shape}
+          onPlace={place}
+          onStartShape={startShape}
+          onCover={measure}
+          onClose={closeForm}
           onSaved={(id) => void saved(sheet.layerId, id)}
         />
       )}

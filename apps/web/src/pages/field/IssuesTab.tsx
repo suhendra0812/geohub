@@ -38,7 +38,6 @@ export function IssuesTab({
 
   return (
     <section className="field-list">
-      <h3>{tx('Konflik & penolakan', 'Conflicts & rejections')}</h3>
       {issues.length === 0 && (
         <p className="muted">{tx('Tidak ada masalah sinkronisasi.', 'No sync issues.')}</p>
       )}

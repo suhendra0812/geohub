@@ -27,7 +27,9 @@ const open = (ring: GeoJSON.Position[]) => ring.slice(0, -1) as Pos[]
 export function pathsOf(g: GeoJSON.Geometry): Path[] {
   switch (g.type) {
     case 'Point':
-      return [{ at: [], points: [g.coordinates as Pos], kind: 'points' }]
+      return [
+        { at: [], points: g.coordinates.length ? [g.coordinates as Pos] : [], kind: 'points' }
+      ]
     case 'MultiPoint':
       return [{ at: [], points: g.coordinates as Pos[], kind: 'points' }]
     case 'LineString':
@@ -47,12 +49,35 @@ export function pathsOf(g: GeoJSON.Geometry): Path[] {
 
 const FEWEST = { points: 1, line: 2, ring: 3 }
 
+/** A shape with no points yet, for a feature that is still to be placed. */
+export const emptyGeometry = (kind: 'point' | 'line' | 'polygon'): GeoJSON.Geometry =>
+  kind === 'point'
+    ? { type: 'Point', coordinates: [] }
+    : kind === 'line'
+      ? { type: 'LineString', coordinates: [] }
+      : { type: 'Polygon', coordinates: [[]] }
+
+export const isComplete = (g: GeoJSON.Geometry) =>
+  pathsOf(g).every((p) => p.points.length >= FEWEST[p.kind])
+
+/** Adds a point after `after`, or as the first one. Gives the new point's handle too. */
+export function addPoint(
+  g: GeoJSON.Geometry,
+  after: Handle | null,
+  to: Pos
+): { geometry: GeoJSON.Geometry; handle: Handle } {
+  const handle = { path: after?.path ?? 0, index: after ? after.index + 1 : 0, mid: false, at: to }
+  const points = [...pathsOf(g)[handle.path].points]
+  points.splice(handle.index, 0, to)
+  return { geometry: withPoints(g, handle.path, points), handle }
+}
+
 export function handlesOf(g: GeoJSON.Geometry): Handle[] {
   return pathsOf(g).flatMap(({ points, kind }, path) => {
     const own = points.map((at, index): Handle => ({ path, index, mid: false, at }))
     if (kind === 'points') return own
-    const segments = kind === 'ring' ? points.length : points.length - 1
-    const mids = points.slice(0, segments).map((a, index): Handle => {
+    const segments = kind === 'ring' && points.length > 2 ? points.length : points.length - 1
+    const mids = points.slice(0, Math.max(segments, 0)).map((a, index): Handle => {
       const b = points[(index + 1) % points.length]
       return { path, index, mid: true, at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }
     })
@@ -62,9 +87,9 @@ export function handlesOf(g: GeoJSON.Geometry): Handle[] {
 
 function withPoints(g: GeoJSON.Geometry, path: number, points: Pos[]): GeoJSON.Geometry {
   if (g.type === 'GeometryCollection') return g
-  if (g.type === 'Point') return { ...g, coordinates: points[0] }
+  if (g.type === 'Point') return { ...g, coordinates: points[0] ?? [] }
   const { at, kind } = pathsOf(g)[path]
-  const run = kind === 'ring' ? [...points, points[0]] : points
+  const run = kind === 'ring' && points.length ? [...points, points[0]] : points
   const put = (node: unknown, [i, ...rest]: number[]): unknown =>
     i === undefined ? run : (node as unknown[]).map((n, k) => (k === i ? put(n, rest) : n))
   return { ...g, coordinates: put(g.coordinates, at) } as GeoJSON.Geometry
@@ -127,6 +152,8 @@ export function describeGeometry(g: GeoJSON.Geometry): { label: string; value: s
   if (!paths.length) return null
   if (paths[0].kind === 'points') {
     const { points } = paths[0]
+    if (!points.length)
+      return { label: tx('Lokasi', 'Location'), value: tx('Belum diatur', 'Not set') }
     if (points.length !== 1)
       return { label: tx('Jumlah titik', 'Points'), value: number(points.length, 0) }
     return {
@@ -134,6 +161,12 @@ export function describeGeometry(g: GeoJSON.Geometry): { label: string; value: s
       value: `${points[0][1].toFixed(6)}, ${points[0][0].toFixed(6)}`
     }
   }
+  const count = paths.reduce((sum, p) => sum + p.points.length, 0)
+  if (!isComplete(g))
+    return {
+      label: tx('Bentuk', 'Shape'),
+      value: count ? tx('{n} titik', '{n} points', { n: count }) : tx('Belum digambar', 'Not drawn')
+    }
   if (paths[0].kind === 'line') {
     const m = paths.reduce((sum, p) => sum + lengthOf(p.points), 0)
     return {

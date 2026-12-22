@@ -4,6 +4,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
 ### Added
 - Field deployments: *Deploy to Field* in the Map Studio save menu offers a saved map to GeoHub Field as an item of its own, with its own sharing, link and QR code. A map can have several. A deployment gives no access by itself: its *Sharing* settings list who still lacks the map or its datasets and can add that access.
 - Map Studio: *Editable in Field* in a layer's *Source* tab, off by default. Officers still need edit permission on the dataset.
@@ -20,6 +22,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ### Fixed
 - GeoHub Field no longer overwrites a change someone else made while the form was open; it reports a conflict. A server fault or a refused row no longer deletes the feature from the device.
 - GeoHub Field no longer signs the officer out when the connection drops while the session is being renewed, and opens from the device when the server cannot be reached.
+- Tab strips and menus that do not fit a small screen, such as the asset settings and the Organization page, show a scroll bar.
 - Map Studio opens a saved map at its saved position, zoom, pitch and bearing. It used to open at the default view, and saving again stored that view. Changing the basemap keeps the position too.
 - Map Studio no longer marks a map as changed as soon as it is opened.
 - Saving a reopened map keeps the features of its WFS layers and its description. Both used to be cleared. A map that already lost its WFS features needs the layer added again.
@@ -198,7 +201,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - App Builder with templates and 21 widgets.
 - Light and dark themes.
 
-[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/suhendra0812/geohub/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/suhendra0812/geohub/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/suhendra0812/geohub/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/suhendra0812/geohub/compare/v0.10.0...v0.11.0

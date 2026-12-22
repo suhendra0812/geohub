@@ -1,6 +1,6 @@
 # Sync protocol and GeoHub Field
 
-Since 0.1.0; related tables since 0.3.0; maps instead of datasets since the release after 0.13.0. Related: [feature history](feature-history.md) (stored conflicts), [relations](relations.md), [OGC and QGIS](ogc-qgis.md) (the QGIS plugin uses the same protocol).
+Since 0.1.0; related tables since 0.3.0; maps instead of datasets since 0.14.0. Related: [feature history](feature-history.md) (stored conflicts), [relations](relations.md), [OGC and QGIS](ogc-qgis.md) (the QGIS plugin uses the same protocol).
 
 ## Purpose
 

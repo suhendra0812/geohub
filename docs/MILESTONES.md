@@ -17,6 +17,7 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 | 0.11.0 | 2026-12-18 | Runtime modes, SSO settings & asset creation menu | [runtime modes](modules/runtime-modes.md), [assets & Catalogue](modules/assets-catalogue.md), [data sources](modules/data-sources.md) | #26, #27, #28, #29 |
 | 0.12.0 | 2026-12-21 | Catalogue and Map Studio redesign | [Map Studio](modules/map-studio.md), [assets & Catalogue](modules/assets-catalogue.md) | #31 |
 | 0.13.0 | 2026-12-21 | Raster style & versioned images | [hosted rasters](modules/raster.md), [versioning](VERSIONING.md) | #34 |
+| 0.14.0 | 2026-12-22 | GeoHub Field on maps & production deployment | [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [deployment](DEPLOYMENT.md) | #40, #49, #51, #52, #53, #54 |
 
 ## Before 0.1.0
 
@@ -108,6 +109,14 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 - **Map Studio**: the toolbox is closed until opened; the Catalogue scope is a dropdown (All, My assets, Shared with me).
 - **Docker images** are tagged with the release version and `latest`, with a version label.
 - **Release workflow** no longer fails when the Release already exists.
+
+## 0.14.0 — GeoHub Field on maps & production deployment
+
+- **GeoHub Field** works on maps from Map Studio instead of datasets, with their symbols, labels, pop-ups, filters and basemap. Offline editing stays.
+- **Field deployments**: *Deploy to Field* offers a map to Field as an item with its own sharing; *Editable in Field* chooses the layers officers can edit.
+- **No lost edits**: refused edits stay on the device, and a stale form is reported as a conflict instead of overwriting.
+- **Map Studio** opens a saved map at its saved position, and saving it again keeps WFS features and the description.
+- **Deployment**: Caddy replaces nginx and serves HTTPS for staging and production; release images are published to GHCR.
 
 ## Next
 

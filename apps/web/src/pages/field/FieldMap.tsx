@@ -1,10 +1,22 @@
 // A deployed map in the field: the layers as styled in Map Studio, GPS, and
 // adding and editing features on the layers the map allows.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Crosshair, Layers, LocateFixed, Navigation, PenLine, Plus, Satellite } from 'lucide-react'
+import {
+  Crosshair,
+  Layers,
+  LocateFixed,
+  Navigation,
+  PenLine,
+  Plus,
+  Satellite,
+  Trash2,
+  Undo2
+} from 'lucide-react'
 import type { StyleSpecification } from 'maplibre-gl'
 import { maplibregl, transformRequest } from '../../lib/maplibre'
 import { queryableLayerIds, resetLayerOrder, styleReady, syncLayersToMap } from '../../lib/mapSync'
+import { describeGeometry } from '../../lib/geometryEdit'
+import { getGeoJsonBounds } from '../../services/gisUtils'
 import { buildRenderData, layerPopup } from '../../lib/layerView'
 import { BASEMAPS } from '../../services/basemaps'
 import type { CachedFeature, DatasetMeta, DeploymentMeta } from '../../field/db'
@@ -17,6 +29,7 @@ import { FeatureForm, draftOf, type Draft } from './FeatureForm'
 import { FeatureSheet, PickSheet, type Hit } from './FeatureSheet'
 import { LayersSheet } from './LayersSheet'
 import { formDataset, useFieldLayers } from './useFieldLayers'
+import { useReshape, type Step } from './useReshape'
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 const UNSENT = '#f59e0b'
@@ -54,7 +67,12 @@ const OVERLAYS: maplibregl.LayerSpecification[] = [
     type: 'circle',
     source: 'field-draft',
     filter: ['==', ['geometry-type'], 'Point'],
-    paint: { 'circle-radius': 5, 'circle-color': UNSENT }
+    paint: {
+      'circle-radius': ['match', ['get', 'role'], 'picked', 10, 'point', 8, 'mid', 5, 5],
+      'circle-color': ['match', ['get', 'role'], 'picked', '#2563eb', 'mid', '#fff', UNSENT],
+      'circle-stroke-color': ['match', ['get', 'role'], 'mid', UNSENT, '#fff'],
+      'circle-stroke-width': 2
+    }
   },
   {
     id: 'field-gps-acc',
@@ -81,7 +99,15 @@ type Sheet =
   | { kind: 'pick'; hits: Hit[] }
   | { kind: 'feature'; hit: Hit }
   // With its own copy of the dataset: a sync may take the layer away while someone is typing.
-  | { kind: 'form'; layerId: string; draft: Draft; dataset: DatasetMeta; rows: CachedFeature[] }
+  | {
+      kind: 'form'
+      layerId: string
+      draft: Draft
+      dataset: DatasetMeta
+      rows: CachedFeature[]
+      /** The shape as it will be saved; `draft` keeps the one the form opened with. */
+      shape: Step | null
+    }
 
 const geometryKind = (l: LayerItem) =>
   /Polygon/i.test(l.geometryType) ? 'polygon' : /Line/i.test(l.geometryType) ? 'line' : 'point'
@@ -196,7 +222,13 @@ export function FieldMap({
       ]
     }
   }, [gps])
+  const formShape = sheet?.kind === 'form' ? sheet.shape : null
   const draftData = useMemo<GeoJSON.FeatureCollection>(() => {
+    if (formShape)
+      return {
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', properties: {}, geometry: formShape.geometry }]
+      }
     const v = vertices ?? []
     const features: GeoJSON.Feature[] = v.map((c) => ({
       type: 'Feature',
@@ -210,7 +242,7 @@ export function FieldMap({
         geometry: { type: 'LineString', coordinates: geomKind === 'polygon' ? [...v, v[0]] : v }
       })
     return { type: 'FeatureCollection', features }
-  }, [vertices, geomKind])
+  }, [formShape, vertices, geomKind])
 
   // Field's own sources change often (GPS), so they are updated without touching the map's layers.
   const overlay = useRef<Record<string, GeoJSON.FeatureCollection>>({})
@@ -223,7 +255,11 @@ export function FieldMap({
     () => show('field-unsent', { type: 'FeatureCollection', features: unsent }),
     [show, unsent]
   )
-  useEffect(() => show('field-draft', draftData), [show, draftData])
+  const reshape = useReshape(mapRef, show)
+  const reshaping = !!reshape.step
+  useEffect(() => {
+    if (!reshaping) show('field-draft', draftData)
+  }, [show, draftData, reshaping])
   useEffect(() => show('field-gps', gpsData), [show, gpsData])
 
   useEffect(() => {
@@ -319,7 +355,8 @@ export function FieldMap({
         layerId: layer.id,
         draft,
         dataset: formDataset(ds.meta, layer, canEdit(layer)),
-        rows: ds.rows
+        rows: ds.rows,
+        shape: draft.geometry && { geometry: draft.geometry }
       })
   }
   const startPoint = (where: 'gps' | 'center') => {
@@ -350,6 +387,37 @@ export function FieldMap({
           : { type: 'LineString', coordinates: v },
       props: {}
     })
+  }
+  // ---- the shape of the feature in the form
+  const startReshape = () => {
+    const map = mapRef.current
+    if (!map || !formShape) return
+    setFollow(false) // the map must stay where the officer puts it
+    const g = formShape.geometry
+    const box = getGeoJsonBounds({
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: {}, geometry: g }]
+    })
+    if (g.type === 'Point')
+      map.easeTo({ center: g.coordinates as [number, number], zoom: Math.max(map.getZoom(), 17) })
+    else if (box)
+      map.fitBounds(box, {
+        // Clear of the buttons at the bottom.
+        padding: { top: 70, right: 50, bottom: 200, left: 50 },
+        maxZoom: 20,
+        duration: 500
+      })
+    reshape.start(formShape)
+  }
+  const placePoint = (where: 'gps' | 'center') => {
+    const c = position(where)
+    if (c)
+      reshape.place(c, where === 'gps' && gps ? Math.round(gps.coords.accuracy * 10) / 10 : null)
+  }
+  const finishReshape = () => {
+    const { step } = reshape
+    if (step) setSheet((s) => (s?.kind === 'form' ? { ...s, shape: step } : s))
+    reshape.stop()
   }
   const choose = (layerId: string) => {
     setTarget(layerId)
@@ -399,7 +467,7 @@ export function FieldMap({
   return (
     <div className="field-collect">
       <div className="field-map" ref={container} />
-      {targetLayer && !sheet && (
+      {((targetLayer && !sheet) || reshape.selected) && (
         <div className="field-crosshair">
           <Crosshair size={26} strokeWidth={1.5} />
         </div>
@@ -417,6 +485,7 @@ export function FieldMap({
       </div>
       <button
         className="field-chip left field-chip-btn"
+        disabled={sheet?.kind === 'form'}
         onClick={() => setSheet(sheet?.kind === 'layers' ? null : { kind: 'layers' })}
         title={tx('Layer dan legenda', 'Layers and legend')}
       >
@@ -508,6 +577,54 @@ export function FieldMap({
         </div>
       )}
 
+      {reshape.step && (
+        <div className="field-actions">
+          <span className="field-map-hint">
+            <strong>{describeGeometry(reshape.step.geometry)?.value}</strong>{' '}
+            {reshape.step.geometry.type === 'Point'
+              ? tx(
+                  'Geser titiknya, atau geser peta lalu pilih “Ke tengah”.',
+                  'Drag the point, or move the map and choose “To center”.'
+                )
+              : reshape.selected
+                ? tx(
+                    'Geser titik biru, atau pindahkan dengan tombol.',
+                    'Drag the blue point, or move it with the buttons.'
+                  )
+                : tx(
+                    'Geser titik untuk memindahkan, titik putih untuk menambah.',
+                    'Drag a point to move it, a white point to add one.'
+                  )}
+          </span>
+          {reshape.selected && (
+            <>
+              <button className="field-btn ghost" onClick={() => placePoint('center')}>
+                <Crosshair size={16} strokeWidth={1.75} /> {tx('Ke tengah', 'To center')}
+              </button>
+              <button className="field-btn ghost" onClick={() => placePoint('gps')}>
+                <LocateFixed size={16} strokeWidth={1.75} /> {tx('Ke posisi GPS', 'To GPS')}
+              </button>
+            </>
+          )}
+          {reshape.canRemove && (
+            <button className="field-btn ghost" onClick={reshape.remove}>
+              <Trash2 size={16} strokeWidth={1.75} /> {tx('Hapus titik', 'Remove point')}
+            </button>
+          )}
+          {reshape.canUndo && (
+            <button className="field-btn ghost" onClick={reshape.undo}>
+              <Undo2 size={16} strokeWidth={1.75} /> {tx('Urungkan', 'Undo')}
+            </button>
+          )}
+          <button className="field-btn ghost" onClick={reshape.stop}>
+            {tx('Batal', 'Cancel')}
+          </button>
+          <button className="field-btn" onClick={finishReshape}>
+            {tx('Selesai', 'Finish')}
+          </button>
+        </div>
+      )}
+
       {sheet?.kind === 'layers' && (
         <LayersSheet
           layers={layers}
@@ -558,6 +675,9 @@ export function FieldMap({
           dataset={sheet.dataset}
           features={sheet.rows}
           draft={sheet.draft}
+          shape={sheet.shape}
+          hidden={reshaping}
+          onReshape={startReshape}
           onClose={() => setSheet(null)}
           onSaved={(id) => void saved(sheet.layerId, id)}
         />

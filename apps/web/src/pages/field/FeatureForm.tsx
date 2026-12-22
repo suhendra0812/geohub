@@ -1,6 +1,6 @@
 // The attribute form of a feature, with its attachments and related records.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { PenLine, Plus } from 'lucide-react'
 import {
   db,
   type CachedFeature,
@@ -9,8 +9,10 @@ import {
   type FieldRelation
 } from '../../field/db'
 import { attach, deleteFeature, saveFeature, syncAll } from '../../field/sync'
+import { describeGeometry } from '../../lib/geometryEdit'
 import { tx } from '../../i18n'
 import { confirmDialog } from '../../components/dialogs'
+import type { Step } from './useReshape'
 
 export type Draft = {
   id: string | null
@@ -45,12 +47,20 @@ export function FeatureForm({
   dataset,
   features,
   draft,
+  shape,
+  hidden,
+  onReshape,
   onClose,
   onSaved
 }: {
   dataset: DatasetMeta
   features: CachedFeature[]
   draft: Draft
+  /** The shape to save, as last edited on the map. A table record has none. */
+  shape?: Step | null
+  /** Out of sight while the shape is edited; what was typed stays. */
+  hidden?: boolean
+  onReshape?: () => void
   onClose: () => void
   /** The feature that was saved, or null after a deletion. */
   onSaved: (id: string | null) => void
@@ -134,23 +144,29 @@ export function FeatureForm({
     if (!draft.id)
       for (const f of dataset.schema ?? [])
         if (f.relation && values[f.name] != null) props[f.name] = values[f.name]
+    // How the position was taken: a point moved by hand no longer has a GPS accuracy.
+    if (shape?.geometry.type === 'Point' && shape.accuracy !== undefined)
+      if (shape.accuracy !== null || values._gps_accuracy_m != null)
+        props._gps_accuracy_m = shape.accuracy
     if (!draft.id) props._collected_at = new Date().toISOString()
     // Only what changed: the other values may have been changed by someone else meanwhile.
     const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
     const changed = draft.id
       ? Object.fromEntries(Object.entries(props).filter(([k, v]) => !same(v, draft.props[k])))
       : props
+    const geometry = shape?.geometry ?? draft.geometry
+    const reshaped = !same(geometry, draft.geometry)
     setBusy(true)
     setError(null)
     try {
       const known = draft.id ?? storedId.current
       const id =
-        draft.id && !Object.keys(changed).length
+        draft.id && !reshaped && !Object.keys(changed).length
           ? draft.id
           : await saveFeature(
               dataset.id,
               known,
-              draft.id ? null : draft.geometry,
+              draft.id && !reshaped ? null : geometry,
               changed,
               draft.seen
             )
@@ -188,8 +204,10 @@ export function FeatureForm({
     }
   }
 
+  const measured = shape && describeGeometry(shape.geometry)
+
   return (
-    <div className="field-sheet">
+    <div className="field-sheet" hidden={hidden}>
       <div className="field-sheet-head">
         <strong>
           {draft.id ? tx('Ubah fitur', 'Edit feature') : tx('Fitur baru', 'New feature')}
@@ -200,6 +218,19 @@ export function FeatureForm({
         </button>
       </div>
       <div className="field-form">
+        {measured && (
+          <div className="field-geometry">
+            <div>
+              <span>{measured.label}</span>
+              <strong>{measured.value}</strong>
+            </div>
+            {dataset.canWrite && onReshape && (
+              <button className="field-btn ghost small" disabled={saving} onClick={onReshape}>
+                <PenLine size={14} strokeWidth={1.75} /> {tx('Ubah geometri', 'Edit geometry')}
+              </button>
+            )}
+          </div>
+        )}
         {fields.length === 0 && (
           <p className="muted small">
             {tx('Dataset tanpa skema atribut.', 'Dataset has no attribute schema.')}

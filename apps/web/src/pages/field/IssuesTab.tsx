@@ -59,7 +59,15 @@ export function IssuesTab({
                 : (c.message ??
                   tx('Di luar baris yang boleh Anda ubah.', 'Outside the rows you may edit.'))}
             </div>
-            {c.local && (
+            {c.reshaped && (
+              <div className="muted small">
+                {tx(
+                  'Perubahan ini juga mengubah geometri.',
+                  'This edit also changed the geometry.'
+                )}
+              </div>
+            )}
+            {c.local && Object.keys(c.local).length > 0 && (
               <pre className="field-pre">
                 {tx('Lokal', 'Local')}: {JSON.stringify(c.local)}
               </pre>

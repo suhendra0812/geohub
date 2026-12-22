@@ -208,7 +208,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                       }
                     />
                     <Route
-                      path="/field"
+                      path="/field/:id?"
                       element={
                         <RequireAuth>
                           <FieldPage />

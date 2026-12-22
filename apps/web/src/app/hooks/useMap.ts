@@ -105,6 +105,19 @@ export function useMap(basemap: BasemapOption) {
     pitch: 0,
     bearing: 0
   })
+  // The view a (re)created map starts with: the map is rebuilt when the basemap changes.
+  const viewRef = useRef(mapCoords)
+  useEffect(() => {
+    viewRef.current = mapCoords
+  }, [mapCoords])
+  /** Move the map to a saved view, now or as soon as it exists. */
+  const setView = useCallback((view: Partial<MapCoords>) => {
+    const next = { ...viewRef.current, ...view }
+    viewRef.current = next
+    setMapCoords(next)
+    const { lng, lat, zoom, pitch, bearing } = next
+    mapRef.current?.jumpTo({ center: [lng, lat], zoom, pitch, bearing })
+  }, [])
   const [is3d, setIs3d] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
@@ -148,10 +161,10 @@ export function useMap(basemap: BasemapOption) {
       mapInstance = new maplibregl.Map({
         container: mapContainer.current,
         style: basemap.styleSpec,
-        center: DEFAULT_CENTER,
-        zoom: DEFAULT_ZOOM,
-        pitch: 0,
-        bearing: 0,
+        center: [viewRef.current.lng, viewRef.current.lat],
+        zoom: viewRef.current.zoom,
+        pitch: viewRef.current.pitch,
+        bearing: viewRef.current.bearing,
         canvasContextAttributes: { preserveDrawingBuffer: true }
       })
 
@@ -638,7 +651,7 @@ export function useMap(basemap: BasemapOption) {
     setEditorMode,
     isWebGLSupported,
     mapCoords,
-    setMapCoords,
+    setView,
     is3d,
     setIs3d,
     isFullscreen,

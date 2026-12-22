@@ -45,15 +45,22 @@ export function Row({
 export function Toggle({
   checked,
   onChange,
-  label
+  label,
+  disabled
 }: {
   checked: boolean
   onChange: (v: boolean) => void
   label: string
+  disabled?: boolean
 }) {
   return (
     <label className="lp-toggle">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
       <span className="lp-switch" aria-hidden />
       <span>{label}</span>
     </label>

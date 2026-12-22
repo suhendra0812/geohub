@@ -75,6 +75,7 @@ export function HomePage() {
 
   const open = (a: PortalAsset) => {
     if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id)
+    else if (a.type === 'field') navigate('/field/' + a.id)
     else navigate('/catalogue/item/' + a.id)
   }
 

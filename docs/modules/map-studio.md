@@ -17,7 +17,7 @@ An editor for maps (`map` assets) similar to ArcGIS Map Viewer: it composes laye
   - *Labels*;
   - *Fields*: alias, format, order;
   - *Expressions*: computed fields;
-  - *Source*: the layer name, its type and a link to the asset details page.
+  - *Source*: the layer name, its type, a link to the asset details page, and *Editable in Field* (`fieldEditable`, off by default). The switch works only for hosted datasets that are not imported, and only narrows: the server still decides who may write.
 - **Panels and menu**: a menu button beside the Map Studio icon opens the portal links, theme and sign out. On a phone the layers panel and the properties panel are bottom sheets of the same height, opened from two buttons at the bottom centre (`MapDock`) and closed with X. Only one panel is open at a time; on a wide screen the layers panel (left) and properties panel (right) may stay open together.
 - **Catalogue tab** (left sidebar): lists the assets the user can see that a map can draw (vector datasets, hosted rasters, external services and tile services), with a search box and a type filter. Everything on a map comes from here; Map Studio has no import of its own. Add data first from *Catalogue → Create asset*.
 - **Attribute table**: opens from a layer and docks below the map.
@@ -29,7 +29,8 @@ An editor for maps (`map` assets) similar to ArcGIS Map Viewer: it composes laye
   - click a feature to change its attributes or geometry, or to delete it.
 
   Hosted datasets are saved per feature through the versioned sync API. Policies apply, and other people's changes are not overwritten. Imported datasets and tables have no edit tools.
-- **Saving**: the map configuration (layers, basemap, view) is stored in the asset's `config`, together with the app version.
+- **Saving**: the map configuration (layers, basemap, view) is stored in the asset's `config`, together with the app version. Opening a map restores its view.
+- **Deploy to Field** (save menu): creates a [field deployment](sync-field.md#field-deployments) of the saved map. Unsaved changes have to be saved first, because Field opens the saved map.
 
 ## Decisions
 
@@ -42,5 +43,5 @@ An editor for maps (`map` assets) similar to ArcGIS Map Viewer: it composes laye
 
 ## Code
 
-- `apps/web/src/pages/MapStudioRoute.tsx`, `apps/web/src/app/`, `apps/web/src/components/layer-panel/`, `apps/web/src/components/edit-panel/`, `apps/web/src/components/MapToolbox.tsx`
+- `apps/web/src/pages/MapStudioRoute.tsx`, `apps/web/src/app/`, `apps/web/src/components/layer-panel/`, `apps/web/src/components/edit-panel/`, `apps/web/src/components/MapToolbox.tsx`, `apps/web/src/components/DeployFieldDialog.tsx`
 - `apps/web/src/lib/mapSync.ts`, `apps/web/src/lib/mapProject.ts`, `apps/web/src/lib/layerView.ts`

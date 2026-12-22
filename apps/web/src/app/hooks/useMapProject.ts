@@ -18,15 +18,54 @@ export interface MapCoordsLike {
   bearing: number
 }
 
+/** A view rounded to what the map reports back, so opening a map does not count as a change. */
+const viewKey = (lng: number, lat: number, zoom = 0, pitch = 0, bearing = 0): string =>
+  [lng.toFixed(5), lat.toFixed(5), zoom.toFixed(1), Math.round(pitch), Math.round(bearing)].join()
+
+/** What a saved map keeps of a layer. Also what counts as a change: loaded features do not. */
+const savedLayer = (l: LayerItem) => ({
+  id: l.id,
+  name: l.name,
+  description: l.description,
+  itemType: l.itemType,
+  sourceType: l.sourceType,
+  geometryType: l.geometryType,
+  visible: l.visible,
+  opacity: l.opacity,
+  style: l.style,
+  assetId: l.assetId,
+  isUserDataset: l.isUserDataset,
+  // Hosted datasets are referenced, not copied: the API re-checks access on load.
+  data: l.assetId && l.isUserDataset && (l as any).config?.kind !== 'ogc' ? undefined : l.data,
+  tileUrl: l.tileUrl,
+  sourceLayer: l.sourceLayer,
+  url: l.url,
+  bounds: l.bounds,
+  isLive: l.isLive,
+  lastUpdated: l.lastUpdated,
+  serviceType: l.serviceType,
+  ogc: l.ogc,
+  // Map Viewer–style layer configuration
+  filter: l.filter,
+  renderer: l.renderer,
+  popup: l.popup,
+  labels: l.labels,
+  fields: l.fields,
+  expressions: l.expressions,
+  fieldEditable: l.fieldEditable,
+  rasterStyle: l.rasterStyle,
+  rasterInfo: l.rasterInfo
+})
+
 export function useMapProject(options: {
   currentBasemap: BasemapOption
   mapCoords: MapCoordsLike
   layers: LayerItem[]
   setCurrentBasemap: (bm: BasemapOption) => void
-  setMapCoords: React.Dispatch<React.SetStateAction<MapCoordsLike>>
+  setView: (view: Partial<MapCoordsLike>) => void
   setLayers: React.Dispatch<React.SetStateAction<LayerItem[]>>
 }) {
-  const { currentBasemap, mapCoords, layers, setCurrentBasemap, setMapCoords, setLayers } = options
+  const { currentBasemap, mapCoords, layers, setCurrentBasemap, setView, setLayers } = options
   const [searchParams] = useSearchParams()
 
   const [currentAssetId, setCurrentAssetId] = useState<string | null>(null)
@@ -55,13 +94,12 @@ export function useMapProject(options: {
         const bm = BASEMAPS.find((b) => b.id === config.basemapId)
         if (bm) setCurrentBasemap(bm)
       }
-      if (Array.isArray(config.center)) {
-        setMapCoords((p) => ({ ...p, lng: config.center[0], lat: config.center[1] }))
-      }
-      if (typeof config.zoom === 'number') setMapCoords((p) => ({ ...p, zoom: config.zoom }))
-      if (typeof config.pitch === 'number') setMapCoords((p) => ({ ...p, pitch: config.pitch }))
-      if (typeof config.bearing === 'number')
-        setMapCoords((p) => ({ ...p, bearing: config.bearing }))
+      setView({
+        ...(Array.isArray(config.center) ? { lng: config.center[0], lat: config.center[1] } : {}),
+        ...(typeof config.zoom === 'number' ? { zoom: config.zoom } : {}),
+        ...(typeof config.pitch === 'number' ? { pitch: config.pitch } : {}),
+        ...(typeof config.bearing === 'number' ? { bearing: config.bearing } : {})
+      })
       if (Array.isArray(config.layers)) {
         setLayers(normalizeLayers(config.layers))
         // Hydrate referenced hosted datasets (policy-filtered by the API).
@@ -95,16 +133,15 @@ export function useMapProject(options: {
       if (markClean) {
         baselineSnapshotRef.current = JSON.stringify({
           basemapId: config.basemapId,
-          center: Array.isArray(config.center) ? config.center : null,
-          zoom: config.zoom ?? null,
-          pitch: config.pitch ?? null,
-          bearing: config.bearing ?? null,
-          layers: Array.isArray(config.layers) ? config.layers : []
+          view: Array.isArray(config.center)
+            ? viewKey(config.center[0], config.center[1], config.zoom, config.pitch, config.bearing)
+            : null,
+          layers: Array.isArray(config.layers) ? normalizeLayers(config.layers).map(savedLayer) : []
         })
         setHasUnsavedChanges(false)
       }
     },
-    [setCurrentBasemap, setMapCoords, setLayers]
+    [setCurrentBasemap, setView, setLayers]
   )
 
   // Load asset from ?asset=<id> or auto-restore from localStorage on mount
@@ -161,13 +198,11 @@ export function useMapProject(options: {
   }, [layers, mapCoords, currentBasemap, projectName, currentAssetId, assetLoading])
 
   const currentSnapshotString = useCallback((): string => {
+    const { lng, lat, zoom, pitch, bearing } = mapCoords
     return JSON.stringify({
       basemapId: currentBasemap.id,
-      center: [mapCoords.lng, mapCoords.lat],
-      zoom: mapCoords.zoom,
-      pitch: mapCoords.pitch,
-      bearing: mapCoords.bearing,
-      layers
+      view: viewKey(lng, lat, zoom, pitch, bearing),
+      layers: layers.map(savedLayer)
     })
   }, [currentBasemap.id, mapCoords, layers])
 
@@ -209,39 +244,7 @@ export function useMapProject(options: {
       zoom: mapCoords.zoom,
       pitch: mapCoords.pitch,
       bearing: mapCoords.bearing,
-      layers: layers.map((l) => ({
-        id: l.id,
-        name: l.name,
-        description: l.description,
-        itemType: l.itemType,
-        sourceType: l.sourceType,
-        geometryType: l.geometryType,
-        visible: l.visible,
-        opacity: l.opacity,
-        style: l.style,
-        assetId: l.assetId,
-        isUserDataset: l.isUserDataset,
-        // Hosted datasets are referenced, not copied: the API re-checks access on load.
-        data:
-          l.assetId && l.isUserDataset && (l as any).config?.kind !== 'ogc' ? undefined : l.data,
-        tileUrl: l.tileUrl,
-        sourceLayer: l.sourceLayer,
-        url: l.url,
-        bounds: l.bounds,
-        isLive: l.isLive,
-        lastUpdated: l.lastUpdated,
-        serviceType: l.serviceType,
-        ogc: l.ogc,
-        // Map Viewer–style layer configuration
-        filter: l.filter,
-        renderer: l.renderer,
-        popup: l.popup,
-        labels: l.labels,
-        fields: l.fields,
-        expressions: l.expressions,
-        rasterStyle: l.rasterStyle,
-        rasterInfo: l.rasterInfo
-      }))
+      layers: layers.map(savedLayer)
     }),
     [currentBasemap.id, mapCoords, layers]
   )

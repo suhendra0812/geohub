@@ -74,7 +74,8 @@ const TYPES = [
   'app',
   'form',
   'datasource',
-  'raster'
+  'raster',
+  'field'
 ] as const
 
 export function CataloguePage() {
@@ -186,6 +187,7 @@ export function CataloguePage() {
   const open = (a: PortalAsset) => {
     if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id)
     else if (a.type === 'app') navigate('/apps/view/' + a.id)
+    else if (a.type === 'field') navigate('/field/' + a.id)
     else details(a)
   }
 

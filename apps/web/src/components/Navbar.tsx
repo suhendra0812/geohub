@@ -7,6 +7,7 @@ interface NavbarProps {
   hasUnsavedChanges?: boolean
   onSaveMap: () => void
   onSaveAsMap: () => void
+  onDeployField: () => void
   menuOpen: boolean
   onToggleMenu: () => void
 }
@@ -16,6 +17,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   hasUnsavedChanges,
   onSaveMap,
   onSaveAsMap,
+  onDeployField,
   menuOpen,
   onToggleMenu
 }) => {
@@ -117,6 +119,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
               >
                 {t('navbar.saveAsMapTitle')}
+              </button>
+              <button
+                className="navbar-save-menu-item"
+                onClick={() => {
+                  setSaveMenuOpen(false)
+                  onDeployField()
+                }}
+              >
+                {t('navbar.deployField')}
               </button>
             </div>
           )}

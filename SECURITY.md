@@ -98,7 +98,7 @@ sessions, teams and user administration — with the actor, credential type
 ## 8. Deployment hardening
 
 - API: distroless non-root image, `read_only: true`, `cap_drop: ALL`, `no-new-privileges`.
-- Web: nginx-unprivileged; CSP, `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy`.
+- Web: Caddy serving static files as an unprivileged user; CSP, `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy`.
 - API: CSP `default-src 'none'`, same-origin CORS by default (`*` rejected in production), 2 MB body limit (64 MB for data endpoints), 60-second timeout.
 - `X-Forwarded-For` is trusted only when `TRUST_PROXY=true`.
 - The service worker never caches `/api/*` responses.

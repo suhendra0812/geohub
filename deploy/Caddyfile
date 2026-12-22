@@ -1,0 +1,57 @@
+# HTTPS front door of the container stack (docker-compose.prod.yml): staging and production.
+#   SITE_ADDRESS     the public host of the app, e.g. geohub.test or gis.example.com
+#   S3_SITE_ADDRESS  the public host of the object storage (presigned URLs are signed for it)
+#   PROXY_TLS        "internal" for Caddy's own CA (staging), or an email for Let's Encrypt (production)
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	tls {$PROXY_TLS}
+	header Strict-Transport-Security "max-age=31536000"
+
+	request_body {
+		max_size 64MB
+	}
+	encode zstd gzip
+
+	# The API paths go to the API, everything else to the static web image.
+	@api path /api/* /ogc /ogc/* /health
+	handle @api {
+		reverse_proxy api:8080 {
+			transport http {
+				response_header_timeout 120s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
+}
+
+# Browsers upload and download with presigned URLs, from the app's origin to this host: a cross-origin
+# request, so the storage host answers CORS for the app's origin only. The bucket has no CORS rules of its own.
+{$S3_SITE_ADDRESS} {
+	tls {$PROXY_TLS}
+	header Strict-Transport-Security "max-age=31536000"
+
+	@preflight method OPTIONS
+	handle @preflight {
+		header Access-Control-Allow-Origin "https://{$SITE_ADDRESS}"
+		header Access-Control-Allow-Methods "PUT, GET, HEAD"
+		header Access-Control-Allow-Headers "{http.request.header.Access-Control-Request-Headers}"
+		header Access-Control-Max-Age "86400"
+		header Vary "Origin, Access-Control-Request-Headers"
+		respond 204
+	}
+
+	handle {
+		# Caddy streams request bodies: large uploads are neither buffered nor capped here.
+		reverse_proxy storage:9000 {
+			header_down Access-Control-Allow-Origin "https://{$SITE_ADDRESS}"
+			header_down Access-Control-Expose-Headers "ETag"
+			header_down Vary "Origin"
+		}
+	}
+}

@@ -1,15 +1,47 @@
-# Production override: run the released images from GHCR instead of building from source.
+# Production override (also used for staging): run the released images from GHCR instead of building
+# from source, and put HTTPS in front.
 #
 #   APP_VERSION=0.13.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
 #   APP_VERSION=0.13.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
 #
-# Set APP_VERSION in .env to pin the version. See docs/DEPLOYMENT.md.
+# Set APP_VERSION in .env to pin the version. Needs Docker Compose 2.24 or newer (!override, !reset).
+# Staging on a machine without published images: set GEOHUB_PULL_POLICY=build to build from source.
+# See docs/DEPLOYMENT.md.
 
 services:
   api:
     image: ${GEOHUB_REGISTRY:-ghcr.io/suhendra0812}/geohub-api:${APP_VERSION:?set APP_VERSION to a released version}
-    pull_policy: always
+    pull_policy: ${GEOHUB_PULL_POLICY:-always}
 
   web:
     image: ${GEOHUB_REGISTRY:-ghcr.io/suhendra0812}/geohub-web:${APP_VERSION:?set APP_VERSION to a released version}
-    pull_policy: always
+    pull_policy: ${GEOHUB_PULL_POLICY:-always}
+
+  # The only service reachable from outside: HTTPS for the app and for the object storage.
+  proxy:
+    container_name: ${COMPOSE_PROJECT_NAME:-geohub}-proxy
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS, e.g. gis.example.com}
+      S3_SITE_ADDRESS: ${S3_SITE_ADDRESS:?set S3_SITE_ADDRESS, e.g. s3.gis.example.com}
+      PROXY_TLS: ${PROXY_TLS:?set PROXY_TLS to internal, or to an email for Let's Encrypt}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and, with "internal", the root CA: keep this volume.
+      - proxy-data:/data
+      - proxy-config:/config
+    ports:
+      - "${PROXY_HTTP_PORT:-80}:80"
+      - "${PROXY_HTTPS_PORT:-443}:443"
+
+  # Browsers reach the storage through the proxy (S3_SITE_ADDRESS), not through a published port.
+  storage:
+    ports: !reset []
+
+volumes:
+  proxy-data:
+  proxy-config:

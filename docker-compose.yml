@@ -1,10 +1,11 @@
 # GeoHub — single-host stack (production-like).
 #   cp .env.example .env   # set secrets
-#   docker compose up -d --build
+#   npm run infra:up       # db + storage for development (API and web run on the host: docs/DEVELOPMENT.md)
 #
-# Services: db (PostGIS) · storage (RustFS, S3-compatible) · api (Rust) · web (nginx + PWA)
-# Only `web` is published; it proxies /api to the API. Storage is published
-# separately because browsers upload/download with presigned URLs.
+# Services: db (PostGIS) · storage (RustFS, S3-compatible) · api (Rust) · web (Caddy, static PWA)
+# api and web are internal: the HTTPS front door is the `proxy` service of docker-compose.prod.yml, which
+# staging and production use (docs/DEPLOYMENT.md). Storage is published here because browsers
+# upload/download with presigned URLs; behind the proxy it gets a host of its own instead.
 
 name: geohub
 
@@ -126,10 +127,6 @@ services:
       tags: ["geohub/web:latest"]
     image: geohub/web:${APP_VERSION:-0.13.0}
     <<: *restart
-    depends_on:
-      - api
-    ports:
-      - "${WEB_PORT:-5173}:8080"
 
 volumes:
   pgdata:

@@ -13,9 +13,12 @@ ARG APP_VERSION=""
 ENV VITE_APP_VERSION=${APP_VERSION}
 RUN npm run typecheck && npm run build
 
-# Unprivileged nginx (listens on 8080, runs as uid 101).
-FROM nginxinc/nginx-unprivileged:1.29-alpine
-COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Static files served by Caddy (listens on 8080, runs as an unprivileged user).
+FROM caddy:2.10-alpine
+COPY --from=build /app/dist /srv
+COPY Caddyfile /etc/caddy/Caddyfile
+# Caddy keeps its state under the XDG directories; point them at a writable path.
+ENV XDG_DATA_HOME=/tmp XDG_CONFIG_HOME=/tmp
+USER 65532:65532
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1

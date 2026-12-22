@@ -29,7 +29,7 @@ Always pin a version on a server. Do not run `latest` in production.
 
 ## The front door
 
-Staging and production run the containers with the same shape: `proxy` (Caddy) is the only service reachable from outside, `web` serves the static app and is internal, the API and the database stay on `127.0.0.1`.
+Staging and production run the containers with the same shape: `proxy` (Caddy) is the only service reachable from outside, `web` serves the static app and is internal, the API and the database publish no port.
 
 ```text
 browser ──▶ proxy ──┬─ /api /ogc /health ─▶ api ─▶ db
@@ -93,5 +93,5 @@ Keep copies off the host. Restoring the database alone leaves files out of step 
 - `APP_ENV=production` and `GEOHUB_PUBLIC_URL` is `https://…`
 - `JWT_SECRET` and `GEOHUB_SECRETS_KEY` are long random values, kept outside git
 - `GEOHUB_ADMIN_PASSWORD` removed from `.env` after the first start
-- Only `proxy` (80 and 443) is reachable from outside; `5432`, `8080` and the storage port are not published
+- Only `proxy` (80 and 443) publishes ports; the API, the database and the storage do not
 - A backup exists and a restore was tried

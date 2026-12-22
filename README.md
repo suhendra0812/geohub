@@ -34,7 +34,7 @@ Terms used in GeoHub and their ArcGIS Online equivalents are in
 ```sh
 git clone <geohub-url> geohub
 cd geohub
-cp .env.example .env      # change every secret; set GEOHUB_ADMIN_PASSWORD (≥12 characters)
+cp .env.example .env.local   # change every secret; set GEOHUB_ADMIN_PASSWORD (≥12 characters)
 npm run infra:up          # db and storage in Docker
 npm run dev               # API (cargo) and web (Vite) on the host; needs Rust and Node 24
 ```
@@ -44,7 +44,7 @@ npm run dev               # API (cargo) and web (Vite) on the host; needs Rust a
 
 The first admin and organization are created automatically **only** when the
 database has no users yet. There are no built-in credentials in the image. Remove
-`GEOHUB_ADMIN_PASSWORD` from `.env` after the first start.
+`GEOHUB_ADMIN_PASSWORD` from `.env.local` after the first start.
 
 To run everything in containers behind HTTPS (staging, production) see
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); for local development, testing and the

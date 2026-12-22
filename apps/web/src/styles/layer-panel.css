@@ -129,10 +129,8 @@
   padding: var(--space-1-5) var(--space-2);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
-  scrollbar-width: none;
-}
-.lp-tabs::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 .lp-tabs button {
   display: inline-flex;
@@ -766,7 +764,8 @@
   display: flex;
   overflow-x: auto;
   border-bottom: 1px solid var(--border);
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 .lp-fn-tabs button {
   flex-shrink: 0;

@@ -3,6 +3,7 @@ import { tx } from '../../i18n'
 import { useSearchParams } from 'react-router-dom'
 import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map'
 import { BASEMAPS } from '../../services/basemaps'
+import { isHostedLayer } from '../../lib/featureEdits'
 import { createAsset, updateAsset, fetchAsset, fetchFeatures } from '../../services/api'
 import { APP_VERSION } from '../../config/version'
 import { normalizeLayers } from '../../lib/mapProject'
@@ -36,7 +37,7 @@ const savedLayer = (l: LayerItem) => ({
   assetId: l.assetId,
   isUserDataset: l.isUserDataset,
   // Hosted datasets are referenced, not copied: the API re-checks access on load.
-  data: l.assetId && l.isUserDataset && (l as any).config?.kind !== 'ogc' ? undefined : l.data,
+  data: isHostedLayer(l) ? undefined : l.data,
   tileUrl: l.tileUrl,
   sourceLayer: l.sourceLayer,
   url: l.url,
@@ -257,6 +258,11 @@ export function useMapProject(options: {
     setSaveIsNew(!currentAssetId)
     setSaveMsg(null)
     setShowSaveModal(true)
+    // Saving writes the description too, so start from the stored one.
+    if (currentAssetId)
+      fetchAsset(currentAssetId)
+        .then((a) => setSaveDesc((typed) => typed || a.description))
+        .catch(() => {})
   }, [currentAssetId, projectName])
 
   const handleSaveAsMap = useCallback(() => {

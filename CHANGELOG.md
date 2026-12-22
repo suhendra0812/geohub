@@ -18,6 +18,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ### Fixed
 - Map Studio opens a saved map at its saved position, zoom, pitch and bearing. It used to open at the default view, and saving again stored that view. Changing the basemap keeps the position too.
 - Map Studio no longer marks a map as changed as soon as it is opened.
+- Saving a reopened map keeps the features of its WFS layers and its description. Both used to be cleared. A map that already lost its WFS features needs the layer added again.
 
 ## [0.13.0] - 2026-12-21
 

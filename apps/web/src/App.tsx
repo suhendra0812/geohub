@@ -15,6 +15,7 @@ import {
   applyLocalEdit,
   isEditableLayer,
   isHostedLayer,
+  isServiceLayer,
   type FeatureEdit
 } from './lib/featureEdits'
 import {
@@ -122,6 +123,8 @@ export default function MapStudioApp() {
   // ---- layer projection persistence (backend) ----
   const persistLayerData = useCallback(async (layer: LayerItem): Promise<boolean> => {
     if (!layer.assetId || !layer.isUserDataset) return true
+    // A service layer of a reopened map has no asset config: its edits are saved with the map.
+    if (isServiceLayer(layer) && !layer.config) return true
     try {
       const data = (layer.data as GeoJSON.FeatureCollection) || {
         type: 'FeatureCollection',

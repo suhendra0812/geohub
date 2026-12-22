@@ -3142,6 +3142,14 @@ async fn field_deployments(c: &HistoryCtx) {
     assert_eq!(s, StatusCode::BAD_REQUEST, "{e}");
     assert!(e.to_string().contains(BAD_MAP), "{e}");
 
+    // Field needs a sign-in, so a deployment is never public.
+    let mut public = deploy(json!(map));
+    public["access"] = json!("public");
+    let (s, e) = c.admin.post("/api/assets", public).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{e}");
+    let (s, e) = c.admin.put(&format!("/api/assets/{dep}"), json!({ "access": "public" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{e}");
+
     // Sharing a deployment gives no access to its map.
     let share = json!({ "principal_type": "user", "principal_id": c.viewer_id, "permission": "view" });
     let (s, e) = c.admin.put(&format!("/api/assets/{dep}/shares"), share).await;

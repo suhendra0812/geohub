@@ -1,5 +1,6 @@
 // How GeoHub Field treats the layers of a map (Map Studio and the field deployment page).
 import { fetchAsset } from '../services/api'
+import { isServiceLayer } from './featureEdits'
 import { tx } from '../i18n'
 import type { LayerItem } from '../types/map'
 
@@ -12,7 +13,7 @@ export type FieldLayerMode = 'dataset' | 'inline' | 'online'
 
 export function fieldLayerMode(l: LayerItem): FieldLayerMode {
   if (l.itemType === 'raster' || l.isLive) return 'online'
-  if (l.assetId && !l.ogc && !l.serviceType && l.config?.kind !== 'ogc') return 'dataset'
+  if (l.assetId && !isServiceLayer(l)) return 'dataset'
   return l.data ? 'inline' : 'online'
 }
 

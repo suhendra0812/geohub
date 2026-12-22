@@ -115,6 +115,7 @@ export function useMap(basemap: BasemapOption) {
     const next = { ...viewRef.current, ...view }
     viewRef.current = next
     setMapCoords(next)
+    setIs3d(next.pitch > 0)
     const { lng, lat, zoom, pitch, bearing } = next
     mapRef.current?.jumpTo({ center: [lng, lat], zoom, pitch, bearing })
   }, [])

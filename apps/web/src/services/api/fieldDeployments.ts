@@ -6,11 +6,14 @@ import {
   createAsset,
   effectiveAccess,
   fetchAsset,
+  listPolicies,
   listShares,
   putShare,
   searchAssets
 } from './assets'
+import { ApiError } from './http'
 import { listRelations } from './relations'
+import { tx } from '../../i18n'
 
 export const deploymentMapId = (a: PortalAsset): string => String(a.config?.mapId ?? '')
 
@@ -49,17 +52,33 @@ export interface MissingGrant {
   principalName: string
   need: 'view' | 'edit'
   expiresAt: string | null
-  /** A share cannot fix it: `owner` = only the item's owner can check and share, `policy` = its data policies refuse. */
-  blocked?: 'owner' | 'policy'
+  /**
+   * A share cannot fix it. `owner`: only the item's owner can check and share. `limited`: shared, but the
+   * person's role or the data policies refuse. `policies`: shared with the team, but the item has data
+   * policies, which can only be checked per person.
+   */
+  blocked?: 'owner' | 'limited' | 'policies'
 }
 
 export interface AccessCheck {
   missing: MissingGrant[]
   /** Items that stay private while the deployment is open to the organization. */
   hidden: string[]
+  /** Editable layers the organization can only view: visibility never gives edit. */
+  viewOnly: string[]
+  /** Items with data policies, while the deployment is open to the organization. */
+  restricted: string[]
+  /** Shared with nobody and private: only its owner can open it. */
+  unshared: boolean
 }
 
 const RANK: Record<string, number> = { none: 0, view: 1, edit: 2, manage: 3 }
+/** Null when the item is not there for the caller; any other failure is a failed check. */
+const visible = <T>(p: Promise<T>): Promise<T | null> =>
+  p.catch((e) => {
+    if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return null
+    throw e
+  })
 const live = (s: AssetShare) => !s.expires_at || new Date(s.expires_at) > new Date()
 /** The later of two expiry dates; null never expires. */
 const later = (a: string | null, b: string | null) =>
@@ -86,7 +105,7 @@ async function neededAssets(mapId: string): Promise<Needed[]> {
     if (fieldLayerMode(l) !== 'dataset') continue
     const need = l.fieldEditable ? 'edit' : 'view'
     add({ id: l.assetId!, title: l.name, need, data: true })
-    const relations = await listRelations(l.assetId!).catch(() => [])
+    const relations = (await visible(listRelations(l.assetId!))) ?? []
     for (const r of relations)
       if (r.role === 'parent') add({ id: r.other.id, title: r.other.title, need, data: true })
   }
@@ -102,13 +121,22 @@ export async function checkAccess(deployment: PortalAsset): Promise<AccessCheck>
   const shares = allShares.filter(live)
   const missing: MissingGrant[] = []
   const hidden: string[] = []
+  const viewOnly: string[] = []
+  const restricted: string[] = []
+  const orgWide = deployment.access !== 'private'
 
   for (const n of needed) {
-    const asset = await fetchAsset(n.id).catch(() => null)
+    const asset = await visible(fetchAsset(n.id))
     const open = !!asset && asset.access !== 'private'
-    if (deployment.access !== 'private' && !open) hidden.push(asset?.title ?? n.title)
     const manage = asset?.permission === 'manage'
     const existing = manage ? await listShares(n.id) : []
+    const policies = manage && n.data ? await listPolicies(n.id) : []
+    if (orgWide) {
+      const title = asset?.title ?? n.title
+      if (!open) hidden.push(title)
+      else if (n.need === 'edit') viewOnly.push(title)
+      if (open && policies.length) restricted.push(title)
+    }
 
     const checks = shares.map(async (s): Promise<MissingGrant | null> => {
       const had = existing.find(
@@ -124,19 +152,21 @@ export async function checkAccess(deployment: PortalAsset): Promise<AccessCheck>
         // Never shorten a share that is already there.
         expiresAt: had ? later(had.expires_at, s.expires_at) : s.expires_at
       }
-      if (open && n.need === 'view') return null
-      if (!manage) return { ...grant, blocked: 'owner' }
-      if (s.principal_type === 'team')
-        return had && RANK[had.permission] >= RANK[n.need] ? null : grant
+      const byVisibility = open && n.need === 'view'
+      if (!manage) return byVisibility ? null : { ...grant, blocked: 'owner' }
+      if (s.principal_type === 'team') {
+        if (!byVisibility && !(had && RANK[had.permission] >= RANK[n.need])) return grant
+        return policies.length ? { ...grant, blocked: 'policies' } : null
+      }
       const access = await effectiveAccess(n.id, s.principal_id)
       const shared = RANK[access.permission ?? 'none'] >= RANK[n.need]
       if (!shared) return grant
       const works = !n.data || (n.need === 'edit' ? access.can_write : access.can_read)
-      return works ? null : { ...grant, blocked: 'policy' }
+      return works ? null : { ...grant, blocked: 'limited' }
     })
     missing.push(...(await Promise.all(checks)).filter((g) => g !== null))
   }
-  return { missing, hidden }
+  return { missing, hidden, viewOnly, restricted, unshared: !orgWide && !shares.length }
 }
 
 const grantKey = (g: MissingGrant) => [g.assetId, g.principalType, g.principalId, g.need].join('/')
@@ -148,13 +178,21 @@ const grantKey = (g: MissingGrant) => [g.assetId, g.principalType, g.principalId
 export async function addAccess(deployment: PortalAsset, confirmed: MissingGrant[]): Promise<void> {
   const keys = new Set(confirmed.map(grantKey))
   const { missing } = await checkAccess(deployment)
+  const failed: string[] = []
   for (const g of missing) {
     if (g.blocked || !keys.has(grantKey(g))) continue
-    await putShare(g.assetId, {
-      principal_type: g.principalType,
-      principal_id: g.principalId,
-      permission: g.need,
-      expires_at: g.expiresAt
-    })
+    try {
+      await putShare(g.assetId, {
+        principal_type: g.principalType,
+        principal_id: g.principalId,
+        permission: g.need,
+        expires_at: g.expiresAt
+      })
+    } catch (e) {
+      // One refused share must not hold back the others.
+      failed.push(`${g.principalName}, ${g.title} (${(e as Error).message})`)
+    }
   }
+  if (failed.length)
+    throw new Error(tx('Gagal menambahkan: ', 'Could not add: ') + failed.join('; '))
 }

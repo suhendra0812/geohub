@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import {
   addAccess,
@@ -8,9 +8,25 @@ import {
 } from '../../services/api/fieldDeployments'
 import type { AssetShare, PortalAsset } from '../../types/portal'
 import { confirmDialog } from '../dialogs'
-import { tx } from '../../i18n'
+import { getLocale, tx } from '../../i18n'
 
 const levelOf = (g: MissingGrant) => (g.need === 'edit' ? 'Edit' : tx('Lihat', 'View'))
+const untilOf = (g: MissingGrant) =>
+  g.expiresAt
+    ? tx('s.d. {d}', 'until {d}', { d: new Date(g.expiresAt).toLocaleDateString(getLocale()) })
+    : tx('tanpa batas waktu', 'no expiry')
+const stateOf = (g: MissingGrant) => {
+  switch (g.blocked) {
+    case 'owner':
+      return tx('minta pemiliknya', 'ask its owner')
+    case 'limited':
+      return tx('dibatasi peran atau kebijakan data', 'limited by their role or the data policies')
+    case 'policies':
+      return tx('ada kebijakan data; periksa per orang', 'has data policies; check per person')
+    default:
+      return tx('belum dibagikan', 'not shared')
+  }
+}
 
 /** A deployment gives no access of its own: shows who still lacks the map or its datasets, and adds it on request. */
 export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares: AssetShare[] }) {
@@ -18,11 +34,17 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const latest = useRef(0)
+
   const load = useCallback(async () => {
+    const run = ++latest.current
     try {
-      setCheck(await checkAccess(asset))
+      const result = await checkAccess(asset)
+      if (run !== latest.current) return // a newer check is on its way
+      setCheck(result)
       setError(null)
     } catch (e) {
+      if (run !== latest.current) return
       setCheck(null)
       setError((e as Error).message)
     }
@@ -31,11 +53,17 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
   }, [asset, shares])
   useEffect(() => void load(), [load])
 
+  const complete =
+    check &&
+    !check.unshared &&
+    ![check.missing, check.hidden, check.viewOnly, check.restricted].some((l) => l.length)
   const grantable = check?.missing.filter((g) => !g.blocked) ?? []
   const fix = async () => {
     const ok = await confirmDialog({
       title: tx('Tambahkan akses ini?', 'Add this access?'),
-      message: grantable.map((g) => `${g.principalName}: ${g.title} (${levelOf(g)})`).join('; '),
+      message: grantable
+        .map((g) => `${g.principalName}: ${g.title} (${levelOf(g)}, ${untilOf(g)})`)
+        .join('; '),
       confirmLabel: tx('Tambahkan', 'Add')
     })
     if (!ok) return
@@ -76,7 +104,33 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
           )}
         </div>
       )}
-      {check && check.missing.length === 0 && check.hidden.length === 0 && (
+      {check && check.viewOnly.length > 0 && (
+        <div className="gh-alert err">
+          {tx(
+            'Organisasi hanya bisa melihat item ini: {t}. Agar bisa diedit di Field, bagikan deployment ini ke tim atau orangnya, lalu tambahkan akses di sini.',
+            'The organization can only view these items: {t}. To let people edit in Field, share this deployment with their team or with them, then add the access here.',
+            { t: check.viewOnly.join(', ') }
+          )}
+        </div>
+      )}
+      {check && check.restricted.length > 0 && (
+        <div className="gh-alert err">
+          {tx(
+            'Item ini punya kebijakan data, jadi sebagian orang mungkin tidak melihat isinya: {t}.',
+            'These items have data policies, so some people may not see their content: {t}.',
+            { t: check.restricted.join(', ') }
+          )}
+        </div>
+      )}
+      {check?.unshared && (
+        <p className="gh-muted">
+          {tx(
+            'Deployment ini belum dibagikan ke siapa pun.',
+            'This deployment is not shared with anyone yet.'
+          )}
+        </p>
+      )}
+      {check && complete && (
         <p className="ad-inline">
           <ShieldCheck size={15} strokeWidth={1.75} />{' '}
           {tx('Tidak ada akses yang kurang.', 'No access is missing.')}
@@ -90,13 +144,7 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
                 <td>{g.principalName}</td>
                 <td>{g.title}</td>
                 <td>{levelOf(g)}</td>
-                <td className="gh-muted">
-                  {g.blocked === 'owner'
-                    ? tx('minta pemiliknya', 'ask its owner')
-                    : g.blocked === 'policy'
-                      ? tx('dibatasi kebijakan data', 'limited by its data policies')
-                      : tx('belum dibagikan', 'not shared')}
-                </td>
+                <td className="gh-muted">{stateOf(g)}</td>
               </tr>
             ))}
           </tbody>

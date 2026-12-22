@@ -38,7 +38,8 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 A deployment is an asset of type `field` that points to a map (`config = {version: 1, mapId}`). It has its own title, sharing, link (`/field/<id>`) and QR code, so one map can serve several teams.
 
 - Creating it, or pointing it to another map, needs a map the author can view. The API gives the same error for a map that does not exist and one the author cannot see.
-- **It gives no access.** Officers need the deployment, its map and the datasets in it. The *Sharing* settings of a deployment check this for each person and team, related tables included, and can add the missing shares: *view*, or *edit* for layers marked *Editable in Field*. An existing share is never lowered or shortened.
+- **It gives no access.** Officers need the deployment, its map and the datasets in it. The *Sharing* settings of a deployment check this for each person and team, related tables included, and can add the missing shares: *view*, or *edit* for layers marked *Editable in Field*. An existing share is never lowered or shortened. The check does not test a team against data policies; it says so where a dataset has them.
+- It is never public, because Field needs a sign-in. When it is open to the organization, members can only view its layers: visibility never gives edit.
 - The deployment page shows each layer as *editable*, *read-only* or *online only* (services, tiles and rasters).
 - GeoHub Field does not list deployments yet; it still works per dataset.
 

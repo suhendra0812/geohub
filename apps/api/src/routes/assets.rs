@@ -20,6 +20,7 @@ use crate::state::AppState;
 
 pub const ASSET_TYPES: &[&str] = &["map", "dataset", "service", "tile", "file", "app", "form", "datasource", "raster", "field"];
 const MAX_CONFIG_BYTES: usize = 1024 * 1024;
+const FIELD_NOT_PUBLIC: &str = "a field deployment cannot be public: GeoHub Field needs a sign-in";
 const IMPORT_ONLY_VIA_ROUTE: &str = "config.import is set by importing from a data source, not through this API";
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -345,6 +346,9 @@ pub async fn create(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta,
         return Err(AppError::bad(IMPORT_ONLY_VIA_ROUTE));
     }
     if asset_type == "field" {
+        if access == Visibility::Public {
+            return Err(AppError::bad(FIELD_NOT_PUBLIC));
+        }
         check_field_config(&state, &p, &config).await?;
     }
     let inline = if asset_type == "dataset" { split_inline_data(&mut config) } else { None };
@@ -436,6 +440,9 @@ pub async fn update(
         check_config_size(c)?;
     }
 
+    if head.asset_type == "field" && b.access.as_deref() == Some("public") {
+        return Err(AppError::bad(FIELD_NOT_PUBLIC));
+    }
     if let (true, Some(c)) = (head.asset_type == "field", &b.config) {
         let (cur,): (Value,) = sqlx::query_as("SELECT config FROM assets WHERE id = $1").bind(id).fetch_one(&state.db).await?;
         if c.get("mapId") != cur.get("mapId") {

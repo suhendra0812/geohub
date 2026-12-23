@@ -18,7 +18,7 @@ The compose project name (`COMPOSE_PROJECT_NAME`, default `geohub`) names the co
 
 The images are tagged with the version in `docker-compose.yml` (`geohub/api:X.Y.Z`). The web app is a PWA, so after a rebuild clear the service worker (or hard refresh) to see the new build.
 
-**API and web on the host** (fast edit loop). One command starts `db` and `storage` with compose, then the API (`cargo run`) and the web app (Vite) side by side, with prefixed logs:
+**API and web on the host** (fast edit loop). One command starts `db` and `storage` with compose, then the API (`cargo run`) and, once the API answers, the web app (Vite), with prefixed logs:
 
 ```sh
 node scripts/dev.mjs      # or: npm run dev
@@ -28,7 +28,7 @@ The root `package.json` only holds shortcuts (no dependencies, no version): `npm
 
 - Web: <http://localhost:5173> (Vite's own dev server, no proxy). API: <http://localhost:8080>. Vite proxies `/api`, `/ogc` and `/health` to the API. Change the ports with `DEV_WEB_PORT` and `DEV_API_PORT` in `.env`.
 - It reads `.env.local` (`cp .env.example .env.local`, then set the secrets), builds `DATABASE_URL` and the storage endpoints for `localhost`, and runs the API with `APP_ENV=development`. Ctrl+C stops the API and the web app; `db` and `storage` keep running (`npm run infra:down`).
-- It builds `geohub-ingest` first, because file import runs that binary and `cargo run` builds only the API. The first build takes a few minutes; later ones are incremental.
+- It builds `geohub-ingest` first, because file import runs that binary and `cargo run` builds only the API. The first build takes a few minutes; later ones are incremental. The web app opens only after the API is up: wait for `✔ ready`.
 - Do not run it next to the full container stack on the same database: stop `api` and `web` first (`docker compose --env-file .env.local stop api web`), or two APIs run migrations and schedulers twice. The script warns when it sees the container.
 
 By hand, the same thing is:

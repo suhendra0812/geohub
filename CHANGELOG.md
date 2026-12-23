@@ -4,6 +4,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-23
+
 ### Added
 - GeoHub Field: the geometry of an existing feature can be changed. *Edit geometry* in the form makes its points movable: drag one, drag the middle of a segment to add one, remove one, or move it to the pin or the GPS position. Every step can be undone, and it works offline.
 - GeoHub Field: the form and the feature panel show the coordinates of a point, the length of a line or the area of a polygon.
@@ -224,7 +226,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - App Builder with templates and 21 widgets.
 - Light and dark themes.
 
-[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/suhendra0812/geohub/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/suhendra0812/geohub/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/suhendra0812/geohub/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/suhendra0812/geohub/compare/v0.11.0...v0.12.0

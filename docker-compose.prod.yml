@@ -1,8 +1,8 @@
 # Production override (also used for staging): run the released images from GHCR instead of building
 # from source, and put HTTPS in front.
 #
-#   APP_VERSION=0.15.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
-#   APP_VERSION=0.15.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+#   APP_VERSION=0.16.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+#   APP_VERSION=0.16.0 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
 #
 # Set APP_VERSION in .env to pin the version. Needs Docker Compose 2.24 or newer (!override, !reset).
 # Staging on a machine without published images: set GEOHUB_PULL_POLICY=build to build from source.

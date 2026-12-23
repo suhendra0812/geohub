@@ -4,6 +4,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-23
+
 ### Added
 - GeoHub Field: a form that was not saved is kept on the device, with its photos and changed geometry, when the app closes. The list of maps marks it, and the map offers to continue or discard it.
 - Automated tests for the web app: offline sync, conflicts, snapping, geometry editing and number formatting. They run on every pull request (`npm test`).
@@ -235,7 +237,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - App Builder with templates and 21 widgets.
 - Light and dark themes.
 
-[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/suhendra0812/geohub/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/suhendra0812/geohub/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/suhendra0812/geohub/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/suhendra0812/geohub/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/suhendra0812/geohub/compare/v0.12.0...v0.13.0

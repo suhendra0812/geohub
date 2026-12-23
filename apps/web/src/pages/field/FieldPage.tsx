@@ -1,27 +1,38 @@
 // GeoHub Field — offline-first data collection on deployed maps (installable PWA).
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, ChevronRight, Download, RefreshCw, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ChevronRight,
+  Download,
+  RefreshCw,
+  UploadCloud,
+  X
+} from 'lucide-react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 import { Avatar, Logo } from '../../components/ui'
 import { useAuth } from '../../auth'
 import { useBranding } from '../../branding'
-import {
-  db,
-  type ConflictRecord,
-  type DatasetMeta,
-  type DeploymentMeta,
-  type QueuedOp
-} from '../../field/db'
+import { db, type ConflictRecord, type DatasetMeta, type DeploymentMeta } from '../../field/db'
 import { downloadDeployment, legacyDatasets } from '../../field/deployments'
-import { isGone, startAutoSync, subscribe, syncAll, type SyncState } from '../../field/sync'
+import {
+  datasetsOf,
+  isGone,
+  startAutoSync,
+  subscribe,
+  syncAll,
+  type SyncState
+} from '../../field/sync'
+import { listUnsent, type UnsentItem } from '../../field/unsent'
 import { tx, useLanguage } from '../../i18n'
 import { snappingSetting } from '../../lib/snapping'
 import { AccountTab } from './AccountTab'
 import { FieldMap } from './FieldMap'
 import { IssuesTab } from './IssuesTab'
-import { MapsTab, datasetTitles, fmtTime } from './MapsTab'
+import { MapsTab, fmtTime } from './MapsTab'
+import { UnsentTab } from './UnsentTab'
 
 const HAND = 'geohub_field_hand'
 const fieldSnapping = snappingSetting('geohub_field_snapping')
@@ -32,8 +43,10 @@ export function FieldPage() {
   const { user, offline } = useAuth()
   useLanguage() // draws the page again when the language is changed on it
   const { appName } = useBranding()
-  const view = useSearchParams()[0].get('view')
+  const params = useSearchParams()[0]
+  const view = params.get('view')
   const showIssues = view === 'issues'
+  const showUnsent = view === 'unsent'
   const showAccount = view === 'account'
   const [hand, setHand] = useState<'left' | 'right'>(() =>
     localStorage.getItem(HAND) === 'left' ? 'left' : 'right'
@@ -43,9 +56,8 @@ export function FieldPage() {
   const [online, setOnline] = useState(navigator.onLine)
   const [deployments, setDeployments] = useState<DeploymentMeta[] | null>(null)
   const [legacy, setLegacy] = useState<DatasetMeta[]>([])
-  const [titles, setTitles] = useState<Map<string, string>>(new Map())
-  /** Edits waiting to be sent, per dataset. */
-  const [queued, setQueued] = useState<Record<string, number>>({})
+  const [datasets, setDatasets] = useState<DatasetMeta[]>([])
+  const [unsent, setUnsent] = useState<UnsentItem[]>([])
   const [issues, setIssues] = useState<ConflictRecord[]>([])
   const [busy, setBusy] = useState<{ id: string; done: number; total: number } | null>(null)
   const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null)
@@ -54,12 +66,9 @@ export function FieldPage() {
     try {
       const list = await db.all<DeploymentMeta>('deployments')
       setLegacy(await legacyDatasets())
-      setTitles(await datasetTitles())
+      setDatasets(await db.all<DatasetMeta>('datasets'))
       setIssues(await db.all<ConflictRecord>('conflicts'))
-      const waiting: Record<string, number> = {}
-      for (const q of await db.all<QueuedOp>('queue'))
-        waiting[q.assetId] = (waiting[q.assetId] ?? 0) + 1
-      setQueued(waiting)
+      setUnsent(await listUnsent())
       setDeployments(list.sort((a, b) => a.title.localeCompare(b.title)))
     } catch (e) {
       setMsg({ text: (e as Error).message, err: true })
@@ -89,13 +98,13 @@ export function FieldPage() {
     return () => clearTimeout(t)
   }, [msg])
 
-  const download = async (id: string) => {
+  const download = async (id: string, fresh = false) => {
     setBusy({ id, done: 0, total: 0 })
     setMsg(null)
     // Ask the browser not to clear this site's data when the device runs low on space.
     void navigator.storage?.persist?.().catch(() => false)
     try {
-      const d = await downloadDeployment(id, (done, total) => setBusy({ id, done, total }))
+      const d = await downloadDeployment(id, (done, total) => setBusy({ id, done, total }), fresh)
       const states = Object.values(d.datasets)
       const missing = states.filter((s) => s !== 'ready').length
       setMsg({
@@ -105,7 +114,9 @@ export function FieldPage() {
               '“{t}” downloaded, but {n} layers cannot be used offline. See the layer list on the map.',
               { t: d.title, n: missing }
             )
-          : tx('“{t}” siap dipakai offline.', '“{t}” is ready for offline use.', { t: d.title })
+          : fresh
+            ? tx('“{t}” sudah dimuat ulang.', '“{t}” was loaded again.', { t: d.title })
+            : tx('“{t}” siap dipakai offline.', '“{t}” is ready for offline use.', { t: d.title })
       })
     } catch (e) {
       setMsg({
@@ -123,7 +134,31 @@ export function FieldPage() {
     }
   }
 
+  const unsentOf = (d: DeploymentMeta, items = unsent) => {
+    const ids = datasetsOf(d, datasets)
+    return items.filter((x) => ids.has(x.assetId))
+  }
+  const syncOne = async (d: DeploymentMeta) => {
+    if (!(await syncAll(d.id))) return // the error is shown by itself
+    // Refused by the server, or waiting for a parent: a sync without an error can leave some.
+    const left = unsentOf(d, await listUnsent()).length
+    setMsg(
+      left
+        ? {
+            text: tx(
+              '“{t}”: {n} perubahan masih belum terkirim. Lihat daftarnya.',
+              '“{t}”: {n} changes are still not sent. See the list.',
+              { t: d.title, n: left }
+            ),
+            err: true
+          }
+        : { text: tx('“{t}” tersinkron.', '“{t}” is synced.', { t: d.title }) }
+    )
+  }
+
   const active = deployments?.find((d) => d.id === activeId)
+  /** The map whose unsent changes are listed; all of them without one. */
+  const unsentMap = showUnsent ? deployments?.find((d) => d.id === params.get('map')) : undefined
   const notices = (
     <div className="field-toasts" role="status">
       {offline && (
@@ -169,7 +204,7 @@ export function FieldPage() {
   return (
     <div className="field-root">
       <header className="field-header">
-        {activeId || showIssues || showAccount ? (
+        {activeId || showIssues || showUnsent || showAccount ? (
           <>
             <Link
               to="/field"
@@ -182,9 +217,11 @@ export function FieldPage() {
             <strong className="grow">
               {showIssues
                 ? tx('Masalah sinkron', 'Sync issues')
-                : showAccount
-                  ? tx('Akun & pengaturan', 'Account & settings')
-                  : (active?.title ?? '')}
+                : showUnsent
+                  ? tx('Belum terkirim', 'Not sent') + (unsentMap ? ` · ${unsentMap.title}` : '')
+                  : showAccount
+                    ? tx('Akun & pengaturan', 'Account & settings')
+                    : (active?.title ?? '')}
             </strong>
           </>
         ) : (
@@ -218,7 +255,20 @@ export function FieldPage() {
 
       <main className="field-main">
         {showIssues ? (
-          <IssuesTab issues={issues} titleOf={(x) => titles.get(x)} onChanged={reload} />
+          <IssuesTab
+            issues={issues}
+            titleOf={(x) => datasets.find((m) => m.id === x)?.title}
+            onChanged={reload}
+          />
+        ) : showUnsent ? (
+          <UnsentTab
+            items={unsentMap ? unsentOf(unsentMap) : unsent}
+            mapOf={(assetId) =>
+              (unsentMap ? [unsentMap] : (deployments ?? [])).find(
+                (d) => d.status !== 'partial' && assetId in d.datasets
+              )?.id
+            }
+          />
         ) : showAccount ? (
           <AccountTab
             online={online}
@@ -269,14 +319,23 @@ export function FieldPage() {
                 {online ? 'Online' : 'Offline'} ·{' '}
                 {sync?.running
                   ? tx('sinkron…', 'syncing…')
-                  : sync?.pending
-                    ? tx('{n} perubahan belum terkirim', '{n} changes not sent', {
-                        n: sync.pending
-                      })
+                  : unsent.length
+                    ? tx('ada perubahan belum terkirim', 'changes not sent')
                     : tx('semua perubahan terkirim', 'all changes sent')}
               </span>
               <span className="muted">{fmtTime(sync?.lastSync ?? null)}</span>
             </div>
+            {unsent.length > 0 && (
+              <Link to="/field?view=unsent" className="field-alert info">
+                <UploadCloud size={18} strokeWidth={1.75} />
+                <span className="grow">
+                  {tx('{n} perubahan belum terkirim', '{n} changes not sent', {
+                    n: unsent.length
+                  })}
+                </span>
+                <ChevronRight size={16} strokeWidth={1.75} />
+              </Link>
+            )}
             {issues.length > 0 && (
               <Link to="/field?view=issues" className="field-alert">
                 <AlertTriangle size={18} strokeWidth={1.75} />
@@ -291,11 +350,14 @@ export function FieldPage() {
             <MapsTab
               deployments={deployments ?? []}
               legacy={legacy}
-              queued={queued}
+              unsent={(d) => unsentOf(d).length}
               online={online}
+              sync={sync}
               busy={busy}
               onOpen={(id) => navigate(`/field/${id}`)}
               onDownload={(id) => void download(id)}
+              onReload={(id) => void download(id, true)}
+              onSync={(d) => void syncOne(d)}
               onChanged={reload}
               onMessage={(text) => setMsg({ text })}
             />

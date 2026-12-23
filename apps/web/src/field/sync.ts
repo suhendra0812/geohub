@@ -54,6 +54,8 @@ interface OpResult {
 export type SyncListener = (s: SyncState) => void
 export interface SyncState {
   running: boolean
+  /** The deployment being synced on its own; null when it is everything. */
+  only: string | null
   pending: number
   lastSync: string | null
   error: string | null
@@ -61,6 +63,7 @@ export interface SyncState {
 
 const state: SyncState = {
   running: false,
+  only: null,
   pending: 0,
   lastSync: localStorage.getItem('geohub_field_last_sync'),
   error: null
@@ -155,19 +158,35 @@ async function applyChanges(assetId: string, changes: PullResponse['changes']) {
   touch(assetId)
 }
 
-async function pull(assetId: string): Promise<DatasetMeta> {
+/** Drop rows the server no longer gives us (say, a narrower row policy), except our own edits. */
+async function prune(assetId: string, seen: Set<string>) {
+  await db.atomic(['features', 'queue'], async (s) => {
+    const queued = new Set(
+      (await s.byIndex<QueuedOp>('queue', 'assetId', assetId)).map((q) => q.id)
+    )
+    for (const f of await s.byIndex<CachedFeature>('features', 'assetId', assetId))
+      if (!seen.has(f.id) && !queued.has(f.id)) s.del('features', f.key)
+  })
+  touch(assetId)
+}
+
+/** `fresh` reads every row again. The old copy stays usable until that is done. */
+async function pull(assetId: string, fresh = false): Promise<DatasetMeta> {
   const meta = await db.get<DatasetMeta>('datasets', assetId)
-  let cursor = meta?.cursor ?? 0
+  let cursor = fresh ? 0 : (meta?.cursor ?? 0)
+  const seen = new Set<string>()
   let last: PullResponse
   do {
     last = await request<PullResponse>(`/api/assets/${assetId}/sync?since=${cursor}&limit=5000`)
     await applyChanges(assetId, last.changes)
     cursor = last.cursor
-    if ((await db.countBy('features', 'assetId', assetId)) > MAX_OFFLINE_FEATURES)
-      throw new TooLargeError()
+    if (fresh) for (const c of last.changes) if (!c.deleted) seen.add(c.id)
+    const rows = fresh ? seen.size : await db.countBy('features', 'assetId', assetId)
+    if (rows > MAX_OFFLINE_FEATURES) throw new TooLargeError()
     // Kept per page, so an interrupted download resumes here.
-    if (meta && last.has_more) await db.put('datasets', { ...meta, cursor })
+    if (meta && !fresh && last.has_more) await db.put('datasets', { ...meta, cursor })
   } while (last.has_more)
+  if (fresh) await prune(assetId, seen)
   const updated: DatasetMeta = {
     ...(meta as DatasetMeta),
     id: assetId,
@@ -183,9 +202,9 @@ async function pull(assetId: string): Promise<DatasetMeta> {
 
 /**
  * Bring a dataset up to date: its definition (schema), the rows changed since
- * the last time (all of them at first), then the related tables.
+ * the last time (all of them at first, or when `fresh`), then the related tables.
  */
-export async function download(assetId: string): Promise<DatasetMeta> {
+export async function download(assetId: string, fresh = false): Promise<DatasetMeta> {
   const asset = await request<Record<string, any>>(`/api/assets/${assetId}`)
   const cfg = (asset.config ?? {}) as Record<string, any>
   const existing = await db.get<DatasetMeta>('datasets', assetId)
@@ -205,12 +224,12 @@ export async function download(assetId: string): Promise<DatasetMeta> {
     isTable: cfg.geometry_type === 'none',
     imported: !!cfg.import
   } satisfies DatasetMeta)
-  const meta = await pull(assetId)
-  return meta.isTable ? meta : ensureChildren(meta)
+  const meta = await pull(assetId, fresh)
+  return meta.isTable ? meta : ensureChildren(meta, fresh)
 }
 
 /** Download (or refresh the list of) the child tables a parent dataset is related to. */
-async function ensureChildren(meta: DatasetMeta): Promise<DatasetMeta> {
+async function ensureChildren(meta: DatasetMeta, fresh: boolean): Promise<DatasetMeta> {
   let rels: { id: string; name: string; role: string; child_key: string; other: { id: string } }[]
   try {
     rels = await request(`/api/assets/${meta.id}/relations`)
@@ -225,21 +244,21 @@ async function ensureChildren(meta: DatasetMeta): Promise<DatasetMeta> {
       name: r.name,
       childId: r.other.id,
       childKey: r.child_key,
-      tooLarge: before.find((b) => b.childId === r.other.id)?.tooLarge
+      tooLarge: !fresh && before.find((b) => b.childId === r.other.id)?.tooLarge
     }))
   for (const r of relations) {
     const child = await db.get<DatasetMeta>('datasets', r.childId)
     // Wanted again after an earlier removal.
     if (child?.released) await db.put('datasets', { ...child, released: undefined })
-    if (child || r.tooLarge) continue
+    if ((child && !fresh) || r.tooLarge) continue
     try {
-      await download(r.childId)
+      await download(r.childId, fresh)
     } catch (e) {
       // A child table the user cannot read (or that is too large) is simply not shown.
       if (!isGone(e) && !(e instanceof TooLargeError)) throw e
       if (e instanceof TooLargeError) {
         r.tooLarge = true
-        await removeDownload(r.childId)
+        if (!(await hasUnsent(r.childId))) await removeDownload(r.childId)
       }
     }
   }
@@ -401,6 +420,7 @@ export async function deleteFeature(assetId: string, id: string, seen?: CachedFe
       op: 'delete',
       id,
       base_version: baseVersion(now, seen),
+      was: (now ?? seen)?.feature.properties,
       at: new Date().toISOString()
     })
   })
@@ -621,6 +641,13 @@ async function push(assetId: string) {
   }
 }
 
+/** The datasets of a deployment, with their related tables. */
+export function datasetsOf(d: DeploymentMeta, metas: DatasetMeta[]): Set<string> {
+  const ids = new Set(Object.keys(d.datasets))
+  for (const m of metas) if (m.id in d.datasets) m.relations?.forEach((r) => ids.add(r.childId))
+  return ids
+}
+
 /** Datasets some deployment uses, with their related tables. */
 export async function usedDatasets(except?: string): Promise<Set<string>> {
   const used = new Set<string>()
@@ -631,9 +658,10 @@ export async function usedDatasets(except?: string): Promise<Set<string>> {
   return used
 }
 
-async function uploadBlobs() {
+async function uploadBlobs(scope: Set<string> | null) {
   const blobs = await db.all<PendingBlob>('blobs')
   for (const b of blobs) {
+    if (scope && !scope.has(b.assetId)) continue
     // Feature must be on the server first.
     const stillQueued = (await db.byIndex<QueuedOp>('queue', 'assetId', b.assetId)).some(
       (q) => q.id === b.featureId
@@ -678,9 +706,9 @@ export async function setDatasetState(assetId: string, value: DatasetState) {
 }
 
 /** Download or refresh a dataset and turn the outcome into a state. Other failures are thrown. */
-export async function fetchDataset(assetId: string): Promise<DatasetState> {
+export async function fetchDataset(assetId: string, fresh = false): Promise<DatasetState> {
   try {
-    await download(assetId)
+    await download(assetId, fresh)
     return 'ready'
   } catch (e) {
     const outcome = isGone(e) ? 'no-access' : e instanceof TooLargeError ? 'too-large' : null
@@ -710,12 +738,14 @@ async function syncDataset(id: string, queued: boolean, legacy: boolean) {
 }
 
 /** Steps after the datasets (refreshing deployments), registered by `deployments.ts`. */
-let afterDatasets: () => Promise<void> = async () => {}
-export const onDatasetsSynced = (fn: () => Promise<void>) => (afterDatasets = fn)
+let afterDatasets: (only?: string) => Promise<void> = async () => {}
+export const onDatasetsSynced = (fn: (only?: string) => Promise<void>) => (afterDatasets = fn)
 
-export async function syncAll(): Promise<void> {
-  if (state.running || !navigator.onLine) return
+/** Sync everything, or `only` one deployment. Resolves to whether all of it went through. */
+export async function syncAll(only?: string): Promise<boolean> {
+  if (state.running || !navigator.onLine) return false
   state.running = true
+  state.only = only ?? null
   state.error = null
   emit()
   try {
@@ -725,7 +755,11 @@ export async function syncAll(): Promise<void> {
       const datasets = await db.all<DatasetMeta>('datasets')
       const queuedAssets = new Set((await db.all<QueuedOp>('queue')).map((q) => q.assetId))
       const used = await usedDatasets()
+      const deployment = only ? await db.get<DeploymentMeta>('deployments', only) : undefined
+      if (only && !deployment) return // removed in the meantime
+      const scope = deployment ? datasetsOf(deployment, datasets) : null
       for (const id of pushOrder(datasets, queuedAssets)) {
+        if (scope && !scope.has(id)) continue
         try {
           await syncDataset(id, queuedAssets.has(id), !used.has(id))
         } catch (e) {
@@ -736,18 +770,22 @@ export async function syncAll(): Promise<void> {
           )
         }
       }
-      await uploadBlobs()
-      await afterDatasets()
+      await uploadBlobs(scope)
+      await afterDatasets(only)
     })
     if (problems.length) state.error = problems.join('; ')
-    state.lastSync = new Date().toISOString()
-    localStorage.setItem('geohub_field_last_sync', state.lastSync)
+    if (!only) {
+      state.lastSync = new Date().toISOString()
+      localStorage.setItem('geohub_field_last_sync', state.lastSync)
+    }
   } catch (e) {
     state.error = (e as Error).message
   } finally {
     state.running = false
+    state.only = null
     await refreshPending()
   }
+  return !state.error
 }
 
 let started = false

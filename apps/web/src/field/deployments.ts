@@ -1,6 +1,6 @@
 // Field deployments on this device: a map with its configuration, and the
 // datasets it needs, ready to work offline.
-import { fetchAsset, searchAssets } from '../services/api'
+import { fetchAsset, searchAssets, setFavorite } from '../services/api'
 import { BASEMAPS, DEFAULT_BASEMAP } from '../services/basemaps'
 import { fieldLayerMode } from '../lib/fieldLayers'
 import type { PortalAsset } from '../types/portal'
@@ -28,17 +28,19 @@ export const basemapOf = (id?: string) => BASEMAPS.find((b) => b.id === id) ?? D
 /** The style document of a basemap given by URL. Without it nothing is drawn offline. */
 async function basemapStyle(
   config: SavedMapConfig,
-  had?: DeploymentMeta['basemapStyle']
+  had?: DeploymentMeta['basemapStyle'],
+  fresh = false
 ): Promise<DeploymentMeta['basemapStyle']> {
   const basemap = basemapOf(config.basemapId)
   const url: unknown = basemap.styleSpec
   if (typeof url !== 'string') return undefined
-  if (had?.id === basemap.id) return had
+  const same = had?.id === basemap.id ? had : undefined
+  if (same && !fresh) return same
   try {
     const res = await fetch(url)
-    return res.ok ? { id: basemap.id, style: await res.json() } : undefined
+    return res.ok ? { id: basemap.id, style: await res.json() } : same
   } catch {
-    return undefined // the basemap host is down: Field falls back to a plain background
+    return same // the basemap host is down: without a copy, Field uses a plain background
   }
 }
 
@@ -48,7 +50,7 @@ const datasetIds = (config: SavedMapConfig): string[] => [
 ]
 
 /** Read the deployment and its map, keeping what the device knows about the datasets. */
-async function readDeployment(id: string): Promise<DeploymentMeta> {
+async function readDeployment(id: string, fresh = false): Promise<DeploymentMeta> {
   const had = await db.get<DeploymentMeta>('deployments', id)
   const asset = await fetchAsset(id)
   if (asset.type !== 'field')
@@ -76,9 +78,10 @@ async function readDeployment(id: string): Promise<DeploymentMeta> {
     mapId,
     mapTitle: map.title,
     config,
-    basemapStyle: await basemapStyle(config, had?.basemapStyle),
+    basemapStyle: await basemapStyle(config, had?.basemapStyle, fresh),
     datasets,
     status: had?.status === 'ready' ? 'ready' : 'partial',
+    favorite: asset.favorited,
     downloadedAt: had?.downloadedAt ?? new Date().toISOString()
   }
 }
@@ -115,25 +118,31 @@ async function release(ids: string[]): Promise<string[]> {
   return kept
 }
 
-/** Download a deployment, or finish an interrupted download. */
+/**
+ * Download a deployment, or finish an interrupted download. `fresh` loads the map,
+ * its basemap style and every row again; unsent edits stay.
+ */
 export function downloadDeployment(
   id: string,
-  onProgress?: (done: number, total: number) => void
+  onProgress?: (done: number, total: number) => void,
+  fresh = false
 ): Promise<DeploymentMeta> {
   return exclusive(async () => {
     await ensureSession()
-    let d = await readDeployment(id)
+    const had = await db.get<DeploymentMeta>('deployments', id)
+    let d = await readDeployment(id, fresh)
     await db.put('deployments', d)
     const ids = Object.keys(d.datasets)
     for (const [i, assetId] of ids.entries()) {
       onProgress?.(i, ids.length)
       await keep(assetId)
-      const state = await fetchDataset(assetId)
+      const state = await fetchDataset(assetId, fresh)
       d = { ...d, datasets: { ...d.datasets, [assetId]: state } }
       await db.put('deployments', d)
     }
     d = { ...d, status: 'ready', downloadedAt: new Date().toISOString() }
     await db.put('deployments', d)
+    await release(Object.keys(had?.datasets ?? {}).filter((x) => !(x in d.datasets)))
     return d
   })
 }
@@ -165,9 +174,51 @@ async function refreshDeployment(id: string): Promise<void> {
   await release(Object.keys(had.datasets).filter((x) => !(x in d.datasets)))
 }
 
-onDatasetsSynced(async () => {
-  for (const d of await db.all<DeploymentMeta>('deployments')) await refreshDeployment(d.id)
+onDatasetsSynced(async (only) => {
+  await sendFavorites()
+  for (const d of await db.all<DeploymentMeta>('deployments'))
+    if (!only || d.id === only) await refreshDeployment(d.id)
 })
+
+// ---- favourites: the same ones as in the catalogue. A choice made offline waits here.
+
+const FAVORITES = 'geohub_field_favorites'
+const readChoices = (): Record<string, boolean> => {
+  try {
+    return JSON.parse(localStorage.getItem(FAVORITES) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+/** The choice on this device that was not sent yet, else what the server said. */
+export const isFavorite = (id: string, known?: boolean) => readChoices()[id] ?? !!known
+
+async function sendFavorites(): Promise<void> {
+  for (const [id, on] of Object.entries(readChoices())) {
+    try {
+      await setFavorite(id, on)
+    } catch (e) {
+      if (!isGone(e)) throw e // withdrawn or deleted: nothing left to mark on the server
+    }
+    const d = await db.get<DeploymentMeta>('deployments', id)
+    if (d) await db.put('deployments', { ...d, favorite: on })
+    const choices = readChoices()
+    if (choices[id] !== on) continue // changed again meanwhile: sent next time
+    delete choices[id]
+    localStorage.setItem(FAVORITES, JSON.stringify(choices))
+  }
+}
+
+/** Takes effect at once; the promise settles when the server knows, or cannot be told now. */
+export async function chooseFavorite(id: string, on: boolean): Promise<void> {
+  localStorage.setItem(FAVORITES, JSON.stringify({ ...readChoices(), [id]: on }))
+  if (!navigator.onLine) return
+  await exclusive(async () => {
+    await ensureSession()
+    await sendFavorites()
+  }).catch(() => {}) // sent with the next sync
+}
 
 /** Take a deployment off the device. Returns the datasets kept because of unsent edits. */
 export function removeDeployment(id: string): Promise<string[]> {

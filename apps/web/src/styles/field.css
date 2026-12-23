@@ -126,6 +126,10 @@
   font-weight: 600;
   text-decoration: none;
 }
+.field-alert.info {
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+}
 .field-list {
   padding-top: var(--space-2);
 }
@@ -169,6 +173,45 @@
 .field-card.column {
   flex-direction: column;
   align-items: stretch;
+}
+.field-card.column > div.field-card-open {
+  cursor: default;
+}
+.field-card.column > .field-card-open {
+  flex: none;
+  text-decoration: none;
+}
+.field-card-unsent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-decoration: none;
+}
+.field-card-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: calc(-1 * var(--space-2));
+}
+.field-star {
+  margin-left: var(--space-1-5);
+  vertical-align: -2px;
+  color: var(--warning);
+  fill: currentColor;
+}
+.field-menu.menu button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.field-menu.menu button {
+  min-height: 44px;
 }
 .field-card .title {
   display: flex;
@@ -216,6 +259,10 @@
   font-size: var(--text-base);
   color: var(--text-3);
 }
+.field-state.wrap {
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
 .field-state svg {
   flex-shrink: 0;
 }
@@ -224,9 +271,6 @@
 }
 .field-state.warn {
   color: var(--warning);
-}
-.field-state.send {
-  color: var(--accent);
 }
 .field-pre {
   white-space: pre-wrap;

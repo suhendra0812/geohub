@@ -12,12 +12,14 @@ import { getGeoJsonBounds } from '../../services/gisUtils'
 import { buildRenderData, layerPopup } from '../../lib/layerView'
 import { BASEMAPS } from '../../services/basemaps'
 import type { CachedFeature, DatasetMeta, DeploymentMeta } from '../../field/db'
+import { BASEMAP_SCHEME, readBasemap, type BasemapAreas } from '../../field/basemap'
 import { basemapOf } from '../../field/deployments'
 import { dropForm, savedForms, type Draft, type SavedForm } from '../../field/forms'
 import { syncAll } from '../../field/sync'
 import type { LayerItem } from '../../types/map'
 import { alertDialog, confirmDialog } from '../../components/dialogs'
 import { tx } from '../../i18n'
+import { BasemapSheet } from './BasemapSheet'
 import { FeatureForm, draftOf } from './FeatureForm'
 import { FeatureSheet, PickSheet, type Hit } from './FeatureSheet'
 import { LayersSheet, LegendSheet } from './LayersSheet'
@@ -29,6 +31,8 @@ import { formDataset, useFieldLayers } from './useFieldLayers'
 import { fmtTime } from './MapsTab'
 import { useReshape } from './useReshape'
 import { FormPlace } from './useSavedForm'
+
+maplibregl.addProtocol(BASEMAP_SCHEME, readBasemap)
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 const UNSENT = '#f59e0b'
@@ -102,6 +106,7 @@ const OVERLAYS: maplibregl.LayerSpecification[] = [
 type Sheet =
   | { kind: 'layers' }
   | { kind: 'legend' }
+  | { kind: 'basemap' }
   | { kind: 'add' }
   | { kind: 'pick'; hits: Hit[] }
   // `open`: the unsaved form of a related record to continue with.
@@ -143,6 +148,7 @@ const readVisibility = (id: string): Record<string, boolean> => {
 
 export function FieldMap({
   deployment: d,
+  areas,
   online,
   sync,
   issues,
@@ -152,6 +158,8 @@ export function FieldMap({
   onMessage
 }: {
   deployment: DeploymentMeta
+  /** The basemap on this device. */
+  areas: BasemapAreas
   online: boolean
   sync: SyncState | null
   /** Edits that need the officer's attention. */
@@ -166,7 +174,7 @@ export function FieldMap({
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const snapper = useRef<Snapper | null>(null)
-  const { layers: base, datasetOf, state, canEdit, unsent, reload } = useFieldLayers(d)
+  const { layers: base, loaded, datasetOf, state, canEdit, unsent, reload } = useFieldLayers(d)
   const [visibility, setVisibility] = useState(() => readVisibility(d.id))
   const [gps, setGps] = useState<GeolocationPosition | null>(null)
   const [follow, setFollow] = useState(false)
@@ -189,7 +197,13 @@ export function FieldMap({
   // ---- map
   const basemap = basemapOf(d.config.basemapId)
   const stored = d.basemapStyle?.id === basemap.id ? d.basemapStyle.style : undefined
-  const noBasemap = !stored && typeof basemap.styleSpec === 'string' && !navigator.onLine
+  // A basemap that stands in for the map's own is used only without a connection.
+  const area =
+    areas.ready && (areas.ready.basemapId === basemap.id || !online) ? areas.ready : undefined
+  const noBasemap = !area && !stored && typeof basemap.styleSpec === 'string' && !online
+  const style = area?.style ?? stored ?? (noBasemap ? PLAIN : basemap.styleSpec)
+  const styleKey = area?.id ?? (noBasemap ? 'plain' : 'own')
+  const drawnStyle = useRef(styleKey)
   const draw = useRef<() => void>(() => {})
   const view = useRef(d.config)
   useEffect(() => {
@@ -197,7 +211,7 @@ export function FieldMap({
     const { center, zoom, pitch, bearing } = view.current
     const map = new maplibregl.Map({
       container: container.current,
-      style: stored ?? (noBasemap ? PLAIN : basemap.styleSpec),
+      style,
       transformRequest,
       center: center ?? [106.8, -6.2],
       zoom: zoom ?? 10,
@@ -206,6 +220,7 @@ export function FieldMap({
       attributionControl: false
     })
     mapRef.current = map
+    drawnStyle.current = styleKey
     snapper.current = new Snapper(map)
     // On the side away from the buttons (see the styles for the left hand).
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 90 }), 'bottom-left')
@@ -227,6 +242,13 @@ export function FieldMap({
     // A refreshed copy of the same basemap must not rebuild the map under the officer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.id, basemap.id])
+  // The connection came or went, or an area was downloaded or removed.
+  useEffect(() => {
+    if (!mapRef.current || drawnStyle.current === styleKey) return
+    drawnStyle.current = styleKey
+    mapRef.current.setStyle(style, { diff: false }) // `style.load` draws the layers again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [styleKey])
 
   const hit = sheet?.kind === 'feature' ? sheet.hit : null
   // Data may have changed since the tap: find the feature again by its id.
@@ -318,7 +340,7 @@ export function FieldMap({
   useEffect(() => {
     onTap.current = (e) => {
       const map = mapRef.current
-      if (!map) return
+      if (!map || sheet?.kind === 'basemap') return
       if (sheet?.kind === 'form') {
         // The spot that was tapped comes under the pin; the form stays.
         if (shape.live && !shape.grabbed.current) {
@@ -389,6 +411,25 @@ export function FieldMap({
     showFeature(layer, id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted, layers])
+
+  // ---- opened to choose the offline basemap (`?view=basemap`, from the list of maps)
+  const wantsBasemap = params.get('view') === 'basemap'
+  useEffect(() => {
+    if (!wantsBasemap) return
+    setParams({}, { replace: true })
+    setSheet({ kind: 'basemap' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsBasemap])
+  const dataBox = useMemo(
+    () =>
+      sheet?.kind === 'basemap'
+        ? getGeoJsonBounds({
+            type: 'FeatureCollection',
+            features: base.flatMap((l) => l.data?.features ?? [])
+          })
+        : null,
+    [sheet, base]
+  )
 
   // ---- GPS
   useEffect(() => {
@@ -527,7 +568,7 @@ export function FieldMap({
           : { ...UNCOVERED, right: map.right - box.left }
     setCover((c) => (JSON.stringify(c) === JSON.stringify(next) ? c : next))
   }, [])
-  const covered = sheet?.kind === 'form' || sheet?.kind === 'feature'
+  const covered = sheet && ['form', 'feature', 'basemap'].includes(sheet.kind)
   const inset = covered ? cover : UNCOVERED
   useEffect(() => {
     const map = mapRef.current
@@ -738,6 +779,22 @@ export function FieldMap({
           state={state}
           canEdit={canEdit}
           onToggle={toggle}
+          onClose={close}
+        />
+      )}
+      {sheet?.kind === 'basemap' && mapRef.current && (
+        <BasemapSheet
+          map={mapRef.current}
+          deploymentId={d.id}
+          basemap={basemap}
+          areas={areas}
+          data={dataBox}
+          ready={loaded && inset !== UNCOVERED}
+          inset={inset}
+          online={online}
+          onCover={measure}
+          onChanged={onChanged}
+          onMessage={onMessage}
           onClose={close}
         />
       )}

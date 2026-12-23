@@ -53,7 +53,7 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 - A deployment that was withdrawn or deleted stays on the device, read-only, and its queue is still sent.
 - An interrupted download continues where it stopped (*Resume*).
 - Datasets downloaded by the version that worked per dataset are listed under *Old data*: unsent edits are still sent, and the copy can only be removed.
-- The service worker caches the app shell and basemaps (not `/api`), so the map works offline in areas visited before.
+- The service worker caches the app shell and basemaps (not `/api`), so the map works offline in areas visited before. An [offline basemap](#offline-basemap) is kept apart from that cache.
 
 ### Field deployments
 
@@ -63,6 +63,15 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
 - **It gives no access.** Officers need the deployment, its map and the datasets in it. The *Sharing* settings of a deployment check this for each person and team, related tables included, and can add the missing shares: *view*, or *edit* for layers marked *Editable in Field*. An existing share is never lowered or shortened. The check does not test a team against data policies; it says so where a dataset has them.
 - It is never public, because Field needs a sign-in. When it is open to the organization, members can only view its layers: visibility never gives edit.
 - The deployment page shows each layer as *editable*, *read-only* or *online only* (services, tiles and rasters).
+
+### Offline basemap
+
+- *Offline basemap* in the menu of a map downloads the basemap of one area to the device (`field/basemap.ts`, `BasemapSheet.tsx`). The frame on the map is the area; it starts at the data of the map.
+- Only OpenFreeMap basemaps are downloaded. Its [terms](https://openfreemap.org/tos/) allow offline use up to 3,000 tiles and 50 MB per download, with 4 requests at a time. OpenStreetMap's tile server forbids it, and the terms of the others do not clearly allow it: maps with those basemaps use OpenFreeMap Liberty inside the area while there is no connection.
+- The size shown before is an estimate. Every area includes about 3 MB of fonts, symbols and world tiles; a dense city has several times as much per tile. A download that would pass 50 MB stops after its first 60 local tiles.
+- A stopped or interrupted download can be resumed. A new area replaces the old one once it is complete.
+- Tiles are kept in an IndexedDB database of their own, apart from the cache of viewed tiles, and are removed with their map. The style points at them through the `geohub-basemap://` protocol, which goes to the internet for tiles outside the area.
+- *Reload map* does not download the basemap again.
 
 ### Unsaved forms
 
@@ -90,7 +99,7 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
 - A dataset with more than 50,000 features is not downloaded; its layer is marked *too large for offline*. A related table above that size is not shown.
 - Everyone who signs in on a device shares its data, queue and unsaved forms; edits are sent as the person signed in at that moment.
 - A deleted feature or a related record in *Not sent* does not open a map: it has no place on one.
-- The basemap works offline only in areas already viewed online.
+- Without a downloaded area, the basemap works offline only where it was viewed online before. Satellite imagery cannot be downloaded.
 - Attachments sync only from Field. The QGIS plugin does not handle them.
 
 ## Tests
@@ -100,7 +109,7 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
   - `feature_history` covers stored conflicts;
   - `asset_relations` covers the parent-before-child ordering;
   - `field_deployments` (inside `file_export_access`) covers the map check, and that a shared deployment does not open its map.
-- `apps/web/src/field/*.test.ts` (`npm test`, in CI) run the real sync code against a stand-in for the API (`src/test/fieldServer.ts`): merging and sending edits, conflicts, refused edits, parents before children, attachments, sync and reload of one map, favorites, *Not sent* and unsaved forms. The stand-in copies the API's rules by hand, so change it with `routes::features`.
+- `apps/web/src/field/*.test.ts` (`npm test`, in CI) run the real sync code against a stand-in for the API (`src/test/fieldServer.ts`): merging and sending edits, conflicts, refused edits, parents before children, attachments, sync and reload of one map, favorites, *Not sent*, unsaved forms and offline basemaps. The stand-in copies the API's rules by hand, so change it with `routes::features`.
 - Screens are checked in the browser.
 
 ## Code

@@ -7,6 +7,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ### Added
 - GeoHub Field: a form that was not saved is kept on the device, with its photos and changed geometry, when the app closes. The list of maps marks it, and the map offers to continue or discard it.
 - Automated tests for the web app: offline sync, conflicts, snapping, geometry editing and number formatting. They run on every pull request (`npm test`).
+- GeoHub Field: *Offline basemap* in the menu of a map downloads the basemap of a chosen area, so it is there without a connection. Up to 50 MB per area; maps with satellite imagery, OpenStreetMap or OpenTopoMap use OpenFreeMap Liberty there while offline.
 
 ### Fixed
 - Years are shown as `2019` instead of `2,019` in popups, the attribute table and GeoHub Field. This applies to fields named as a year (*tahun*, *thn*, *year*, *yr*); the *Thousands separator* setting of a field still decides when it is set.

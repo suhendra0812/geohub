@@ -198,6 +198,16 @@
   background: var(--warning-soft);
   color: var(--warning);
 }
+.field-card-basemap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  color: var(--text-2);
+  font-size: var(--text-base);
+  text-decoration: none;
+}
 .field-card-row {
   display: flex;
   align-items: center;
@@ -403,6 +413,45 @@
   float: right;
   margin: 0 10px 10px 0;
 }
+/* The area to download. The shadow darkens what is outside it. */
+.field-area {
+  position: absolute;
+  z-index: 2;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+.field-area-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.field-area-info strong {
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+.field-area-info progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.field-area-warn {
+  color: var(--warning);
+}
+.field-area-kept {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.field-area-kept small {
+  display: block;
+  color: var(--text-2);
+}
+
 .field-pin {
   position: absolute;
   z-index: 2;

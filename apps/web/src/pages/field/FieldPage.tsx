@@ -16,6 +16,7 @@ import { Avatar, EnvBadge, Logo } from '../../components/ui'
 import { useAuth } from '../../auth'
 import { useBranding } from '../../branding'
 import { db, type ConflictRecord, type DatasetMeta, type DeploymentMeta } from '../../field/db'
+import { basemapAreas, type BasemapAreas } from '../../field/basemap'
 import { downloadDeployment, legacyDatasets } from '../../field/deployments'
 import { savedForms } from '../../field/forms'
 import {
@@ -35,6 +36,7 @@ import { IssuesTab } from './IssuesTab'
 import { MapsTab, fmtTime } from './MapsTab'
 import { UnsentTab } from './UnsentTab'
 
+const NO_AREAS: BasemapAreas = {}
 const HAND = 'geohub_field_hand'
 const fieldSnapping = snappingSetting('geohub_field_snapping')
 
@@ -61,6 +63,7 @@ export function FieldPage() {
   const [unsent, setUnsent] = useState<UnsentItem[]>([])
   /** The map of every form that was not saved. */
   const [forms, setForms] = useState<string[]>([])
+  const [areas, setAreas] = useState<Record<string, BasemapAreas>>({})
   const [issues, setIssues] = useState<ConflictRecord[]>([])
   const [busy, setBusy] = useState<{ id: string; done: number; total: number } | null>(null)
   const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null)
@@ -73,6 +76,7 @@ export function FieldPage() {
       setIssues(await db.all<ConflictRecord>('conflicts'))
       setUnsent(await listUnsent())
       setForms((await savedForms().catch(() => [])).map((f) => f.deploymentId))
+      setAreas(await basemapAreas().catch(() => ({})))
       setDeployments(list.sort((a, b) => a.title.localeCompare(b.title)))
     } catch (e) {
       setMsg({ text: (e as Error).message, err: true })
@@ -196,6 +200,7 @@ export function FieldPage() {
         <FieldMap
           key={active.id}
           deployment={active}
+          areas={areas[active.id] ?? NO_AREAS}
           online={online}
           sync={sync}
           issues={issues.length}
@@ -359,6 +364,7 @@ export function FieldPage() {
               deployments={deployments ?? []}
               legacy={legacy}
               unsent={(d) => unsentOf(d).length}
+              areas={areas}
               forms={(d) => forms.filter((id) => id === d.id).length}
               online={online}
               sync={sync}

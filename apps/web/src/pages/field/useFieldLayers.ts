@@ -119,5 +119,8 @@ export function useFieldLayers(d: DeploymentMeta) {
     [local]
   )
 
-  return { layers, datasetOf, state, canEdit, unsent, reload }
+  /** The rows on this device were read. */
+  const loaded = !Object.keys(d.datasets).length || Object.keys(local).length > 0
+
+  return { layers, loaded, datasetOf, state, canEdit, unsent, reload }
 }

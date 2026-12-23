@@ -207,7 +207,7 @@ function wrap<T>(req: IDBRequest<T>): Promise<T> {
 }
 
 /** Settles with the transaction, not with a request: a full disk only shows at commit. */
-function finished(t: IDBTransaction): Promise<void> {
+export function finished(t: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     t.oncomplete = () => resolve()
     t.onabort = () =>

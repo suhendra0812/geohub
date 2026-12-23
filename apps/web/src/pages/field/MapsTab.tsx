@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Download,
+  Layers2,
   Map as MapIcon,
   MoreVertical,
   PencilLine,
@@ -13,10 +14,12 @@ import {
   Trash2,
   UploadCloud
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { DatasetMeta, DeploymentMeta } from '../../field/db'
+import { offlineBasemapOf, type BasemapAreas } from '../../field/basemap'
 import {
   availableDeployments,
+  basemapOf,
   chooseFavorite,
   isFavorite,
   removeDeployment,
@@ -29,6 +32,7 @@ import type { PortalAsset } from '../../types/portal'
 import { PopMenu } from '../../components/PopMenu'
 import { confirmDialog } from '../../components/dialogs'
 import { getLocale, tx } from '../../i18n'
+import { fmtMB, useBasemapJob } from './BasemapSheet'
 
 export const fmtTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '—'
@@ -41,6 +45,7 @@ export function MapsTab({
   deployments,
   legacy,
   unsent,
+  areas,
   forms,
   online,
   sync,
@@ -56,6 +61,8 @@ export function MapsTab({
   legacy: DatasetMeta[]
   /** Edits and attachments of a map waiting to be sent. */
   unsent: (d: DeploymentMeta) => number
+  /** The basemaps on this device, by map. */
+  areas: Record<string, BasemapAreas>
   /** Forms of a map that were filled in but not saved. */
   forms: (d: DeploymentMeta) => number
   online: boolean
@@ -74,6 +81,8 @@ export function MapsTab({
   const [error, setError] = useState<string | null>(null)
   const [find, setFind] = useState('')
   const [, redraw] = useState(0)
+  const navigate = useNavigate()
+  const job = useBasemapJob()
   useEffect(() => {
     if (!online) return
     availableDeployments()
@@ -247,6 +256,12 @@ export function MapsTab({
                     disabled: !online || !!busy || sync?.running,
                     onClick: () => onSync(d)
                   },
+                  d.status !== 'partial' &&
+                    !!offlineBasemapOf(basemapOf(d.config.basemapId)) && {
+                      icon: <Layers2 size={18} strokeWidth={1.75} />,
+                      label: tx('Peta dasar offline', 'Offline basemap'),
+                      onClick: () => navigate(`/field/${d.id}?view=basemap`)
+                    },
                   {
                     icon: (
                       <Star size={18} strokeWidth={1.75} fill={starred ? 'currentColor' : 'none'} />
@@ -268,6 +283,22 @@ export function MapsTab({
                 <MoreVertical size={20} strokeWidth={1.75} />
               </PopMenu>
             </div>
+            {d.status !== 'partial' && (job?.deploymentId === d.id || areas[d.id]) && (
+              <Link to={`/field/${d.id}?view=basemap`} className="field-card-basemap">
+                <Layers2 size={16} strokeWidth={1.75} />
+                <span className="grow">
+                  {tx('Peta dasar offline', 'Offline basemap')} ·{' '}
+                  {job?.deploymentId === d.id
+                    ? job.total
+                      ? `${Math.floor((job.done / job.total) * 100)}%`
+                      : tx('menyiapkan…', 'preparing…')
+                    : areas[d.id].partial
+                      ? tx('belum selesai', 'not finished')
+                      : `${fmtMB(areas[d.id].ready!.bytes)} · ${new Date(areas[d.id].ready!.at).toLocaleDateString(getLocale(), { dateStyle: 'medium' })}`}
+                </span>
+                <ChevronRight size={16} strokeWidth={1.75} />
+              </Link>
+            )}
             {forms(d) > 0 && d.status !== 'partial' && (
               <Link to={`/field/${d.id}`} className="field-card-unsent warn">
                 <PencilLine size={16} strokeWidth={1.75} />

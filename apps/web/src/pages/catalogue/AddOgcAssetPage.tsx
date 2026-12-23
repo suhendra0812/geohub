@@ -24,7 +24,7 @@ const SERVICE_OPTIONS: { value: OgcServiceType; desc: TranslationKey }[] = [
 ]
 
 /**
- * Catalogue → Buat aset → Layanan eksternal → Layanan OGC (WMS/WFS), or → Tile Service → Layanan WMTS (`?service=wmts`):
+ * Catalogue → Buat Baru → Layanan eksternal → Layanan OGC (WMS/WFS), or → Tile Service → Layanan WMTS (`?service=wmts`):
  * a live, read-only layer from the server; same layout as the other new-asset pages. WMTS is saved as a Tile Service item.
  */
 export function AddOgcAssetPage() {
@@ -54,8 +54,8 @@ export function AddOgcAssetPage() {
       if (!tile && found === 'WMTS')
         throw new Error(
           tx(
-            'Ini layanan WMTS. Tambahkan lewat Buat aset → Tile Service → Layanan WMTS.',
-            'This is a WMTS service. Add it via Create asset → Tile Service → WMTS service.'
+            'Ini layanan WMTS. Tambahkan lewat Buat Baru → Tile Service → Layanan WMTS.',
+            'This is a WMTS service. Add it via Create → Tile Service → WMTS service.'
           )
         )
       const detected = tile ? 'WMTS' : found || serviceType

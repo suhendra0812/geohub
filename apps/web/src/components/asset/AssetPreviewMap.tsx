@@ -9,7 +9,7 @@ import { useTheme } from '../../theme'
 import type { PortalAsset } from '../../types/portal'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-const ACCENT = '#2563eb'
+const ACCENT = '#059669'
 
 export default function AssetPreviewMap({
   asset,

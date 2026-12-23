@@ -55,9 +55,7 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   // Home sections
   'home.recentAssets': 'Recent Assets',
   'home.seeAll': 'See all',
-  'home.featuredApps': 'Featured Apps',
   'home.recentActivity': 'Recent Activity',
-  'home.quickAccess': 'Quick Access',
   'home.time.minutes': '{n} minutes ago',
   'home.time.hours': '{n} hours ago',
   'home.time.days': '{n} days ago',
@@ -79,14 +77,6 @@ const enDict: Record<TranslationKey, string | readonly string[]> = {
   'activity.uploaded': 'uploaded a file to',
   'activity.edited': 'edited data in',
   'activity.synced': 'synced field data to',
-
-  // Quick nav
-  'quick.catalogue.label': 'Catalogue',
-  'quick.catalogue.desc': 'Manage assets & content',
-  'quick.teams.label': 'Teams',
-  'quick.teams.desc': 'View & join teams',
-  'quick.organization.label': 'Organization',
-  'quick.organization.desc': 'Organization settings',
 
   // Titles
   'title.catalogue': 'Catalogue',

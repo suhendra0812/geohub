@@ -27,6 +27,7 @@ import { useAuth } from '../auth'
 import { ThemeToggle } from '../theme'
 import { APP_ICONS, Avatar, Logo, timeAgo } from '../components/ui'
 import { useBranding } from '../branding'
+import { GlobalSearch } from '../components/GlobalSearch'
 
 type Panel = 'apps' | 'notif' | 'user' | null
 
@@ -90,24 +91,25 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
           <NavLink to="/" className="shell-brand" aria-label={appName}>
             <Logo />
           </NavLink>
-          <nav className={`shell-nav ${mobileNav ? 'open' : ''}`}>
-            {nav.map(({ to, label, icon: I, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) => `shell-nav-link ${isActive ? 'active' : ''}`}
-                onClick={() => setMobileNav(false)}
-              >
-                <I size={16} strokeWidth={1.75} />
-                <span>{label}</span>
-              </NavLink>
-            ))}
-          </nav>
         </div>
 
+        <nav className={`shell-nav ${mobileNav ? 'open' : ''}`}>
+          {nav.map(({ to, label, icon: I, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) => `shell-nav-link ${isActive ? 'active' : ''}`}
+              onClick={() => setMobileNav(false)}
+            >
+              <I size={16} strokeWidth={1.75} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
         <div className="shell-actions" ref={actionsRef}>
-          <ThemeToggle className="shell-theme" />
+          <GlobalSearch pages={nav} />
 
           <div className="shell-pop-anchor">
             <button

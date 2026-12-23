@@ -200,21 +200,25 @@ export function StatCard({
   icon: I,
   label,
   value,
-  hint
+  hint,
+  tone = 'accent'
 }: {
   icon: IconType
   label: string
+  tone?: 'accent' | 'info' | 'warning'
   value: ReactNode
   hint?: ReactNode
 }) {
   return (
     <div className="ui-stat">
-      <div className="ui-stat-top">
-        <span className="ui-stat-label">{label}</span>
-        <I size={16} strokeWidth={1.75} />
+      <div>
+        <div className="ui-stat-label">{label}</div>
+        <div className="ui-stat-value">{value}</div>
+        {hint && <div className="ui-stat-hint">{hint}</div>}
       </div>
-      <div className="ui-stat-value">{value}</div>
-      {hint && <div className="ui-stat-hint">{hint}</div>}
+      <span className={`ui-icon-box ${tone}`}>
+        <I size={18} strokeWidth={1.75} />
+      </span>
     </div>
   )
 }

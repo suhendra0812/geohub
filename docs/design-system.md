@@ -1,6 +1,6 @@
 # Design system
 
-The web app (`apps/web`) has one visual language, "Lembar topografi" (topographic sheet): cool survey-paper surfaces, ink text, hydrography blue as the single accent, contour brown for structure and boundary magenta for destructive actions. Dark theme is the same sheet read at night.
+The web app (`apps/web`) has one visual language: slate surfaces, one emerald for actions, indigo for information, amber and rose for status. Atkinson Hyperlegible and the contour-line motif are the GeoHub signature, and the logo keeps the brand teal.
 
 Everything is plain CSS custom properties, no CSS framework.
 
@@ -16,12 +16,15 @@ Everything is plain CSS custom properties, no CSS framework.
 1. **No raw values in feature CSS.** Colour, font size, spacing and radius come from tokens. A hex colour outside `tokens.css` is a bug.
 2. **Reuse a component before writing one.** Buttons are `.gh-btn` and inputs are `.input` / `.select`. Page CSS only adds layout, never a new button or input look.
 3. **Respect the four breakpoints.** Don't invent a fifth width.
+4. **One primary button per screen.** Other actions are `.ghost`.
+5. **Status is colour plus a label**, never colour alone.
+6. **Text passes WCAG AA** (4.5:1) on its surface. That is why the accent is `#047857` and not the lighter `#059669`, which gives white text only 3.8:1.
 
 ## Tokens
 
 ### Colour
 
-Use the role names, never the hex values: `--bg`, `--surface`, `--surface-2`, `--surface-hover`, `--surface-active`, `--border`, `--border-strong`, `--text`, `--text-2`, `--text-3`, `--accent` (+ `-hover`, `-fg`, `-soft`, `-soft-text`), `--ring`, `--contour`, `--success`, `--warning`, `--danger` (each with `-soft`), and `--type-*` for asset types. Each name has a light and a dark value.
+Use the role names, never the hex values: `--bg`, `--surface`, `--surface-2`, `--surface-hover`, `--surface-active`, `--border`, `--border-strong`, `--text`, `--text-2`, `--text-3`, `--accent` (+ `-hover`, `-fg`, `-soft`, `-soft-text`), `--ring`, `--brand` (logo only), `--hero-*` (the home hero, dark in both themes), `--contour`, `--info`, `--success`, `--warning`, `--danger` (each with `-soft`), and `--type-*` for asset types. Each name has a light and a dark value.
 
 ### Type
 
@@ -47,11 +50,11 @@ A 4px grid: `--space-1` 4px, `--space-2` 8px, `--space-3` 12px, `--space-4` 16px
 
 The radius follows the element's place in the hierarchy, not its size:
 
-- `--radius-sm` 4px: chips and inner parts.
-- `--radius-md` 6px: buttons and inputs.
-- `--radius-lg` 8px: cards and panels.
-- `--radius-xl` 12px: dialogs, sheets and popovers.
-- `--radius-full`: pills and avatars.
+- `--radius-sm` 6px: chips and inner parts.
+- `--radius-md` 10px: inputs and icon buttons.
+- `--radius-lg` 14px: cards and panels.
+- `--radius-xl` 18px: dialogs, sheets and popovers.
+- `--radius-full`: buttons, pills and avatars.
 
 ### Controls
 

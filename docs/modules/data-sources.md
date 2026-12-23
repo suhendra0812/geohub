@@ -75,7 +75,7 @@ How some kinds behave:
 
 ### UI
 
-- *Buat aset → Database* or *Layanan eksternal → ArcGIS REST / API* (Create asset → Database / External services; OGC services have their own entry): pick a kind, fill the generated form, *Uji koneksi* (Test connection), save.
+- *Buat Baru → Database* or *Layanan eksternal → ArcGIS REST / API* (Create → Database / External services; OGC services have their own entry): pick a kind, fill the generated form, *Uji koneksi* (Test connection), save.
 - Data source details:
   - a resource browser and a preview grid;
   - *Impor sebagai dataset* (Import as dataset), with the key and geometry fields preselected. **Hidden for now** (`DATASOURCE_COPY_ENABLED = false` in `apps/web/src/config/features.ts`): database and external-service items are live read-only views and nothing is copied. The import endpoints stay on the server, and datasets imported earlier keep working;

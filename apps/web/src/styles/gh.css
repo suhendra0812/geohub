@@ -24,7 +24,7 @@ a.gh-btn {
   height: var(--control-h-md);
   padding: 0 var(--control-px);
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: var(--accent);
   color: var(--accent-fg);
   font: inherit;

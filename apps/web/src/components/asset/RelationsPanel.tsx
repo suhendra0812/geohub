@@ -158,8 +158,8 @@ export function RelationsPanel({
           {tables.length === 0 && (
             <p className="gh-muted small">
               {tx(
-                'Belum ada tabel. Buat lewat Katalog → Buat aset → Buat baru → Tabel.',
-                'No tables yet. Create one via Catalogue → Create asset → Create new → Table.'
+                'Belum ada tabel. Buat lewat Katalog → Buat Baru → Dataset baru → Tabel.',
+                'No tables yet. Create one via Catalogue → Create → New dataset → Table.'
               )}
             </p>
           )}

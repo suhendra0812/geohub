@@ -55,9 +55,7 @@ const idDict = {
   // Home sections
   'home.recentAssets': 'Aset Terbaru',
   'home.seeAll': 'Lihat semua',
-  'home.featuredApps': 'Aplikasi Unggulan',
   'home.recentActivity': 'Aktivitas Terkini',
-  'home.quickAccess': 'Akses Cepat',
   'home.time.minutes': '{n} menit lalu',
   'home.time.hours': '{n} jam lalu',
   'home.time.days': '{n} hari lalu',
@@ -79,14 +77,6 @@ const idDict = {
   'activity.uploaded': 'mengunggah file ke',
   'activity.edited': 'mengedit data',
   'activity.synced': 'menyinkronkan data lapangan ke',
-  // Quick nav
-  'quick.catalogue.label': 'Katalog',
-  'quick.catalogue.desc': 'Kelola aset & konten',
-  'quick.teams.label': 'Tim',
-  'quick.teams.desc': 'Lihat & bergabung tim',
-  'quick.organization.label': 'Organisasi',
-  'quick.organization.desc': 'Pengaturan organisasi',
-
   // Titles
   'title.catalogue': 'Katalog',
   'title.teams': 'Tim',

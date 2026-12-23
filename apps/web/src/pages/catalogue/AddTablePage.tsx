@@ -8,7 +8,7 @@ import { errMsg } from '../../components/asset/AssetPanels'
 import { tx } from '../../i18n'
 import '../../components/datasource/datasource.css'
 
-/** Catalogue → Buat aset → Buat baru → Tabel: data without geometry (inspection records, lookups); fields are added on its page. */
+/** Catalogue → Buat Baru → Dataset baru → Tabel: data without geometry (inspection records, lookups); fields are added on its page. */
 export function AddTablePage() {
   const navigate = useNavigate()
   const basics = useAssetBasics()

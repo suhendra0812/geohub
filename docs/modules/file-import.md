@@ -57,7 +57,7 @@ Each upload holds at most one queued or running job (409 otherwise). Importing n
 
 ### UI
 
-- *Catalogue → Buat aset → Impor file* (Create asset → Import file) opens `/catalogue/asset/import-file`: upload, pick the layer, the geometry type and the CRS, review fields and warnings, import.
+- *Catalogue → Buat Baru → Impor file* (Create → Import file) opens `/catalogue/asset/import-file`: upload, pick the layer, the geometry type and the CRS, review fields and warnings, import.
 - Map Studio's add-data panel has the same button (`?return=map-studio`). After the import, Map Studio adds the new layer through `?add=<dataset_id>`.
 
 ### Configuration

@@ -4,6 +4,17 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- Search from anywhere in the portal with `Ctrl K` (`⌘ K` on a Mac): assets, apps and pages.
+- Home: an app gallery with the GeoHub apps and the apps you can open, filtered by *All*, *Mine* and *Favorites*.
+- Catalogue: selecting an item shows a summary beside the list, with a map preview, layers, tags, *Open* and *Share*.
+
+### Changed
+- New look: slate surfaces, emerald actions, rounder cards and pill buttons, in both themes. The font, the contour lines and the teal logo stay.
+- The navigation sits in the middle of the top bar. The theme switch moved to the profile menu.
+- Catalogue: scopes and asset types are in a sidebar, and *Create asset* and *Create app* are one *Create* menu. A click selects an item; a double click or *Open* opens it.
+- Home: *Quick access* is gone, since it repeated the top navigation.
+
 ## [0.16.0] - 2026-12-23
 
 ### Added

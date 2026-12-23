@@ -15,7 +15,7 @@ import { tx } from '../../i18n'
 import '../../components/datasource/datasource.css'
 
 /**
- * Catalogue → Buat aset → Database / Layanan eksternal: a connection saved as its own item, read-only (nothing is copied).
+ * Catalogue → Buat Baru → Database / Layanan eksternal: a connection saved as its own item, read-only (nothing is copied).
  * `?group=database` lists the database kinds, `?group=external` the others; `?kind=arcgis` starts on one kind.
  */
 export function AddDataSourcePage() {

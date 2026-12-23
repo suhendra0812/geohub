@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
-  Building2,
   Eye,
   FolderOpen,
   Globe2,
@@ -27,9 +26,10 @@ import { useAuth } from '../../auth'
 import { useBranding } from '../../branding'
 import { brandingAsset } from '../../services/api/branding'
 import { HomeHero } from '../../components/HomeHero'
+import { AppThumb, appThumbKind, type ThumbKind } from '../../components/AppThumb'
+import { assetRoute } from '../../lib/assetRoute'
 import { HomeFooter } from '../../components/HomeFooter'
 import {
-  APP_ICONS,
   AccessBadge,
   AssetTypeIcon,
   Avatar,
@@ -38,6 +38,13 @@ import {
   timeAgo,
   assetFacet
 } from '../../components/ui'
+
+type AppScope = 'all' | 'mine' | 'favorites'
+const APP_ART: Record<string, ThumbKind> = {
+  'map-studio': 'map',
+  field: 'field',
+  'app-builder': 'builder'
+}
 
 export function HomePage() {
   const navigate = useNavigate()
@@ -50,6 +57,8 @@ export function HomePage() {
   const [activity, setActivity] = useState<ActivityItem[]>([])
   const [teams, setTeams] = useState<PortalTeam[]>([])
   const [members, setMembers] = useState<OrgMember[]>([])
+  const [apps, setApps] = useState<PortalAsset[]>([])
+  const [appScope, setAppScope] = useState<AppScope>('all')
 
   useEffect(() => {
     searchAssets({ limit: 6 })
@@ -57,6 +66,9 @@ export function HomePage() {
         setAssets(r.items)
         setTotal(r.total)
       })
+      .catch(() => {})
+    searchAssets({ type: 'app', limit: 24 })
+      .then((r) => setApps(r.items))
       .catch(() => {})
     fetchActivity()
       .then(setActivity)
@@ -73,11 +85,10 @@ export function HomePage() {
       .catch(() => {})
   }, [])
 
-  const open = (a: PortalAsset) => {
-    if (a.type === 'map') navigate('/apps/map-studio?asset=' + a.id)
-    else if (a.type === 'field') navigate('/field/' + a.id)
-    else navigate('/catalogue/item/' + a.id)
-  }
+  const open = (a: PortalAsset) => navigate(assetRoute(a))
+  const shownApps = apps.filter(
+    (a) => appScope === 'all' || (appScope === 'mine' ? a.ownerId === user?.id : a.favorited)
+  )
 
   const hour = new Date().getHours()
   const greet =
@@ -100,11 +111,11 @@ export function HomePage() {
         imageUrl={brandingAsset(branding.hero_image_url)}
         actions={
           <>
-            <button className="gh-btn ghost" onClick={() => navigate('/catalogue')}>
-              <FolderOpen size={16} strokeWidth={1.75} /> {t('hero.manageCatalogue')}
-            </button>
-            <button className="gh-btn" onClick={() => navigate('/apps/map-studio')}>
+            <button className="gh-btn large" onClick={() => navigate('/apps/map-studio')}>
               <MapIcon size={16} strokeWidth={1.75} /> {t('hero.openMapStudio')}
+            </button>
+            <button className="gh-btn ghost large" onClick={() => navigate('/catalogue')}>
+              <FolderOpen size={16} strokeWidth={1.75} /> {t('hero.manageCatalogue')}
             </button>
           </>
         }
@@ -119,12 +130,14 @@ export function HomePage() {
         />
         <StatCard
           icon={Globe2}
+          tone="info"
           label={t('stat.publicAssets')}
           value={publicCount ?? '—'}
           hint={tx('terbuka untuk publik', 'open to the public')}
         />
         <StatCard
           icon={Users}
+          tone="warning"
           label={t('stat.activeTeams')}
           value={teams.length}
           hint={tx('{n} Anda ikuti', '{n} joined', { n: teams.filter((x) => x.joined).length })}
@@ -135,6 +148,92 @@ export function HomePage() {
           value={members.length}
           hint={tx('anggota organisasi', 'organization members')}
         />
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h2>{tx('Galeri Aplikasi', 'App gallery')}</h2>
+          <div className="seg pill" role="group" aria-label={tx('Tampilkan aplikasi', 'Show apps')}>
+            {(
+              [
+                ['all', tx('Semua', 'All')],
+                ['mine', tx('Buatan saya', 'Mine')],
+                ['favorites', tx('Favorit', 'Favorites')]
+              ] as [AppScope, string][]
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                className={appScope === id ? 'active' : ''}
+                aria-pressed={appScope === id}
+                onClick={() => setAppScope(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button className="link-btn push" onClick={() => navigate('/catalogue?type=app')}>
+            {tx('Kelola aplikasi', 'Manage apps')} <ArrowRight size={14} strokeWidth={1.75} />
+          </button>
+        </div>
+        <div className="app-gallery">
+          {appScope === 'all' &&
+            PORTAL_APPS.map((app) => (
+              <button key={app.id} className="app-tile" onClick={() => navigate(app.route)}>
+                <AppThumb kind={APP_ART[app.id] ?? 'dashboard'} />
+                <span className="app-tile-body">
+                  <span className="app-tile-name">{app.name}</span>
+                  <span className="app-tile-desc">{t('apps.desc.' + app.id)}</span>
+                  <span className="app-tile-foot">
+                    Platform
+                    <span className="app-tile-open">
+                      {tx('Buka', 'Open')} <ArrowRight size={14} strokeWidth={2} />
+                    </span>
+                  </span>
+                </span>
+              </button>
+            ))}
+          {shownApps.map((a) => (
+            <button key={a.id} className="app-tile" onClick={() => open(a)}>
+              <AppThumb kind={appThumbKind(a.config)} />
+              <span className="app-tile-body">
+                <span className="app-tile-name">{a.title}</span>
+                <span className="app-tile-desc">
+                  {a.description || t('typeLabel.' + assetFacet(a))}
+                </span>
+                <span className="app-tile-foot">
+                  {a.owner} · {timeAgo(a.modified, lang)}
+                  <span className="app-tile-open">
+                    {tx('Buka', 'Open')} <ArrowRight size={14} strokeWidth={2} />
+                  </span>
+                </span>
+              </span>
+            </button>
+          ))}
+          {can(user, 'content:create') && (
+            <button
+              className="app-tile app-tile--new"
+              onClick={() => navigate('/apps/app-builder')}
+            >
+              <span className="app-new-plus">
+                <Plus size={22} strokeWidth={2} />
+              </span>
+              <span className="app-tile-name">{tx('Buat aplikasi baru', 'Create a new app')}</span>
+              <span className="app-tile-desc">
+                {tx(
+                  'Rakit dashboard, peta, atau editor data dari widget tanpa menulis kode.',
+                  'Build a dashboard, map or data editor from widgets, without code.'
+                )}
+              </span>
+            </button>
+          )}
+        </div>
+        {appScope !== 'all' && shownApps.length === 0 && (
+          <p className="gh-muted app-gallery-empty">
+            {appScope === 'mine'
+              ? tx('Anda belum membuat aplikasi.', 'You have not created an app yet.')
+              : tx('Belum ada aplikasi favorit.', 'No favorite apps yet.')}
+          </p>
+        )}
       </section>
 
       <div className="home-grid">
@@ -185,29 +284,6 @@ export function HomePage() {
               </div>
             )}
           </section>
-
-          <section className="section">
-            <div className="section-head">
-              <h2>{t('home.featuredApps')}</h2>
-            </div>
-            <div className="app-grid">
-              {PORTAL_APPS.map((app) => {
-                const I = APP_ICONS[app.id] ?? Layers
-                return (
-                  <button key={app.id} className="app-card" onClick={() => navigate(app.route)}>
-                    <span className="ui-icon-box lg">
-                      <I size={20} strokeWidth={1.75} />
-                    </span>
-                    <span className="app-card-text">
-                      <span className="app-card-name">{app.name}</span>
-                      <span className="app-card-desc">{t('apps.desc.' + app.id)}</span>
-                    </span>
-                    <ArrowRight size={16} strokeWidth={1.75} className="app-card-arrow" />
-                  </button>
-                )
-              })}
-            </div>
-          </section>
         </div>
 
         <aside className="home-aside">
@@ -230,39 +306,6 @@ export function HomePage() {
                 </li>
               ))}
             </ul>
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">{t('home.quickAccess')}</div>
-            {[
-              {
-                icon: FolderOpen,
-                label: t('quick.catalogue.label'),
-                desc: t('quick.catalogue.desc'),
-                path: '/catalogue'
-              },
-              {
-                icon: Users,
-                label: t('quick.teams.label'),
-                desc: t('quick.teams.desc'),
-                path: '/teams'
-              },
-              {
-                icon: Building2,
-                label: t('quick.organization.label'),
-                desc: t('quick.organization.desc'),
-                path: '/organization'
-              }
-            ].map(({ icon: I, label, desc, path }) => (
-              <button key={path} className="quick-link" onClick={() => navigate(path)}>
-                <I size={16} strokeWidth={1.75} />
-                <span>
-                  <span className="quick-link-label">{label}</span>
-                  <span className="quick-link-desc">{desc}</span>
-                </span>
-                <ArrowRight size={14} strokeWidth={1.75} />
-              </button>
-            ))}
           </section>
         </aside>
       </div>

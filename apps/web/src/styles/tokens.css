@@ -1,10 +1,11 @@
 /* ==========================================================================
-   GeoHub design tokens — "Lembar topografi" (topographic sheet).
-   Light theme borrows from a printed topo map: cool survey paper, ink text,
-   hydrography blue as the single accent, contour brown for structure,
-   boundary magenta for destructive actions. Dark theme is the same sheet
-   read at night. Theme is set on <html data-theme="light|dark"> by
-   src/theme.tsx (public/theme-init.js applies it before first paint).
+   GeoHub design tokens.
+   Slate surfaces, one emerald for actions, indigo for links and information,
+   amber and rose for status. Atkinson Hyperlegible and the contour-line motif
+   are the GeoHub signature; the logo keeps the brand teal. Text colours pass
+   WCAG AA (4.5:1) on the surfaces they are used on. Theme is set on
+   <html data-theme="light|dark"> by src/theme.tsx (public/theme-init.js
+   applies it before first paint).
    ========================================================================== */
 
 :root {
@@ -47,12 +48,12 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Radius by hierarchy: sm = chips & inner bits, md = controls,
-     lg = cards & panels, xl = dialogs, sheets & popovers. */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  /* Radius by hierarchy: sm = chips & inner bits, md = inputs,
+     lg = cards & panels, xl = dialogs, sheets & popovers; buttons are pills. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
   --radius-full: 999px;
   --radius-xs: var(--radius-sm); /* legacy name */
 
@@ -70,7 +71,7 @@
        480px  narrow phone      768px  mobile shell / tablet portrait
        1024px tablet landscape  1280px wide desktop */
 
-  --header-height: 56px;
+  --header-height: 60px;
   --sidebar-width: 360px;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur: 150ms;
@@ -80,36 +81,46 @@
 
   /* ---------- light (default) ---------- */
   color-scheme: light;
-  --bg: #f3f6f2;
-  --bg-subtle: #eaefe9;
-  --surface: #fbfcfa;
-  --surface-2: #f6f8f5;
-  --surface-hover: #edf1ec;
-  --surface-active: #e2e8e1;
-  --surface-overlay: rgba(251, 252, 250, 0.9);
-  --border: #d8e0d8;
-  --border-strong: #c3cdc4;
-  --text: #1c2a33;
-  --text-2: #4a5a63;
-  --text-3: #6b7b83;
-  --text-inverse: #fbfcfa;
+  --bg: #f8fafc;
+  --bg-subtle: #f1f5f9;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-hover: #f1f5f9;
+  --surface-active: #e2e8f0;
+  --surface-overlay: rgba(255, 255, 255, 0.82);
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #5f6f86;
+  --text-inverse: #ffffff;
 
-  --accent: #0d6b85;
-  --accent-hover: #0a5a70;
+  --accent: #047857;
+  --accent-hover: #065f46;
   --accent-fg: #ffffff;
-  --accent-soft: #e1eef1;
-  --accent-soft-text: #0a5a70;
-  --ring: rgba(13, 107, 133, 0.35);
+  --accent-soft: #ecfdf5;
+  --accent-soft-text: #047857;
+  --ring: rgba(5, 150, 105, 0.35);
+  --info: #4f46e5;
+  --info-soft: #eef2ff;
+  --brand: #0d6b85;
 
-  --contour: #9a7446;
-  --contour-soft: #f2ebe1;
+  /* the hero is a night map in both themes */
+  --hero-bg: #0f172a;
+  --hero-text: #f8fafc;
+  --hero-text-2: #cbd5e1;
+  --hero-accent: #34d399;
+  --hero-scrim: #0f172a;
 
-  --success: #3e7a3a;
-  --success-soft: #e7f0e5;
-  --warning: #9a5d0c;
-  --warning-soft: #faf0dc;
-  --danger: #a8326b;
-  --danger-soft: #f8e8ef;
+  --contour: #5b8f86;
+  --contour-soft: #e6f1ef;
+
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --danger: #be123c;
+  --danger-soft: #fff1f2;
   --success-fg: #ffffff;
   --danger-fg: #ffffff;
 
@@ -120,49 +131,54 @@
   --type-file: #5e6e76;
 
   --shadow-xs: none;
-  --shadow-sm: 0 1px 2px rgba(28, 42, 51, 0.06);
-  --shadow-md: 0 4px 12px -4px rgba(28, 42, 51, 0.12), 0 1px 2px rgba(28, 42, 51, 0.06);
-  --shadow-lg: 0 14px 36px -10px rgba(28, 42, 51, 0.24), 0 3px 8px -4px rgba(28, 42, 51, 0.1);
-  --backdrop: rgba(28, 42, 51, 0.42);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 20px -6px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 20px 44px -12px rgba(15, 23, 42, 0.18), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+  --backdrop: rgba(15, 23, 42, 0.42);
 
   /* map overlays */
-  --map-control-bg: rgba(251, 252, 250, 0.95);
+  --map-control-bg: rgba(255, 255, 255, 0.95);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0f1619;
-  --bg-subtle: #131b1f;
-  --surface: #172025;
-  --surface-2: #1b252b;
-  --surface-hover: #222d33;
-  --surface-active: #2a363d;
-  --surface-overlay: rgba(23, 32, 37, 0.9);
-  --border: #27333a;
-  --border-strong: #35434b;
-  --text: #e4ebe8;
-  --text-2: #a6b3b4;
-  --text-3: #7f8e92;
-  --text-inverse: #0f1619;
+  --bg: #0f172a;
+  --bg-subtle: #131c2e;
+  --surface: #1e293b;
+  --surface-2: #243247;
+  --surface-hover: #2b3a50;
+  --surface-active: #37475e;
+  --surface-overlay: rgba(15, 23, 42, 0.82);
+  --border: #334155;
+  --border-strong: #475569;
+  --text: #f1f5f9;
+  --text-2: #cbd5e1;
+  --text-3: #9fb0c6;
+  --text-inverse: #0f172a;
 
-  --accent: #4fb3cc;
-  --accent-hover: #74c6da;
-  --accent-fg: #0b1a1f;
-  --accent-soft: rgba(79, 179, 204, 0.14);
-  --accent-soft-text: #8fd0e0;
-  --ring: rgba(79, 179, 204, 0.45);
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+  --accent-fg: #052e1f;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --accent-soft-text: #6ee7b7;
+  --ring: rgba(52, 211, 153, 0.45);
+  --info: #a5b4fc;
+  --info-soft: rgba(129, 140, 248, 0.16);
+  --brand: #4fb3cc;
 
-  --contour: #c49a63;
-  --contour-soft: rgba(196, 154, 99, 0.12);
+  --hero-bg: #1e293b;
 
-  --success: #7dbe73;
-  --success-soft: rgba(125, 190, 115, 0.12);
-  --warning: #e3a33a;
-  --warning-soft: rgba(227, 163, 58, 0.12);
-  --danger: #e07aa8;
-  --danger-soft: rgba(224, 122, 168, 0.13);
-  --success-fg: #0f1a0d;
-  --danger-fg: #1f0b15;
+  --contour: #5fa79b;
+  --contour-soft: rgba(95, 167, 155, 0.12);
+
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.14);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.12);
+  --success-fg: #052e1f;
+  --danger-fg: #3b0713;
 
   --type-dataset: #3f9a75;
   --type-service: #a7814f;
@@ -175,7 +191,7 @@
   --shadow-lg: 0 20px 48px -10px rgba(0, 0, 0, 0.7), 0 6px 16px -6px rgba(0, 0, 0, 0.5);
   --backdrop: rgba(0, 0, 0, 0.6);
 
-  --map-control-bg: rgba(23, 32, 37, 0.94);
+  --map-control-bg: rgba(30, 41, 59, 0.94);
 }
 
 /* ---------- touch: bigger controls, and 16px inputs so iOS Safari does not zoom on focus ---------- */
@@ -295,12 +311,27 @@ svg.lucide {
   border-color: transparent;
   color: var(--accent-soft-text);
 }
+.ui-icon-box.info {
+  background: var(--info-soft);
+  border-color: transparent;
+  color: var(--info);
+}
+.ui-icon-box.warning {
+  background: var(--warning-soft);
+  border-color: transparent;
+  color: var(--warning);
+}
+.ui-icon-box.danger {
+  background: var(--danger-soft);
+  border-color: transparent;
+  color: var(--danger);
+}
 
 .ui-badge {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 20px;
+  height: 22px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-full);
   font-size: var(--text-xs);
@@ -313,6 +344,11 @@ svg.lucide {
 .ui-badge.accent {
   background: var(--accent-soft);
   color: var(--accent-soft-text);
+  border-color: transparent;
+}
+.ui-badge.info {
+  background: var(--info-soft);
+  color: var(--info);
   border-color: transparent;
 }
 .ui-badge.success {

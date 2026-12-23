@@ -253,7 +253,8 @@ select.ab-input {
   }
   .select::picker(select) {
     min-width: anchor-size(width);
-    max-height: min(420px, 60dvh);
+    /* 100% is the room between the field and the edge of the window; more would cover the field */
+    max-height: min(420px, 100% - 12px);
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
     margin: 6px 0;

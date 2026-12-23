@@ -6,7 +6,7 @@ import { PORTAL_APPS, searchAssets } from '../services/api'
 import type { PortalAsset } from '../types/portal'
 import { assetRoute } from '../lib/assetRoute'
 import { useLanguage, tx } from '../i18n'
-import { APP_ICONS, ASSET_ICONS, assetFacet, type IconType } from './ui'
+import { APP_ICONS, ASSET_ICONS, appColor, assetFacet, typeColor, type IconType } from './ui'
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -21,6 +21,8 @@ interface Entry {
   label: string
   kind: string
   icon: IconType
+  /** Only for apps and assets. */
+  color?: string
 }
 
 export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
@@ -103,7 +105,8 @@ function SearchDialog({ pages, onClose }: { pages: SearchPage[]; onClose: () => 
         to: a.route,
         label: a.name,
         kind: tx('Aplikasi', 'App'),
-        icon: APP_ICONS[a.id] ?? LayoutGrid
+        icon: APP_ICONS[a.id] ?? LayoutGrid,
+        color: appColor(a.id)
       })),
       ...(q.trim() ? pages.filter((p) => hit(p.label)) : []).map((p) => ({
         key: 'page:' + p.to,
@@ -117,7 +120,8 @@ function SearchDialog({ pages, onClose }: { pages: SearchPage[]; onClose: () => 
         to: assetRoute(a),
         label: a.title,
         kind: t('typeLabel.' + assetFacet(a)),
-        icon: ASSET_ICONS[assetFacet(a)] ?? LayoutGrid
+        icon: ASSET_ICONS[assetFacet(a)] ?? LayoutGrid,
+        color: typeColor(assetFacet(a))
       }))
     ]
   }, [q, assets, pages, t])
@@ -170,7 +174,7 @@ function SearchDialog({ pages, onClose }: { pages: SearchPage[]; onClose: () => 
         />
       </label>
       <div className="gs-list" id={listId} role="listbox" aria-label={tx('Hasil', 'Results')}>
-        {entries.map(({ key, label, kind, icon: I, ...e }, i) => (
+        {entries.map(({ key, label, kind, icon: I, color, ...e }, i) => (
           <div
             key={key}
             id={`${listId}-${i}`}
@@ -180,7 +184,7 @@ function SearchDialog({ pages, onClose }: { pages: SearchPage[]; onClose: () => 
             onMouseMove={() => setActive(i)}
             onClick={() => go({ key, label, kind, icon: I, ...e })}
           >
-            <I size={16} strokeWidth={1.75} />
+            <I size={16} strokeWidth={1.75} style={{ color }} />
             <span className="gs-label">{label}</span>
             <span className="gs-kind">{kind}</span>
           </div>

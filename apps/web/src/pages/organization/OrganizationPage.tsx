@@ -188,7 +188,7 @@ export function OrganizationPage() {
                   <th>{t('org.members.colAccess')}</th>
                   <th>{t('org.members.colStatus')}</th>
                   <th>{t('org.members.colLastLogin')}</th>
-                  <th className="num">{tx('Aset', 'Items')}</th>
+                  <th className="num">{tx('Aset', 'Assets')}</th>
                 </tr>
               </thead>
               <tbody>

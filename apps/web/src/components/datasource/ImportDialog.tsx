@@ -67,7 +67,7 @@ export function ImportDialog({
         <label>
           <span>{tx('Kunci baris', 'Row key')} *</span>
           <select value={key} onChange={(e) => setKey(e.target.value)}>
-            <option value="">{tx('Pilih field…', 'Choose a field…')}</option>
+            <option value="">{tx('Pilih kolom…', 'Choose a field…')}</option>
             {keys.map((k) => (
               <option key={k} value={k}>
                 {k}

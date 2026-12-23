@@ -346,7 +346,7 @@ export function FilterWidget({ w }: { w: WidgetConfig }) {
   if (!p.source || !p.field)
     return (
       <div className="ab-placeholder">
-        {tx('Pilih sumber data dan field filter', 'Choose a data source and filter field')}
+        {tx('Pilih sumber data dan kolom filter', 'Choose a data source and filter field')}
       </div>
     )
   if (ds.status !== 'ready') return <Status status={ds.status} error={ds.error} source={p.source} />
@@ -471,7 +471,7 @@ export function FilterWidget({ w }: { w: WidgetConfig }) {
   if (!range)
     return (
       <div className="ab-placeholder">
-        {tx('Field tidak bernilai angka', 'Field has no numeric values')}
+        {tx('Kolom tidak bernilai angka', 'Field has no numeric values')}
       </div>
     )
   const lo = (a as number) ?? range[0]

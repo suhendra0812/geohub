@@ -78,14 +78,14 @@ export function RasterPanel({
       {info?.status === 'error' && <div className="gh-alert err">{info.message}</div>}
       {!info && (
         <p className="gh-muted">
-          {tx('Berkas belum diproses.', 'The file has not been processed yet.')}
+          {tx('File belum diproses.', 'The file has not been processed yet.')}
         </p>
       )}
       {canEdit && !processing && info?.status !== 'ready' && (
         <div className="ds-form">
           <label>
             {tx(
-              'CRS sumber (jika berkas tidak menyebutkannya)',
+              'CRS sumber (jika file tidak menyebutkannya)',
               'Source CRS (when the file declares none)'
             )}
             <input value={crs} onChange={(e) => setCrs(e.target.value)} placeholder="EPSG:32748" />

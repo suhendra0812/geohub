@@ -30,7 +30,7 @@ export function PublicAssetPage() {
   const here = `/p/${id}`
   const back = (
     <Link className="link-btn" to="/">
-      <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Konten publik', 'Public content')}
+      <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Aset publik', 'Public assets')}
     </Link>
   )
 
@@ -39,14 +39,11 @@ export function PublicAssetPage() {
       <PublicLayout next={here}>
         <div className="page">
           {back}
-          <EmptyState
-            icon={FileQuestion}
-            title={tx('Konten tidak tersedia', 'Content unavailable')}
-          >
+          <EmptyState icon={FileQuestion} title={tx('Aset tidak tersedia', 'Asset unavailable')}>
             <span className="gh-muted">
               {tx(
-                'Konten ini tidak ditemukan atau tidak publik. Masuk untuk melihat yang dibagikan kepada Anda.',
-                'This item was not found or is not public. Sign in to see what is shared with you.'
+                'Aset ini tidak ditemukan atau tidak publik. Masuk untuk melihat yang dibagikan kepada Anda.',
+                'This asset was not found or is not public. Sign in to see what is shared with you.'
               )}
             </span>
           </EmptyState>

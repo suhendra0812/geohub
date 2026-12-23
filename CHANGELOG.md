@@ -7,6 +7,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ### Added
 - Organization branding: choose the accent color of the app in *Organization → Branding*: emerald, teal, blue, violet, magenta, orange or slate. The logo mark, icons, buttons and links follow it in both themes.
 - Search from anywhere in the portal with `Ctrl K` (`⌘ K` on a Mac): assets, apps and pages.
+- Every asset type has its own icon color, the same in the Catalogue, Home, the search and Map Studio. Map Studio, GeoHub Field and App Builder have the color of what they make: a map, a field deployment and an app.
 - Catalogue: selecting an item shows a summary beside the list, with a map preview, layers, tags, *Open* and *Share*.
 - Map Studio: the basemap *Automatic (theme)* is light in the light theme and dark in the dark theme, also in App Builder. New maps start with it; saved maps keep theirs. GeoHub Field always shows the light one.
 - Map Studio: the map scale (1:n) and zoom level are in the toolbar, the attribute table can be collapsed to its header, and the top bar says whether the map is saved.
@@ -15,14 +16,15 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 ### Changed
 - New look: slate surfaces, emerald actions, rounder cards and pill buttons, in both themes. The logo, the Map Studio icon and the icons of the installed app are emerald too. The font and the contour lines stay.
 - The navigation sits in the middle of the top bar. The theme switch moved to the profile menu.
-- Catalogue: scopes and asset types are in a sidebar, and *Create asset* and *Create app* are one *Create* menu. A click selects an item; a double click or *Open* opens it.
+- Catalogue: scopes and asset types are in a sidebar, and *Create asset* and *Create app* are one *Create* menu, which can also create a folder. In *My assets*, the check boxes to move several items appear after *Select*. A click selects an item; a double click or *Open* opens it.
 - Home: *Quick access* is gone, since it repeated the top navigation.
 - Map Studio: the map fills the window and the panels float over it. *Zoom to* and the saved view use the part of the map between the panels. Below 1100px only one side panel is open at a time.
 - Map Studio: on a wide screen the layers and the properties panel both start open. Each closes with X (the properties with the X at the top of the settings bar, while the X in a panel closes that panel only) and opens again from a button in its corner of the map; the one for the layers shows how many there are. The map credits are in the bottom right corner; below 1280px they are an (i) button that opens them.
 - Map Studio on a phone: the buttons on the map are a bar at the top centre, as on a wide screen, instead of a column on the left.
 - Map Studio: layer cards have a switch to show the layer and one row of icon buttons. The settings bar is grouped into appearance (*Style*, *Labels*, *Pop-up*) and data (*Filter*, *Fields*, *Expressions*, *Source*).
 - Lists of choices in the filters look like the other menus of GeoHub (Chrome and Edge; other browsers show their own list).
-- Catalogue: the type *Databases & Services* is now *Database*. In Indonesian, *Tile Service* is *Layanan Tile* and a field deployment is *Peta Field*.
+- Catalogue: the type *Databases & Services* is now *Database*. ArcGIS and REST connections are shown, and filtered, as *External service* everywhere. In Indonesian, *Tile Service* is *Layanan tile* and a field deployment is *Peta Field*.
+- One word per concept in the whole app: *My assets* instead of *My content*, *asset* instead of *item*, *No folder* instead of the user name in the folder list. In Indonesian also *jenis*, *kolom*, *file* and *layer* instead of *tipe*, *field*, *berkas* and *lapisan*.
 
 ### Fixed
 - Catalogue on a small screen: the *Create* menu opened partly off the screen.

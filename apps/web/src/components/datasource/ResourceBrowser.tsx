@@ -269,11 +269,11 @@ function RestEndpoint({ onPick }: { onPick: (r: { id: string; name: string }) =>
       </label>
       <div className="ds-row">
         <label>
-          <span>{tx('Field bujur (opsional)', 'Longitude field (optional)')}</span>
+          <span>{tx('Kolom bujur (opsional)', 'Longitude field (optional)')}</span>
           <input value={lon} onChange={(e) => setLon(e.target.value)} placeholder="lon" />
         </label>
         <label>
-          <span>{tx('Field lintang', 'Latitude field')}</span>
+          <span>{tx('Kolom lintang', 'Latitude field')}</span>
           <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="lat" />
         </label>
       </div>
@@ -360,7 +360,7 @@ function ResourcePreview({
           {info.geometry
             ? tx('Geometri: {g}', 'Geometry: {g}', { g: info.geometry.geometry_type })
             : tx('Tanpa geometri — data tabel', 'No geometry — table data')}{' '}
-          · {tx('{n} field', '{n} fields', { n: info.fields.length })}
+          · {tx('{n} kolom', '{n} fields', { n: info.fields.length })}
         </p>
       )}
       {pv && (

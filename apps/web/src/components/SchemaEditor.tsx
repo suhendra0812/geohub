@@ -370,7 +370,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
     if (drops.length)
       lines.push(
         tx(
-          'Hapus field (nilainya ikut terhapus): {f}',
+          'Hapus kolom (nilainya ikut terhapus): {f}',
           'Delete fields (their values are removed): {f}',
           { f: drops.join(', ') }
         )
@@ -396,7 +396,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
           lines.join('\n') +
           '\n\n' +
           tx(
-            'Data yang tersimpan ikut diubah. Peta, aplikasi, atau label yang memakai nama field lama perlu disesuaikan.',
+            'Data yang tersimpan ikut diubah. Peta, aplikasi, atau label yang memakai nama kolom lama perlu disesuaikan.',
             'Stored data is changed too. Maps, apps or labels that use the old field names need updating.'
           ),
         confirmLabel: tx('Terapkan', 'Apply'),
@@ -451,10 +451,10 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
         <span>
           {tx('{n} fitur', '{n} features', { n: fmt(schema.feature_count) })}
           {schema.geometry_type ? ` · ${schema.geometry_type}` : ''} ·{' '}
-          {tx('{n} field', '{n} fields', { n: live.length })}
+          {tx('{n} kolom', '{n} fields', { n: live.length })}
         </span>
         <button className="gh-btn ghost small" onClick={addField}>
-          <Plus size={14} strokeWidth={1.75} /> {tx('Tambah field', 'Add field')}
+          <Plus size={14} strokeWidth={1.75} /> {tx('Tambah kolom', 'Add field')}
         </button>
       </div>
 
@@ -478,7 +478,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
       <div className="sc-table" role="table">
         <div className="sc-tr sc-th" role="row">
           <span />
-          <span>{tx('Nama field', 'Field name')}</span>
+          <span>{tx('Nama kolom', 'Field name')}</span>
           <span>{tx('Alias', 'Alias')}</span>
           <span>{tx('Tipe', 'Type')}</span>
           <span>{tx('Terisi', 'Filled')}</span>
@@ -498,7 +498,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                 <button
                   className="ui-icon-btn sm"
                   onClick={() => setOpen(expanded ? null : r.key)}
-                  aria-label={tx('Detail field', 'Field details')}
+                  aria-label={tx('Detail kolom', 'Field details')}
                   disabled={r.deleted}
                 >
                   {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -579,7 +579,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                           ? set(r.key, { deleted: true })
                           : setRows((rs) => rs.filter((x) => x.key !== r.key))
                       }
-                      title={tx('Hapus field', 'Delete field')}
+                      title={tx('Hapus kolom', 'Delete field')}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -591,7 +591,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                 <div className="sc-edit">
                   <div className="sc-grid">
                     <label>
-                      <span>{tx('Nama field', 'Field name')}</span>
+                      <span>{tx('Nama kolom', 'Field name')}</span>
                       <input
                         className="input"
                         value={r.name}
@@ -745,7 +745,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
         {!rows.length && (
           <p className="gh-muted sc-empty">
             {tx(
-              'Belum ada field. Tambahkan field atau daftarkan properti dari data.',
+              'Belum ada kolom. Tambahkan kolom atau daftarkan properti dari data.',
               'No fields yet. Add a field or register properties from the data.'
             )}
           </p>

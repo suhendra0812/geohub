@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   Bell,
@@ -25,7 +25,7 @@ import { can } from '../types/portal'
 import { useLanguage, tx } from '../i18n'
 import { useAuth } from '../auth'
 import { ThemeToggle } from '../theme'
-import { APP_ICONS, Avatar, Logo, timeAgo } from '../components/ui'
+import { APP_ICONS, appColor, Avatar, Logo, timeAgo } from '../components/ui'
 import { useBranding } from '../branding'
 import { GlobalSearch } from '../components/GlobalSearch'
 
@@ -127,7 +127,10 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
                   const I = APP_ICONS[app.id] ?? LayoutGrid
                   return (
                     <button key={app.id} className="shell-app" onClick={() => go(app.route)}>
-                      <span className="ui-icon-box">
+                      <span
+                        className="ui-icon-box type"
+                        style={{ '--type': appColor(app.id) } as CSSProperties}
+                      >
                         <I size={18} strokeWidth={1.75} />
                       </span>
                       <span>

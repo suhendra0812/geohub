@@ -77,7 +77,7 @@ export const SaveMapModal: React.FC<SaveMapModalProps> = ({
             <label className="save-map-field">
               <span>{tx('Folder', 'Folder')}</span>
               <select value={folder} onChange={(e) => setFolder(e.target.value)} disabled={saving}>
-                <option value="">{tx('(Akar konten saya)', '(My content root)')}</option>
+                <option value="">{tx('Tanpa folder', 'No folder')}</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.title}

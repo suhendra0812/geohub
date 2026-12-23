@@ -44,7 +44,7 @@ export function AssetDrawer({
     >
       <div className="ws-drawer-body">
         <div className="ws-drawer-top">
-          <span className="ui-badge accent">
+          <span className="ui-badge">
             <AssetTypeIcon type={assetFacet(a)} size={12} />
             {t('typeLabel.' + assetFacet(a))}
           </span>
@@ -112,14 +112,14 @@ export function AssetDrawer({
               ? tx('Buka di GeoHub Field', 'Open in GeoHub Field')
               : a.type === 'app'
                 ? tx('Buka aplikasi', 'Open app')
-                : tx('Buka detail aset', 'Open item details')}{' '}
+                : tx('Buka detail aset', 'Open asset details')}{' '}
           <ArrowRight size={16} strokeWidth={2} />
         </button>
         {(opensApp || onShare) && (
           <div className="ws-drawer-more">
             {opensApp && (
               <button className="gh-btn ghost" onClick={onDetails}>
-                <Info size={15} strokeWidth={1.75} /> {tx('Detail aset', 'Item details')}
+                <Info size={15} strokeWidth={1.75} /> {tx('Detail aset', 'Asset details')}
               </button>
             )}
             {onShare && (

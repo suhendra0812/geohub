@@ -266,17 +266,17 @@ function SearchSettings(props: SettingsProps) {
       <SourceOnly {...props} />
       <FieldPick
         source={w.props.source}
-        label={tx('Field label hasil', 'Result label field')}
+        label={tx('Kolom label hasil', 'Result label field')}
         value={w.props.labelField}
         onChange={(v) => set({ labelField: v })}
         emptyLabel={tx('— otomatis —', '— automatic —')}
       />
       <FieldsPick
         source={w.props.source}
-        label={tx('Field yang dicari', 'Fields to search')}
+        label={tx('Kolom yang dicari', 'Fields to search')}
         value={w.props.fields ?? []}
         onChange={(v) => set({ fields: v })}
-        hint={tx('Kosong = semua field teks', 'Empty = all text fields')}
+        hint={tx('Kosong = semua kolom teks', 'Empty = all text fields')}
       />
       <Text
         label="Placeholder"
@@ -418,7 +418,7 @@ function DetailsSettings({ w, set }: SettingsProps) {
         <>
           <FieldPick
             source={w.props.source}
-            label={tx('Field judul', 'Title field')}
+            label={tx('Kolom judul', 'Title field')}
             value={w.props.titleField}
             onChange={(v) => set({ titleField: v })}
           />
@@ -519,7 +519,7 @@ function EditorSettings(props: SettingsProps) {
       <SourceOnly {...props} />
       <FieldsPick
         source={w.props.source}
-        label={tx('Field yang dapat diedit', 'Editable fields')}
+        label={tx('Kolom yang dapat diedit', 'Editable fields')}
         value={w.props.fields ?? []}
         onChange={(v) => set({ fields: v })}
       />
@@ -604,7 +604,7 @@ function ChartSettings(props: SettingsProps) {
         <>
           <FieldPick
             source={s}
-            label={tx('Field angka', 'Number field')}
+            label={tx('Kolom angka', 'Number field')}
             value={p.valueField}
             onChange={(v) => set({ valueField: v })}
             types={['number']}
@@ -636,7 +636,7 @@ function ChartSettings(props: SettingsProps) {
           {p.agg && p.agg !== 'count' && (
             <FieldPick
               source={s}
-              label={tx('Field nilai', 'Value field')}
+              label={tx('Kolom nilai', 'Value field')}
               value={p.valueField}
               onChange={(v) => set({ valueField: v })}
               types={p.agg === 'distinct' ? undefined : ['number']}
@@ -827,7 +827,7 @@ function KpiSettings(props: SettingsProps) {
       />
       <FieldPick
         source={p.source}
-        label={tx('Tren (field tanggal)', 'Trend (date field)')}
+        label={tx('Tren (kolom tanggal)', 'Trend (date field)')}
         value={p.trendField}
         onChange={(v) => set({ trendField: v })}
         types={['date']}

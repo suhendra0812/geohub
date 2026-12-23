@@ -41,26 +41,6 @@
   width: 60px;
   height: 60px;
   border-radius: var(--radius-lg);
-  background: var(--accent);
-  color: var(--accent-fg);
-}
-.ad-hero-icon.t-dataset,
-.ad-hero-icon.t-form {
-  background: var(--type-dataset);
-  color: #ffffff;
-}
-.ad-hero-icon.t-service,
-.ad-hero-icon.t-tile {
-  background: var(--type-service);
-  color: #ffffff;
-}
-.ad-hero-icon.t-app {
-  background: var(--type-app);
-  color: #ffffff;
-}
-.ad-hero-icon.t-file {
-  background: var(--type-file);
-  color: #ffffff;
 }
 .ad-hero-text {
   flex: 1;
@@ -172,8 +152,7 @@
   height: 180px;
   color: var(--accent);
   background:
-    repeating-linear-gradient(135deg, transparent 0 14px, var(--bg-subtle) 14px 15px),
-    var(--accent-soft);
+    repeating-linear-gradient(135deg, transparent 0 14px, var(--border) 14px 15px), var(--surface-2);
 }
 .ad-section-head {
   display: flex;

@@ -195,7 +195,7 @@ export function AssetDetailsPage() {
           icon={AlertTriangle}
           title={tx(
             'Aset tidak ditemukan atau Anda tidak punya akses',
-            'Item not found or you have no access'
+            'Asset not found or you have no access'
           )}
         >
           <button className="gh-btn ghost" onClick={() => navigate('/catalogue')}>
@@ -234,16 +234,14 @@ export function AssetDetailsPage() {
                   : '/catalogue?tab=mine&folder=root'
               }
             >
-              {folderTitle ?? user?.username}
+              {folderTitle ?? tx('Tanpa folder', 'No folder')}
             </Link>
           </>
         )}
       </nav>
 
       <header className="ad-hero">
-        <span className={`ad-hero-icon t-${asset.type}`}>
-          <AssetTypeIcon type={assetFacet(asset)} size={26} />
-        </span>
+        <AssetTypeIcon box className="ad-hero-icon" type={assetFacet(asset)} size={26} />
         <div className="ad-hero-text">
           <div className="ad-hero-kicker">
             <span>{t('typeLabel.' + assetFacet(asset))}</span>
@@ -395,7 +393,7 @@ function layersOf(a: PortalAsset): LayerRow[] {
         kind: geomLabel(c.geometry_type),
         detail: [
           n != null ? tx('{n} fitur', '{n} features', { n: fmtNum(n) }) : null,
-          tx('{n} field', '{n} fields', { n: schemaOf(a).length })
+          tx('{n} kolom', '{n} fields', { n: schemaOf(a).length })
         ]
           .filter(Boolean)
           .join(' · ')
@@ -470,7 +468,7 @@ function Overview({
   const ogcUrl = `${window.location.origin}/ogc/collections/${asset.id}`
 
   const facts: [string, ReactNode][] = [
-    [tx('Tipe', 'Type'), t('typeLabel.' + assetFacet(asset))],
+    [tx('Jenis', 'Type'), t('typeLabel.' + assetFacet(asset))],
     [tx('Pemilik', 'Owner'), asset.owner],
     ...(folderTitle
       ? ([
@@ -570,7 +568,7 @@ function Overview({
             </div>
           ) : (
             <p className="gh-muted">
-              {tx('Belum ada deskripsi untuk aset ini.', 'This item has no description yet.')}
+              {tx('Belum ada deskripsi untuk aset ini.', 'This asset has no description yet.')}
             </p>
           )}
         </section>
@@ -618,7 +616,7 @@ function Overview({
 
       <aside className="ad-side">
         <section className="ad-card ad-facts">
-          <h3>{tx('Informasi aset', 'Item information')}</h3>
+          <h3>{tx('Informasi aset', 'Asset information')}</h3>
           <dl>
             {facts.map(([k, v]) => (
               <div key={k}>
@@ -748,7 +746,7 @@ function DataView({
             role="tab"
             aria-selected={view === 'fields'}
           >
-            <ListTree size={14} strokeWidth={1.75} /> {tx('Field', 'Fields')}
+            <ListTree size={14} strokeWidth={1.75} /> {tx('Kolom', 'Fields')}
           </button>
         </div>
       </div>
@@ -763,7 +761,7 @@ function DataView({
           {isImported(asset) && (
             <p className="gh-muted small">
               {tx(
-                'Nama dan tipe field mengikuti sumber data; hanya alias, urutan, deskripsi dan domain yang bisa diubah.',
+                'Nama dan tipe kolom mengikuti sumber data; hanya alias, urutan, deskripsi dan domain yang bisa diubah.',
                 'Field names and types follow the data source; only aliases, order, descriptions and domains can change.'
               )}
             </p>
@@ -1116,7 +1114,7 @@ function FieldList({ asset }: { asset: PortalAsset }) {
   if (!schema.length)
     return (
       <p className="gh-muted">
-        {tx('Skema field belum didefinisikan.', 'No field schema defined yet.')}
+        {tx('Skema kolom belum didefinisikan.', 'No field schema defined yet.')}
       </p>
     )
   return (
@@ -1149,7 +1147,7 @@ function FieldList({ asset }: { asset: PortalAsset }) {
       </div>
       <p className="gh-muted small ad-pad-x">
         {tx(
-          'Hanya pengelola dataset yang dapat mengubah field.',
+          'Hanya pengelola dataset yang dapat mengubah kolom.',
           'Only dataset managers can change fields.'
         )}
       </p>
@@ -1237,7 +1235,7 @@ function SettingsView(props: {
       show: manage && isData(asset)
     },
     { id: 'file', label: 'File', icon: Download, show: true },
-    { id: 'danger', label: tx('Hapus aset', 'Delete item'), icon: Trash2, show: mine }
+    { id: 'danger', label: tx('Hapus aset', 'Delete asset'), icon: Trash2, show: mine }
   ]
   const visible = sections.filter((s) => s.show)
   const [params] = useSearchParams()
@@ -1257,7 +1255,7 @@ function SettingsView(props: {
       title: tx('Hapus “{t}”?', 'Delete “{t}”?', { t: asset.title }),
       message: tx(
         'Aset beserta data, file, dan pengaturan berbaginya dihapus permanen.',
-        'The item and its data, file and sharing settings are permanently deleted.'
+        'The asset and its data, file and sharing settings are permanently deleted.'
       ),
       confirmLabel: tx('Hapus', 'Delete'),
       danger: true
@@ -1309,7 +1307,7 @@ function SettingsView(props: {
               onSave={(p) =>
                 run(
                   () => updateAsset(asset.id, p),
-                  tx('Informasi aset disimpan.', 'Item details saved.')
+                  tx('Informasi aset disimpan.', 'Asset details saved.')
                 )
               }
             />
@@ -1343,7 +1341,7 @@ function SettingsView(props: {
                       packaged
                         ? setAccessWithRelated(asset.id, v)
                         : updateAsset(asset.id, { access: v }),
-                    tx('Visibilitas diperbarui.', 'Visibility updated.')
+                    tx('Akses diperbarui.', 'Access updated.')
                   )
                 }
                 onShare={(s) =>
@@ -1412,15 +1410,15 @@ function SettingsView(props: {
           )}
           {active === 'danger' && (
             <div className="ad-danger">
-              <h2 className="ad-h">{tx('Hapus aset', 'Delete item')}</h2>
+              <h2 className="ad-h">{tx('Hapus aset', 'Delete asset')}</h2>
               <p className="gh-muted">
                 {tx(
                   'Menghapus aset juga menghapus fitur, file, kebijakan, dan pengaturan berbaginya. Peta atau aplikasi yang memakainya akan kehilangan layer ini. Tindakan ini tidak dapat dibatalkan.',
-                  'Deleting the item also removes its features, file, policies and sharing. Maps or apps that use it lose this layer. This cannot be undone.'
+                  'Deleting the asset also removes its features, file, policies and sharing. Maps or apps that use it lose this layer. This cannot be undone.'
                 )}
               </p>
               <button className="gh-btn danger" onClick={() => void remove()}>
-                <Trash2 size={15} strokeWidth={1.75} /> {tx('Hapus aset ini', 'Delete this item')}
+                <Trash2 size={15} strokeWidth={1.75} /> {tx('Hapus aset ini', 'Delete this asset')}
               </button>
             </div>
           )}

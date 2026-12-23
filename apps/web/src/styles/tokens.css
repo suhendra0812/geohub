@@ -117,11 +117,17 @@
   --success-fg: #ffffff;
   --danger-fg: #ffffff;
 
-  /* asset-type identity colours, drawn from map symbology */
-  --type-dataset: #2f7a5b;
-  --type-service: #9a7446;
-  --type-app: #6b4c8a;
-  --type-file: #5e6e76;
+  /* one colour per asset type, for its icon only; assetTypes.test.ts keeps them apart */
+  --type-map: #1d4ed8;
+  --type-dataset: #166534;
+  --type-service: #c2410c;
+  --type-tile: #0e7490;
+  --type-raster: #a21caf;
+  --type-datasource: #854d0e;
+  --type-app: #6d28d9;
+  --type-form: #be185d;
+  --type-file: #475569;
+  --type-field: #5b8c0a;
 
   --shadow-xs: none;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
@@ -166,10 +172,16 @@
   --success-fg: #052e1f;
   --danger-fg: #3b0713;
 
-  --type-dataset: #3f9a75;
-  --type-service: #a7814f;
-  --type-app: #8466a6;
-  --type-file: #6d7e86;
+  --type-map: #60a5fa;
+  --type-dataset: #4ade80;
+  --type-service: #fb923c;
+  --type-tile: #22d3ee;
+  --type-raster: #e879f9;
+  --type-datasource: #facc15;
+  --type-app: #a78bfa;
+  --type-form: #fb7bb0;
+  --type-file: #a8b5c7;
+  --type-field: #bef264;
 
   --shadow-xs: none;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -278,6 +290,7 @@ svg.lucide {
 /* ---------- utilities shared by revamped components ---------- */
 .ui-icon-box {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 36px;
@@ -291,6 +304,11 @@ svg.lucide {
   width: 44px;
   height: 44px;
   border-radius: var(--radius-lg);
+}
+.ui-icon-box.type {
+  background: color-mix(in srgb, var(--type) 12%, var(--surface));
+  border-color: transparent;
+  color: var(--type);
 }
 .ui-icon-box.accent {
   background: var(--accent-soft);

@@ -67,7 +67,7 @@ export function RelationsPanel({
     const ok = await confirmDialog({
       title: tx('Hapus relasi “{n}”?', 'Remove relation “{n}”?', { n: r.name }),
       message: tx(
-        'Data {n} tetap disimpan; field kunci menjadi field biasa.',
+        'Data {n} tetap disimpan; kolom kunci menjadi kolom biasa.',
         '{n} records are kept; the key becomes an ordinary field.',
         { n: r.name }
       ),
@@ -115,7 +115,7 @@ export function RelationsPanel({
                     ? tx('Tabel anak', 'Child table')
                     : tx('Dataset induk', 'Parent dataset')}
                   : <Link to={`/catalogue/item/${r.other.id}`}>{r.other.title}</Link> ·{' '}
-                  {tx('field kunci', 'key field')} <code>{r.child_key}</code>
+                  {tx('kolom kunci', 'key field')} <code>{r.child_key}</code>
                 </span>
               </div>
               {r.role === 'parent' && (
@@ -173,7 +173,7 @@ export function RelationsPanel({
             />
           </label>
           <label>
-            {tx('Nama field kunci (opsional)', 'Key field name (optional)')}
+            {tx('Nama kolom kunci (opsional)', 'Key field name (optional)')}
             <input
               value={key}
               onChange={(e) => setKey(e.target.value)}

@@ -84,7 +84,7 @@ export function AssetBasicsCard({
         <label>
           <span>{tx('Folder', 'Folder')}</span>
           <select value={basics.folder} onChange={(e) => basics.setFolder(e.target.value)}>
-            <option value="">{tx('(Akar konten saya)', '(My content root)')}</option>
+            <option value="">{tx('Tanpa folder', 'No folder')}</option>
             {basics.folders.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.title}

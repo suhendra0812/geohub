@@ -268,7 +268,7 @@ export function AppEditorPage() {
     fetchAsset(id)
       .then((a) => {
         if (a.type !== 'app')
-          throw new Error(tx('Aset ini bukan aplikasi', 'This item is not an app'))
+          throw new Error(tx('Aset ini bukan aplikasi', 'This asset is not an app'))
         if (a.permission !== 'edit' && a.permission !== 'manage')
           throw new Error(
             tx(

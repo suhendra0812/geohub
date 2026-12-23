@@ -550,7 +550,7 @@ export function ChartWidget({ w }: { w: WidgetConfig }) {
     return (
       <div className="ab-placeholder">
         {tx(
-          'Lengkapi field kategori/nilai di pengaturan',
+          'Lengkapi kolom kategori/nilai di pengaturan',
           'Complete the category/value fields in the settings'
         )}
       </div>

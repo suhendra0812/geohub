@@ -53,7 +53,7 @@ export function AddVectorAssetPage() {
   const missing = [
     !geometryType && tx('jenis geometri', 'geometry type'),
     !basics.title.trim() && tx('judul', 'title'),
-    fields.some((f) => !f.name.trim()) && tx('nama setiap kolom', 'a name for every column')
+    fields.some((f) => !f.name.trim()) && tx('nama setiap kolom', 'a name for every field')
   ].filter(Boolean) as string[]
 
   const save = async () => {
@@ -131,16 +131,16 @@ export function AddVectorAssetPage() {
 
       <div className="ds-card">
         <div className="ds-card-head">
-          <strong>{tx('Kolom', 'Columns')}</strong>
+          <strong>{tx('Kolom', 'Fields')}</strong>
           <button type="button" className="gh-btn ghost small" disabled={saving} onClick={addField}>
-            <Plus size={14} strokeWidth={1.75} /> {tx('Tambah kolom', 'Add column')}
+            <Plus size={14} strokeWidth={1.75} /> {tx('Tambah kolom', 'Add field')}
           </button>
         </div>
         {fields.length === 0 ? (
           <p className="gh-muted small">
             {tx(
               'Belum ada kolom. Bisa ditambahkan nanti dari halaman dataset.',
-              'No columns yet. You can add them later on the dataset page.'
+              'No fields yet. You can add them later on the dataset page.'
             )}
           </p>
         ) : (

@@ -1,6 +1,6 @@
 // Small, dependency-free UI primitives shared across pages.
 // Icons are lucide (single colour, inherit `currentColor`).
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import {
   Image as ImageIcon,
   LayoutTemplate,
@@ -14,7 +14,6 @@ import {
   Building2,
   Map as MapIcon,
   Search,
-  Server,
   Smartphone,
   MapPinned,
   type LucideProps
@@ -36,24 +35,46 @@ export const ASSET_ICONS: Record<string, IconType> = {
   app: LayoutDashboard,
   form: ClipboardList,
   datasource: Database,
-  datasource_service: Server,
   raster: ImageIcon,
   field: Smartphone
 }
 
 /**
  * What to show for an asset: a data source is a database connection, unless it is an
- * ArcGIS or REST source, which is a service. Used for the label and the icon.
+ * ArcGIS or REST source, which is an external service. Used for the label, the icon and
+ * (as `facet` in the API) the type filter.
  */
 export function assetFacet(a: { type: string; config?: Record<string, unknown> }): string {
   if (a.type === 'datasource' && (a.config?.kind === 'rest' || a.config?.kind === 'arcgis'))
-    return 'datasource_service'
+    return 'service'
   return a.type
 }
 
-export function AssetTypeIcon({ type, size = 18 }: { type: string; size?: number }) {
+/** The colour of an asset type, from --type-* in tokens.css. */
+export const typeColor = (type: string) => `var(--type-${type}, var(--text-2))`
+
+/** The icon of an asset type in its own colour; `box` puts it on a tinted square. */
+export function AssetTypeIcon({
+  type,
+  size = 18,
+  box = false,
+  className = ''
+}: {
+  type: string
+  size?: number
+  box?: boolean
+  className?: string
+}) {
   const I = ASSET_ICONS[type] ?? FileText
-  return <I size={size} strokeWidth={1.75} />
+  if (!box) return <I size={size} strokeWidth={1.75} style={{ color: typeColor(type) }} />
+  return (
+    <span
+      className={`ui-icon-box type ${className}`}
+      style={{ '--type': typeColor(type) } as CSSProperties}
+    >
+      <I size={size} strokeWidth={1.75} />
+    </span>
+  )
 }
 
 export const APP_ICONS: Record<string, IconType> = {
@@ -61,6 +82,14 @@ export const APP_ICONS: Record<string, IconType> = {
   field: Smartphone,
   'app-builder': LayoutTemplate
 }
+
+/** An app has the colour of the asset type it makes. */
+const APP_TYPES: Record<string, string> = {
+  'map-studio': 'map',
+  field: 'field',
+  'app-builder': 'app'
+}
+export const appColor = (id: string) => typeColor(APP_TYPES[id] ?? '')
 
 export const ACCESS_ICONS: Record<string, IconType> = {
   private: Lock,

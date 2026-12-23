@@ -1,24 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  MapPinned,
   ChevronDown,
   ChevronRight,
-  Database,
   Eye,
   FileUp,
   Folder as FolderIcon,
   FolderInput,
   FolderOpen,
-  Grid3x3,
-  Image as ImageIcon,
+  FolderPlus,
   LayoutGrid,
-  LayoutTemplate,
   List,
-  Map as MapIcon,
   Plus,
-  Server,
   Share2,
+  SquareCheck,
   Star,
   Table2,
   Upload,
@@ -51,7 +46,8 @@ import {
   Tabs,
   formatBytes,
   timeAgo,
-  assetFacet
+  assetFacet,
+  typeColor
 } from '../../components/ui'
 import {
   DRAG_ITEMS_MIME,
@@ -105,6 +101,9 @@ export function CataloguePage() {
   const [loading, setLoading] = useState(true)
   const details = (a: PortalAsset) => navigate('/catalogue/item/' + a.id)
   const [createOpen, setCreateOpen] = useState(false)
+  /** Check boxes to move several items at once; off until asked for. */
+  const [selecting, setSelecting] = useState(false)
+  const [addingFolder, setAddingFolder] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
   const active = items.find((a) => a.id === activeId)
   const [busy, setBusy] = useState<string | null>(null)
@@ -121,6 +120,8 @@ export function CataloguePage() {
   }
 
   const setTab = (next: TabId) => {
+    setAddingFolder(false)
+    setSelecting(false)
     setTabState(next)
     setSelected(new Set())
     const p = new URLSearchParams(params)
@@ -128,6 +129,11 @@ export function CataloguePage() {
     if (next === 'all') p.delete('tab')
     else p.set('tab', next)
     setParams(p, { replace: true })
+  }
+  const newFolder = () => {
+    setCreateOpen(false)
+    if (tab !== 'mine') setTab('mine')
+    setAddingFolder(true)
   }
   const setType = (next: string) => {
     const p = new URLSearchParams(params)
@@ -164,7 +170,7 @@ export function CataloguePage() {
     try {
       const r = await searchAssets({
         q: q.trim() || undefined,
-        type: (type || undefined) as AssetQuery['type'],
+        facet: (type || undefined) as AssetQuery['facet'],
         sort,
         owner: tab === 'mine' ? 'me' : undefined,
         shared_with_me: tab === 'shared' || undefined,
@@ -197,7 +203,7 @@ export function CataloguePage() {
   const open = (a: PortalAsset) => navigate(assetRoute(a))
   const typeName = (x: string) => t('typeLabel.' + x)
   const scopes: { id: TabId; label: string; icon: typeof Star }[] = [
-    { id: 'all', label: tx('Semua Aset', 'All assets'), icon: FolderOpen },
+    { id: 'all', label: tx('Semua aset', 'All assets'), icon: FolderOpen },
     { id: 'mine', label: t('catalogue.tab.myAssets'), icon: UserRound },
     { id: 'shared', label: t('catalogue.tab.shared'), icon: Users },
     { id: 'favorites', label: t('catalogue.tab.favorites'), icon: Star }
@@ -292,6 +298,13 @@ export function CataloguePage() {
   const canCreate = can(user, 'content:create')
   const mine = (a: PortalAsset) => a.ownerId === user?.id
   const selectable = tab === 'mine' && canCreate
+  const picking = selectable && selecting
+  const stopPicking = () => {
+    setSelecting(false)
+    setSelected(new Set())
+  }
+  /** While picking, a click on an item checks it; otherwise it shows its summary. */
+  const pick = (a: PortalAsset) => (picking && mine(a) ? toggleSel(a.id) : setActiveId(a.id))
   const toggleSel = (id: string) =>
     setSelected((cur) => {
       const n = new Set(cur)
@@ -303,16 +316,16 @@ export function CataloguePage() {
 
   const doMove = async (folder: string | null, ids: string[]) => {
     const r = await moveAssets(ids, folder)
-    setSelected(new Set())
-    const where = folder ? (folderName(folder) ?? '') : (user?.username ?? '')
+    stopPicking()
+    const where = folder ? (folderName(folder) ?? '') : tx('Tanpa folder', 'No folder')
     setBusy(
       r.skipped.length
         ? tx(
-            '{n} item dipindahkan ke “{f}”; {s} dilewati (bukan milik Anda).',
-            '{n} items moved to “{f}”; {s} skipped (not yours).',
+            '{n} aset dipindahkan ke “{f}”; {s} dilewati (bukan milik Anda).',
+            '{n} assets moved to “{f}”; {s} skipped (not yours).',
             { n: r.moved.length, f: where, s: r.skipped.length }
           )
-        : tx('{n} item dipindahkan ke “{f}”.', '{n} items moved to “{f}”.', {
+        : tx('{n} aset dipindahkan ke “{f}”.', '{n} assets moved to “{f}”.', {
             n: r.moved.length,
             f: where
           })
@@ -344,8 +357,8 @@ export function CataloguePage() {
     const ok = await confirmDialog({
       title: tx('Hapus folder “{f}”?', 'Delete folder “{f}”?', { f: f.title }),
       message: tx(
-        '{n} item di dalamnya dipindahkan ke folder utama, tidak dihapus.',
-        'Its {n} items move to your root folder; nothing is deleted.',
+        '{n} aset di dalamnya dikeluarkan dari folder, tidak dihapus.',
+        'Its {n} assets are taken out of the folder; nothing is deleted.',
         { n: f.itemCount }
       ),
       confirmLabel: tx('Hapus folder', 'Delete folder'),
@@ -401,18 +414,21 @@ export function CataloguePage() {
                 </button>
                 {createOpen && (
                   <div className="menu ws-create" onMouseLeave={() => setCreateOpen(false)}>
+                    <button onClick={newFolder}>
+                      <FolderPlus size={16} strokeWidth={1.75} /> {tx('Folder baru', 'New folder')}
+                    </button>
                     <div className="menu-label">{tx('Peta & aplikasi', 'Maps & apps')}</div>
                     <button onClick={() => go('/apps/map-studio', false)}>
-                      <MapIcon size={16} strokeWidth={1.75} />{' '}
+                      <AssetTypeIcon type="map" size={16} />{' '}
                       {tx('Peta baru (Map Studio)', 'New map (Map Studio)')}
                     </button>
                     <button onClick={() => go('/apps/app-builder', false)}>
-                      <LayoutTemplate size={16} strokeWidth={1.75} />{' '}
+                      <AssetTypeIcon type="app" size={16} />{' '}
                       {tx('Aplikasi (App Builder)', 'App (App Builder)')}
                     </button>
                     <div className="menu-label">{tx('Dataset baru', 'New dataset')}</div>
                     <button onClick={() => go('/catalogue/asset/add-vector')}>
-                      <MapPinned size={16} strokeWidth={1.75} />{' '}
+                      <AssetTypeIcon type="dataset" size={16} />{' '}
                       {tx('Dataset vektor', 'Vector dataset')}
                     </button>
                     <button
@@ -422,7 +438,12 @@ export function CataloguePage() {
                         'Data without geometry, e.g. inspection records'
                       )}
                     >
-                      <Table2 size={16} strokeWidth={1.75} /> {tx('Tabel', 'Table')}
+                      <Table2
+                        size={16}
+                        strokeWidth={1.75}
+                        style={{ color: typeColor('dataset') }}
+                      />{' '}
+                      {tx('Tabel', 'Table')}
                     </button>
                     <div className="menu-label">{tx('Impor file', 'Import file')}</div>
                     <button
@@ -432,8 +453,12 @@ export function CataloguePage() {
                         'A Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file as a new dataset'
                       )}
                     >
-                      <FileUp size={16} strokeWidth={1.75} />{' '}
-                      {tx('Impor dari berkas', 'Import from file')}
+                      <FileUp
+                        size={16}
+                        strokeWidth={1.75}
+                        style={{ color: typeColor('dataset') }}
+                      />{' '}
+                      {tx('Impor dari file', 'Import from file')}
                     </button>
                     <div className="menu-label">Raster</div>
                     <button
@@ -443,7 +468,7 @@ export function CataloguePage() {
                         'A GeoTIFF (orthophoto, DEM) as a raster layer'
                       )}
                     >
-                      <ImageIcon size={16} strokeWidth={1.75} />{' '}
+                      <AssetTypeIcon type="raster" size={16} />{' '}
                       {tx('Raster (GeoTIFF)', 'Raster (GeoTIFF)')}
                     </button>
                     {can(user, 'content:publish') && (
@@ -456,7 +481,7 @@ export function CataloguePage() {
                             'PostgreSQL, MySQL, SQL Server; read-only, no data copied'
                           )}
                         >
-                          <Database size={16} strokeWidth={1.75} />{' '}
+                          <AssetTypeIcon type="datasource" size={16} />{' '}
                           {tx('Koneksi database', 'Database connection')}
                         </button>
                       </>
@@ -467,7 +492,7 @@ export function CataloguePage() {
                         onClick={() => go('/catalogue/asset/add-datasource?kind=arcgis')}
                         title={tx('Hanya-baca, tanpa menyalin data', 'Read-only, no data copied')}
                       >
-                        <Server size={16} strokeWidth={1.75} />{' '}
+                        <AssetTypeIcon type="service" size={16} />{' '}
                         {tx('Layanan ArcGIS REST', 'ArcGIS REST service')}
                       </button>
                     )}
@@ -475,7 +500,7 @@ export function CataloguePage() {
                       onClick={() => go('/catalogue/asset/add-ogc')}
                       title={tx('WMS dan WFS; hanya-baca', 'WMS and WFS; read-only')}
                     >
-                      <Server size={16} strokeWidth={1.75} /> {tx('Layanan OGC', 'OGC service')}
+                      <AssetTypeIcon type="service" size={16} /> {tx('Layanan OGC', 'OGC service')}
                     </button>
                     {can(user, 'content:publish') && (
                       <button
@@ -485,7 +510,8 @@ export function CataloguePage() {
                           'REST/JSON; read-only, no data copied'
                         )}
                       >
-                        <Server size={16} strokeWidth={1.75} /> {tx('Layanan API', 'API service')}
+                        <AssetTypeIcon type="service" size={16} />{' '}
+                        {tx('Layanan API', 'API service')}
                       </button>
                     )}
                     <div className="menu-label">{tx('Layanan tile', 'Tile service')}</div>
@@ -496,7 +522,7 @@ export function CataloguePage() {
                         'Tiles from a WMTS server; read-only'
                       )}
                     >
-                      <Grid3x3 size={16} strokeWidth={1.75} /> {tx('Layanan WMTS', 'WMTS service')}
+                      <AssetTypeIcon type="tile" size={16} /> {tx('Layanan WMTS', 'WMTS service')}
                     </button>
                     <button
                       onClick={() => go('/catalogue/asset/add-tile?kind=xyz')}
@@ -505,7 +531,7 @@ export function CataloguePage() {
                         'Raster tiles from a {z}/{x}/{y} URL'
                       )}
                     >
-                      <Grid3x3 size={16} strokeWidth={1.75} /> XYZ Tiles
+                      <AssetTypeIcon type="tile" size={16} /> XYZ Tiles
                     </button>
                     <button
                       onClick={() => go('/catalogue/asset/add-tile?kind=tms')}
@@ -514,11 +540,12 @@ export function CataloguePage() {
                         'Raster tiles with a bottom-origin Y axis'
                       )}
                     >
-                      <Grid3x3 size={16} strokeWidth={1.75} /> TMS
+                      <AssetTypeIcon type="tile" size={16} /> TMS
                     </button>
                     <div className="menu-label">{tx('Unggah file', 'Upload file')}</div>
                     <button onClick={() => go('/catalogue/asset/add-file')}>
-                      <Upload size={16} strokeWidth={1.75} /> {tx('Unggah file', 'Upload file')}
+                      <Upload size={16} strokeWidth={1.75} style={{ color: typeColor('file') }} />{' '}
+                      {tx('Unggah file', 'Upload file')}
                     </button>
                   </div>
                 )}
@@ -536,7 +563,7 @@ export function CataloguePage() {
         className={`ws-layout ${tab === 'mine' ? 'has-folders' : ''} ${active ? 'has-drawer' : ''}`}
       >
         <div className="ws-side">
-          <nav className="ws-nav" aria-label={tx('Saring katalog', 'Filter the catalogue')}>
+          <nav className="ws-nav" aria-label={tx('Aset', 'Assets')}>
             <div className="ws-nav-head">{tx('Aset', 'Assets')}</div>
             {scopes.map(({ id, label, icon: I }) => (
               <button
@@ -548,7 +575,24 @@ export function CataloguePage() {
                 <I size={16} strokeWidth={1.75} /> {label}
               </button>
             ))}
-            <div className="ws-nav-head">{tx('Tipe aset', 'Asset type')}</div>
+          </nav>
+          {tab === 'mine' && (
+            <FolderSidebar
+              folders={folders}
+              rootCount={rootCount}
+              current={folderKey}
+              canCreate={canCreate}
+              adding={addingFolder}
+              onAdding={setAddingFolder}
+              onSelect={selectFolder}
+              onCreate={async (t) => void (await onCreateFolder(t))}
+              onRename={onRenameFolder}
+              onDelete={(f) => void onDeleteFolder(f)}
+              onDropItems={onDropItems}
+            />
+          )}
+          <nav className="ws-nav" aria-label={tx('Jenis aset', 'Asset type')}>
+            <div className="ws-nav-head">{tx('Jenis aset', 'Asset type')}</div>
             {TYPES.map((x) => (
               <button
                 key={x}
@@ -560,20 +604,6 @@ export function CataloguePage() {
               </button>
             ))}
           </nav>
-          {tab === 'mine' && (
-            <FolderSidebar
-              username={user?.username ?? ''}
-              folders={folders}
-              rootCount={rootCount}
-              current={folderKey}
-              canCreate={canCreate}
-              onSelect={selectFolder}
-              onCreate={async (t) => void (await onCreateFolder(t))}
-              onRename={onRenameFolder}
-              onDelete={(f) => void onDeleteFolder(f)}
-              onDropItems={onDropItems}
-            />
-          )}
         </div>
         <div className="ws-main">
           {tab === 'mine' && (
@@ -583,7 +613,7 @@ export function CataloguePage() {
                 onClick={() => selectFolder('all')}
                 disabled={folderKey === 'all'}
               >
-                {tx('Konten saya', 'My content')}
+                {tx('Aset saya', 'My assets')}
               </button>
               {currentFolderTitle !== null && (
                 <>
@@ -606,9 +636,9 @@ export function CataloguePage() {
               className="select ws-type"
               value={type}
               onChange={(e) => setType(e.target.value)}
-              aria-label={tx('Tipe', 'Type')}
+              aria-label={tx('Jenis', 'Type')}
             >
-              <option value="">{tx('Semua tipe', 'All types')}</option>
+              <option value="">{tx('Semua jenis', 'All types')}</option>
               {TYPES.map((x) => (
                 <option key={x} value={x}>
                   {typeName(x)}
@@ -627,7 +657,7 @@ export function CataloguePage() {
               <option value="views">{tx('Paling banyak dilihat', 'Most viewed')}</option>
             </select>
             <span className="toolbar-count">
-              {loading ? tx('Memuat…', 'Loading…') : tx('{n} aset', '{n} items', { n: total })}
+              {loading ? tx('Memuat…', 'Loading…') : tx('{n} aset', '{n} assets', { n: total })}
             </span>
             <div className="seg">
               <button
@@ -645,9 +675,21 @@ export function CataloguePage() {
                 <List size={15} strokeWidth={1.75} />
               </button>
             </div>
+            {selectable && items.length > 0 && !picking && (
+              <button
+                className="gh-btn ghost"
+                onClick={() => setSelecting(true)}
+                title={tx(
+                  'Pilih beberapa aset untuk dipindahkan ke folder',
+                  'Select several assets to move them to a folder'
+                )}
+              >
+                <SquareCheck size={16} strokeWidth={1.75} /> {tx('Pilih', 'Select')}
+              </button>
+            )}
           </div>
 
-          {selectable && items.length > 0 && (
+          {picking && items.length > 0 && (
             <div className={`ws-selbar ${selected.size ? 'on' : ''}`}>
               <label className="ws-check">
                 <input
@@ -665,24 +707,14 @@ export function CataloguePage() {
                   : tx('Pilih semua', 'Select all')}
               </label>
               {selected.size > 0 && (
-                <>
-                  <button className="gh-btn small" onClick={() => setMoveIds([...selected])}>
-                    <FolderInput size={14} strokeWidth={1.75} />{' '}
-                    {tx('Pindahkan ke folder…', 'Move to folder…')}
-                  </button>
-                  <button className="gh-btn ghost small" onClick={() => setSelected(new Set())}>
-                    {tx('Batal pilih', 'Clear selection')}
-                  </button>
-                </>
+                <button className="gh-btn small" onClick={() => setMoveIds([...selected])}>
+                  <FolderInput size={14} strokeWidth={1.75} />{' '}
+                  {tx('Pindahkan ke folder…', 'Move to folder…')}
+                </button>
               )}
-              {!selected.size && (
-                <span className="gh-muted small">
-                  {tx(
-                    'Centang item atau seret ke folder di samping.',
-                    'Check items or drag them onto a folder.'
-                  )}
-                </span>
-              )}
+              <button className="gh-btn ghost small push" onClick={stopPicking}>
+                {tx('Selesai', 'Done')}
+              </button>
             </div>
           )}
 
@@ -691,8 +723,8 @@ export function CataloguePage() {
               icon={Inbox}
               title={
                 q || type
-                  ? tx('Tidak ada aset yang cocok', 'No matching items')
-                  : tx('Belum ada aset di sini', 'No items here yet')
+                  ? tx('Tidak ada aset yang cocok', 'No matching assets')
+                  : tx('Belum ada aset di sini', 'No assets here yet')
               }
             >
               {(q || type) && (
@@ -707,8 +739,8 @@ export function CataloguePage() {
                 <article
                   key={`${parent ?? ''}${a.id}`}
                   className={`asset-tile ${selected.has(a.id) || a.id === activeId ? 'selected' : ''} ${parent ? 'ws-related' : ''}`}
-                  onClick={() => setActiveId(a.id)}
-                  onDoubleClick={() => open(a)}
+                  onClick={() => pick(a)}
+                  onDoubleClick={() => !picking && open(a)}
                   tabIndex={0}
                   onKeyDown={(e) =>
                     e.key === 'Enter' && e.target === e.currentTarget && setActiveId(a.id)
@@ -716,7 +748,7 @@ export function CataloguePage() {
                   {...dragProps(a)}
                 >
                   <div className="asset-tile-top">
-                    {selectable && mine(a) && (
+                    {picking && mine(a) && (
                       <input
                         type="checkbox"
                         className="ws-tile-check"
@@ -726,9 +758,7 @@ export function CataloguePage() {
                         aria-label={tx('Pilih {t}', 'Select {t}', { t: a.title })}
                       />
                     )}
-                    <span className="ui-icon-box">
-                      <AssetTypeIcon type={assetFacet(a)} />
-                    </span>
+                    <AssetTypeIcon box type={assetFacet(a)} />
                     <span className="asset-tile-type">{t('typeLabel.' + assetFacet(a))}</span>
                     <button
                       className={`ui-icon-btn sm fav ${a.favorited ? 'on' : ''}`}
@@ -787,9 +817,9 @@ export function CataloguePage() {
               <table className="gh-table">
                 <thead>
                   <tr>
-                    {selectable && <th className="ws-col-check" />}
+                    {picking && <th className="ws-col-check" />}
                     <th>{tx('Judul', 'Title')}</th>
-                    <th>{tx('Tipe', 'Type')}</th>
+                    <th>{tx('Jenis', 'Type')}</th>
                     <th>{tx('Akses', 'Access')}</th>
                     <th>{tx('Pemilik', 'Owner')}</th>
                     <th>{tx('Diubah', 'Modified')}</th>
@@ -802,11 +832,11 @@ export function CataloguePage() {
                     <tr
                       key={`${parent ?? ''}${a.id}`}
                       className={`clickable ${selected.has(a.id) || a.id === activeId ? 'selected' : ''} ${parent ? 'ws-related' : ''}`}
-                      onClick={() => setActiveId(a.id)}
-                      onDoubleClick={() => open(a)}
+                      onClick={() => pick(a)}
+                      onDoubleClick={() => !picking && open(a)}
                       {...dragProps(a)}
                     >
-                      {selectable && (
+                      {picking && (
                         <td className="ws-col-check" onClick={(e) => e.stopPropagation()}>
                           {mine(a) && (
                             <input
@@ -820,9 +850,7 @@ export function CataloguePage() {
                       )}
                       <td>
                         <div className="cell-title">
-                          <span className="ui-icon-box">
-                            <AssetTypeIcon type={assetFacet(a)} size={16} />
-                          </span>
+                          <AssetTypeIcon box type={assetFacet(a)} size={16} />
                           <button className="ws-title" aria-pressed={a.id === activeId}>
                             {a.title}
                           </button>
@@ -882,7 +910,6 @@ export function CataloguePage() {
       {moveIds && (
         <MoveDialog
           count={moveIds.length}
-          username={user?.username ?? ''}
           folders={folders}
           currentFolder={(() => {
             const fs = new Set(

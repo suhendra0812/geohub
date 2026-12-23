@@ -56,7 +56,7 @@ export function PopupBody({
             {!list.length && (
               <tr>
                 <td className="fp-muted">
-                  {tx('Tidak ada field yang ditampilkan.', 'No fields are displayed.')}
+                  {tx('Tidak ada kolom yang ditampilkan.', 'No fields are displayed.')}
                 </td>
               </tr>
             )}

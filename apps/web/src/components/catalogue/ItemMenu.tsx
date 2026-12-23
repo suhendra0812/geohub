@@ -23,7 +23,7 @@ export function ItemMenu({ variant, onDetails, onMove, onDelete }: ItemMenuProps
       items={[
         {
           icon: <Info size={16} strokeWidth={1.75} />,
-          label: tx('Detail aset', 'Item details'),
+          label: tx('Detail aset', 'Asset details'),
           onClick: onDetails
         },
         onMove && {

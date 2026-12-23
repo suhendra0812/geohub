@@ -18,7 +18,7 @@ import { useLanguage, tx } from '../i18n'
 import { LayerLegend, LayerSymbol } from './LayerLegend'
 import { filterActive, layerFeatures } from '../lib/layerView'
 import type { LayerTab } from './layer-panel/LayerPanel'
-import type { IconType } from './ui'
+import { AssetTypeIcon, type IconType } from './ui'
 
 interface SidebarProps {
   layers: LayerItem[]
@@ -59,9 +59,9 @@ function catalogKindLabel(k: CatalogKind): string {
     case 'raster':
       return 'Raster'
     case 'service':
-      return tx('Layanan Eksternal', 'External Service')
+      return tx('Layanan eksternal', 'External service')
     case 'tile':
-      return tx('Layanan Tile', 'Tile Service')
+      return tx('Layanan tile', 'Tile service')
   }
 }
 
@@ -525,7 +525,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <div key={ds.id} className={`catalog-card ${isAdded ? 'already-added' : ''}`}>
                         <div className="catalog-card-header">
                           <div className="catalog-badge-row">
-                            <span className="cat-badge">{catalogKindLabel(kind)}</span>
+                            <span className="cat-badge">
+                              <AssetTypeIcon type={kind} size={12} /> {catalogKindLabel(kind)}
+                            </span>
                             {kind === 'dataset' && (
                               <span className={`geom-badge badge-${ds.geometryType.toLowerCase()}`}>
                                 {ds.geometryType}

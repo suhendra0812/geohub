@@ -48,14 +48,14 @@ export function AddRasterAssetPage() {
       <PageHeader
         title={tx('Raster baru', 'New raster')}
         subtitle={tx(
-          'Unggah GeoTIFF (orthophoto, DEM). Berkas diubah menjadi Cloud Optimized GeoTIFF dalam EPSG:3857 dan bisa dipakai sebagai layer di Map Studio.',
+          'Unggah GeoTIFF (orthophoto, DEM). File diubah menjadi Cloud Optimized GeoTIFF dalam EPSG:3857 dan bisa dipakai sebagai layer di Map Studio.',
           'Upload a GeoTIFF (orthophoto, DEM). It is converted to a Cloud Optimized GeoTIFF in EPSG:3857 and can be used as a layer in Map Studio.'
         )}
       />
       {err && <div className="gh-alert err">{err}</div>}
       <div className="ds-card ds-form">
         <label>
-          <span>{tx('Berkas GeoTIFF', 'GeoTIFF file')} *</span>
+          <span>{tx('File GeoTIFF', 'GeoTIFF file')} *</span>
           <input
             type="file"
             accept=".tif,.tiff,image/tiff"
@@ -70,7 +70,7 @@ export function AddRasterAssetPage() {
         <label>
           <span>
             {tx(
-              'CRS sumber (jika berkas tidak menyebutkannya)',
+              'CRS sumber (jika file tidak menyebutkannya)',
               'Source CRS (when the file declares none)'
             )}
           </span>

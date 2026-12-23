@@ -1434,6 +1434,12 @@ async fn data_sources(c: &HistoryCtx) {
     assert!(seen.get("secrets_set").is_none_or(Value::is_null), "{seen}");
     let (_, list) = viewer.get(&format!("/api/assets?q={run}&type=datasource")).await;
     assert!(!list.to_string().contains("base_url"), "settings in listing: {list}");
+    // `facet` is the type as shown: a REST source is a service there, and still a `datasource` for `type`.
+    assert!(list.to_string().contains(&src), "{list}");
+    let (_, list) = viewer.get("/api/assets?facet=service&limit=200").await;
+    assert!(list.to_string().contains(&src), "{list}");
+    let (_, list) = viewer.get("/api/assets?facet=datasource&limit=200").await;
+    assert!(!list.to_string().contains(&src), "{list}");
     let (s, r) = viewer.put(&format!("/api/assets/{src}/secrets"), json!({ "token": "x" })).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "{r}");
 

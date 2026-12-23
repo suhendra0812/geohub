@@ -24,7 +24,7 @@ Everything is plain CSS custom properties, no CSS framework.
 
 ### Colour
 
-Use the role names, never the hex values: `--bg`, `--surface`, `--surface-2`, `--surface-hover`, `--surface-active`, `--border`, `--border-strong`, `--text`, `--text-2`, `--text-3`, `--accent` (+ `-hover`, `-fg`, `-soft`, `-soft-text`), `--ring`, `--hero-*` (the home hero, dark in both themes), `--contour`, `--info`, `--success`, `--warning`, `--danger` (each with `-soft`), and `--type-*` for asset types. Each name has a light and a dark value.
+Use the role names, never the hex values: `--bg`, `--surface`, `--surface-2`, `--surface-hover`, `--surface-active`, `--border`, `--border-strong`, `--text`, `--text-2`, `--text-3`, `--accent` (+ `-hover`, `-fg`, `-soft`, `-soft-text`), `--ring`, `--hero-*` (the home hero, dark in both themes), `--contour`, `--info`, `--success`, `--warning`, `--danger` (each with `-soft`), and `--type-*`, one colour per asset type. Those are for the icon of the type only: use `<AssetTypeIcon type>` (with `box` for the tinted square), and always show the name of the type or a label beside it. Each name has a light and a dark value.
 
 ### Type
 

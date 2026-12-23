@@ -98,8 +98,8 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
       {check && check.hidden.length > 0 && (
         <div className="gh-alert err">
           {tx(
-            'Peta Field ini terlihat oleh organisasi, tetapi item berikut masih privat: {t}. Ubah visibilitasnya di halaman masing-masing.',
-            'This deployment is visible to the organization, but these items are still private: {t}. Change their visibility on their own pages.',
+            'Peta Field ini terlihat oleh organisasi, tetapi aset berikut masih privat: {t}. Ubah aksesnya di halaman masing-masing.',
+            'This deployment is visible to the organization, but these assets are still private: {t}. Change their access on their own pages.',
             { t: check.hidden.join(', ') }
           )}
         </div>
@@ -107,8 +107,8 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
       {check && check.viewOnly.length > 0 && (
         <div className="gh-alert err">
           {tx(
-            'Organisasi hanya bisa melihat item ini: {t}. Agar bisa diedit di Field, bagikan peta Field ini ke tim atau orangnya, lalu tambahkan akses di sini.',
-            'The organization can only view these items: {t}. To let people edit in Field, share this deployment with their team or with them, then add the access here.',
+            'Organisasi hanya bisa melihat aset ini: {t}. Agar bisa diedit di Field, bagikan peta Field ini ke tim atau orangnya, lalu tambahkan akses di sini.',
+            'The organization can only view these assets: {t}. To let people edit in Field, share this deployment with their team or with them, then add the access here.',
             { t: check.viewOnly.join(', ') }
           )}
         </div>
@@ -116,8 +116,8 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
       {check && check.restricted.length > 0 && (
         <div className="gh-alert err">
           {tx(
-            'Item ini punya kebijakan data, jadi sebagian orang mungkin tidak melihat isinya: {t}.',
-            'These items have data policies, so some people may not see their content: {t}.',
+            'Aset ini punya kebijakan data, jadi sebagian orang mungkin tidak melihat isinya: {t}.',
+            'These assets have data policies, so some people may not see their content: {t}.',
             { t: check.restricted.join(', ') }
           )}
         </div>

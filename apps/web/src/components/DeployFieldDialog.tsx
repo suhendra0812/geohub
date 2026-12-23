@@ -146,7 +146,7 @@ export function DeployFieldDialog({
             <label className="save-map-field">
               <span>Folder</span>
               <select value={folder} onChange={(e) => setFolder(e.target.value)} disabled={busy}>
-                <option value="">{tx('(Akar konten saya)', '(My content root)')}</option>
+                <option value="">{tx('Tanpa folder', 'No folder')}</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.title}

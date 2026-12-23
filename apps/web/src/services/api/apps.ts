@@ -1,7 +1,7 @@
 import type { AppDefinition } from '../../types/portal'
 import { tx } from '../../i18n'
 
-// Icons are resolved from `id` (components/ui APP_ICONS) — monochrome by design.
+// Icon and colour come from `id`: APP_ICONS and appColor in components/ui.
 export const PORTAL_APPS: AppDefinition[] = [
   {
     id: 'map-studio',

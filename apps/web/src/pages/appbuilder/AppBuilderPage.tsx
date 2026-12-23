@@ -6,7 +6,14 @@ import type { PortalAsset } from '../../types/portal'
 import { can } from '../../types/portal'
 import { useAuth } from '../../auth'
 import { useLanguage, tx } from '../../i18n'
-import { AccessBadge, EmptyState, PageHeader, SearchInput, timeAgo } from '../../components/ui'
+import {
+  AccessBadge,
+  EmptyState,
+  PageHeader,
+  SearchInput,
+  timeAgo,
+  typeColor
+} from '../../components/ui'
 import { TEMPLATES, type TemplateDef } from '../../appbuilder/templates'
 import { guessFields, inferFields, type Feature } from '../../appbuilder/data'
 import { isAppConfig, type AppConfig, type GridLayout } from '../../appbuilder/types'
@@ -351,7 +358,11 @@ export function AppBuilderPage() {
                   {cfg ? (
                     <LayoutThumb app={cfg} />
                   ) : (
-                    <LayoutTemplate size={28} strokeWidth={1.25} />
+                    <LayoutTemplate
+                      size={28}
+                      strokeWidth={1.25}
+                      style={{ color: typeColor('app') }}
+                    />
                   )}
                 </button>
                 <div className="ab-appcard-body">

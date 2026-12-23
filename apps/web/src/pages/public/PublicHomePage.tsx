@@ -34,7 +34,7 @@ export function PublicHomePage() {
       try {
         const r = await searchAssets({
           q: q.trim(),
-          type: type || undefined,
+          facet: type || undefined,
           limit: PAGE,
           offset,
           sort: q.trim() ? undefined : 'created'
@@ -63,7 +63,7 @@ export function PublicHomePage() {
     <PublicLayout>
       <div className="page">
         <HomeHero
-          eyebrow={tx('Konten publik', 'Public content')}
+          eyebrow={tx('Aset publik', 'Public assets')}
           title={heroTitle || appName}
           subtitle={branding.hero_subtitle.trim() || t('hero.subtitle')}
           imageUrl={brandingAsset(branding.hero_image_url)}
@@ -77,7 +77,7 @@ export function PublicHomePage() {
             <SearchInput
               value={q}
               onChange={setQ}
-              placeholder={tx('Cari konten publik…', 'Search public content…')}
+              placeholder={tx('Cari aset publik…', 'Search public assets…')}
             />
             <select
               className="select"
@@ -98,8 +98,8 @@ export function PublicHomePage() {
           {state === 'error' && (
             <div className="gh-alert err">
               {tx(
-                'Konten tidak dapat dimuat. Coba lagi nanti.',
-                'The content could not be loaded. Try again later.'
+                'Aset tidak dapat dimuat. Coba lagi nanti.',
+                'The assets could not be loaded. Try again later.'
               )}
             </div>
           )}
@@ -109,13 +109,13 @@ export function PublicHomePage() {
               title={
                 q || type
                   ? tx('Tidak ada hasil', 'No results')
-                  : tx('Belum ada konten publik', 'No public content yet')
+                  : tx('Belum ada aset publik', 'No public assets yet')
               }
             >
               <span className="gh-muted">
                 {tx(
-                  'Masuk untuk melihat konten organisasi Anda.',
-                  'Sign in to see your organization’s content.'
+                  'Masuk untuk melihat aset organisasi Anda.',
+                  'Sign in to see your organization’s assets.'
                 )}
               </span>
             </EmptyState>
@@ -126,9 +126,7 @@ export function PublicHomePage() {
                 {items.map((a) => (
                   <button key={a.id} className="asset-tile" onClick={() => open(a)}>
                     <div className="asset-tile-top">
-                      <span className="ui-icon-box">
-                        <AssetTypeIcon type={assetFacet(a)} />
-                      </span>
+                      <AssetTypeIcon box type={assetFacet(a)} />
                       <span className="asset-tile-type">{t('typeLabel.' + assetFacet(a))}</span>
                     </div>
                     <div className="asset-tile-title">{a.title}</div>

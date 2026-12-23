@@ -50,14 +50,14 @@ export function AddFilePage() {
       <PageHeader
         title={tx('Unggah file', 'Upload file')}
         subtitle={tx(
-          'Simpan berkas apa adanya, misalnya dokumen, laporan atau gambar. Tidak diubah menjadi dataset.',
+          'Simpan file apa adanya, misalnya dokumen, laporan atau gambar. Tidak diubah menjadi dataset.',
           'Keep a file as it is, such as a document, report or image. It is not turned into a dataset.'
         )}
       />
       {err && <div className="gh-alert err">{err}</div>}
       <div className="ds-card">
         <label className="ds-form">
-          <span>{tx('Berkas', 'File')} *</span>
+          <span>{tx('File', 'File')} *</span>
           <input
             type="file"
             disabled={saving}

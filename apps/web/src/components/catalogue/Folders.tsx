@@ -6,7 +6,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
-  House,
+  Inbox,
   Layers,
   MoreHorizontal,
   Pencil,
@@ -160,29 +160,31 @@ function TitleInput({
 }
 
 export function FolderSidebar({
-  username,
   folders,
   rootCount,
   current,
   canCreate,
+  adding,
+  onAdding,
   onSelect,
   onCreate,
   onRename,
   onDelete,
   onDropItems
 }: {
-  username: string
   folders: ContentFolder[]
   rootCount: number
   current: FolderKey
   canCreate: boolean
+  /** The title field of a new folder is open. */
+  adding: boolean
+  onAdding: (on: boolean) => void
   onSelect: (k: FolderKey) => void
   onCreate: (title: string) => Promise<void>
   onRename: (f: ContentFolder, title: string) => Promise<void>
   onDelete: (f: ContentFolder) => void
   onDropItems: (folder: string | null, ids: string[]) => void
 }) {
-  const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   const total = rootCount + folders.reduce((s, f) => s + f.itemCount, 0)
   return (
@@ -192,7 +194,7 @@ export function FolderSidebar({
         {canCreate && (
           <button
             className="ui-icon-btn sm"
-            onClick={() => setAdding(true)}
+            onClick={() => onAdding(true)}
             title={tx('Folder baru', 'New folder')}
             aria-label={tx('Folder baru', 'New folder')}
           >
@@ -203,14 +205,14 @@ export function FolderSidebar({
       <FolderRow
         active={current === 'all'}
         icon={Layers}
-        label={tx('Semua konten saya', 'All my content')}
+        label={tx('Semua aset saya', 'All my assets')}
         count={total}
         onSelect={() => onSelect('all')}
       />
       <FolderRow
         active={current === 'root'}
-        icon={House}
-        label={username}
+        icon={Inbox}
+        label={tx('Tanpa folder', 'No folder')}
         count={rootCount}
         onSelect={() => onSelect('root')}
         onDrop={(ids) => onDropItems(null, ids)}
@@ -244,16 +246,16 @@ export function FolderSidebar({
         {adding && (
           <TitleInput
             initial=""
-            onCancel={() => setAdding(false)}
-            onSubmit={(t) => void onCreate(t).then(() => setAdding(false))}
+            onCancel={() => onAdding(false)}
+            onSubmit={(t) => void onCreate(t).then(() => onAdding(false))}
           />
         )}
       </div>
       {!folders.length && !adding && (
         <p className="ws-folders-hint">
           {tx(
-            'Kelompokkan konten Anda ke dalam folder. Seret item ke folder untuk memindahkannya.',
-            'Group your content into folders. Drag items onto a folder to move them.'
+            'Kelompokkan aset Anda ke dalam folder. Seret aset ke folder untuk memindahkannya.',
+            'Group your assets into folders. Drag assets onto a folder to move them.'
           )}
         </p>
       )}
@@ -263,7 +265,6 @@ export function FolderSidebar({
 
 export function MoveDialog({
   count,
-  username,
   folders,
   currentFolder,
   onMove,
@@ -271,7 +272,6 @@ export function MoveDialog({
   onClose
 }: {
   count: number
-  username: string
   folders: ContentFolder[]
   /** The items' current folder when they all share one (undefined = mixed). */
   currentFolder?: string | null
@@ -284,7 +284,7 @@ export function MoveDialog({
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const options: { id: string | null; title: string; icon: typeof Folder }[] = [
-    { id: null, title: username, icon: House },
+    { id: null, title: tx('Tanpa folder', 'No folder'), icon: Inbox },
     ...folders.map((f) => ({ id: f.id, title: f.title, icon: Folder }))
   ]
   const submit = async () => {
@@ -314,7 +314,7 @@ export function MoveDialog({
           <div>
             <div className="gh-modal-title">{tx('Pindahkan ke folder', 'Move to folder')}</div>
             <div className="gh-muted small">
-              {tx('{n} item dipilih', '{n} items selected', { n: count })}
+              {tx('{n} aset dipilih', '{n} assets selected', { n: count })}
             </div>
           </div>
           <button className="ui-icon-btn" onClick={onClose} aria-label={tx('Tutup', 'Close')}>

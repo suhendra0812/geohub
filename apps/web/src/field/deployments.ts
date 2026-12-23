@@ -59,7 +59,7 @@ async function readDeployment(id: string, fresh = false): Promise<DeploymentMeta
   const had = await db.get<DeploymentMeta>('deployments', id)
   const asset = await fetchAsset(id)
   if (asset.type !== 'field')
-    throw new Error(tx('Item ini bukan peta Field.', 'This item is not a field deployment.'))
+    throw new Error(tx('Aset ini bukan peta Field.', 'This asset is not a field deployment.'))
   const mapId = String(asset.config?.mapId ?? '')
   const map = await fetchAsset(mapId)
   const raw = (map.config ?? {}) as Partial<SavedMapConfig>

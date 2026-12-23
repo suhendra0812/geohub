@@ -66,7 +66,7 @@ export function SecurityPage() {
         <h3>{tx('Perangkat & sesi aktif', 'Devices & active sessions')}</h3>
         <p className="gh-muted small">
           {tx(
-            'Setiap login membuat sesi per perangkat. Cabut sesi yang tidak dikenali.',
+            'Setiap kali masuk, GeoHub membuat sesi per perangkat. Cabut sesi yang tidak dikenali.',
             "Every sign-in creates a session per device. Revoke sessions you don't recognize."
           )}
         </p>
@@ -186,13 +186,13 @@ export function SecurityPage() {
         <ol className="gh-muted small">
           <li>
             {tx(
-              'Minta berkas ZIP plugin GeoHub (geohub_qgis-<versi>.zip) dari administrator.',
+              'Minta file ZIP plugin GeoHub (geohub_qgis-<versi>.zip) dari administrator.',
               'Get the GeoHub plugin ZIP file (geohub_qgis-<version>.zip) from your administrator.'
             )}
           </li>
           <li>
             {tx(
-              'Di QGIS 4: Plugins → Manage and Install Plugins → Install from ZIP, pilih berkas itu lalu Install Plugin.',
+              'Di QGIS 4: Plugins → Manage and Install Plugins → Install from ZIP, pilih file itu lalu Install Plugin.',
               'In QGIS 4: Plugins → Manage and Install Plugins → Install from ZIP, choose the file and click Install Plugin.'
             )}
           </li>

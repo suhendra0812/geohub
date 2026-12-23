@@ -43,7 +43,7 @@ function initialCrs(l: InspectLayer): string {
   return ''
 }
 
-/** Catalogue → Buat Baru → Impor file → Impor dari berkas: one layer of a geodata file into a new dataset. */
+/** Catalogue → Buat Baru → Impor file → Impor dari file: one layer of a geodata file into a new dataset. */
 export function ImportFilePage() {
   const { tx } = useLanguage()
   const { user } = useAuth()
@@ -146,9 +146,7 @@ export function ImportFilePage() {
         const u = await waitForJob(id)
         if (!u) return
         if (u.status === 'error' || !u.inspect) {
-          setErr(
-            u.message || tx('Berkas tidak dapat diperiksa.', 'The file could not be inspected.')
-          )
+          setErr(u.message || tx('File tidak dapat diperiksa.', 'The file could not be inspected.'))
           if (opts.layer) setFailedLayer(opts.layer)
           else {
             setLayers([])
@@ -164,7 +162,7 @@ export function ImportFilePage() {
         } else {
           inspectedCrs.current = Object.fromEntries(ls.map((l) => [l.name, opts.s_srs ?? '']))
           if (ls.length === 0) {
-            setErr(tx('Berkas tidak berisi lapisan.', 'The file has no layers.'))
+            setErr(tx('File tidak berisi layer.', 'The file has no layers.'))
             setPhase('pick')
             return
           }
@@ -184,7 +182,7 @@ export function ImportFilePage() {
     if (!(FILE_IMPORT_EXTENSIONS as readonly string[]).includes(extOf(file.name))) {
       setErr(
         tx(
-          'Jenis berkas tidak didukung (yang didukung: {list}).',
+          'Jenis file tidak didukung (yang didukung: {list}).',
           'Unsupported file type (supported: {list}).',
           { list: FILE_IMPORT_EXTENSIONS.join(', ') }
         )
@@ -257,16 +255,16 @@ export function ImportFilePage() {
   const crsRequired = hasGeometry && !layer?.crs
 
   const missing: string[] = []
-  if (!layer) missing.push(tx('lapisan', 'layer'))
+  if (!layer) missing.push(tx('layer', 'layer'))
   if (layer && failedLayer === layer.name)
-    missing.push(tx('pemeriksaan lapisan yang berhasil', 'a successful layer inspection'))
+    missing.push(tx('pemeriksaan layer yang berhasil', 'a successful layer inspection'))
   if (crsRequired && !crs.trim()) missing.push('CRS')
   if (geometry.mode === 'xy' && (!xCol || !yCol)) missing.push(tx('kolom X/Y', 'X/Y columns'))
   if (geometry.mode === 'wkt' && !wktCol) missing.push(tx('kolom WKT', 'WKT column'))
   if (geometry.mode === 'native' && families.length === 0) {
     missing.push(
       tx(
-        'geometri titik, garis atau poligon di lapisan',
+        'geometri titik, garis atau poligon di layer',
         'point, line or polygon geometry in the layer'
       )
     )
@@ -359,7 +357,7 @@ export function ImportFilePage() {
         <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Kembali', 'Back')}
       </button>
       <PageHeader
-        title={tx('Impor dari berkas', 'Import from file')}
+        title={tx('Impor dari file', 'Import from file')}
         subtitle={tx(
           'Buat dataset baru dari Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON.',
           'Create a new dataset from a Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file.'
@@ -371,7 +369,7 @@ export function ImportFilePage() {
       {(phase === 'pick' || phase === 'uploading') && (
         <div className="ds-card">
           <label className="ds-form">
-            <span>{tx('Berkas', 'File')} *</span>
+            <span>{tx('File', 'File')} *</span>
             <input
               type="file"
               accept={ACCEPT}
@@ -446,12 +444,12 @@ export function ImportFilePage() {
                   setPhase('pick')
                 }}
               >
-                {tx('Pilih berkas lain', 'Choose another file')}
+                {tx('Pilih file lain', 'Choose another file')}
               </button>
             </div>
 
             <fieldset className="ds-form" disabled={busy || reinspecting}>
-              <legend>{tx('Lapisan', 'Layer')}</legend>
+              <legend>{tx('Layer', 'Layer')}</legend>
               {layers.map((l) => (
                 <label key={l.name} className="ds-radio">
                   <input
@@ -557,7 +555,7 @@ export function ImportFilePage() {
                       value={crs}
                       disabled={busy}
                       placeholder={
-                        layer.crs ? tx('CRS dari berkas', 'CRS from the file') : 'EPSG:32748'
+                        layer.crs ? tx('CRS dari file', 'CRS from the file') : 'EPSG:32748'
                       }
                       onChange={(e) =>
                         setCrsByLayer((prev) => ({ ...prev, [layer.name]: e.target.value }))
@@ -573,14 +571,14 @@ export function ImportFilePage() {
                     <span className="gh-muted small">
                       {layer.crs
                         ? tx(
-                            'Dari berkas: {crs}. Ubah hanya jika keliru.',
+                            'Dari file: {crs}. Ubah hanya jika keliru.',
                             'From the file: {crs}. Change it only if it is wrong.',
                             {
                               crs: layer.crs.epsg ? `EPSG:${layer.crs.epsg}` : 'WKT'
                             }
                           )
                         : tx(
-                            'Berkas tidak menyebut CRS. Isi kode EPSG (mis. EPSG:32748) atau WKT.',
+                            'File tidak menyebut CRS. Isi kode EPSG (mis. EPSG:32748) atau WKT.',
                             'The file does not state a CRS. Enter an EPSG code (e.g. EPSG:32748) or WKT.'
                           )}
                     </span>
@@ -621,13 +619,13 @@ export function ImportFilePage() {
 
                 {reinspecting && (
                   <p className="gh-muted small">
-                    {tx('Memeriksa lapisan…', 'Inspecting the layer…')}
+                    {tx('Memeriksa layer…', 'Inspecting the layer…')}
                   </p>
                 )}
                 {failedLayer === layer.name ? (
                   <p className="gh-muted small">
                     {tx(
-                      'Pemeriksaan lapisan ini gagal. Perbaiki CRS lalu tekan Enter untuk memeriksa lagi.',
+                      'Pemeriksaan layer ini gagal. Perbaiki CRS lalu tekan Enter untuk memeriksa lagi.',
                       'Inspecting this layer failed. Fix the CRS and press Enter to inspect it again.'
                     )}
                   </p>
@@ -644,7 +642,7 @@ export function ImportFilePage() {
                           <thead>
                             <tr>
                               <th>{tx('Nama', 'Name')}</th>
-                              <th>{tx('Tipe di berkas', 'Type in the file')}</th>
+                              <th>{tx('Tipe di file', 'Type in the file')}</th>
                               <th>{tx('Tipe GeoHub', 'GeoHub type')}</th>
                             </tr>
                           </thead>
@@ -692,7 +690,7 @@ export function ImportFilePage() {
               <label>
                 <span>{tx('Folder', 'Folder')}</span>
                 <select value={folder} onChange={(e) => setFolder(e.target.value)}>
-                  <option value="">{tx('(Akar konten saya)', '(My content root)')}</option>
+                  <option value="">{tx('Tanpa folder', 'No folder')}</option>
                   {folders.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.title}
@@ -757,7 +755,7 @@ export function ImportFilePage() {
             )}
             {canImportOther && (
               <button className="gh-btn ghost" onClick={importOther}>
-                {tx('Impor jenis lain dari berkas ini', 'Import another type from this file')}
+                {tx('Impor jenis lain dari file ini', 'Import another type from this file')}
               </button>
             )}
             {layers.length > 1 && (
@@ -769,7 +767,7 @@ export function ImportFilePage() {
                   setPhase('layers')
                 }}
               >
-                {tx('Impor lapisan lain', 'Import another layer')}
+                {tx('Impor layer lain', 'Import another layer')}
               </button>
             )}
           </div>

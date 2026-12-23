@@ -138,7 +138,7 @@ export function HomePage() {
               </button>
             </div>
             {assets.length === 0 ? (
-              <EmptyState icon={Layers} title={tx('Belum ada aset', 'No items yet')}>
+              <EmptyState icon={Layers} title={tx('Belum ada aset', 'No assets yet')}>
                 {can(user, 'content:create') && (
                   <button
                     className="gh-btn"
@@ -153,9 +153,7 @@ export function HomePage() {
                 {assets.map((a) => (
                   <button key={a.id} className="asset-tile" onClick={() => open(a)}>
                     <div className="asset-tile-top">
-                      <span className="ui-icon-box">
-                        <AssetTypeIcon type={assetFacet(a)} />
-                      </span>
+                      <AssetTypeIcon box type={assetFacet(a)} />
                       {a.favorited && (
                         <Star size={14} strokeWidth={1.75} className="asset-tile-star" />
                       )}

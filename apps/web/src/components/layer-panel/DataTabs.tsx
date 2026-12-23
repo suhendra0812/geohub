@@ -584,8 +584,8 @@ export function ExpressionTab({
 function sourceKind(layer: LayerItem): string {
   const service = layer.ogc?.serviceType ?? layer.serviceType
   if (service === 'WMTS' || service === 'XYZ' || service === 'TMS')
-    return tx('Layanan Tile', 'Tile Service')
-  if (service === 'WMS' || service === 'WFS') return tx('Layanan Eksternal', 'External Service')
+    return tx('Layanan tile', 'Tile service')
+  if (service === 'WMS' || service === 'WFS') return tx('Layanan eksternal', 'External service')
   if (layer.itemType === 'raster') return 'Raster'
   if (layer.isLive) return tx('Feed langsung', 'Live feed')
   if (layer.id.startsWith('user-draw-')) return tx('Digambar di peta', 'Drawn on the map')

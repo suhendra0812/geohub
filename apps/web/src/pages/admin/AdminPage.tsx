@@ -173,8 +173,8 @@ export function AdminPage() {
                   <th>{tx('Pengguna', 'Users')}</th>
                   <th>{tx('Peran', 'Role')}</th>
                   <th>{tx('Status', tx('Status', 'Status'))}</th>
-                  <th>{tx('Login terakhir', 'Last login')}</th>
-                  <th>{tx('Aset', 'Items')}</th>
+                  <th>{tx('Terakhir masuk', 'Last sign-in')}</th>
+                  <th>{tx('Aset', 'Assets')}</th>
                   <th />
                 </tr>
               </thead>

@@ -50,7 +50,7 @@ function describeRule(r: PolicyRule): string {
     r.principal.kind === 'any'
       ? tx('Semua yang punya akses', 'Everyone with access')
       : r.principal.kind === 'authenticated'
-        ? tx('Semua pengguna login', 'All signed-in users')
+        ? tx('Semua pengguna yang masuk', 'All signed-in users')
         : r.principal.kind === 'role'
           ? tx('Peran ≥ {r}', 'Role ≥ {r}', { r: r.principal.role })
           : `${r.principal.kind === 'team' ? tx('Tim', 'Team') : tx('Pengguna', 'User')} ${r.principal.id.slice(0, 8)}`
@@ -59,8 +59,8 @@ function describeRule(r: PolicyRule): string {
     ? `${tx('baris', 'rows')}: ${String(f.field ?? '')} ${String(f.op)} ${JSON.stringify(f.value ?? f.values ?? '')}`
     : tx('semua baris', 'all rows')
   const fields = r.fields
-    ? `${tx('kolom', 'columns')}: ${r.fields.join(', ') || tx('(tidak ada)', '(none)')}`
-    : tx('semua kolom', 'all columns')
+    ? `${tx('kolom', 'fields')}: ${r.fields.join(', ') || tx('(tidak ada)', '(none)')}`
+    : tx('semua kolom', 'all fields')
   return `${who} · ${rows} · ${fields}${r.editable ? tx(' · boleh edit', ' · can edit') : ''}`
 }
 
@@ -93,7 +93,7 @@ export function SharingPanel(props: {
       <p className="gh-muted">
         {tx(
           'Hanya pemilik atau pengelola yang dapat mengubah akses aset ini.',
-          'Only the owner or a manager can change access to this item.'
+          'Only the owner or a manager can change access to this asset.'
         )}
       </p>
     )
@@ -104,7 +104,7 @@ export function SharingPanel(props: {
 
   return (
     <>
-      <h4>{tx('Visibilitas dasar', 'Base visibility')}</h4>
+      <h4>{tx('Akses dasar', 'Base access')}</h4>
       <div className="gh-seg">
         {(asset.type === 'field'
           ? (['private', 'org'] as const) // Field needs a sign-in
@@ -336,7 +336,7 @@ export function PoliciesPanel(props: {
       <p className="gh-muted small">
         {tx(
           'Kebijakan membatasi baris dan kolom yang terlihat/diedit, ditegakkan di API, vector tile, ekspor dan sinkron offline. Setelah ada satu kebijakan, pengguna tanpa kebijakan yang cocok tidak melihat baris apa pun (deny by default). Pemilik & pengelola tidak dibatasi.',
-          'Policies limit which rows and columns are visible/editable, enforced in the API, vector tiles, exports and offline sync. Once a policy exists, users without a matching policy see no rows at all (deny by default). Owners & managers are not restricted.'
+          'Policies limit which rows and fields are visible/editable, enforced in the API, vector tiles, exports and offline sync. Once a policy exists, users without a matching policy see no rows at all (deny by default). Owners & managers are not restricted.'
         )}
       </p>
       <h4>{tx('Kebijakan aktif', 'Active policies')}</h4>
@@ -383,7 +383,7 @@ export function PoliciesPanel(props: {
             <option value="user">{tx('Pengguna', 'User')}</option>
             <option value="role">{tx('Peran minimal', 'Minimum role')}</option>
             <option value="authenticated">
-              {tx('Semua pengguna login', 'All signed-in users')}
+              {tx('Semua pengguna yang masuk', 'All signed-in users')}
             </option>
             <option value="any">
               {tx('Semua (termasuk publik)', 'Everyone (including public)')}
@@ -421,7 +421,7 @@ export function PoliciesPanel(props: {
 
       <div className="gh-grid">
         <label>
-          {tx('Filter baris: kolom', 'Row filter: column')}
+          {tx('Filter baris: kolom', 'Row filter: field')}
           <input
             list="gh-schema"
             value={field}
@@ -476,7 +476,7 @@ export function PoliciesPanel(props: {
           checked={fields !== null}
           onChange={(e) => setFields(e.target.checked ? [] : null)}
         />{' '}
-        {tx('Batasi kolom yang terlihat', 'Limit visible columns')}
+        {tx('Batasi kolom yang terlihat', 'Limit visible fields')}
       </label>
       {fields !== null && (
         <div className="gh-chips">
@@ -484,7 +484,7 @@ export function PoliciesPanel(props: {
             <span className="gh-muted small">
               {tx(
                 'Skema tidak diketahui — ketik nama kolom dipisah koma:',
-                'Schema unknown — type column names separated by commas:'
+                'Schema unknown — type field names separated by commas:'
               )}
             </span>
           )}
@@ -518,7 +518,7 @@ export function PoliciesPanel(props: {
       {fields !== null && relationKeys.some((k) => !fields.includes(k)) && (
         <p className="gh-alert small">
           {tx(
-            'Aturan ini menyembunyikan field kunci relasi; pengguna yang cocok tidak akan melihat relasi ini.',
+            'Aturan ini menyembunyikan kolom kunci relasi; pengguna yang cocok tidak akan melihat relasi ini.',
             'This rule hides a relation key; matching users will not see this relation.'
           )}
         </p>
@@ -559,7 +559,7 @@ export function PoliciesPanel(props: {
         <div className="gh-alert">
           {tx('Izin', 'Permission')}: <b>{preview.permission}</b> · {tx('baca', 'read')}:{' '}
           {preview.can_read ? tx('ya', 'yes') : tx('tidak', 'no')} · edit:{' '}
-          {preview.can_write ? tx('ya', 'yes') : tx('tidak', 'no')} · {tx('kolom', 'columns')}:{' '}
+          {preview.can_write ? tx('ya', 'yes') : tx('tidak', 'no')} · {tx('kolom', 'fields')}:{' '}
           {preview.fields
             ? preview.fields.join(', ') || tx('(tidak ada)', '(none)')
             : tx('semua', 'all')}

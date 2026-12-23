@@ -18,6 +18,7 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 | 0.12.0 | 2026-12-21 | Catalogue and Map Studio redesign | [Map Studio](modules/map-studio.md), [assets & Catalogue](modules/assets-catalogue.md) | #31 |
 | 0.13.0 | 2026-12-21 | Raster style & versioned images | [hosted rasters](modules/raster.md), [versioning](VERSIONING.md) | #34 |
 | 0.14.0 | 2026-12-22 | GeoHub Field on maps & production deployment | [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [deployment](DEPLOYMENT.md) | #40, #49, #51, #52, #53, #54 |
+| 0.15.0 | 2026-12-23 | Geometry editing & snapping | [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [runtime modes](modules/runtime-modes.md) | #56, #57, #58, #59, #60 |
 
 ## Before 0.1.0
 
@@ -117,6 +118,15 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 - **No lost edits**: refused edits stay on the device, and a stale form is reported as a conflict instead of overwriting.
 - **Map Studio** opens a saved map at its saved position, and saving it again keeps WFS features and the description.
 - **Deployment**: Caddy replaces nginx and serves HTTPS for staging and production; release images are published to GHCR.
+
+## 0.15.0 — Geometry editing & snapping
+
+- **GeoHub Field geometry**: the points of an existing feature can be moved, added and removed offline, with undo; coordinates, length and area are shown.
+- **GeoHub Field layout**: the map fills the screen, with an account and settings page, a legend and a compass.
+- **Snapping** to the corners and edges of visible layers, in Map Studio and in Field.
+- **Unsent changes** can be read as a list, and each map on the device has a menu: reload, sync, favorite, remove.
+- **Map Studio**: map tools and *Deploy to Field* sit beside *Save*, and the home button goes back to the saved view.
+- **Environment label**: everything that is not production is marked beside the logo and in the tab title.
 
 ## Next
 

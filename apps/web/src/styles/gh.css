@@ -183,21 +183,11 @@ a.gh-btn {
   margin: var(--space-2-5) 0;
 }
 
-/* ---- Text inputs & selects: one family. ---- */
-.input,
-.select,
-.lp-input,
-.ab-input,
-.gh-row input:not([type='checkbox']):not([type='radio']),
-.gh-row select,
-.gh-grid input:not([type='checkbox']):not([type='radio']),
-.gh-grid select,
-.gh-table select,
-.ds-form input:not([type='checkbox']):not([type='radio']),
-.ds-form select,
-.ds-form textarea,
-.ds-row select,
-.ds-card > label input {
+/* ---- Text inputs & selects: one family. Every field has this look, with or without a class.
+   The selectors weigh as little as an element, so any class can still change a field. ---- */
+input:where(:not([type='checkbox'], [type='radio'], [type='range'], [type='color'])),
+textarea,
+select {
   width: 100%;
   min-width: 0;
   height: var(--control-h-md);
@@ -208,6 +198,7 @@ a.gh-btn {
   color: var(--text);
   font: inherit;
   font-size: var(--input-font);
+  font-weight: 400;
   transition:
     border-color var(--dur) var(--ease),
     box-shadow var(--dur) var(--ease);
@@ -218,41 +209,44 @@ a.gh-btn {
 .select {
   width: auto;
 }
-.select,
-select.lp-input,
-select.ab-input {
-  padding-right: var(--space-6);
+.gh-row select {
+  max-width: 100%;
+}
+select {
   cursor: pointer;
 }
 /* The open list in the look of .menu. Browsers without it show their own list. */
 @supports (appearance: base-select) {
-  .select,
-  .select::picker(select) {
+  select,
+  select::picker(select) {
     appearance: base-select;
   }
-  .select {
-    display: inline-flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding-right: var(--space-2-5);
+  select {
+    display: inline-block;
+    position: relative;
+    align-content: center;
+    padding-right: 30px;
+    overflow: hidden;
+    white-space: nowrap;
+    vertical-align: middle;
   }
-  .select::picker-icon {
-    content: '';
-    flex: none;
-    width: 6px;
-    height: 6px;
-    margin: -3px 2px 0;
-    border: solid var(--text-3);
-    border-width: 0 1.75px 1.75px 0;
-    transform: rotate(45deg);
+  /* The arrow has the background of the field, so a long text ends before it. */
+  select::picker-icon {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237c8aa0' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    line-height: 0;
+    background: inherit;
   }
-  .select:open::picker-icon {
-    margin-top: 3px;
-    transform: rotate(225deg);
+  select:open::picker-icon {
+    transform: rotate(180deg);
   }
-  .select::picker(select) {
+  select::picker(select) {
     min-width: anchor-size(width);
+    max-width: min(420px, 100vw - 16px);
     /* 100% is the room between the field and the edge of the window; more would cover the field */
     max-height: min(420px, 100% - 12px);
     scrollbar-width: thin;
@@ -265,43 +259,52 @@ select.ab-input {
     color: var(--text);
     box-shadow: var(--shadow-lg);
   }
-  .select option {
+  select option {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
     min-height: 36px;
-    padding: 0 var(--space-2-5);
+    padding: var(--space-1) var(--space-2-5);
     border-radius: var(--radius-md);
     font-size: var(--text-base);
+    font-weight: 400;
+    white-space: normal;
     cursor: pointer;
   }
-  .select option:hover,
-  .select option:focus-visible {
+  select option:hover,
+  select option:focus-visible {
     outline: none;
     background: var(--surface-hover);
   }
-  .select option:checked {
+  select option:checked {
     background: var(--accent-soft);
     color: var(--accent-soft-text);
     font-weight: 600;
   }
-  .select option:checked:focus-visible {
+  select option:checked:focus-visible {
     box-shadow: inset 0 0 0 1px var(--accent);
   }
-  .select option::checkmark {
+  select option:disabled {
+    background: none;
+    color: var(--text-3);
+    cursor: not-allowed;
+  }
+  select option::checkmark {
     order: 1;
+  }
+  select optgroup {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-3);
   }
 }
 @media (pointer: coarse) {
-  .select option {
+  select option {
     min-height: 44px;
   }
 }
-textarea.input,
-textarea.ab-input,
-.lp-textarea,
-.ds-form textarea {
+textarea {
   height: auto;
   padding: var(--space-2) var(--space-2-5);
   resize: vertical;
@@ -316,26 +319,24 @@ textarea.ab-input,
 .input.sm {
   width: auto;
 }
-.input:focus,
-.select:focus,
-.lp-input:focus,
-.ab-input:focus,
-.gh-row input:focus,
-.gh-row select:focus,
-.gh-grid input:focus,
-.gh-grid select:focus,
-.gh-table select:focus,
-.ds-form input:focus,
-.ds-form select:focus,
-.ds-form textarea:focus,
-.ds-card > label input:focus {
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select
+):focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--ring);
 }
-input[type='file'].input,
-.ds-form input[type='file'],
-.gh-row input[type='file'] {
+/* A field inside a box that draws the border, with an icon beside it. */
+:is(.gs-input, .ep-search, .field-search, .ab-search-box) input {
+  padding: 0;
+  box-shadow: none;
+}
+:is(.ep-search, .ab-search-box) input {
+  height: 100%;
+}
+input[type='file'] {
   height: auto;
   padding: var(--space-1);
 }
@@ -351,16 +352,53 @@ input[type='file']::file-selector-button {
   font-size: var(--text-sm);
   cursor: pointer;
 }
-.input:disabled,
-.select:disabled,
-.lp-input:disabled,
-.ab-input:disabled,
-.ds-form input:disabled,
-.ds-form select:disabled,
-.ds-form textarea:disabled {
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select
+):disabled {
   background: var(--surface-2);
   color: var(--text-3);
   cursor: not-allowed;
+}
+
+/* ---- Pager: under every list and table. ---- */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2-5) 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.table-card > .pager,
+.ad-table-card > .pager {
+  padding: var(--space-2-5) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.pager select {
+  width: auto;
+  height: var(--control-h-sm);
+  font-size: var(--text-sm);
+}
+.pager-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  margin-left: auto;
+}
+.pager-nav > span {
+  padding: 0 var(--space-1);
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .pager select,
+  .pager .ui-icon-btn {
+    min-width: 44px;
+    height: 44px;
+  }
 }
 .gh-grid {
   display: grid;

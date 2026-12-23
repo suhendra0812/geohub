@@ -214,7 +214,7 @@ export const CATALOG_LIST: WidgetMeta[] = [
       icon: Table2,
       size: { w: 12, h: 8, minW: 3, minH: 4 },
       title: '',
-      defaults: ({ source }) => ({ source, search: true, pageSize: 50 })
+      defaults: ({ source }) => ({ source, search: true, pageSize: 10 })
     },
     {
       label: ['Tabel fitur', 'Feature table'],

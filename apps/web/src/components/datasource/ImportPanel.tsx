@@ -14,6 +14,7 @@ import type { PortalAsset } from '../../types/portal'
 import { tx } from '../../i18n'
 import { confirmDialog, errorDialog } from '../dialogs'
 import { scheduleLabel } from './ImportDialog'
+import { Pager, usePages } from '../ui'
 import './datasource.css'
 
 /** Settings → Impor: source, schedule, run history, refresh and detach. */
@@ -21,6 +22,7 @@ export function ImportPanel({ asset, onChanged }: { asset: PortalAsset; onChange
   const manage = asset.permission === 'manage'
   const [data, setData] = useState<ImportRuns | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const pages = usePages(data?.runs ?? [])
 
   const load = useCallback(async () => {
     try {
@@ -164,7 +166,7 @@ export function ImportPanel({ asset, onChanged }: { asset: PortalAsset; onChange
           </tr>
         </thead>
         <tbody>
-          {data.runs.map((r) => (
+          {pages.shown.map((r) => (
             <tr key={r.id} className={`run-${r.status}`}>
               <td>{new Date(r.created_at).toLocaleString()}</td>
               <td>{r.status}</td>
@@ -176,6 +178,7 @@ export function ImportPanel({ asset, onChanged }: { asset: PortalAsset; onChange
           ))}
         </tbody>
       </table>
+      <Pager {...pages.pager} />
     </>
   )
 }

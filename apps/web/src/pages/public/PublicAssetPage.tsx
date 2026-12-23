@@ -6,7 +6,8 @@ import type { PortalAsset } from '../../types/portal'
 import { useAuth } from '../../auth'
 import { useLanguage, tx } from '../../i18n'
 import { PublicLayout } from '../../layouts/PublicLayout'
-import { AssetTypeIcon, EmptyState, timeAgo, assetFacet } from '../../components/ui'
+import { EmptyState, timeAgo, assetFacet } from '../../components/ui'
+import { previewKind } from '../../lib/assetPreview'
 import '../../styles/asset-details.css'
 
 const AssetPreviewMap = lazy(() => import('../../components/asset/AssetPreviewMap'))
@@ -57,8 +58,6 @@ export function PublicAssetPage() {
       </PublicLayout>
     )
 
-  const hosted = asset.type === 'dataset'
-  const showMap = hosted || !!asset.extent
   return (
     <PublicLayout next={here}>
       <div className="page">
@@ -80,17 +79,11 @@ export function PublicAssetPage() {
             </Link>
           )}
         </div>
-        {showMap ? (
+        {previewKind(asset) && (
           <section className="ad-card ad-preview">
             <Suspense fallback={<div className="ad-map ad-map-wait" />}>
-              <AssetPreviewMap asset={asset} hosted={hosted} />
+              <AssetPreviewMap asset={asset} />
             </Suspense>
-          </section>
-        ) : (
-          <section className="ad-card ad-preview">
-            <div className={`ad-placeholder t-${asset.type}`}>
-              <AssetTypeIcon type={assetFacet(asset)} size={40} />
-            </div>
           </section>
         )}
         {asset.description && (

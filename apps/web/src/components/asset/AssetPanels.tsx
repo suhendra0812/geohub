@@ -3,6 +3,7 @@
 // "view as" preview, and file storage.
 import { Building2, Globe2, Lock, Paperclip, User, Users } from 'lucide-react'
 import { getLocale, tx } from '../../i18n'
+import { Pager, usePages } from '../ui'
 import { useMemo, useState } from 'react'
 import {
   ApiError,
@@ -83,6 +84,7 @@ export function SharingPanel(props: {
   onUnshare: (s: AssetShare) => void
 }) {
   const { asset, manage } = props
+  const sharePages = usePages(props.shares)
   const [ptype, setPtype] = useState<'user' | 'team'>('team')
   const [pid, setPid] = useState('')
   const [perm, setPerm] = useState('view')
@@ -152,7 +154,7 @@ export function SharingPanel(props: {
       )}
       <table className="gh-table">
         <tbody>
-          {props.shares.map((s) => (
+          {sharePages.shown.map((s) => (
             <tr key={s.principal_type + s.principal_id}>
               <td>
                 <span className="cell-title">
@@ -181,6 +183,7 @@ export function SharingPanel(props: {
           ))}
         </tbody>
       </table>
+      <Pager {...sharePages.pager} />
 
       <div className="gh-row">
         <select
@@ -278,6 +281,8 @@ export function PoliciesPanel(props: {
   const [previewUser, setPreviewUser] = useState('')
   const [preview, setPreview] = useState<EffectiveAccess | null>(null)
 
+  const policyPages = usePages(props.policies)
+
   if (!props.manage)
     return (
       <p className="gh-muted">
@@ -348,7 +353,7 @@ export function PoliciesPanel(props: {
           )}
         </p>
       )}
-      {props.policies.map((p) => (
+      {policyPages.shown.map((p) => (
         <div key={p.id} className="gh-policy">
           <div>
             <b>{p.name}</b>
@@ -359,6 +364,7 @@ export function PoliciesPanel(props: {
           </button>
         </div>
       ))}
+      <Pager {...policyPages.pager} />
 
       <h4>{tx('Tambah kebijakan', 'Add policy')}</h4>
       <div className="gh-grid">

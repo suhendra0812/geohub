@@ -29,7 +29,9 @@ import {
   EmptyState,
   StatCard,
   timeAgo,
-  assetFacet
+  assetFacet,
+  Pager,
+  usePages
 } from '../../components/ui'
 
 export function HomePage() {
@@ -41,6 +43,7 @@ export function HomePage() {
   const [total, setTotal] = useState<number | null>(null)
   const [publicCount, setPublicCount] = useState<number | null>(null)
   const [activity, setActivity] = useState<ActivityItem[]>([])
+  const activityPages = usePages(activity)
   const [teams, setTeams] = useState<PortalTeam[]>([])
   const [members, setMembers] = useState<OrgMember[]>([])
 
@@ -183,7 +186,7 @@ export function HomePage() {
               <div className="panel-empty">{tx('Belum ada aktivitas.', 'No activity yet.')}</div>
             )}
             <ul className="activity">
-              {activity.slice(0, 10).map((item) => (
+              {activityPages.shown.map((item) => (
                 <li key={item.id}>
                   <Avatar name={item.user} size={28} />
                   <div>
@@ -196,6 +199,7 @@ export function HomePage() {
                 </li>
               ))}
             </ul>
+            <Pager {...activityPages.pager} />
           </section>
         </aside>
       </div>

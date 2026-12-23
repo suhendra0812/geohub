@@ -12,7 +12,7 @@ import {
 import { getLocale, tx } from '../../i18n'
 import type { PortalAsset } from '../../types/portal'
 import { confirmDialog, errorDialog } from '../dialogs'
-import { EmptyState } from '../ui'
+import { EmptyState, Pager, usePages } from '../ui'
 import { errMsg } from './AssetPanels'
 
 const show = (v: unknown) =>
@@ -35,6 +35,7 @@ export function ConflictsPanel({
   const [items, setItems] = useState<SyncConflict[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const pages = usePages(items ?? [], status)
 
   const load = useCallback(async () => {
     try {
@@ -115,7 +116,7 @@ export function ConflictsPanel({
           }
         />
       )}
-      {items?.map((c) => {
+      {pages.shown.map((c) => {
         const sub = c.submitted?.properties ?? {}
         const cur = (c.current?.properties ?? {}) as Record<string, unknown>
         const keys = Object.keys(sub)
@@ -203,6 +204,7 @@ export function ConflictsPanel({
           </article>
         )
       })}
+      <Pager {...pages.pager} />
     </div>
   )
 }

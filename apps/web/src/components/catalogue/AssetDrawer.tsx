@@ -4,6 +4,7 @@ import { ArrowRight, Info, Share2, X } from 'lucide-react'
 import type { PortalAsset } from '../../types/portal'
 import { useLanguage, tx } from '../../i18n'
 import { AccessBadge, AssetTypeIcon, assetFacet, formatBytes, timeAgo } from '../ui'
+import { previewKind } from '../../lib/assetPreview'
 
 const AssetPreviewMap = lazy(() => import('../asset/AssetPreviewMap'))
 const SHOWN_LAYERS = 5
@@ -61,10 +62,10 @@ export function AssetDrawer({
         <p className="ws-drawer-meta">
           {a.owner} · {tx('Diperbarui', 'Updated')} {timeAgo(a.modified, lang)}
         </p>
-        {a.extent && (
+        {previewKind(a) && (
           <div className="ws-drawer-map">
             <Suspense fallback={null}>
-              <AssetPreviewMap key={a.id} asset={a} hosted={a.type === 'dataset'} />
+              <AssetPreviewMap key={a.id} asset={a} />
             </Suspense>
           </div>
         )}

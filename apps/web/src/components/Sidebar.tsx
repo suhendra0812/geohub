@@ -18,7 +18,7 @@ import { useLanguage, tx } from '../i18n'
 import { LayerLegend, LayerSymbol } from './LayerLegend'
 import { filterActive, layerFeatures } from '../lib/layerView'
 import type { LayerTab } from './layer-panel/LayerPanel'
-import { AssetTypeIcon, type IconType } from './ui'
+import { AssetTypeIcon, Pager, usePages, type IconType } from './ui'
 
 interface SidebarProps {
   layers: LayerItem[]
@@ -157,6 +157,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const matchesKind = catalogKind === 'all' || catalogKindOf(ds) === catalogKind
     return matchesFilter && matchesKind
   })
+  const catalogPages = usePages(
+    filteredCatalog,
+    [catalogScope, catalogKind, catalogSort, catalogFilter].join('\n')
+  )
 
   const actionsOf = (layer: LayerItem, index: number): CardAction[] => [
     {
@@ -466,7 +470,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <select
                     value={catalogScope}
                     onChange={(e) => setCatalogScope(e.target.value as 'all' | 'mine' | 'shared')}
-                    className="category-select"
+
                     aria-label={tx('Cakupan aset', 'Asset scope')}
                   >
                     <option value="all">{tx('Semua', 'All')}</option>
@@ -477,7 +481,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <select
                       value={catalogKind}
                       onChange={(e) => setCatalogKind(e.target.value as CatalogKind | 'all')}
-                      className="category-select"
+
                       aria-label={tx('Jenis aset', 'Asset type')}
                     >
                       <option value="all">{t('sidebar.catAll')}</option>
@@ -492,7 +496,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onChange={(e) =>
                         setCatalogSort(e.target.value as NonNullable<AssetQuery['sort']>)
                       }
-                      className="category-select"
+
                       aria-label={tx('Urutkan', 'Sort')}
                     >
                       <option value="modified">{tx('Terakhir diubah', 'Last modified')}</option>
@@ -518,7 +522,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {!catalogLoading && filteredCatalog.length === 0 && (
                     <p className="section-tip">{t('sidebar.catalogEmpty')}</p>
                   )}
-                  {filteredCatalog.map((ds) => {
+                  {catalogPages.shown.map((ds) => {
                     const isAdded = layers.some((l) => l.id === ds.id)
                     const kind = catalogKindOf(ds)
                     return (
@@ -559,6 +563,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     )
                   })}
                 </div>
+                <Pager {...catalogPages.pager} />
               </div>
             )}
           </div>

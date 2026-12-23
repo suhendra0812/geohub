@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ChevronDown,
@@ -42,12 +42,14 @@ import {
   AssetTypeIcon,
   EmptyState,
   PageHeader,
+  Pager,
   SearchInput,
   Tabs,
   formatBytes,
   timeAgo,
   assetFacet,
-  typeColor
+  typeColor,
+  usePaging
 } from '../../components/ui'
 import {
   DRAG_ITEMS_MIME,
@@ -165,7 +167,11 @@ export function CataloguePage() {
   const folderName = (id?: string | null) =>
     id ? folders.find((f) => f.id === id)?.title : undefined
 
+  const paging = usePaging([q, type, sort, tab, folderKey].join('\n'))
+  const { page, size, onPage } = paging
+  const run = useRef(0)
   const load = useCallback(async () => {
+    const id = ++run.current
     setLoading(true)
     try {
       const r = await searchAssets({
@@ -176,21 +182,25 @@ export function CataloguePage() {
         shared_with_me: tab === 'shared' || undefined,
         favorites: tab === 'favorites' || undefined,
         folder: tab === 'mine' && folderKey !== 'all' ? folderKey : undefined,
-        limit: 100
+        limit: size,
+        offset: page * size
       })
+      if (id !== run.current) return // a newer request is on its way
+      // The last items of the last page were moved or deleted.
+      if (!r.items.length && r.total) return onPage(Math.ceil(r.total / size) - 1)
       setItems(r.items)
       setTotal(r.total)
     } catch {
-      setItems([])
+      if (id === run.current) setItems([])
     } finally {
-      setLoading(false)
+      if (id === run.current) setLoading(false)
     }
-  }, [q, type, sort, tab, folderKey])
+  }, [q, type, sort, tab, folderKey, page, size, onPage])
 
   useEffect(() => {
-    const h = window.setTimeout(load, 200) // debounce typing
+    const h = window.setTimeout(load, q ? 200 : 0) // debounce typing
     return () => window.clearTimeout(h)
-  }, [load])
+  }, [load, q])
 
   // Deep link: /catalogue?asset=<id> → the asset details page.
   useEffect(() => {
@@ -228,7 +238,7 @@ export function CataloguePage() {
     if (!ok) return
     try {
       await deleteAsset(a.id)
-      setItems((list) => list.filter((x) => x.id !== a.id))
+      await load()
     } catch (e) {
       void errorDialog(e)
     }
@@ -268,7 +278,9 @@ export function CataloguePage() {
       : undefined
     return (
       <>
-        {parent && <span className="ws-related-chip">{tx('Tabel terkait', 'Related table')}</span>}
+        {(parent || (!hintParent && (a.relatedParents ?? []).length > 0)) && (
+          <span className="ws-related-chip">{tx('Tabel terkait', 'Related table')}</span>
+        )}
         {hintParent && (
           <span className="ws-related-hint">
             {tx('Terkait dengan', 'Related to')} {hintParent}
@@ -696,15 +708,19 @@ export function CataloguePage() {
                   type="checkbox"
                   checked={allSelected}
                   onChange={() =>
-                    setSelected(
-                      allSelected ? new Set() : new Set(items.filter(mine).map((a) => a.id))
-                    )
+                    setSelected((cur) => {
+                      const n = new Set(cur)
+                      for (const a of items.filter(mine))
+                        if (allSelected) n.delete(a.id)
+                        else n.add(a.id)
+                      return n
+                    })
                   }
-                  aria-label={tx('Pilih semua', 'Select all')}
+                  aria-label={tx('Pilih semua di halaman ini', 'Select all on this page')}
                 />
                 {selected.size
                   ? tx('{n} dipilih', '{n} selected', { n: selected.size })
-                  : tx('Pilih semua', 'Select all')}
+                  : tx('Pilih semua di halaman ini', 'Select all on this page')}
               </label>
               {selected.size > 0 && (
                 <button className="gh-btn small" onClick={() => setMoveIds([...selected])}>
@@ -891,6 +907,7 @@ export function CataloguePage() {
               </table>
             </div>
           )}
+          <Pager {...paging} total={total} />
         </div>
         {active && (
           <AssetDrawer
@@ -912,6 +929,8 @@ export function CataloguePage() {
           count={moveIds.length}
           folders={folders}
           currentFolder={(() => {
+            // Items picked on another page: their folder is not known here.
+            if (!moveIds.every((id) => items.some((a) => a.id === id))) return undefined
             const fs = new Set(
               items.filter((a) => moveIds.includes(a.id)).map((a) => a.folderId ?? null)
             )

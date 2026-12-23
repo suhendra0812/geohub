@@ -2,6 +2,7 @@ import { AlertTriangle, ChevronRight, Paperclip, Pencil, Plus, Trash2 } from 'lu
 import { Link } from 'react-router-dom'
 import type { UnsentItem } from '../../field/unsent'
 import { tx } from '../../i18n'
+import { Pager, usePages } from '../../components/ui'
 import { fmtTime } from './MapsTab'
 
 const KIND = {
@@ -20,12 +21,13 @@ export function UnsentTab({
   /** A map on this device that shows the dataset. */
   mapOf: (assetId: string) => string | undefined
 }) {
+  const pages = usePages(items)
   return (
     <section className="field-list">
       {items.length === 0 && (
         <p className="muted">{tx('Semua perubahan sudah terkirim.', 'All changes are sent.')}</p>
       )}
-      {items.map((item) => {
+      {pages.shown.map((item) => {
         const { icon: Icon, label } = KIND[item.kind]
         const map = item.onMap ? mapOf(item.assetId) : undefined
         const parts = [...item.fields, ...(item.reshaped ? [tx('geometri', 'geometry')] : [])]
@@ -68,6 +70,7 @@ export function UnsentTab({
           </div>
         )
       })}
+      <Pager {...pages.pager} />
     </section>
   )
 }

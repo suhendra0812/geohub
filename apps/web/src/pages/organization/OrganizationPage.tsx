@@ -29,11 +29,13 @@ import { BrandingSettings } from '../../components/BrandingSettings'
 import {
   Avatar,
   PageHeader,
+  Pager,
   SearchInput,
   StatCard,
   Tabs,
   formatBytes,
-  timeAgo
+  timeAgo,
+  usePages
 } from '../../components/ui'
 
 type Tab = 'overview' | 'members' | 'roles' | 'settings' | 'branding'
@@ -78,6 +80,8 @@ export function OrganizationPage() {
   const filtered = members.filter((m) =>
     [m.name, m.username, m.email].some((v) => v.toLowerCase().includes(q.toLowerCase()))
   )
+  const memberPages = usePages(filtered, q)
+  const privilegePages = usePages(catalog?.privileges ?? [])
   const isAdmin = can(user, 'org:admin')
 
   const save = async () => {
@@ -192,7 +196,7 @@ export function OrganizationPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((m) => (
+                {memberPages.shown.map((m) => (
                   <tr key={m.id}>
                     <td>
                       <div className="cell-title">
@@ -226,6 +230,7 @@ export function OrganizationPage() {
                 ))}
               </tbody>
             </table>
+            <Pager {...memberPages.pager} />
           </div>
         </>
       )}
@@ -249,14 +254,14 @@ export function OrganizationPage() {
                 </tr>
               </thead>
               <tbody>
-                {catalog?.privileges.map((p) => (
+                {privilegePages.shown.map((p) => (
                   <tr key={p}>
                     <td>
                       <code className="gh-code">{p}</code>
                     </td>
                     {ROLE_ORDER.map((r) => (
                       <td key={r} className="center">
-                        {catalog.roles.find((x) => x.role === r)?.privileges.includes(p) ? (
+                        {catalog?.roles.find((x) => x.role === r)?.privileges.includes(p) ? (
                           <Check size={16} strokeWidth={2} className="tick" />
                         ) : (
                           <span className="meta-dim">—</span>
@@ -267,6 +272,7 @@ export function OrganizationPage() {
                 ))}
               </tbody>
             </table>
+            <Pager {...privilegePages.pager} />
           </div>
         </>
       )}

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import { useLanguage, tx } from '../../i18n'
 import { TranslationKey } from '../../i18n/translations'
 import { OgcServiceType } from '../../types/map'
@@ -14,9 +13,15 @@ import {
   OgcLayerMeta
 } from '../../services/ogc'
 import { createAsset } from '../../services/api'
-import { PageHeader } from '../../components/ui'
-import { AssetBasicsCard, useAssetBasics } from '../../components/catalogue/AssetBasics'
-import '../../components/datasource/datasource.css'
+import { Pager, usePages } from '../../components/ui'
+import { basicsStep, useAssetBasics } from '../../components/catalogue/AssetBasics'
+import {
+  CreatePage,
+  Facts,
+  PreviewPanel,
+  StepForm,
+  useCancel
+} from '../../components/catalogue/StepForm'
 
 const SERVICE_OPTIONS: { value: OgcServiceType; desc: TranslationKey }[] = [
   { value: 'WFS', desc: 'addOgc.wfsDesc' },
@@ -32,19 +37,26 @@ export function AddOgcAssetPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const tile = params.get('service') === 'wmts'
+  const cancel = useCancel()
   const basics = useAssetBasics()
 
   const [serviceType, setServiceType] = useState<OgcServiceType>(tile ? 'WMTS' : 'WMS')
   const [url, setUrl] = useState('')
-  const [connecting, setConnecting] = useState(false)
   const [caps, setCaps] = useState<OgcCapabilities | null>(null)
   const [selectedLayer, setSelectedLayer] = useState<OgcLayerMeta | null>(null)
   const [connectError, setConnectError] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const layerPages = usePages(caps?.layers ?? [], caps ? url : '')
 
-  const handleConnect = async () => {
-    setConnecting(true)
+  /** Another server or service: the layers found belong to the old one. */
+  const forget = () => {
+    setCaps(null)
+    setSelectedLayer(null)
+    setConnectError('')
+  }
+
+  const handleConnect = async (): Promise<boolean> => {
     setConnectError('')
     setCaps(null)
     setSelectedLayer(null)
@@ -63,10 +75,10 @@ export function AddOgcAssetPage() {
       setCaps(result)
       setSelectedLayer(result.layers[0] || null)
       if (result.layers[0]?.title && !basics.title) basics.setTitle(result.layers[0].title)
+      return true
     } catch (e) {
       setConnectError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setConnecting(false)
+      return false
     }
   }
 
@@ -126,119 +138,145 @@ export function AddOgcAssetPage() {
   }
 
   return (
-    <div className="page-add-asset ds-page">
-      <button className="gh-btn ghost small" onClick={() => navigate(-1)} disabled={saving}>
-        <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Kembali', 'Back')}
-      </button>
-      <PageHeader
-        title={
-          tile
-            ? tx('Layanan WMTS baru', 'New WMTS service')
-            : tx('Layanan OGC baru', 'New OGC service')
-        }
-        subtitle={
-          tile
-            ? tx(
-                'Hubungkan server WMTS lalu pilih satu layer. Tile dibaca langsung dari server; tidak ada data yang disalin.',
-                'Connect a WMTS server and pick a layer. Tiles are read live from the server; no data is copied.'
-              )
-            : tx(
-                'Hubungkan server WMS atau WFS lalu pilih satu layer. Layer dibaca langsung dari server; tidak ada data yang disalin.',
-                'Connect a WMS or WFS server and pick a layer. The layer is read live from the server; no data is copied.'
-              )
-        }
-      />
-      {error && <div className="gh-alert err">{error}</div>}
-
-      <div className="ds-card">
-        <fieldset className="ds-form" disabled={saving}>
-          {!tile && <legend>{t('sidebar.ogc.serviceType')}</legend>}
-          {(tile ? [] : SERVICE_OPTIONS).map((opt) => (
-            <label key={opt.value} className="ds-radio">
-              <input
-                type="radio"
-                name="ogc-type"
-                checked={serviceType === opt.value}
-                onChange={() => setServiceType(opt.value)}
-              />
-              <span>
-                <strong>{opt.value}</strong> <span className="gh-muted small">{t(opt.desc)}</span>
-              </span>
-            </label>
-          ))}
-          <label>
-            <span>{t('addOgc.urlLabel')} *</span>
-            <input
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://server.example.com/geoserver/wms"
-              onKeyDown={(e) => e.key === 'Enter' && void handleConnect()}
-            />
-          </label>
-        </fieldset>
-        {connectError && <div className="gh-alert err">{connectError}</div>}
-        <div>
-          <button
-            type="button"
-            className="gh-btn"
-            onClick={() => void handleConnect()}
-            disabled={connecting || saving || !url.trim()}
-          >
-            {connecting ? t('addOgc.connecting') : t('addOgc.connect')}
-          </button>
-        </div>
-      </div>
-
-      {caps && (
-        <div className="ds-card">
-          <div className="ds-card-head">
-            <strong>
-              {caps.serviceType} · {t('addOgc.serviceTitle', { title: caps.title })}
-            </strong>
-          </div>
-          {caps.layers.length === 0 ? (
-            <p className="gh-muted small">{t('sidebar.ogc.noneAvailable')}</p>
-          ) : (
-            <fieldset className="ds-form" disabled={saving}>
-              <legend>{tx('Layer', 'Layer')}</legend>
-              {caps.layers.map((meta) => (
-                <label key={meta.name} className="ds-radio">
+    <CreatePage
+      title={
+        tile
+          ? tx('Layanan WMTS baru', 'New WMTS service')
+          : tx('Layanan OGC baru', 'New OGC service')
+      }
+      subtitle={
+        tile
+          ? tx(
+              'Hubungkan server WMTS lalu pilih satu layer. Tile dibaca langsung dari server; tidak ada data yang disalin.',
+              'Connect a WMTS server and pick a layer. Tiles are read live from the server; no data is copied.'
+            )
+          : tx(
+              'Hubungkan server WMS atau WFS lalu pilih satu layer. Layer dibaca langsung dari server; tidak ada data yang disalin.',
+              'Connect a WMS or WFS server and pick a layer. The layer is read live from the server; no data is copied.'
+            )
+      }
+      error={error}
+    >
+      <StepForm
+        busy={saving}
+        submitLabel={tx('Simpan layanan', 'Save service')}
+        busyLabel={tx('Menyimpan…', 'Saving…')}
+        onSubmit={() => void handleSubmit()}
+        onCancel={cancel}
+        steps={[
+          {
+            id: 'server',
+            title: tx('Server', 'Server'),
+            missing: url.trim() ? [] : [tx('URL layanan', 'the service URL')],
+            next: caps
+              ? undefined
+              : {
+                  label: t('addOgc.connect'),
+                  busyLabel: t('addOgc.connecting'),
+                  run: handleConnect
+                },
+            body: (
+              <div className="ds-form">
+                {!tile && (
+                  <div
+                    className="ds-options"
+                    role="radiogroup"
+                    aria-label={t('sidebar.ogc.serviceType')}
+                  >
+                    {SERVICE_OPTIONS.map((opt) => (
+                      <label key={opt.value} className="ds-radio">
+                        <input
+                          type="radio"
+                          name="ogc-type"
+                          checked={serviceType === opt.value}
+                          onChange={() => (setServiceType(opt.value), forget())}
+                        />
+                        <strong>{opt.value}</strong>
+                        <small className="gh-muted">{t(opt.desc)}</small>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <label>
+                  <span>{t('addOgc.urlLabel')} *</span>
                   <input
-                    type="radio"
-                    name="ogc-layer"
-                    checked={selectedLayer?.name === meta.name}
-                    onChange={() => pickLayer(meta)}
+                    type="url"
+                    value={url}
+                    onChange={(e) => (setUrl(e.target.value), forget())}
+                    placeholder="https://server.example.com/geoserver/wms"
                   />
-                  <span>
-                    <strong>{meta.title || meta.name}</strong>{' '}
-                    <span className="gh-muted small">{meta.name}</span>
-                  </span>
                 </label>
-              ))}
-            </fieldset>
-          )}
-        </div>
-      )}
+                {connectError && (
+                  <div className="gh-alert err" role="alert">
+                    {connectError}
+                  </div>
+                )}
+              </div>
+            ),
+            review: caps && (
+              <Facts
+                rows={[
+                  [tx('Server', 'Server'), caps.title],
+                  [tx('Layanan', 'Service'), caps.serviceType],
+                  ['URL', url.trim()]
+                ]}
+              />
+            )
+          },
+          {
+            id: 'layer',
+            title: 'Layer',
+            missing: selectedLayer ? [] : ['layer'],
+            body: caps && (
+              <>
+                {caps.layers.length === 0 ? (
+                  <p className="gh-muted small">{t('sidebar.ogc.noneAvailable')}</p>
+                ) : (
+                  <div className="ds-form" role="radiogroup" aria-label="Layer">
+                    {layerPages.shown.map((meta) => (
+                      <label key={meta.name} className="ds-radio">
+                        <input
+                          type="radio"
+                          name="ogc-layer"
+                          checked={selectedLayer?.name === meta.name}
+                          onChange={() => pickLayer(meta)}
+                        />
+                        <span>
+                          <strong>{meta.title || meta.name}</strong>{' '}
+                          <span className="gh-muted small">{meta.name}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <Pager {...layerPages.pager} />
+                {selectedLayer && (
+                  <PreviewPanel title={tx('Layer terpilih', 'Selected layer')}>
+                    <LayerFacts layer={selectedLayer} />
+                  </PreviewPanel>
+                )}
+              </>
+            ),
+            review: selectedLayer && <LayerFacts layer={selectedLayer} />
+          },
+          basicsStep(basics, tile ? 'tile' : 'service', {
+            titleLabel: tx('Judul layanan', 'Service title')
+          })
+        ]}
+      />
+    </CreatePage>
+  )
+}
 
-      {caps && selectedLayer && (
-        <>
-          <AssetBasicsCard
-            basics={basics}
-            titleLabel={tx('Judul layanan', 'Service title')}
-            disabled={saving}
-          />
-          <div>
-            <button
-              className="gh-btn"
-              disabled={saving || !basics.title.trim()}
-              onClick={() => void handleSubmit()}
-            >
-              {saving ? tx('Menyimpan…', 'Saving…') : tx('Simpan layanan', 'Save service')}
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+function LayerFacts({ layer }: { layer: OgcLayerMeta }) {
+  return (
+    <Facts
+      rows={[
+        [tx('Judul', 'Title'), layer.title],
+        [tx('Nama', 'Name'), layer.name],
+        ['CRS', layer.crs?.slice(0, 4).join(', ')],
+        [tx('Format', 'Format'), layer.formats?.slice(0, 4).join(', ')]
+      ]}
+    />
   )
 }

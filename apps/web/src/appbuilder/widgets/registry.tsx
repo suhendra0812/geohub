@@ -390,10 +390,10 @@ function TableSettings(props: SettingsProps) {
       />
       <Num
         label={tx('Baris per halaman', 'Rows per page')}
-        value={w.props.pageSize ?? 50}
-        min={10}
+        value={w.props.pageSize ?? 10}
+        min={5}
         max={500}
-        onChange={(v) => set({ pageSize: v ?? 50 })}
+        onChange={(v) => set({ pageSize: v ?? 10 })}
       />
       <FollowMap {...props} />
     </>

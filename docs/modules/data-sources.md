@@ -77,7 +77,8 @@ How some kinds behave:
 
 - *Buat Baru → Database* or *Layanan eksternal → ArcGIS REST / API* (Create → Database / External services; OGC services have their own entry): pick a kind, fill the generated form, *Uji koneksi* (Test connection), save.
 - Data source details:
-  - a resource browser and a preview grid;
+  - the *Koneksi* (Connection) tab: the settings that have a value as a table, with *Uji koneksi* and *Ubah* (Edit), which opens the form. Of the credentials it only says whether they are stored;
+  - a resource browser that opens one level at a time, with one pager and one search. The search reads folders and schemas that were not opened yet, 12 at a time because of the limit of 20 requests a minute; layers are found only in services that were opened. Beside it are the first 100 rows of the chosen resource;
   - *Impor sebagai dataset* (Import as dataset), with the key and geometry fields preselected. **Hidden for now** (`DATASOURCE_COPY_ENABLED = false` in `apps/web/src/config/features.ts`): database and external-service items are live read-only views and nothing is copied. The import endpoints stay on the server, and datasets imported earlier keep working;
   - the list of datasets imported from that source.
 - Imported dataset details:

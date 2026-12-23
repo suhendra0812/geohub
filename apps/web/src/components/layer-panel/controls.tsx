@@ -292,7 +292,7 @@ export function FieldSelect({
   value,
   onChange,
   types,
-  placeholder = '— pilih field —',
+  placeholder = tx('— pilih kolom —', '— choose a field —'),
   allowEmpty = true
 }: {
   fields: FieldInfo[]
@@ -376,9 +376,9 @@ export function TemplateInput({
         className="lp-insert"
         value=""
         onChange={(e) => insert(e.target.value)}
-        title="Sisipkan field"
+        title={tx('Sisipkan kolom', 'Insert a field')}
       >
-        <option value="">+ field</option>
+        <option value="">{tx('+ kolom', '+ field')}</option>
         {fields.map((f) => (
           <option key={f.name} value={f.name}>
             {f.alias}

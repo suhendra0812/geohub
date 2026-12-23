@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { confirmDialog } from '../../components/dialogs'
 import {
   ApiError,
@@ -13,7 +13,10 @@ import { useAuth } from '../../auth'
 import { can, type OrgMember } from '../../types/portal'
 import { tx } from '../../i18n'
 import { SsoSettings } from '../../components/SsoSettings'
+import { Pager, usePages } from '../../components/ui'
 
+/** Audit entries are loaded in parts of this size. */
+const AUDIT_CHUNK = 100
 const ROLES = ['viewer', 'member', 'publisher', 'admin'] as const
 const err = (e: unknown) => (e instanceof ApiError ? e.message : String((e as Error)?.message ?? e))
 
@@ -36,6 +39,11 @@ export function AdminPage() {
     role: 'member'
   })
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const memberPages = usePages(members)
+  const auditPages = usePages(audit, actionFilter)
+  /** The server has older entries than the ones loaded. */
+  const [older, setOlder] = useState(false)
+  const auditRun = useRef(0)
 
   const load = useCallback(async () => {
     try {
@@ -47,8 +55,15 @@ export function AdminPage() {
   }, [])
   const loadAudit = useCallback(
     async (before?: number) => {
+      const run = before ? auditRun.current : ++auditRun.current
       try {
-        const rows = await fetchAudit({ action: actionFilter || undefined, before, limit: 100 })
+        const rows = await fetchAudit({
+          action: actionFilter || undefined,
+          before,
+          limit: AUDIT_CHUNK
+        })
+        if (run !== auditRun.current) return // the filter changed meanwhile
+        setOlder(rows.length === AUDIT_CHUNK)
         setAudit((prev) => (before ? [...prev, ...rows] : rows))
       } catch (e) {
         setMsg({ ok: false, text: err(e) })
@@ -61,6 +76,12 @@ export function AdminPage() {
   useEffect(() => {
     if (tab === 'audit') void loadAudit()
   }, [tab, loadAudit])
+  // On the last page: get the next older entries, so there is a next page.
+  const { atEnd } = auditPages
+  useEffect(() => {
+    if (atEnd && older && audit.length) void loadAudit(audit[audit.length - 1].id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atEnd, older, audit])
 
   if (!can(user, 'users:admin'))
     return (
@@ -179,7 +200,7 @@ export function AdminPage() {
                 </tr>
               </thead>
               <tbody>
-                {members.map((m) => (
+                {memberPages.shown.map((m) => (
                   <tr key={m.id}>
                     <td>
                       <b>{m.name}</b> <span className="gh-muted">@{m.username}</span>
@@ -287,6 +308,7 @@ export function AdminPage() {
                 ))}
               </tbody>
             </table>
+            <Pager {...memberPages.pager} />
           </section>
 
           {editing && catalog && (
@@ -353,7 +375,7 @@ export function AdminPage() {
               </tr>
             </thead>
             <tbody>
-              {audit.map((a) => (
+              {auditPages.shown.map((a) => (
                 <tr key={a.id} title={JSON.stringify(a.details)}>
                   <td className="gh-muted">{new Date(a.created_at).toLocaleString()}</td>
                   <td>
@@ -369,14 +391,7 @@ export function AdminPage() {
               ))}
             </tbody>
           </table>
-          {audit.length >= 100 && (
-            <button
-              className="gh-btn ghost"
-              onClick={() => void loadAudit(audit[audit.length - 1].id)}
-            >
-              {tx('Muat lebih lama', 'Load older')}
-            </button>
-          )}
+          <Pager {...auditPages.pager} more={older} />
         </section>
       )}
     </div>

@@ -3,6 +3,7 @@ import { db, type ConflictRecord } from '../../field/db'
 import { discardQueued, isQueued } from '../../field/sync'
 import { confirmDialog } from '../../components/dialogs'
 import { tx } from '../../i18n'
+import { Pager, usePages } from '../../components/ui'
 
 const HEAD = {
   waiting: { icon: Hourglass, label: () => tx('Menunggu induk', 'Waiting for parent') },
@@ -21,6 +22,7 @@ export function IssuesTab({
   titleOf: (assetId: string) => string | undefined
   onChanged: () => Promise<void>
 }) {
+  const pages = usePages(issues)
   const discard = async (c: ConflictRecord) => {
     const ok = await confirmDialog({
       title: tx('Buang catatan ini?', 'Discard this record?'),
@@ -41,7 +43,7 @@ export function IssuesTab({
       {issues.length === 0 && (
         <p className="muted">{tx('Tidak ada masalah sinkronisasi.', 'No sync issues.')}</p>
       )}
-      {issues.map((c) => {
+      {pages.shown.map((c) => {
         const { icon: Icon, label } = HEAD[c.status]
         return (
           <div key={c.key} className="field-card column">
@@ -86,6 +88,7 @@ export function IssuesTab({
           </div>
         )
       })}
+      <Pager {...pages.pager} />
     </section>
   )
 }

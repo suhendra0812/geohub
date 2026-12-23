@@ -9,6 +9,7 @@ import {
 import type { AssetShare, PortalAsset } from '../../types/portal'
 import { confirmDialog } from '../dialogs'
 import { getLocale, tx } from '../../i18n'
+import { Pager, usePages } from '../ui'
 
 const levelOf = (g: MissingGrant) => (g.need === 'edit' ? 'Edit' : tx('Lihat', 'View'))
 const untilOf = (g: MissingGrant) =>
@@ -33,6 +34,7 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
   const [check, setCheck] = useState<AccessCheck | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const pages = usePages(check?.missing ?? [])
 
   const latest = useRef(0)
 
@@ -139,7 +141,7 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
       {check && check.missing.length > 0 && (
         <table className="gh-table">
           <tbody>
-            {check.missing.map((g) => (
+            {pages.shown.map((g) => (
               <tr key={g.principalType + g.principalId + g.assetId}>
                 <td>{g.principalName}</td>
                 <td>{g.title}</td>
@@ -150,6 +152,7 @@ export function FieldAccessCheck({ asset, shares }: { asset: PortalAsset; shares
           </tbody>
         </table>
       )}
+      <Pager {...pages.pager} />
       {grantable.length > 0 && (
         <button className="gh-btn" disabled={busy} onClick={() => void fix()}>
           {tx('Tambahkan akses yang kurang', 'Add the missing access')}

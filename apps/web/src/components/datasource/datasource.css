@@ -8,6 +8,7 @@
   justify-self: start;
 }
 .ds-view {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-4);
 }
@@ -26,6 +27,7 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
+.ds-card > .ad-h,
 .ds-card-head .ad-h {
   margin: 0;
 }
@@ -138,7 +140,7 @@ fieldset.ds-form,
   align-items: flex-end;
 }
 .ds-row > label {
-  flex: 1 1 180px;
+  flex: 1 1 140px;
 }
 .ds-actions {
   display: flex;
@@ -166,50 +168,169 @@ fieldset.ds-form,
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
-.ds-tree {
-  list-style: none;
-  margin: 0;
-  padding-left: 0;
+/* The connection as a table: name on the left, value on the right. */
+.ds-props {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
-.ds-tree .ds-tree {
-  padding-left: var(--space-5);
+.ds-props .sf-facts {
+  gap: 0;
+}
+.ds-props .sf-facts > div {
+  grid-template-columns: min(220px, 36%) 1fr;
+  padding: var(--space-2) var(--space-3);
+}
+.ds-props .sf-facts > div + div {
+  border-top: 1px solid var(--border);
+}
+.ds-lacking {
+  color: var(--danger);
+}
+/* Browse: the list beside the rows, above them where there is no room. */
+.ds-browse {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: var(--space-5);
+}
+.ds-browse-list {
+  min-width: 0;
+}
+.ds-browse-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: 180px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  text-align: center;
+}
+.ds-browse-empty p {
+  margin: 0;
+}
+@container (max-width: 760px) {
+  .ds-browse {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Tracks are minmax(0, …): long names wrap instead of pushing the list over the rows. */
+.ds-levels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.ds-levels > .gh-btn {
+  justify-self: start;
+}
+.ds-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.ds-crumbs > * {
+  overflow-wrap: anywhere;
+}
+.ds-crumbs button {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-soft-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-crumbs button:hover {
+  text-decoration: underline;
+}
+.ds-crumbs span {
+  color: var(--text);
+  font-weight: 600;
+}
+.ds-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-list:focus {
+  outline: none;
 }
 .ds-node {
   display: flex;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--space-2);
   width: 100%;
-  padding: var(--space-1) var(--space-1-5);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
-  color: inherit;
+  color: var(--text);
+  font: inherit;
   cursor: pointer;
   text-align: left;
 }
-.ds-node:hover,
+.ds-node svg {
+  flex: none;
+  color: var(--text-3);
+}
+.ds-node > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ds-node small {
+  display: block;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.ds-node:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.ds-node:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 .ds-node.on {
   background: var(--accent-soft);
+  color: var(--accent-soft-text);
+  font-weight: 600;
 }
-.ds-node em {
-  margin-left: auto;
-  font-style: normal;
+.ds-node.on svg {
+  color: inherit;
 }
-.ds-pad {
-  width: 14px;
+.ds-preview {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ds-preview h3 {
+  margin: 0;
+  font-size: var(--text-md, var(--text-base));
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.ds-preview .ds-card-head p {
+  margin: var(--space-1) 0 0;
 }
 .ds-grid {
   overflow: auto;
-  max-height: 360px;
+  max-height: 480px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
-.ds-grid table,
 .ds-runs {
   border-collapse: collapse;
   width: 100%;
   font-size: var(--text-sm);
 }
-.ds-grid th,
-.ds-grid td,
 .ds-runs th,
 .ds-runs td {
   padding: var(--space-1) var(--space-2);

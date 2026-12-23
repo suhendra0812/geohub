@@ -11,6 +11,7 @@ import {
 import { getLocale, tx } from '../../i18n'
 import type { PortalAsset } from '../../types/portal'
 import { confirmDialog, errorDialog } from '../dialogs'
+import { Pager, usePages } from '../ui'
 import { errMsg } from './AssetPanels'
 
 const show = (v: unknown) =>
@@ -42,6 +43,8 @@ export function FeatureHistoryPanel(props: {
   const [more, setMore] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
+  const pages = usePages(versions ?? [], featureId)
+
   const load = useCallback(
     async (before?: number) => {
       try {
@@ -61,6 +64,12 @@ export function FeatureHistoryPanel(props: {
     setErr(null)
     void load()
   }, [load])
+  // On the last page: get the next older versions, so there is a next page.
+  const { atEnd } = pages
+  useEffect(() => {
+    if (atEnd && more && versions?.length) void load(versions[versions.length - 1].version)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atEnd, more, versions])
 
   const restore = async (v: FeatureVersion) => {
     const ok = await confirmDialog({
@@ -96,7 +105,8 @@ export function FeatureHistoryPanel(props: {
       {!versions && !err && <p className="gh-muted">{tx('Memuat riwayat…', 'Loading history…')}</p>}
       {versions && (
         <ol className="ad-history-list">
-          {versions.map((v, i) => {
+          {pages.shown.map((v, row) => {
+            const i = pages.from + row
             const d = diffVersions(v, versions[i + 1])
             const first = i === versions.length - 1 && !more
             return (
@@ -143,14 +153,7 @@ export function FeatureHistoryPanel(props: {
           })}
         </ol>
       )}
-      {more && versions && (
-        <button
-          className="gh-btn ghost small"
-          onClick={() => void load(versions[versions.length - 1].version)}
-        >
-          {tx('Muat versi lebih lama', 'Load older versions')}
-        </button>
-      )}
+      <Pager {...pages.pager} more={more} />
       {start && (
         <p className="gh-muted small">
           {tx('Riwayat tersedia sejak', 'History available since')} {when(start)}

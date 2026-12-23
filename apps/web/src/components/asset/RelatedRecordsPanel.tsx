@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { fetchRelated, type AssetRelation } from '../../services/api'
 import { tx } from '../../i18n'
+import { Pager, usePages } from '../ui'
 
 /** Side panel: one parent feature's records in a related table (read with the table's own access). */
 export function RelatedRecordsPanel(props: {
@@ -14,6 +15,7 @@ export function RelatedRecordsPanel(props: {
   const { child, relation, parentFid, onClose } = props
   const [rows, setRows] = useState<GeoJSON.Feature[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const pages = usePages(rows ?? [], `${relation.id} ${parentFid}`)
 
   useEffect(() => {
     setRows(null)
@@ -42,7 +44,7 @@ export function RelatedRecordsPanel(props: {
       )}
       {rows && rows.length > 0 && (
         <ul className="ad-related-list">
-          {rows.map((f) => (
+          {pages.shown.map((f) => (
             <li key={String(f.id)}>
               <dl>
                 {Object.entries(f.properties ?? {})
@@ -60,6 +62,7 @@ export function RelatedRecordsPanel(props: {
           ))}
         </ul>
       )}
+      <Pager {...pages.pager} />
       <Link className="gh-btn ghost small" to={`/catalogue/item/${child}?tab=data`}>
         {tx('Buka tabel {n}', 'Open the {n} table', { n: relation.other.title })}
       </Link>

@@ -301,3 +301,4 @@ export function formatBytes(n: number): string {
   const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)))
   return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`
 }
+export { Pager, usePages, usePaging } from './Pager'

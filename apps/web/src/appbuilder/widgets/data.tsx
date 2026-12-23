@@ -12,6 +12,7 @@ import {
   Trash2,
   X
 } from 'lucide-react'
+import { Pager, usePages } from '../../components/ui'
 import { send } from '../../services/api/http'
 import {
   featureId,
@@ -67,8 +68,6 @@ export function TableWidget({ w }: { w: WidgetConfig }) {
   const cols = visibleFields(fields, p.fields)
   const [sort, setSort] = useState<{ k: string; dir: 1 | -1 } | null>(null)
   const [q, setQ] = useState('')
-  const [page, setPage] = useState(0)
-  const size = p.pageSize || 50
 
   const list = useMemo(() => {
     let out = rows
@@ -93,12 +92,14 @@ export function TableWidget({ w }: { w: WidgetConfig }) {
     }
     return out
   }, [rows, q, sort, cols])
-  useEffect(() => setPage(0), [q, sort, rows])
+  const { shown, pager } = usePages(
+    list,
+    [q, sort?.k, sort?.dir, rows.length].join('\n'),
+    p.pageSize || undefined
+  )
 
   const st = Status({ status, error, source: p.source })
   if (st) return st
-  const pages = Math.max(1, Math.ceil(list.length / size))
-  const shown = list.slice(page * size, page * size + size)
 
   return (
     <div className="ab-table">
@@ -156,23 +157,7 @@ export function TableWidget({ w }: { w: WidgetConfig }) {
         </table>
         {!shown.length && <div className="ab-placeholder">{tx('Tidak ada baris', 'No rows')}</div>}
       </div>
-      {pages > 1 && (
-        <div className="ab-table-foot">
-          <button className="ab-mini" disabled={page === 0} onClick={() => setPage(page - 1)}>
-            ‹
-          </button>
-          <span>
-            {page + 1} / {pages}
-          </span>
-          <button
-            className="ab-mini"
-            disabled={page >= pages - 1}
-            onClick={() => setPage(page + 1)}
-          >
-            ›
-          </button>
-        </div>
-      )}
+      <Pager {...pager} />
     </div>
   )
 }
@@ -268,11 +253,12 @@ export function ListWidget({ w }: { w: WidgetConfig }) {
       (a.properties?.[p.sortField] as number) > (b.properties?.[p.sortField] as number) ? dir : -dir
     )
   }, [rows, p.sortField, p.sortDir])
+  const { shown, pager } = usePages(sorted.slice(0, p.limit || 200), String(rows.length))
   const st = Status({ status, error, source: p.source })
   if (st) return st
   return (
     <div className="ab-list">
-      {sorted.slice(0, p.limit || 200).map((f) => {
+      {shown.map((f) => {
         const id = featureId(f)
         return (
           <button
@@ -291,6 +277,7 @@ export function ListWidget({ w }: { w: WidgetConfig }) {
         )
       })}
       {!rows.length && <div className="ab-placeholder">{tx('Tidak ada data', 'No data')}</div>}
+      <Pager {...pager} />
     </div>
   )
 }

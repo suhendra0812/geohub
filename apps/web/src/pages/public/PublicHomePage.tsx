@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, Globe2 } from 'lucide-react'
 import { searchAssets } from '../../services/api'
@@ -9,9 +9,16 @@ import { brandingAsset } from '../../services/api/branding'
 import { PublicLayout } from '../../layouts/PublicLayout'
 import { HomeHero } from '../../components/HomeHero'
 import { HomeFooter } from '../../components/HomeFooter'
-import { AssetTypeIcon, EmptyState, SearchInput, timeAgo, assetFacet } from '../../components/ui'
+import {
+  AssetTypeIcon,
+  EmptyState,
+  Pager,
+  SearchInput,
+  timeAgo,
+  assetFacet,
+  usePaging
+} from '../../components/ui'
 
-const PAGE = 24
 /** What a visitor can meet: sources of data (`datasource`) stay internal. */
 const TYPES: AssetType[] = ['map', 'app', 'dataset', 'raster', 'service', 'tile', 'file']
 
@@ -25,36 +32,35 @@ export function PublicHomePage() {
   const [items, setItems] = useState<PortalAsset[]>([])
   const [total, setTotal] = useState(0)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [more, setMore] = useState(false)
+  const paging = usePaging(q + '\n' + type)
+  const { page, size } = paging
 
   // A signed-out request only ever sees public items; the server decides, not this page.
-  const load = useCallback(
-    async (offset: number) => {
-      setMore(offset > 0)
+  useEffect(() => {
+    let active = true
+    const load = async () => {
       try {
         const r = await searchAssets({
           q: q.trim(),
           facet: type || undefined,
-          limit: PAGE,
-          offset,
+          limit: size,
+          offset: page * size,
           sort: q.trim() ? undefined : 'created'
         })
-        setItems((prev) => (offset ? [...prev, ...r.items] : r.items))
+        if (!active) return
+        setItems(r.items)
         setTotal(r.total)
         setState('ready')
       } catch {
-        setState('error')
-      } finally {
-        setMore(false)
+        if (active) setState('error')
       }
-    },
-    [q, type]
-  )
-
-  useEffect(() => {
-    const id = setTimeout(() => void load(0), q ? 250 : 0)
-    return () => clearTimeout(id)
-  }, [load, q])
+    }
+    const id = setTimeout(() => void load(), q ? 250 : 0)
+    return () => {
+      active = false
+      clearTimeout(id)
+    }
+  }, [q, type, page, size])
 
   const open = (a: PortalAsset) => navigate(a.type === 'app' ? `/apps/view/${a.id}` : `/p/${a.id}`)
   const heroTitle = branding.hero_title.trim()
@@ -142,17 +148,7 @@ export function PublicHomePage() {
                   </button>
                 ))}
               </div>
-              {items.length < total && (
-                <div style={{ textAlign: 'center', marginTop: 'var(--space-4)' }}>
-                  <button
-                    className="gh-btn ghost"
-                    disabled={more}
-                    onClick={() => void load(items.length)}
-                  >
-                    {tx('Muat lebih banyak', 'Load more')}
-                  </button>
-                </div>
-              )}
+              <Pager {...paging} total={total} />
             </>
           )}
         </section>

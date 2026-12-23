@@ -679,14 +679,9 @@ textarea.ab-input {
 .ab-table tbody tr.sel td {
   background: var(--accent-soft);
 }
-.ab-table-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
+.ab-table > .pager,
+.ab-list > .pager {
   padding: var(--space-1-5) var(--space-2-5);
-  font-size: var(--text-sm);
-  color: var(--text-3);
   border-top: 1px solid var(--border);
 }
 
@@ -1243,7 +1238,11 @@ textarea.ab-input {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: var(--space-2-5);
-  margin: var(--space-2) 0 var(--space-4);
+}
+.ab-new-tpl {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: var(--space-4);
 }
 .ab-tpl {
   display: flex;

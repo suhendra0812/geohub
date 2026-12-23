@@ -89,6 +89,8 @@ CSS media queries can't read custom properties, so the numbers are repeated in `
 <button class="gh-btn danger">Delete layer</button>
 ```
 
-**Inputs:** `.input`, `.select` and `textarea.input`, with `.sm` for compact rows. Fields inside `.gh-row`, `.gh-grid`, `.ds-form` and `.lp-*` panels get the same look automatically.
+**Inputs:** every `<input>`, `<textarea>` and `<select>` has the field look of `gh.css`, with or without a class: page CSS sets its width or height, never its look. `.input.sm` is for compact rows. A field with an icon in the same box is listed in `gh.css` too, so the box draws the border.
+
+**Making an asset:** `CreatePage` and `StepForm` (`components/catalogue/`): one part per step, then *Review* with the button that saves. A step says what is `missing` in words and gives a `review`. What was filled in is flat text on the sunken background (`Facts`, `PreviewPanel`), never in the look of a field.
 
 **Surfaces:** `.gh-card`, `.gh-table`, `.gh-tabs`, `.gh-seg`, `.gh-modal`, `.gh-alert` and `.ui-badge`. See `gh.css` and `tokens.css`.

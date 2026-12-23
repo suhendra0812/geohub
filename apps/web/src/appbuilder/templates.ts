@@ -261,7 +261,7 @@ export const TEMPLATES: TemplateDef[] = [
             tools: { zoom: true, scale: true, measure: true, fullscreen: true, locate: true }
           }
         })
-        .add('table', 3, 15, 6, 7, { props: { followMap: true, pageSize: 25 } })
+        .add('table', 3, 15, 6, 7, { props: { followMap: true, pageSize: 10 } })
         .add('chart', 9, 0, 3, 8, {
           title: tx('Komposisi', 'Composition'),
           props: { kind: 'donut', followMap: true, legend: false }

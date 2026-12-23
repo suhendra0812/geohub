@@ -24,20 +24,9 @@ import {
   type SchemaField
 } from '../services/api'
 import { getLocale, tx } from '../i18n'
+import { FIELD_NAME, FIELD_TYPES, fieldTypeLabel } from '../lib/schemaFields'
 import { confirmDialog } from './dialogs'
 import '../styles/schema.css'
-
-const TYPES: FieldDataType[] = ['text', 'integer', 'decimal', 'boolean', 'date']
-const typeLabel = (t: FieldDataType) =>
-  ({
-    text: tx('Teks', 'Text'),
-    integer: tx('Bilangan bulat', 'Integer'),
-    decimal: tx('Desimal', 'Decimal'),
-    boolean: tx('Ya/Tidak', 'Yes/No'),
-    date: tx('Tanggal', 'Date')
-  })[t]
-
-const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 
 interface Row extends SchemaField {
   key: string
@@ -60,7 +49,7 @@ function inferType(types: Record<string, number> | undefined): FieldDataType {
 
 function toRows(s: DatasetSchema): Row[] {
   return s.fields.map((f) => {
-    const dataType = TYPES.includes(f.dataType) ? f.dataType : 'text'
+    const dataType = FIELD_TYPES.includes(f.dataType) ? f.dataType : 'text'
     return {
       ...f,
       dataType,
@@ -326,7 +315,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
       const lower = r.name.trim().toLowerCase()
       const changedName = r.orig === null || r.orig !== r.name
       if (!r.name.trim()) out[r.key] = tx('Nama wajib diisi', 'Name is required')
-      else if (changedName && !NAME_RE.test(r.name))
+      else if (changedName && !FIELD_NAME.test(r.name))
         out[r.key] = tx(
           'Gunakan huruf, angka, dan _ (tidak diawali angka)',
           'Use letters, digits and _ (not starting with a digit)'
@@ -385,7 +374,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
       lines.push(
         tx('Ubah tipe (nilai dikonversi): {f}', 'Change type (values are converted): {f}', {
           f: retypes
-            .map((r) => `${r.name}: ${typeLabel(r.origType!)} → ${typeLabel(r.dataType)}`)
+            .map((r) => `${r.name}: ${fieldTypeLabel(r.origType!)} → ${fieldTypeLabel(r.dataType)}`)
             .join(', ')
         })
       )
@@ -522,7 +511,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                 </span>
                 <span className="sc-alias">{r.alias || '—'}</span>
                 <span>
-                  {typeLabel(r.dataType)}
+                  {fieldTypeLabel(r.dataType)}
                   {r.origType && r.origType !== r.dataType && (
                     <em className="sc-tag warn">{tx('dikonversi', 'converted')}</em>
                   )}
@@ -630,9 +619,9 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                           })
                         }
                       >
-                        {TYPES.map((t) => (
+                        {FIELD_TYPES.map((t) => (
                           <option key={t} value={t}>
-                            {typeLabel(t)}
+                            {fieldTypeLabel(t)}
                           </option>
                         ))}
                       </select>

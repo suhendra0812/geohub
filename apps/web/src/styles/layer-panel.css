@@ -252,14 +252,16 @@
   position: relative;
 }
 .lp-template .lp-input {
-  padding-right: 76px;
+  padding-right: 96px;
 }
 .lp-insert {
   position: absolute;
   top: 4px;
   right: 4px;
+  width: auto;
   height: 24px;
-  max-width: 68px;
+  max-width: 88px;
+  padding: 0 28px 0 var(--space-1-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-2);
@@ -1220,18 +1222,9 @@
   padding: var(--space-1-5) var(--space-2-5);
   border-top: 1px solid var(--border);
 }
-.at-foot .push {
+.at-foot .pager {
   flex: 1;
-}
-.at-size {
-  width: auto;
-  height: 28px;
-  font-size: var(--text-sm);
-}
-.at-page {
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
+  padding: 0;
 }
 
 /* ---------- legend + layer card ---------- */

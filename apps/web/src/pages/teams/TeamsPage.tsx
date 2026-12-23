@@ -16,7 +16,16 @@ import type { OrgMember, PortalTeam } from '../../types/portal'
 import { can } from '../../types/portal'
 import { useLanguage, tx } from '../../i18n'
 import { useAuth } from '../../auth'
-import { AccessBadge, Avatar, EmptyState, PageHeader, SearchInput, Tabs } from '../../components/ui'
+import {
+  AccessBadge,
+  Avatar,
+  EmptyState,
+  PageHeader,
+  Pager,
+  SearchInput,
+  Tabs,
+  usePages
+} from '../../components/ui'
 import { alertDialog, confirmDialog } from '../../components/dialogs'
 
 type Filter = 'all' | 'joined' | 'public'
@@ -54,6 +63,8 @@ export function TeamsPage() {
         (filter === 'public' && tm.access === 'public'))
     )
   })
+
+  const pages = usePages(list, filter + '\n' + q)
 
   const toggle = async (tm: PortalTeam) => {
     try {
@@ -105,7 +116,7 @@ export function TeamsPage() {
         <EmptyState icon={Users} title={t('teams.empty')} />
       ) : (
         <div className="card-grid">
-          {list.map((tm) => (
+          {pages.shown.map((tm) => (
             <article key={tm.id} className="team-card">
               <div className="team-card-head">
                 <Avatar name={tm.name} size={40} />
@@ -156,6 +167,7 @@ export function TeamsPage() {
           ))}
         </div>
       )}
+      <Pager {...pages.pager} />
 
       {creating && (
         <CreateTeamDialog
@@ -287,6 +299,7 @@ function TeamDialog({
     }
   }
 
+  const pages = usePages(data?.members ?? [])
   const inTeam = new Set(data?.members.map((m) => m.user_id))
   return (
     <div className="gh-modal-backdrop" onClick={onClose}>
@@ -325,7 +338,7 @@ function TeamDialog({
           )}
           <table className="gh-table">
             <tbody>
-              {data?.members.map((m) => (
+              {pages.shown.map((m) => (
                 <tr key={m.user_id}>
                   <td>
                     <div className="cell-title">
@@ -336,7 +349,7 @@ function TeamDialog({
                     </div>
                   </td>
                   <td>
-                    {data.can_manage && m.user_id !== user?.id ? (
+                    {data?.can_manage && m.user_id !== user?.id ? (
                       <select
                         className="input sm"
                         value={m.role}
@@ -358,7 +371,7 @@ function TeamDialog({
                     )}
                   </td>
                   <td className="row-actions">
-                    {data.can_manage && m.user_id !== user?.id && (
+                    {data?.can_manage && m.user_id !== user?.id && (
                       <button
                         className="ui-icon-btn sm"
                         title={tx('Keluarkan', 'Remove')}
@@ -372,6 +385,7 @@ function TeamDialog({
               ))}
             </tbody>
           </table>
+          <Pager {...pages.pager} />
           {data?.can_manage && (
             <div className="dialog-actions">
               <button

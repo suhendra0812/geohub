@@ -22,13 +22,22 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Map Studio: on a wide screen the layers and the properties panel both start open. Each closes with X (the properties with the X at the top of the settings bar, while the X in a panel closes that panel only) and opens again from a button in its corner of the map; the one for the layers shows how many there are. The map credits are in the bottom right corner; below 1280px they are an (i) button that opens them.
 - Map Studio on a phone: the buttons on the map are a bar at the top centre, as on a wide screen, instead of a column on the left.
 - Map Studio: layer cards have a switch to show the layer and one row of icon buttons. The settings bar is grouped into appearance (*Style*, *Labels*, *Pop-up*) and data (*Filter*, *Fields*, *Expressions*, *Source*).
-- Lists of choices in the filters look like the other menus of GeoHub (Chrome and Edge; other browsers show their own list).
+- Every list of choices, on every page, looks like the other menus of GeoHub (Chrome and Edge; other browsers show their own list).
+- Creating an asset goes in steps, one part at a time, and ends with a review of everything before it is saved. This is the same for datasets, tables, file imports, rasters, files, services, tile services, databases and apps.
+- New vector dataset: a field is added with *Add* and then listed under the form, where it can be removed. A new table can have its fields from the start too.
+- Asset overview: the map preview is there only for assets that can draw their data, which are datasets with geometry and processed rasters. A raster shows its image instead of its outline. The same goes for the summary in the Catalogue and the public page.
+- Databases and external services: the *Database* tab is now *Connection*. It shows the settings as a table, and the form only after *Edit*. *Browse data* has the list beside the rows, opened one level at a time with one search for the whole source and one pager, and shows the first 100 rows instead of 20.
+- Every text field looks the same, also where it had the look of the browser, such as the fields of a new vector dataset.
+- Lists and tables are shown in pages of 10, with 25, 50 or 100 as a choice under the list. This includes the Catalogue, which showed the first 100 assets only, the public home page, App Builder, teams, members, the audit log, the data and settings of an asset, Map Studio and GeoHub Field. In App Builder, a new *Table* has 10 rows per page; saved tables keep their number.
 - Catalogue: the type *Databases & Services* is now *Database*. ArcGIS and REST connections are shown, and filtered, as *External service* everywhere. In Indonesian, *Tile Service* is *Layanan tile* and a field deployment is *Peta Field*.
 - One word per concept in the whole app: *My assets* instead of *My content*, *asset* instead of *item*, *No folder* instead of the user name in the folder list. In Indonesian also *jenis*, *kolom*, *file* and *layer* instead of *tipe*, *field*, *berkas* and *lapisan*.
 
 ### Fixed
+- GeoHub Field: when the session ended during a sync, unsent changes were listed as refused by the server. The sync now stops and asks to sign in again.
+- Data source: *Cancel* while editing the connection drops what was typed. It stayed in the form until the page was reloaded, passwords included.
 - Catalogue on a small screen: the *Create* menu opened partly off the screen.
 - Map Studio: the scale bar showed twice the real distance.
+- Map Studio: the map tools no longer cover the title of the *Edit attributes* window.
 - Map Studio: the message after a failed save was red text on red.
 - Map Studio on a phone: the two panel buttons no longer cover the page buttons of the attribute table.
 

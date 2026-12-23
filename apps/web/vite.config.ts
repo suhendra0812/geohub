@@ -1,8 +1,22 @@
+import { execFileSync } from 'node:child_process';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig(({ mode }) => {
+/** How far the working copy is past the last release, e.g. `+5.g1a1e4e9`; empty on the release itself. */
+function buildMark(): string {
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    const [, ahead, commit] =
+      /-(\d+)-(g[0-9a-f]+)$/.exec(git('describe', '--tags', '--long', '--match', 'v*')) ?? [];
+    return Number(ahead) ? `+${ahead}.${commit}` : '';
+  } catch {
+    return ''; // no git, or a clone without tags
+  }
+}
+
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   // Same-origin in the browser; the dev server proxies /api to the Rust API.
   const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:8080';
@@ -13,6 +27,8 @@ export default defineConfig(({ mode }) => {
   };
 
   return {
+    // Only the dev server: a released build is identified by its version alone.
+    define: { __BUILD_MARK__: JSON.stringify(command === 'serve' ? buildMark() : '') },
     plugins: [
       react(),
       VitePWA({

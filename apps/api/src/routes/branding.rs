@@ -180,7 +180,11 @@ async fn branding_json(state: &AppState, org: Option<Uuid>) -> Result<Value> {
     }))
 }
 
-fn no_cache(body: Value) -> Response {
+/// The branding, with what identifies this deployment: the web app shows both on every page.
+fn respond(state: &AppState, mut body: Value) -> Response {
+    body["environment"] = json!(state.config.env_label);
+    body["api_version"] = json!(state.config.app_version);
+
     let mut res = Json(body).into_response();
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
     res
@@ -189,7 +193,7 @@ fn no_cache(body: Value) -> Response {
 /// `GET /api/branding`
 pub async fn get(State(state): State<AppState>, MaybeAuth(p): MaybeAuth) -> Result<Response> {
     let org = org_for(&state, p.as_ref()).await?;
-    Ok(no_cache(branding_json(&state, org).await?))
+    Ok(respond(&state, branding_json(&state, org).await?))
 }
 
 /// `GET /api/branding/{org}/{slot}` — the image bytes. URLs carry `?v=` so
@@ -245,7 +249,7 @@ pub async fn put_text(State(state): State<AppState>, Auth(p): Auth, meta: ReqMet
         Event::new("org.branding.updated").target("org", p.org_id, None).details(json!({ "fields": "text" })),
     )
     .await;
-    Ok(no_cache(branding_json(&state, Some(p.org_id)).await?))
+    Ok(respond(&state, branding_json(&state, Some(p.org_id)).await?))
 }
 
 /// `PUT /api/organization/branding/{slot}` — raw image bytes as the body.
@@ -278,7 +282,7 @@ pub async fn put_image(
         Event::new("org.branding.updated").target("org", p.org_id, None).details(json!({ "fields": col })),
     )
     .await;
-    Ok(no_cache(branding_json(&state, Some(p.org_id)).await?))
+    Ok(respond(&state, branding_json(&state, Some(p.org_id)).await?))
 }
 
 /// `DELETE /api/organization/branding/{slot}` — back to the default image.
@@ -294,7 +298,7 @@ pub async fn delete_image(State(state): State<AppState>, Auth(p): Auth, meta: Re
         Event::new("org.branding.updated").target("org", p.org_id, None).details(json!({ "fields": col, "removed": true })),
     )
     .await;
-    Ok(no_cache(branding_json(&state, Some(p.org_id)).await?))
+    Ok(respond(&state, branding_json(&state, Some(p.org_id)).await?))
 }
 
 #[cfg(test)]

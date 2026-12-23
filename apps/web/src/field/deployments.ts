@@ -5,6 +5,7 @@ import { BASEMAPS, DEFAULT_BASEMAP } from '../services/basemaps'
 import { fieldLayerMode } from '../lib/fieldLayers'
 import type { PortalAsset } from '../types/portal'
 import { tx } from '../i18n'
+import { removeBasemap } from './basemap'
 import {
   db,
   type DatasetMeta,
@@ -226,6 +227,7 @@ export function removeDeployment(id: string): Promise<string[]> {
     const d = await db.get<DeploymentMeta>('deployments', id)
     if (!d) return []
     await db.del('deployments', id)
+    await removeBasemap(id).catch(() => {}) // the map itself is gone either way
     return release(Object.keys(d.datasets))
   })
 }

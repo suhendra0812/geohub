@@ -79,7 +79,9 @@ export default defineConfig(({ command, mode }) => {
             {
               // Basemap styles, glyphs, sprites and tiles (OpenFreeMap / OSM / Esri):
               // keep what the user has viewed so maps still render offline.
-              urlPattern: ({ url }) =>
+              // `no-store`: an area being downloaded for offline use, which Field keeps itself.
+              urlPattern: ({ url, request }) =>
+                request.cache !== 'no-store' &&
                 /(^|\.)openfreemap\.org$|(^|\.)tile\.openstreetmap\.org$|(^|\.)arcgisonline\.com$|(^|\.)cartocdn\.com$|(^|\.)opentopomap\.org$|^demotiles\.maplibre\.org$/.test(url.hostname),
               handler: 'CacheFirst',
               options: {

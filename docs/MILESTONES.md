@@ -19,6 +19,7 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 | 0.13.0 | 2026-12-21 | Raster style & versioned images | [hosted rasters](modules/raster.md), [versioning](VERSIONING.md) | #34 |
 | 0.14.0 | 2026-12-22 | GeoHub Field on maps & production deployment | [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [deployment](DEPLOYMENT.md) | #40, #49, #51, #52, #53, #54 |
 | 0.15.0 | 2026-12-23 | Geometry editing & snapping | [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [runtime modes](modules/runtime-modes.md) | #56, #57, #58, #59, #60 |
+| 0.16.0 | 2026-12-23 | Offline basemap & form drafts | [sync & Field](modules/sync-field.md) | #62, #63 |
 
 ## Before 0.1.0
 
@@ -127,6 +128,13 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 - **Unsent changes** can be read as a list, and each map on the device has a menu: reload, sync, favorite, remove.
 - **Map Studio**: map tools and *Deploy to Field* sit beside *Save*, and the home button goes back to the saved view.
 - **Environment label**: everything that is not production is marked beside the logo and in the tab title.
+
+## 0.16.0 — Offline basemap & form drafts
+
+- **Offline basemap**: an officer downloads the basemap of a chosen area to the device, up to 50 MB per map, and can resume an interrupted download.
+- **Form drafts**: a form that was not saved in GeoHub Field is kept on the device, with its photos and geometry, when the app closes.
+- **Years** are shown without a thousands separator.
+- **Automated web tests** run on every pull request.
 
 ## Next
 

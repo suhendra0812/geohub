@@ -330,6 +330,13 @@
   margin-top: var(--space-4);
 }
 
+.field-version {
+  margin-top: var(--space-4);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+
 /* ---- notices */
 .field-note {
   display: flex;

@@ -8,6 +8,7 @@ How GeoHub moves from a laptop to a server. For local work see [DEVELOPMENT.md](
 |---|---|---|---|
 | Where | a developer's machine | a separate host | the live host |
 | `APP_ENV` | `development` | `production` | `production` |
+| `GEOHUB_ENV_LABEL` (shown beside the logo) | empty: shows `DEV` | `STAGING` | empty: shows nothing |
 | Images | built from source | released images | released images |
 | Data | seed or throwaway | test data, or an anonymised copy | real |
 | Updated by | the developer | a release candidate tag | a final release tag |

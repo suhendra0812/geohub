@@ -11,6 +11,9 @@ export interface Branding {
   logo_url: string | null
   hero_image_url: string | null
   favicon_url: string | null
+  /** Name of a deployment that is not production ("DEV", "STAGING"). */
+  environment: string | null
+  api_version: string
 }
 
 export type BrandingImage = 'logo' | 'hero' | 'favicon'
@@ -36,7 +39,9 @@ export const EMPTY_BRANDING: Branding = {
   show_app_name: true,
   logo_url: null,
   hero_image_url: null,
-  favicon_url: null
+  favicon_url: null,
+  environment: null,
+  api_version: ''
 }
 
 export function fetchBranding(): Promise<Branding> {

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-import { Avatar, Logo } from '../../components/ui'
+import { Avatar, EnvBadge, Logo } from '../../components/ui'
 import { useAuth } from '../../auth'
 import { useBranding } from '../../branding'
 import { db, type ConflictRecord, type DatasetMeta, type DeploymentMeta } from '../../field/db'
@@ -230,6 +230,7 @@ export function FieldPage() {
             <span className="field-brand-name">
               {appName} <span>Field</span>
             </span>
+            <EnvBadge />
           </Link>
         )}
         <button

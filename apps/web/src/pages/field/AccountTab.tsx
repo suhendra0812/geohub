@@ -1,5 +1,7 @@
 import { LogOut } from 'lucide-react'
 import { useAuth } from '../../auth'
+import { useBranding } from '../../branding'
+import { BUILD_VERSION } from '../../config/version'
 import { Avatar } from '../../components/ui'
 import { confirmDialog } from '../../components/dialogs'
 import type { SyncState } from '../../field/sync'
@@ -23,6 +25,7 @@ export function AccountTab({
   onSnapping: (on: boolean) => void
 }) {
   const { user, logout } = useAuth()
+  const { api_version, environment } = useBranding().branding
   const { lang, setLang } = useLanguage()
   if (!user) return null
 
@@ -119,6 +122,10 @@ export function AccountTab({
           ? tx('Keluar', 'Sign out')
           : tx('Keluar (butuh koneksi)', 'Sign out (needs a connection)')}
       </button>
+      <p className="field-version">
+        {environment && `${environment} · `}Web v{BUILD_VERSION} · API{' '}
+        {api_version ? `v${api_version}` : '—'}
+      </p>
     </section>
   )
 }

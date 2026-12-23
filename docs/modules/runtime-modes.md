@@ -24,6 +24,14 @@ Let a developer try external services (a WMS on the office network, a database o
 
 The network rules live in one place (`net::NetPolicy`), so data sources, the OGC proxy and single sign-on cannot disagree. Every outbound request resolves the host first and connects to the vetted address; redirects are not followed by the OGC proxy and are re-checked by data sources.
 
+### Telling deployments apart
+
+`GET /api/branding` also returns `environment` and `api_version`. The web app shows the environment beside the logo, on the sign-in page, in GeoHub Field and in the tab title (`[STAGING] GeoHub`).
+
+- `GEOHUB_ENV_LABEL` sets the label (up to 16 characters). Without it, development shows `DEV` and production shows nothing.
+- Staging runs the same images as production, also with `APP_ENV=production`, so the label comes from the server's settings and not from the build.
+- The label is cached with the branding, so it stays visible offline.
+
 ## Decisions
 
 - **The safe mode is the default.** Before this, an unset `APP_ENV` meant development. Now that development opens private hosts, a missing variable would have weakened a real deployment.

@@ -19,6 +19,7 @@ import {
   MapPinned,
   type LucideProps
 } from 'lucide-react'
+import { tx } from '../../i18n'
 import { useBranding } from '../../branding'
 import { brandingAsset } from '../../services/api/branding'
 
@@ -77,6 +78,20 @@ export function AccessBadge({ access, label }: { access: string; label: string }
   )
 }
 
+/** Which deployment this is; nothing in production. */
+export function EnvBadge() {
+  const { environment } = useBranding().branding
+  if (!environment) return null
+  return (
+    <span
+      className={`ui-env ${environment === 'DEV' ? 'dev' : ''}`}
+      title={tx('Bukan lingkungan produksi', 'Not the production environment')}
+    >
+      {environment}
+    </span>
+  )
+}
+
 export function Logo({ compact = false }: { compact?: boolean }) {
   const { branding, appName } = useBranding()
   const src = brandingAsset(branding.logo_url)
@@ -103,8 +118,11 @@ export function Logo({ compact = false }: { compact?: boolean }) {
           </svg>
         </span>
       )}
-      {!compact && (!custom || branding.show_app_name) && (
-        <span className="ui-logo-text">{appName}</span>
+      {!compact && (
+        <span className="ui-logo-name">
+          {(!custom || branding.show_app_name) && <span className="ui-logo-text">{appName}</span>}
+          <EnvBadge />
+        </span>
       )}
     </span>
   )

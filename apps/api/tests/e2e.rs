@@ -1931,6 +1931,9 @@ async fn org_branding() {
     let (s, before) = admin.get("/api/branding").await;
     assert_eq!(s, StatusCode::OK, "{before}");
 
+    assert!(before["api_version"].as_str().is_some_and(|v| !v.is_empty()), "{before}");
+    assert!(before.get("environment").is_some(), "{before}");
+
     // Text fields: trimmed, limited, admin-only.
     let (s, v) = admin
         .put(

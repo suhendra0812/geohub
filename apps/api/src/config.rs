@@ -20,6 +20,8 @@ pub struct Config {
     pub max_upload_bytes: u64,
     pub bootstrap_admin: Option<BootstrapAdmin>,
     pub app_version: String,
+    /// `GEOHUB_ENV_LABEL`: name of a deployment that is not production ("STAGING"), shown in the web app.
+    pub env_label: Option<String>,
     /// `GEOHUB_SECRETS_KEY`: base64 of 32 bytes; encrypts data source credentials.
     pub secrets_key: Option<String>,
     /// `GEOHUB_DATASOURCE_PRIVATE_HOSTS`: private hosts/CIDRs data sources may reach.
@@ -107,6 +109,12 @@ fn is_local_url(u: &str) -> bool {
 
 fn secs(name: &str, default: u64) -> Duration {
     Duration::from_secs(var(name).and_then(|v| v.parse().ok()).unwrap_or(default))
+}
+
+/// Development is always marked, so it is never taken for the real thing. Staging runs in production
+/// mode, so only its own setting can tell it apart.
+fn env_label(set: Option<String>, production: bool) -> Option<String> {
+    set.map(|l| l.chars().take(16).collect()).or_else(|| (!production).then(|| "DEV".into()))
 }
 
 impl Config {
@@ -221,6 +229,7 @@ impl Config {
             max_upload_bytes: var("MAX_UPLOAD_BYTES").and_then(|v| v.parse().ok()).unwrap_or(512 * 1024 * 1024),
             bootstrap_admin,
             app_version: var("APP_VERSION").unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
+            env_label: env_label(var("GEOHUB_ENV_LABEL"), production),
             secrets_key: var("GEOHUB_SECRETS_KEY"),
             datasource_private_hosts: var("GEOHUB_DATASOURCE_PRIVATE_HOSTS").unwrap_or_default(),
             datasource_sqlite_dir: var("GEOHUB_DATASOURCE_SQLITE_DIR").map(PathBuf::from),
@@ -234,5 +243,18 @@ impl Config {
             ingest_memory_mb: var("GEOHUB_INGEST_MEMORY_MB").and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(1024),
             oidc,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::env_label;
+
+    #[test]
+    fn only_production_goes_without_a_label() {
+        assert_eq!(env_label(None, true), None);
+        assert_eq!(env_label(None, false).as_deref(), Some("DEV"));
+        assert_eq!(env_label(Some("STAGING".into()), true).as_deref(), Some("STAGING"));
+        assert_eq!(env_label(Some("a very long environment".into()), false).as_deref(), Some("a very long envi"));
     }
 }

@@ -69,17 +69,19 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
 
   const appName = branding.app_name.trim() || DEFAULT_APP_NAME
 
+  const { environment } = branding
   useEffect(() => {
+    const title = environment ? `[${environment}] ${appName}` : appName
     // Pages that set their own title (published apps) append the app name themselves.
     if (
       !document.title ||
       document.title === DEFAULT_APP_NAME ||
       document.title === document.documentElement.dataset.appName
     ) {
-      document.title = appName
+      document.title = title
     }
-    document.documentElement.dataset.appName = appName
-  }, [appName])
+    document.documentElement.dataset.appName = title
+  }, [appName, environment])
 
   // The tab icon follows the organization's favicon, or the GeoHub default.
   const iconUrl = brandingAsset(branding.favicon_url)

@@ -194,6 +194,10 @@
   font-weight: 600;
   text-decoration: none;
 }
+.field-card-unsent.warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
 .field-card-row {
   display: flex;
   align-items: center;
@@ -569,6 +573,33 @@ a.field-round {
   background: linear-gradient(var(--warning-soft), var(--warning-soft)), var(--surface);
   color: var(--text);
   font-size: var(--text-base);
+}
+.field-resume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 480px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-base);
+  pointer-events: auto;
+}
+.field-resume > span {
+  flex: 1;
+  min-width: 0;
+}
+.field-resume small {
+  display: block;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.field-resume .field-btn {
+  height: 44px;
+  padding: 0 var(--space-3);
 }
 .field-stack {
   position: absolute;

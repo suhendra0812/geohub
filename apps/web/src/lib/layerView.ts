@@ -144,7 +144,26 @@ export function layerFields(layer: LayerItem): FieldInfo[] {
 /* formatting                                                          */
 /* ------------------------------------------------------------------ */
 
-export function formatValue(v: unknown, info?: Pick<FieldInfo, 'type' | 'format'>): string {
+const YEAR_WORD = /^(tahun|thn|year|yr)$/i
+/** A year is a number, but nobody writes 2,019. Told by the field's name and a plausible value. */
+function isYear(n: number, info?: Partial<Pick<FieldInfo, 'name' | 'alias'>>): boolean {
+  if (!Number.isInteger(n) || n < 1000 || n > 2999) return false
+  return [info?.name, info?.alias].some((s) =>
+    s
+      ?.replace(/([a-z])([A-Z])/g, '$1 $2')
+      .split(/[^A-Za-z]+/)
+      .some((word) => YEAR_WORD.test(word))
+  )
+}
+
+/** Whether a number is written with a thousands separator: the setting, else all but years. */
+export const usesSeparator = (v: unknown, info: Partial<FieldInfo>) =>
+  info.format?.separator ?? !((info.format?.kind ?? 'auto') === 'auto' && isYear(Number(v), info))
+
+export function formatValue(
+  v: unknown,
+  info?: Pick<FieldInfo, 'type' | 'format'> & Partial<Pick<FieldInfo, 'name' | 'alias'>>
+): string {
   if (v === null || v === undefined || v === '') return '—'
   const fmt = info?.format ?? { kind: 'auto' as const }
   const pre = fmt.prefix ?? ''
@@ -166,7 +185,7 @@ export function formatValue(v: unknown, info?: Pick<FieldInfo, 'type' | 'format'
       const d = fmt.decimals
       const base = kind === 'percent' ? asNum * 100 : asNum
       const opts: Intl.NumberFormatOptions = {
-        useGrouping: fmt.separator !== false,
+        useGrouping: usesSeparator(asNum, { ...info, format: fmt }),
         ...(d !== undefined
           ? { minimumFractionDigits: d, maximumFractionDigits: d }
           : { maximumFractionDigits: Math.abs(base) < 10 ? 3 : 2 })

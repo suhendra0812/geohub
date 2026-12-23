@@ -18,7 +18,13 @@ import type {
   FieldSetting,
   LayerItem
 } from '../../types/map'
-import { formatValue, layerFeatures, layerFields, type FieldInfo } from '../../lib/layerView'
+import {
+  formatValue,
+  layerFeatures,
+  layerFields,
+  usesSeparator,
+  type FieldInfo
+} from '../../lib/layerView'
 import {
   FN_GROUPS,
   FUNCS,
@@ -246,7 +252,7 @@ export function FieldsTab({
                         </select>
                       </Row>
                       <Toggle
-                        checked={fmt.separator !== false}
+                        checked={usesSeparator(sample?.props[f.name], { ...f, format: fmt })}
                         onChange={(separator) => setFmt({ separator })}
                         label={tx('Pemisah ribuan', 'Thousands separator')}
                       />
@@ -272,9 +278,7 @@ export function FieldsTab({
                   {sample && (
                     <div className="lp-sample">
                       {tx('Contoh:', 'Example:')}{' '}
-                      <strong>
-                        {formatValue(sample.props[f.name], { type: f.type, format: fmt })}
-                      </strong>
+                      <strong>{formatValue(sample.props[f.name], { ...f, format: fmt })}</strong>
                       <span className="lp-muted">
                         {' '}
                         ({tx('asli', 'original')}: {String(sample.props[f.name] ?? '—')})

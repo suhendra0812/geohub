@@ -13,11 +13,12 @@ import { buildRenderData, layerPopup } from '../../lib/layerView'
 import { BASEMAPS } from '../../services/basemaps'
 import type { CachedFeature, DatasetMeta, DeploymentMeta } from '../../field/db'
 import { basemapOf } from '../../field/deployments'
+import { dropForm, savedForms, type Draft, type SavedForm } from '../../field/forms'
 import { syncAll } from '../../field/sync'
 import type { LayerItem } from '../../types/map'
-import { alertDialog } from '../../components/dialogs'
+import { alertDialog, confirmDialog } from '../../components/dialogs'
 import { tx } from '../../i18n'
-import { FeatureForm, draftOf, type Draft } from './FeatureForm'
+import { FeatureForm, draftOf } from './FeatureForm'
 import { FeatureSheet, PickSheet, type Hit } from './FeatureSheet'
 import { LayersSheet, LegendSheet } from './LayersSheet'
 import { MapControls } from './MapControls'
@@ -25,7 +26,9 @@ import { FieldSheet } from './FieldSheet'
 import { LayerSymbol } from '../../components/LayerLegend'
 import type { SyncState } from '../../field/sync'
 import { formDataset, useFieldLayers } from './useFieldLayers'
+import { fmtTime } from './MapsTab'
 import { useReshape } from './useReshape'
+import { FormPlace } from './useSavedForm'
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 const UNSENT = '#f59e0b'
@@ -101,13 +104,15 @@ type Sheet =
   | { kind: 'legend' }
   | { kind: 'add' }
   | { kind: 'pick'; hits: Hit[] }
-  | { kind: 'feature'; hit: Hit }
+  // `open`: the unsaved form of a related record to continue with.
+  | { kind: 'feature'; hit: Hit; open?: SavedForm }
   // With its own copy of the dataset: a sync may take the layer away while someone is typing.
   | {
       kind: 'form'
       n: number
       layerId: string
       draft: Draft
+      resumed?: SavedForm
       dataset: DatasetMeta
       rows: CachedFeature[]
     }
@@ -357,6 +362,20 @@ export function FieldMap({
     }
   })
 
+  /** Goes to a feature and opens its panel; false when it is not there. */
+  const showFeature = (layer: LayerItem, id: string, open?: SavedForm): boolean => {
+    const map = mapRef.current
+    const rows = datasetOf(layer.id)?.rows ?? []
+    const fid = rows.findIndex((r) => r.id === id)
+    const at = fid >= 0 && middleOf(rows[fid].feature.geometry)
+    if (!map || !at) return false
+    if (!layer.visible) toggle(layer.id, true)
+    map.jumpTo({ center: at, zoom: Math.max(map.getZoom(), 17) })
+    const hit = { layerId: layer.id, fid, featureId: id, coordinates: at }
+    setSheet({ kind: 'feature', hit, open })
+    return true
+  }
+
   // ---- opened for one feature (`?feature=<dataset>:<id>`, from the list of unsent changes)
   const [params, setParams] = useSearchParams()
   const wanted = params.get('feature')
@@ -367,12 +386,7 @@ export function FieldMap({
     const layer = layers.find((l) => l.assetId === assetId && datasetOf(l.id))
     if (!layer) return // its rows are still being read
     setParams({}, { replace: true })
-    const fid = datasetOf(layer.id)!.rows.findIndex((r) => r.id === id)
-    const at = fid >= 0 && middleOf(datasetOf(layer.id)!.rows[fid].feature.geometry)
-    if (!at) return
-    if (!layer.visible) toggle(layer.id, true)
-    map.jumpTo({ center: at, zoom: Math.max(map.getZoom(), 17) })
-    setSheet({ kind: 'feature', hit: { layerId: layer.id, fid, featureId: id, coordinates: at } })
+    showFeature(layer, id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted, layers])
 
@@ -410,16 +424,21 @@ export function FieldMap({
 
   // ---- the form and its shape
   const forms = useRef(0)
-  const openForm = (layer: LayerItem | undefined, draft: Draft) => {
+  const openForm = (layer: LayerItem | undefined, draft: Draft, resumed?: SavedForm) => {
     const ds = layer && datasetOf(layer.id)
     if (!layer || !ds) return
     if (!layer.visible) toggle(layer.id, true)
-    shape.begin(draft.geometry ?? emptyGeometry(geometryKind(layer)), !draft.geometry)
+    shape.begin(
+      draft.geometry ?? emptyGeometry(geometryKind(layer)),
+      !draft.geometry || !!resumed?.step,
+      resumed?.step
+    )
     setSheet({
       kind: 'form',
       n: ++forms.current,
       layerId: layer.id,
       draft,
+      resumed,
       dataset: formDataset(ds.meta, layer, canEdit(layer)),
       rows: ds.rows
     })
@@ -432,6 +451,43 @@ export function FieldMap({
     shape.end()
     setSheet(null)
   }
+  // ---- forms that were not saved, for example because the phone closed the app
+  const [unsaved, setForms] = useState<SavedForm[]>([])
+  const idle = !sheet
+  const loadForms = useCallback(
+    () =>
+      savedForms(d.id)
+        .then(setForms)
+        .catch(() => {}),
+    [d.id]
+  )
+  useEffect(() => {
+    if (idle) void loadForms()
+  }, [idle, loadForms])
+  const waiting = idle && layers.some((l) => datasetOf(l.id)) ? unsaved[0] : undefined
+  const resume = (f: SavedForm) => {
+    const layer = layers.find((l) => l.id === f.layerId && datasetOf(l.id))
+    if (layer && !f.relation) return openForm(layer, f.draft, f)
+    if (!layer || !showFeature(layer, f.relation!.parentId, f))
+      onMessage(
+        tx(
+          'Layer atau fitur untuk isian ini tidak ada lagi di peta.',
+          'The layer or feature of this form is no longer on the map.'
+        )
+      )
+  }
+  const discard = async (f: SavedForm) => {
+    const ok = await confirmDialog({
+      title: tx('Buang isian ini?', 'Discard this form?'),
+      message: tx('Yang Anda isi belum disimpan.', 'What you entered is not saved.'),
+      confirmLabel: tx('Buang', 'Discard'),
+      danger: true
+    })
+    if (!ok) return
+    await dropForm(f.key)
+    await loadForms()
+  }
+
   /** Where the pin is; the GPS fix itself while the map follows it. */
   const place = (how: 'add' | 'move') => {
     const map = mapRef.current
@@ -547,6 +603,15 @@ export function FieldMap({
     )
   }
 
+  const formPlace = useMemo(
+    () =>
+      sheet?.kind === 'form'
+        ? { deploymentId: d.id, layerId: sheet.layerId }
+        : sheet?.kind === 'feature'
+          ? { deploymentId: d.id, layerId: sheet.hit.layerId, open: sheet.open }
+          : null,
+    [d.id, sheet]
+  )
   const hitLayer = hit ? layers.find((l) => l.id === hit.layerId) : undefined
   const close = () => setSheet(null)
   const form = sheet?.kind === 'form'
@@ -632,6 +697,24 @@ export function FieldMap({
                 )}
           </div>
         )}
+        {waiting && (
+          <div className="field-resume">
+            <span>
+              <strong>{tx('Isian belum disimpan', 'Unsaved form')}</strong>
+              <small>
+                {waiting.title} · {fmtTime(waiting.at)}
+                {unsaved.length > 1 &&
+                  ` · ${tx('{n} lainnya', '{n} more', { n: unsaved.length - 1 })}`}
+              </small>
+            </span>
+            <button className="field-btn ghost" onClick={() => void discard(waiting)}>
+              {tx('Buang', 'Discard')}
+            </button>
+            <button className="field-btn" onClick={() => resume(waiting)}>
+              {tx('Lanjutkan', 'Continue')}
+            </button>
+          </div>
+        )}
       </div>
 
       {(!sheet || form) && (
@@ -686,32 +769,35 @@ export function FieldMap({
           onClose={close}
         />
       )}
-      {current && hitLayer && (
-        <FeatureSheet
-          hit={current}
-          layer={hitLayer}
-          dataset={datasetOf(hitLayer.id)?.meta}
-          canEdit={!!current.featureId && canEdit(hitLayer)}
-          onEdit={() => edit(current)}
-          onCopy={() => copy(current)}
-          onCover={measure}
-          onClose={close}
-        />
-      )}
-      {sheet?.kind === 'form' && (
-        <FeatureForm
-          key={sheet.n}
-          dataset={sheet.dataset}
-          features={sheet.rows}
-          draft={sheet.draft}
-          shape={shape}
-          onPlace={place}
-          onStartShape={startShape}
-          onCover={measure}
-          onClose={closeForm}
-          onSaved={(id) => void saved(sheet.layerId, id)}
-        />
-      )}
+      <FormPlace.Provider value={formPlace}>
+        {current && hitLayer && (
+          <FeatureSheet
+            hit={current}
+            layer={hitLayer}
+            dataset={datasetOf(hitLayer.id)?.meta}
+            canEdit={!!current.featureId && canEdit(hitLayer)}
+            onEdit={() => edit(current)}
+            onCopy={() => copy(current)}
+            onCover={measure}
+            onClose={close}
+          />
+        )}
+        {sheet?.kind === 'form' && (
+          <FeatureForm
+            key={sheet.n}
+            dataset={sheet.dataset}
+            features={sheet.rows}
+            draft={sheet.draft}
+            resumed={sheet.resumed}
+            shape={shape}
+            onPlace={place}
+            onStartShape={startShape}
+            onCover={measure}
+            onClose={closeForm}
+            onSaved={(id) => void saved(sheet.layerId, id)}
+          />
+        )}
+      </FormPlace.Provider>
     </div>
   )
 }

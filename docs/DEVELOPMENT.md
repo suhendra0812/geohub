@@ -55,11 +55,11 @@ GEOHUB_E2E_URL=http://127.0.0.1:8080 GEOHUB_E2E_PASSWORD=... cargo test -p geohu
 # optional: also run the checks that need direct database access
 GEOHUB_E2E_DB_URL=postgres://geohub:...@127.0.0.1:5432/geohub
 
-cd apps/web && npm run typecheck && npm run build
+cd apps/web && npm run typecheck && npm test && npm run build   # npm test: Vitest, logic only (sync, snapping, geometry)
 cd apps/web && npm run format                          # Prettier, write; config in apps/web/.prettierrc
 ```
 
-CI (`.github/workflows/ci.yml`) runs the Rust checks, the web build and the end-to-end tests on every pull request that changes more than Markdown or `docs/`. The **Changelog** check runs on every pull request.
+CI (`.github/workflows/ci.yml`) runs the Rust checks, the web tests and build, and the end-to-end tests on every pull request that changes more than Markdown or `docs/`. The **Changelog** check runs on every pull request.
 
 Clippy rules live in `[workspace.lints]` in `Cargo.toml`, so `cargo clippy` in an editor uses the same rules as CI; format rules live in `rustfmt.toml` (rustfmt reads no other file).
 

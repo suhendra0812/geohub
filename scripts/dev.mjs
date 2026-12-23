@@ -78,7 +78,12 @@ if (!existsSync(join(root, 'apps/web/node_modules'))) {
   if (run('npm', ['ci'], { cwd: join(root, 'apps/web') }).status !== 0) process.exit(1)
 }
 
+// The API also reads .env by itself, for whatever is not set here. That file is staging's or production's:
+// an empty value counts as unset and keeps its settings out of development.
+const notOurs = Object.fromEntries(Object.keys(readEnv(join(root, '.env'))).map((k) => [k, '']))
+
 const apiEnv = {
+  ...notOurs,
   ...dotenv,
   ...process.env,
   APP_ENV: 'development',

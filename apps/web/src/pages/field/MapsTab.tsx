@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   Map as MapIcon,
+  MoreVertical,
   RefreshCw,
   Search,
   Star,
@@ -23,6 +24,7 @@ import {
 import { hasUnsent, type SyncState } from '../../field/sync'
 import { fieldLayerMode } from '../../lib/fieldLayers'
 import type { PortalAsset } from '../../types/portal'
+import { PopMenu } from '../../components/PopMenu'
 import { confirmDialog } from '../../components/dialogs'
 import { getLocale, tx } from '../../i18n'
 
@@ -158,40 +160,97 @@ export function MapsTab({
         const syncing = !!sync?.running && (!sync.only || sync.only === d.id)
         return (
           <div key={d.id} className="field-card column">
-            <button
-              className="field-card-open"
-              disabled={d.status === 'partial' && (!online || !!busy)}
-              onClick={() => (d.status === 'partial' ? onDownload(d.id) : onOpen(d.id))}
-            >
-              <span className="field-card-icon">
-                <MapIcon size={22} strokeWidth={1.5} />
-              </span>
-              <span className="grow">
-                <strong>{d.title}</strong>
-                {d.status === 'partial' ? (
-                  <span className="field-state warn">
-                    <AlertTriangle size={14} strokeWidth={1.75} />
-                    {progress(
-                      d.id,
-                      tx('Unduhan belum selesai. Ketuk untuk lanjut', 'Not finished. Tap to resume')
+            <div className="field-card-row">
+              <button
+                className="field-card-open"
+                disabled={d.status === 'partial' && (!online || !!busy)}
+                onClick={() => (d.status === 'partial' ? onDownload(d.id) : onOpen(d.id))}
+              >
+                <span className="field-card-icon">
+                  <MapIcon size={22} strokeWidth={1.5} />
+                </span>
+                <span className="grow">
+                  <strong>
+                    {d.title}
+                    {starred && (
+                      <Star
+                        className="field-star"
+                        size={14}
+                        strokeWidth={1.75}
+                        aria-label={tx('Favorit', 'Favorite')}
+                      />
                     )}
-                  </span>
-                ) : busy?.id === d.id ? (
-                  <span className="field-state">{progress(d.id, '')}</span>
-                ) : d.status === 'unavailable' ? (
-                  <span className="field-state warn">
-                    <AlertTriangle size={14} strokeWidth={1.75} />
-                    {tx('Tidak tersedia lagi; hanya-baca', 'No longer available; read-only')}
-                  </span>
-                ) : (
-                  <span className="field-state ok">
-                    <CheckCircle2 size={14} strokeWidth={1.75} />
-                    {tx('Siap offline', 'Ready offline')} ·{' '}
-                    {tx('{n} layer bisa diedit', '{n} editable layers', { n: editableCount(d) })}
-                  </span>
-                )}
-              </span>
-            </button>
+                  </strong>
+                  {d.status === 'partial' ? (
+                    <span className="field-state warn">
+                      <AlertTriangle size={14} strokeWidth={1.75} />
+                      {progress(
+                        d.id,
+                        tx(
+                          'Unduhan belum selesai. Ketuk untuk lanjut',
+                          'Not finished. Tap to resume'
+                        )
+                      )}
+                    </span>
+                  ) : busy?.id === d.id ? (
+                    <span className="field-state">{progress(d.id, '')}</span>
+                  ) : syncing ? (
+                    <span className="field-state">
+                      <RefreshCw size={14} strokeWidth={1.75} className="spin" />
+                      {tx('Menyinkronkan…', 'Syncing…')}
+                    </span>
+                  ) : d.status === 'unavailable' ? (
+                    <span className="field-state warn">
+                      <AlertTriangle size={14} strokeWidth={1.75} />
+                      {tx('Tidak tersedia lagi; hanya-baca', 'No longer available; read-only')}
+                    </span>
+                  ) : (
+                    <span className="field-state ok">
+                      <CheckCircle2 size={14} strokeWidth={1.75} />
+                      {tx('Siap offline', 'Ready offline')} ·{' '}
+                      {tx('{n} layer bisa diedit', '{n} editable layers', { n: editableCount(d) })}
+                    </span>
+                  )}
+                </span>
+              </button>
+              <PopMenu
+                className="field-icon"
+                menuClassName="field-menu"
+                title={tx('Menu peta {t}', 'Menu of map {t}', { t: d.title })}
+                items={[
+                  d.status !== 'partial' && {
+                    icon: <Download size={18} strokeWidth={1.75} />,
+                    label: tx('Muat ulang peta', 'Reload map'),
+                    disabled: !online || !!busy,
+                    onClick: () => onReload(d.id)
+                  },
+                  d.status !== 'partial' && {
+                    icon: <RefreshCw size={18} strokeWidth={1.75} />,
+                    label: tx('Sinkronkan', 'Sync'),
+                    disabled: !online || !!busy || sync?.running,
+                    onClick: () => onSync(d)
+                  },
+                  {
+                    icon: (
+                      <Star size={18} strokeWidth={1.75} fill={starred ? 'currentColor' : 'none'} />
+                    ),
+                    label: starred
+                      ? tx('Hapus dari favorit', 'Remove from favorites')
+                      : tx('Jadikan favorit', 'Add to favorites'),
+                    onClick: () => void favorite(d)
+                  },
+                  {
+                    icon: <Trash2 size={18} strokeWidth={1.75} />,
+                    label: tx('Hapus dari perangkat', 'Remove from device'),
+                    disabled: busy?.id === d.id,
+                    danger: true,
+                    onClick: () => void remove(d)
+                  }
+                ]}
+              >
+                <MoreVertical size={20} strokeWidth={1.75} />
+              </PopMenu>
+            </div>
             {unsent(d) > 0 && (
               <Link to={`/field?view=unsent&map=${d.id}`} className="field-card-unsent">
                 <UploadCloud size={16} strokeWidth={1.75} />
@@ -201,51 +260,6 @@ export function MapsTab({
                 <ChevronRight size={16} strokeWidth={1.75} />
               </Link>
             )}
-            <div className="field-card-actions">
-              {d.status !== 'partial' && (
-                <>
-                  <button
-                    title={tx(
-                      'Muat ulang peta dan semua datanya',
-                      'Load the map and all its data again'
-                    )}
-                    disabled={!online || !!busy}
-                    onClick={() => onReload(d.id)}
-                  >
-                    <Download size={18} strokeWidth={1.75} />
-                    {tx('Muat ulang', 'Reload')}
-                  </button>
-                  <button
-                    title={tx(
-                      'Kirim dan ambil perubahan peta ini',
-                      'Send and get the changes of this map'
-                    )}
-                    disabled={!online || !!busy || sync?.running}
-                    onClick={() => onSync(d)}
-                  >
-                    <RefreshCw size={18} strokeWidth={1.75} className={syncing ? 'spin' : ''} />
-                    {tx('Sinkron', 'Sync')}
-                  </button>
-                </>
-              )}
-              <button
-                className={starred ? 'on' : ''}
-                title={tx('Favorit tampil paling atas', 'Favorites are listed first')}
-                aria-pressed={starred}
-                onClick={() => void favorite(d)}
-              >
-                <Star size={18} strokeWidth={1.75} />
-                {tx('Favorit', 'Favorite')}
-              </button>
-              <button
-                title={tx('Hapus dari perangkat', 'Remove from device')}
-                disabled={busy?.id === d.id}
-                onClick={() => void remove(d)}
-              >
-                <Trash2 size={18} strokeWidth={1.75} />
-                {tx('Hapus', 'Remove')}
-              </button>
-            </div>
           </div>
         )
       })}

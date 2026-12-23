@@ -38,8 +38,8 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 - The phone's back button closes the top panel. One history entry stands for all open panels (`FieldSheet.tsx`).
 - Services, tiles and rasters are shown only when online. GeoJSON stored in the map works offline, read-only.
 - Edits are written locally first and queued. Consecutive edits to the same feature are merged.
-- `syncAll()` pushes the queue, then pulls. `syncAll(id)` (*Sync* on a map) does this for the datasets of one deployment, related tables included.
-- *Reload* on a map reads its configuration, basemap style and every row again (`since=0`), and drops rows the server no longer returns, for example after a row policy was narrowed: a normal sync only sees changed rows. Unsent edits stay, and the old copy stays usable if the connection is lost halfway.
+- `syncAll()` pushes the queue, then pulls. `syncAll(id)` (*Sync* in the menu of a map) does this for the datasets of one deployment, related tables included.
+- *Reload map* in the menu of a map reads its configuration, basemap style and every row again (`since=0`), and drops rows the server no longer returns, for example after a row policy was narrowed: a normal sync only sees changed rows. Unsent edits stay, and the old copy stays usable if the connection is lost halfway.
 - *Not sent* (`/field?view=unsent`, with `&map=<id>` for one map) lists the queued edits and attachments (`field/unsent.ts`). An entry links to `/field/<id>?feature=<dataset>:<feature>`, which opens the feature on the map.
 - Favorites are those of the catalogue. A choice made offline is kept on the device and sent with the next sync.
 - Photos and audio are uploaded after their feature exists on the server (presigned PUT, then `complete`).

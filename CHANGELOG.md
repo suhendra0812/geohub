@@ -11,7 +11,7 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - GeoHub Field: an *Account & settings* page, opened from the avatar on the start page: who is signed in, theme, language, map buttons on the left, and sign out. Signing out warns when changes are not sent yet.
 - Snapping, in the Edit panel of Map Studio and in GeoHub Field: a point that is drawn or dragged snaps to the nearest corner, else the nearest edge, of any visible layer, and marks show what it snapped to. It is on by default and can be turned off in the Edit panel and in the settings of Field.
 - GeoHub Field: a list of what is not sent yet, for all maps or one: new, changed and deleted features, the fields that changed, and attachments, with the server's reason when it refused one. An entry opens its feature on the map.
-- GeoHub Field: each map on the device has its own buttons: *Reload* loads the map and all its data again and keeps unsent changes, *Sync* sends and gets the changes of that map only, *Favorite* lists it first (the same favorites as in the catalogue; works offline), and *Remove* takes it off the device.
+- GeoHub Field: each map on the device has a menu: *Reload* loads the map and all its data again and keeps unsent changes, *Sync* sends and gets the changes of that map only, *Add to favorites* lists it first (the same favorites as in the catalogue; works offline), and *Remove from device*.
 
 ### Changed
 - Map Studio: bookmarks, basemap, screenshot and measuring moved from the toolbox on the map to the top bar, beside *Save*; on a phone they are one button with a menu. Zoom, home, compass, GPS, 3D and full screen stay on the map and are always visible. *Deploy to Field* is its own button beside *Save* instead of an item in the save menu.

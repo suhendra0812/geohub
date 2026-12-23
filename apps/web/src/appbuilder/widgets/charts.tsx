@@ -23,7 +23,8 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useTheme } from '../../theme'
-import { EChart, PALETTES, tokens, type EChartsOption } from '../EChart'
+import { EChart, tokens, type EChartsOption } from '../EChart'
+import { PALETTES } from '../palette'
 import {
   EMPTY_LABEL,
   OTHER_LABEL,
@@ -181,7 +182,7 @@ export function buildChartOption(
 ): EChartsOption {
   const kind: ChartKind = p.kind || 'bar'
   const t = tokens()
-  const accent = p.color || t.accent || '#2563eb'
+  const accent = p.color || t.accent || PALETTES.light[0]
   const mono = p.colorMode === 'mono'
   const palette = mono ? [accent] : dark ? PALETTES.dark : PALETTES.light
   const fmt = (v: number) => formatNumber(v, p.decimals ?? undefined, Math.abs(v) >= 10000)

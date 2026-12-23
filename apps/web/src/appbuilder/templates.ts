@@ -238,7 +238,7 @@ export const TEMPLATES: TemplateDef[] = [
     build: (c) =>
       new Builder(c)
         .add('filter', 0, 0, 3, 4, { title: c.f.category ? `Filter ${c.f.category}` : 'Filter' })
-        .add('kpi', 0, 4, 3, 4, {
+        .add('kpi', 0, 4, 3, 3, {
           props: {
             agg: 'count',
             label: tx('Fitur terlihat', 'Visible features'),
@@ -246,7 +246,7 @@ export const TEMPLATES: TemplateDef[] = [
             followMap: true
           }
         })
-        .add('kpi', 0, 8, 3, 4, {
+        .add('kpi', 0, 7, 3, 3, {
           props: {
             ...sum(c.f),
             label: c.f.number ? `Total ${c.f.number}` : 'Total',
@@ -255,7 +255,7 @@ export const TEMPLATES: TemplateDef[] = [
             compact: true
           }
         })
-        .add('list', 0, 12, 3, 10, { props: { followMap: true } })
+        .add('list', 0, 10, 3, 12, { props: { followMap: true } })
         .add('map', 3, 0, 6, 15, {
           props: {
             tools: { zoom: true, scale: true, measure: true, fullscreen: true, locate: true }
@@ -264,7 +264,7 @@ export const TEMPLATES: TemplateDef[] = [
         .add('table', 3, 15, 6, 7, { props: { followMap: true, pageSize: 10 } })
         .add('chart', 9, 0, 3, 8, {
           title: tx('Komposisi', 'Composition'),
-          props: { kind: 'donut', followMap: true, legend: false }
+          props: { kind: 'donut', followMap: true }
         })
         .add('chart', 9, 8, 3, 7, {
           title: tx('Peringkat', 'Ranking'),

@@ -4,6 +4,14 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- App Builder: the order of the widgets on a phone can be set with up and down buttons in the app settings.
+- App Builder: widgets can be searched, and selected with the keyboard. The top bar says whether the app is saved.
+
+### Changed
+- App Builder: new editor. The widget and settings panels close, and float over the canvas below 1100px, so apps can be edited on a tablet or phone. Settings are in sections that fold, and the page without apps shows the templates.
+- App Builder: charts have new colors that start with emerald, also in saved apps. Colors set by hand stay. In a new *Operations Dashboard* the donut chart has a legend.
+
 ## [0.17.0] - 2026-12-23
 
 ### Added

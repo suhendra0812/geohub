@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, LayoutTemplate, MoreHorizontal, PencilRuler, Plus, Trash2, X } from 'lucide-react'
+import { Eye, LayoutTemplate, PencilRuler, Plus, Share2, Trash2, X } from 'lucide-react'
 import { createAsset, deleteAsset, fetchFeatures, searchAssets } from '../../services/api'
 import type { PortalAsset } from '../../types/portal'
 import { can } from '../../types/portal'
@@ -57,7 +57,9 @@ export function LayoutThumb({ app }: { app: Pick<AppConfig, 'layouts' | 'widgets
 
 const DUMMY = { title: '', source: 'x', f: { label: 'a', category: 'b', number: 'c', date: 'd' } }
 
-function NewAppDialog({ onClose }: { onClose: () => void }) {
+const buildPreviews = () => Object.fromEntries(TEMPLATES.map((t) => [t.id, t.build(DUMMY)]))
+
+function NewAppDialog({ initial, onClose }: { initial: TemplateDef; onClose: () => void }) {
   const navigate = useNavigate()
   const datasets = useDatasetOptions()
   const [kind, setKind] = useState<'dataset' | 'map'>('dataset')
@@ -65,15 +67,12 @@ function NewAppDialog({ onClose }: { onClose: () => void }) {
   const [mapId, setMapId] = useState('')
   const [layerId, setLayerId] = useState('')
   const mapLayers = maps.find((m) => m.mapId === mapId)?.layers ?? []
-  const [tpl, setTpl] = useState<TemplateDef>(TEMPLATES[0])
+  const [tpl, setTpl] = useState(initial)
   const [title, setTitle] = useState('')
   const [source, setSource] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const previews = useMemo(
-    () => Object.fromEntries(TEMPLATES.map((t) => [t.id, t.build(DUMMY)])),
-    []
-  )
+  const previews = useMemo(buildPreviews, [])
 
   const layer = layerId || mapLayers[0]?.id
   const src = kind === 'map' ? (mapId && layer ? layerSourceId(mapId, layer) : '') : source
@@ -328,7 +327,9 @@ export function AppBuilderPage() {
   const [apps, setApps] = useState<PortalAsset[]>([])
   const [loading, setLoading] = useState(true)
   const [q, setQ] = useState('')
-  const [creating, setCreating] = useState(false)
+  /** The template the new app starts with, while its dialog is open. */
+  const [creating, setCreating] = useState<TemplateDef | null>(null)
+  const previews = useMemo(buildPreviews, [])
   const [total, setTotal] = useState(0)
   const paging = usePaging(q)
   const { page, size, onPage } = paging
@@ -387,7 +388,7 @@ export function AppBuilderPage() {
         )}
         actions={
           can(user, 'content:create') && (
-            <button className="gh-btn" onClick={() => setCreating(true)}>
+            <button className="gh-btn" onClick={() => setCreating(TEMPLATES[0])}>
               <Plus size={16} strokeWidth={1.75} /> {tx('Aplikasi baru', 'New app')}
             </button>
           )
@@ -409,10 +410,18 @@ export function AppBuilderPage() {
           }
         >
           {!q && can(user, 'content:create') && (
-            <button className="gh-btn" onClick={() => setCreating(true)}>
-              <Plus size={16} strokeWidth={1.75} />{' '}
-              {tx('Mulai dari template', 'Start from a template')}
-            </button>
+            <>
+              <p className="gh-muted">{tx('Mulai dari template:', 'Start from a template:')}</p>
+              <div className="ab-tpl-grid ab-empty-tpls">
+                {TEMPLATES.map((t) => (
+                  <button key={t.id} className="ab-tpl" onClick={() => setCreating(t)}>
+                    <LayoutThumb app={previews[t.id]} />
+                    <strong>{t.name}</strong>
+                    <span>{t.description}</span>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </EmptyState>
       ) : (
@@ -469,22 +478,23 @@ export function AppBuilderPage() {
                         className="gh-btn ghost small"
                         onClick={() => navigate(`/apps/app-builder/${a.id}/edit`)}
                       >
-                        <PencilRuler size={14} strokeWidth={1.75} />{' '}
-                        {tx('Edit', tx('Edit', 'Edit'))}
+                        <PencilRuler size={14} strokeWidth={1.75} /> {tx('Ubah', 'Edit')}
                       </button>
                     )}
                     <span className="push" />
                     <button
                       className="ui-icon-btn sm"
                       title={tx('Kelola akses', 'Manage access')}
+                      aria-label={tx('Kelola akses', 'Manage access')}
                       onClick={() => navigate('/catalogue/item/' + a.id + '?tab=settings')}
                     >
-                      <MoreHorizontal size={15} strokeWidth={1.75} />
+                      <Share2 size={15} strokeWidth={1.75} />
                     </button>
                     {a.ownerId === user?.id && (
                       <button
                         className="ui-icon-btn sm"
                         title={tx('Hapus', 'Delete')}
+                        aria-label={tx('Hapus', 'Delete')}
                         onClick={() => void remove(a)}
                       >
                         <Trash2 size={15} strokeWidth={1.75} />
@@ -498,7 +508,7 @@ export function AppBuilderPage() {
         </div>
       )}
       <Pager {...paging} total={total} />
-      {creating && <NewAppDialog onClose={() => setCreating(false)} />}
+      {creating && <NewAppDialog initial={creating} onClose={() => setCreating(null)} />}
     </div>
   )
 }

@@ -16,7 +16,7 @@ import GridLayout, {
   type LayoutItem
 } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
-import { Copy, GripVertical, Trash2 } from 'lucide-react'
+import { Copy, GripVertical, Settings2, Trash2 } from 'lucide-react'
 import { WIDGETS } from './widgets/registry'
 import {
   BREAKPOINTS,
@@ -40,7 +40,10 @@ class WidgetBoundary extends Component<
   render() {
     return this.state.err ? (
       <div className="ab-placeholder err">
-        Widget “{this.props.name}” gagal dimuat: {this.state.err.message}
+        {tx('Widget “{n}” gagal dimuat: {m}', 'Widget “{n}” could not be loaded: {m}', {
+          n: this.props.name,
+          m: this.state.err.message
+        })}
       </div>
     ) : (
       this.props.children
@@ -58,7 +61,8 @@ const Frame = memo(function Frame({
   selected,
   onSelect,
   onRemove,
-  onDuplicate
+  onDuplicate,
+  onSettings
 }: {
   w: WidgetConfig
   edit: boolean
@@ -66,6 +70,7 @@ const Frame = memo(function Frame({
   onSelect?: (id: string) => void
   onRemove?: (id: string) => void
   onDuplicate?: (id: string) => void
+  onSettings?: () => void
 }) {
   const def = WIDGETS[w.type]
   if (!def)
@@ -76,46 +81,72 @@ const Frame = memo(function Frame({
     )
   const View = def.View
   return (
-    <div
-      className={`ab-cell frame-${w.frame ?? 'card'} type-${w.type} ${selected ? 'selected' : ''}`}
-    >
-      {w.showTitle && w.title && <div className="ab-cell-title">{w.title}</div>}
-      <div className="ab-cell-body">
-        <WidgetBoundary name={def.label}>
-          <View w={w} />
-        </WidgetBoundary>
-      </div>
-      {edit && (
-        <>
+    <>
+      <div
+        className={`ab-cell frame-${w.frame ?? 'card'} type-${w.type} ${selected ? 'selected' : ''}`}
+      >
+        {w.showTitle && w.title && <div className="ab-cell-title">{w.title}</div>}
+        <div className="ab-cell-body">
+          <WidgetBoundary name={def.label}>
+            <View w={w} />
+          </WidgetBoundary>
+        </div>
+        {edit && (
           <div
             className="ab-cell-overlay ab-drag"
+            role="button"
+            tabIndex={0}
+            aria-pressed={selected}
+            aria-label={tx('Pilih widget {n}', 'Select widget {n}', { n: w.title || def.label })}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return
+              e.preventDefault()
+              onSelect?.(w.id)
+            }}
             onMouseDown={() => onSelect?.(w.id)}
             onTouchStart={() => onSelect?.(w.id)}
           />
+        )}
+      </div>
+      {/* Outside the cell, which cuts off what is over its edge. */}
+      {edit && (
+        <>
           <div className="ab-cell-tag ab-drag">
             <GripVertical size={12} /> {w.title || def.label}
           </div>
           {selected && (
             <div className="ab-cell-actions">
+              {onSettings && (
+                <button
+                  title={tx('Pengaturan', 'Settings')}
+                  aria-label={tx('Pengaturan', 'Settings')}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={onSettings}
+                >
+                  <Settings2 size={14} strokeWidth={1.75} />
+                </button>
+              )}
               <button
                 title={tx('Duplikat', 'Duplicate')}
+                aria-label={tx('Duplikat', 'Duplicate')}
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => onDuplicate?.(w.id)}
               >
-                <Copy size={13} strokeWidth={1.75} />
+                <Copy size={14} strokeWidth={1.75} />
               </button>
               <button
                 title={tx('Hapus', 'Delete')}
+                aria-label={tx('Hapus', 'Delete')}
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => onRemove?.(w.id)}
               >
-                <Trash2 size={13} strokeWidth={1.75} />
+                <Trash2 size={14} strokeWidth={1.75} />
               </button>
             </div>
           )}
         </>
       )}
-    </div>
+    </>
   )
 })
 
@@ -137,6 +168,7 @@ export function AppCanvas({
   onDropWidget,
   onRemove,
   onDuplicate,
+  onSettings,
   breakpoint
 }: {
   app: AppConfig
@@ -154,6 +186,8 @@ export function AppCanvas({
   ) => void
   onRemove?: (id: string) => void
   onDuplicate?: (id: string) => void
+  /** Shown as a button on the selected widget while the settings are closed. */
+  onSettings?: () => void
 }) {
   const { width, containerRef, mounted } = useContainerWidth({
     measureBeforeMount: true,
@@ -252,6 +286,7 @@ export function AppCanvas({
                     onSelect={onSelect ?? undefined}
                     onRemove={onRemove}
                     onDuplicate={onDuplicate}
+                    onSettings={onSettings}
                   />
                 ) : null}
               </div>
@@ -262,8 +297,8 @@ export function AppCanvas({
       {edit && !layout.length && (
         <div className="ab-canvas-empty">
           {tx(
-            'Seret widget dari panel kiri ke sini, atau klik widget untuk menambahkannya.',
-            'Drag widgets here from the left panel, or click a widget to add it.'
+            'Kanvas masih kosong. Seret widget ke sini, atau klik widget di panel untuk menambahkannya.',
+            'The canvas is empty. Drag a widget here, or click one in the panel to add it.'
           )}
         </div>
       )}

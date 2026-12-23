@@ -4,7 +4,7 @@
 //   node scripts/dev.mjs
 //
 // Reads .env.local (staging and production use .env), starts `db` and `storage` with compose, then runs
-// the API and the Vite dev server side by side with prefixed logs. Ctrl+C stops both; db and storage
+// the API and, once that answers, the Vite dev server, with prefixed logs. Ctrl+C stops both; db and storage
 // keep running (`npm run infra:down` stops them). See docs/DEVELOPMENT.md.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -155,21 +155,26 @@ function stop(code = 0) {
 process.on('SIGINT', () => stop(0))
 process.on('SIGTERM', () => stop(0))
 
-start('api', magenta, 'cargo', ['run', '-p', 'geohub-api'], root, apiEnv)
-start('web', cyan, 'npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', webPort, '--strictPort'], join(root, 'apps/web'), webEnv)
-
-// 4. say when it is ready
-;(async () => {
-  for (let i = 0; i < 600 && !stopping; i++) {
+// Compiling the API can take a minute or more. The web app starts after it, so no page opens without an API.
+async function answers(url) {
+  while (!stopping) {
     try {
-      const r = await fetch(`http://127.0.0.1:${apiPort}/health`)
-      if (r.ok) {
-        console.log(cyan(`\n✔ ready  web http://localhost:${webPort}  ·  API http://localhost:${apiPort}  ·  Ctrl+C to stop\n`))
-        return
-      }
+      if ((await fetch(url)).ok) return !stopping
     } catch {
-      /* API still compiling or starting */
+      /* still compiling or starting */
     }
     await new Promise((r) => setTimeout(r, 1000))
   }
-})()
+  return false
+}
+
+start('api', magenta, 'cargo', ['run', '-p', 'geohub-api'], root, apiEnv)
+console.log(cyan('› waiting for the API; the web app starts after it'))
+if (await answers(`http://127.0.0.1:${apiPort}/health`)) {
+  start('web', cyan, 'npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', webPort, '--strictPort'], join(root, 'apps/web'), webEnv)
+
+  // 4. say when it is ready
+  if (await answers(`http://127.0.0.1:${webPort}/`)) {
+    console.log(cyan(`\n✔ ready  web http://localhost:${webPort}  ·  API http://localhost:${apiPort}  ·  Ctrl+C to stop\n`))
+  }
+}

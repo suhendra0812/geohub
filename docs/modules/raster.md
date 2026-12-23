@@ -8,7 +8,7 @@ Host an orthophoto or a DEM as a `raster` asset and show it as a layer in Map St
 
 ## How it works
 
-- **Upload**: *Buat aset → Raster* (`/catalogue/asset/add-raster`) creates a `raster` asset and uploads a GeoTIFF with the asset file flow (`/upload`, `/upload/complete`), then calls `POST /api/assets/{id}/raster`. The upload is capped by `MAX_UPLOAD_BYTES` (512 MB by default).
+- **Upload**: *Buat Baru → Raster* (`/catalogue/asset/add-raster`) creates a `raster` asset and uploads a GeoTIFF with the asset file flow (`/upload`, `/upload/complete`), then calls `POST /api/assets/{id}/raster`. The upload is capped by `MAX_UPLOAD_BYTES` (512 MB by default).
 - **Processing** (`routes::rasters`): a background task, under the shared ingest permits and timeout, copies the object to the scratch directory and runs `geohub-ingest raster`. It reprojects the file to EPSG:3857, writes a DEFLATE-compressed Cloud Optimized GeoTIFF (terrio, no GDAL) and checks it with `validate_cog`. The API stores the COG in place of the upload, sets the asset's `extent` and records `config.raster`: `status` (`processing`, `ready` or `error`), `message`, `width`, `height`, `bands`, `data_type`, `nodata`, `bounds` (EPSG:4326), `source_epsg`, `overviews`, `min` and `max` of the first band.
 - **The original is not kept.** The COG replaces the upload, so a download returns the EPSG:3857 COG.
 - **A file without a CRS** fails with a message asking for one; the asset page then offers *Proses* with a source CRS. A file that is not a raster ends in `error`. A `processing` asset older than one hour can be processed again.

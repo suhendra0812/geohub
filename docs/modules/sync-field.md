@@ -57,7 +57,7 @@ The server never overwrites a newer version: an op with a stale `base_version` i
 
 ### Field deployments
 
-A deployment is an asset of type `field` that points to a map (`config = {version: 1, mapId}`). It has its own title, sharing, link (`/field/<id>`) and QR code, so one map can serve several teams.
+A deployment (*Peta Field* in the Indonesian UI) is an asset of type `field` that points to a map (`config = {version: 1, mapId}`). It has its own title, sharing, link (`/field/<id>`) and QR code, so one map can serve several teams.
 
 - Creating it, or pointing it to another map, needs a map the author can view. The API gives the same error for a map that does not exist and one the author cannot see.
 - **It gives no access.** Officers need the deployment, its map and the datasets in it. The *Sharing* settings of a deployment check this for each person and team, related tables included, and can add the missing shares: *view*, or *edit* for layers marked *Editable in Field*. An existing share is never lowered or shortened. The check does not test a team against data policies; it says so where a dataset has them.

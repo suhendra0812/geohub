@@ -1,7 +1,7 @@
 // Field deployments on this device: a map with its configuration, and the
 // datasets it needs, ready to work offline.
 import { fetchAsset, searchAssets, setFavorite } from '../services/api'
-import { BASEMAPS, DEFAULT_BASEMAP } from '../services/basemaps'
+import { basemapFor, DEFAULT_BASEMAP } from '../services/basemaps'
 import { fieldLayerMode } from '../lib/fieldLayers'
 import type { PortalAsset } from '../types/portal'
 import { tx } from '../i18n'
@@ -24,7 +24,11 @@ import {
   usedDatasets
 } from './sync'
 
-export const basemapOf = (id?: string) => BASEMAPS.find((b) => b.id === id) ?? DEFAULT_BASEMAP
+/**
+ * The basemap of a deployed map. "Automatic (theme)" is always the light one here: it reads better
+ * outdoors, and a downloaded area has to stay the same basemap when the theme changes.
+ */
+export const basemapOf = (id?: string) => basemapFor(id || DEFAULT_BASEMAP.id, false)
 
 /** The style document of a basemap given by URL. Without it nothing is drawn offline. */
 async function basemapStyle(
@@ -55,7 +59,7 @@ async function readDeployment(id: string, fresh = false): Promise<DeploymentMeta
   const had = await db.get<DeploymentMeta>('deployments', id)
   const asset = await fetchAsset(id)
   if (asset.type !== 'field')
-    throw new Error(tx('Item ini bukan deployment Field.', 'This item is not a field deployment.'))
+    throw new Error(tx('Aset ini bukan peta Field.', 'This asset is not a field deployment.'))
   const mapId = String(asset.config?.mapId ?? '')
   const map = await fetchAsset(mapId)
   const raw = (map.config ?? {}) as Partial<SavedMapConfig>

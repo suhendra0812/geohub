@@ -9,8 +9,6 @@ import {
   ArrowLeft,
   ArrowUpDown,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Download,
   ExternalLink,
@@ -78,11 +76,13 @@ import {
   AccessBadge,
   AssetTypeIcon,
   EmptyState,
+  Pager,
   SearchInput,
   Tabs,
   formatBytes,
   timeAgo,
-  assetFacet
+  assetFacet,
+  usePages
 } from '../../components/ui'
 import { Markdown } from '../../components/Markdown'
 import { SchemaEditor } from '../../components/SchemaEditor'
@@ -99,6 +99,7 @@ import { DataSourceView } from '../../components/datasource/ResourceBrowser'
 import { ImportPanel } from '../../components/datasource/ImportPanel'
 import { isImported } from '../../services/api'
 import { confirmDialog, errorDialog } from '../../components/dialogs'
+import { previewKind } from '../../lib/assetPreview'
 import '../../styles/asset-details.css'
 
 const AssetPreviewMap = lazy(() => import('../../components/asset/AssetPreviewMap'))
@@ -172,7 +173,7 @@ export function AssetDetailsPage() {
       { id: 'overview', label: tx('Ringkasan', 'Overview'), icon: Info }
     ]
     if (asset.type === 'datasource')
-      list.push({ id: 'source', label: tx('Database', 'Database'), icon: Plug })
+      list.push({ id: 'source', label: tx('Koneksi', 'Connection'), icon: Plug })
     if (isData(asset)) list.push({ id: 'data', label: 'Data', icon: Table2 })
     if (relations.some((r) => r.role === 'parent'))
       list.push({ id: 'related', label: tx('Tabel terkait', 'Related tables'), icon: Link2 })
@@ -195,7 +196,7 @@ export function AssetDetailsPage() {
           icon={AlertTriangle}
           title={tx(
             'Aset tidak ditemukan atau Anda tidak punya akses',
-            'Item not found or you have no access'
+            'Asset not found or you have no access'
           )}
         >
           <button className="gh-btn ghost" onClick={() => navigate('/catalogue')}>
@@ -234,16 +235,14 @@ export function AssetDetailsPage() {
                   : '/catalogue?tab=mine&folder=root'
               }
             >
-              {folderTitle ?? user?.username}
+              {folderTitle ?? tx('Tanpa folder', 'No folder')}
             </Link>
           </>
         )}
       </nav>
 
       <header className="ad-hero">
-        <span className={`ad-hero-icon t-${asset.type}`}>
-          <AssetTypeIcon type={assetFacet(asset)} size={26} />
-        </span>
+        <AssetTypeIcon box className="ad-hero-icon" type={assetFacet(asset)} size={26} />
         <div className="ad-hero-text">
           <div className="ad-hero-kicker">
             <span>{t('typeLabel.' + assetFacet(asset))}</span>
@@ -395,7 +394,7 @@ function layersOf(a: PortalAsset): LayerRow[] {
         kind: geomLabel(c.geometry_type),
         detail: [
           n != null ? tx('{n} fitur', '{n} features', { n: fmtNum(n) }) : null,
-          tx('{n} field', '{n} fields', { n: schemaOf(a).length })
+          tx('{n} kolom', '{n} fields', { n: schemaOf(a).length })
         ]
           .filter(Boolean)
           .join(' · ')
@@ -464,13 +463,12 @@ function Overview({
   const c = cfg(asset)
   const layers = layersOf(asset)
   const hosted = isData(asset)
-  const showMap = hosted || !!asset.extent
   const [copied, setCopied] = useState(false)
   const [ogcCopied, setOgcCopied] = useState(false)
   const ogcUrl = `${window.location.origin}/ogc/collections/${asset.id}`
 
   const facts: [string, ReactNode][] = [
-    [tx('Tipe', 'Type'), t('typeLabel.' + assetFacet(asset))],
+    [tx('Jenis', 'Type'), t('typeLabel.' + assetFacet(asset))],
     [tx('Pemilik', 'Owner'), asset.owner],
     ...(folderTitle
       ? ([
@@ -543,17 +541,13 @@ function Overview({
   return (
     <div className="ad-overview">
       <div className="ad-main">
-        <section className="ad-card ad-preview">
-          {showMap ? (
+        {previewKind(asset) && (
+          <section className="ad-card ad-preview">
             <Suspense fallback={<div className="ad-map ad-map-wait" />}>
-              <AssetPreviewMap asset={asset} hosted={hosted} />
+              <AssetPreviewMap asset={asset} />
             </Suspense>
-          ) : (
-            <div className={`ad-placeholder t-${asset.type}`}>
-              <AssetTypeIcon type={assetFacet(asset)} size={40} />
-            </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <section className="ad-section">
           <div className="ad-section-head">
@@ -570,7 +564,7 @@ function Overview({
             </div>
           ) : (
             <p className="gh-muted">
-              {tx('Belum ada deskripsi untuk aset ini.', 'This item has no description yet.')}
+              {tx('Belum ada deskripsi untuk aset ini.', 'This asset has no description yet.')}
             </p>
           )}
         </section>
@@ -618,7 +612,7 @@ function Overview({
 
       <aside className="ad-side">
         <section className="ad-card ad-facts">
-          <h3>{tx('Informasi aset', 'Item information')}</h3>
+          <h3>{tx('Informasi aset', 'Asset information')}</h3>
           <dl>
             {facts.map(([k, v]) => (
               <div key={k}>
@@ -683,6 +677,7 @@ function RelatedTablesView({
   relations: AssetRelation[]
 }) {
   const parents = relations.filter((r) => r.role === 'parent')
+  const pages = usePages(parents)
   const [counts, setCounts] = useState<Record<string, number | null>>({})
   useEffect(() => {
     for (const r of parents)
@@ -697,7 +692,7 @@ function RelatedTablesView({
     <section className="ad-card ad-pad">
       <h2 className="ad-h">{tx('Tabel terkait', 'Related tables')}</h2>
       <ul className="ad-rel-list">
-        {parents.map((r) => (
+        {pages.shown.map((r) => (
           <li key={r.id}>
             <Table2 size={15} strokeWidth={1.75} />
             <div>
@@ -715,6 +710,7 @@ function RelatedTablesView({
           </li>
         ))}
       </ul>
+      <Pager {...pages.pager} />
     </section>
   )
 }
@@ -748,7 +744,7 @@ function DataView({
             role="tab"
             aria-selected={view === 'fields'}
           >
-            <ListTree size={14} strokeWidth={1.75} /> {tx('Field', 'Fields')}
+            <ListTree size={14} strokeWidth={1.75} /> {tx('Kolom', 'Fields')}
           </button>
         </div>
       </div>
@@ -763,7 +759,7 @@ function DataView({
           {isImported(asset) && (
             <p className="gh-muted small">
               {tx(
-                'Nama dan tipe field mengikuti sumber data; hanya alias, urutan, deskripsi dan domain yang bisa diubah.',
+                'Nama dan tipe kolom mengikuti sumber data; hanya alias, urutan, deskripsi dan domain yang bisa diubah.',
                 'Field names and types follow the data source; only aliases, order, descriptions and domains can change.'
               )}
             </p>
@@ -778,7 +774,6 @@ function DataView({
 }
 
 const TABLE_LIMIT = 5000
-const PAGE = 50
 
 function cellText(v: unknown): string {
   if (v === null || v === undefined) return ''
@@ -812,7 +807,6 @@ function FeatureTable({
   const [err, setErr] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ col: string; dir: 1 | -1 } | null>(null)
-  const [page, setPage] = useState(0)
   // "View as of": a datetime-local value; empty = live data.
   const [asOf, setAsOf] = useState('')
   const [historyStart, setHistoryStart] = useState<string | null>(null)
@@ -867,9 +861,7 @@ function FeatureTable({
     return list
   }, [rows, q, sort])
 
-  useEffect(() => setPage(0), [q, sort])
-  const pages = Math.max(1, Math.ceil(shown.length / PAGE))
-  const slice = shown.slice(page * PAGE, page * PAGE + PAGE)
+  const pages = usePages(shown, [q, sort?.col, sort?.dir, asOfIso].join('\n'))
 
   const asOfBar = (
     <label className="ad-asof">
@@ -1008,12 +1000,12 @@ function FeatureTable({
               </tr>
             </thead>
             <tbody>
-              {slice.map((f, i) => (
+              {pages.shown.map((f, i) => (
                 <tr
                   key={String(f.id ?? i)}
                   className={historyFor && historyFor === f.id ? 'selected' : undefined}
                 >
-                  <td className="ad-rownum">{page * PAGE + i + 1}</td>
+                  <td className="ad-rownum">{pages.from + i + 1}</td>
                   <td className="ad-rowact">
                     {f.id != null && (
                       <button
@@ -1076,27 +1068,7 @@ function FeatureTable({
             </tbody>
           </table>
         </div>
-        {pages > 1 && (
-          <div className="ad-pager">
-            <button
-              className="ui-icon-btn sm"
-              disabled={page === 0}
-              onClick={() => setPage((p) => p - 1)}
-              aria-label={tx('Sebelumnya', 'Previous')}
-            >
-              <ChevronLeft size={15} strokeWidth={1.75} />
-            </button>
-            <span>{tx('Halaman {a} dari {b}', 'Page {a} of {b}', { a: page + 1, b: pages })}</span>
-            <button
-              className="ui-icon-btn sm"
-              disabled={page >= pages - 1}
-              onClick={() => setPage((p) => p + 1)}
-              aria-label={tx('Berikutnya', 'Next')}
-            >
-              <ChevronRight size={15} strokeWidth={1.75} />
-            </button>
-          </div>
-        )}
+        <Pager {...pages.pager} />
       </section>
       {historyPanel}
       {relatedFor && (
@@ -1113,10 +1085,11 @@ function FeatureTable({
 
 function FieldList({ asset }: { asset: PortalAsset }) {
   const schema = schemaOf(asset)
+  const pages = usePages(schema)
   if (!schema.length)
     return (
       <p className="gh-muted">
-        {tx('Skema field belum didefinisikan.', 'No field schema defined yet.')}
+        {tx('Skema kolom belum didefinisikan.', 'No field schema defined yet.')}
       </p>
     )
   return (
@@ -1133,7 +1106,7 @@ function FieldList({ asset }: { asset: PortalAsset }) {
             </tr>
           </thead>
           <tbody>
-            {schema.map((f) => (
+            {pages.shown.map((f) => (
               <tr key={f.name}>
                 <td>
                   <code>{f.name}</code>
@@ -1147,9 +1120,10 @@ function FieldList({ asset }: { asset: PortalAsset }) {
           </tbody>
         </table>
       </div>
+      <Pager {...pages.pager} />
       <p className="gh-muted small ad-pad-x">
         {tx(
-          'Hanya pengelola dataset yang dapat mengubah field.',
+          'Hanya pengelola dataset yang dapat mengubah kolom.',
           'Only dataset managers can change fields.'
         )}
       </p>
@@ -1237,7 +1211,7 @@ function SettingsView(props: {
       show: manage && isData(asset)
     },
     { id: 'file', label: 'File', icon: Download, show: true },
-    { id: 'danger', label: tx('Hapus aset', 'Delete item'), icon: Trash2, show: mine }
+    { id: 'danger', label: tx('Hapus aset', 'Delete asset'), icon: Trash2, show: mine }
   ]
   const visible = sections.filter((s) => s.show)
   const [params] = useSearchParams()
@@ -1257,7 +1231,7 @@ function SettingsView(props: {
       title: tx('Hapus “{t}”?', 'Delete “{t}”?', { t: asset.title }),
       message: tx(
         'Aset beserta data, file, dan pengaturan berbaginya dihapus permanen.',
-        'The item and its data, file and sharing settings are permanently deleted.'
+        'The asset and its data, file and sharing settings are permanently deleted.'
       ),
       confirmLabel: tx('Hapus', 'Delete'),
       danger: true
@@ -1309,7 +1283,7 @@ function SettingsView(props: {
               onSave={(p) =>
                 run(
                   () => updateAsset(asset.id, p),
-                  tx('Informasi aset disimpan.', 'Item details saved.')
+                  tx('Informasi aset disimpan.', 'Asset details saved.')
                 )
               }
             />
@@ -1343,7 +1317,7 @@ function SettingsView(props: {
                       packaged
                         ? setAccessWithRelated(asset.id, v)
                         : updateAsset(asset.id, { access: v }),
-                    tx('Visibilitas diperbarui.', 'Visibility updated.')
+                    tx('Akses diperbarui.', 'Access updated.')
                   )
                 }
                 onShare={(s) =>
@@ -1412,15 +1386,15 @@ function SettingsView(props: {
           )}
           {active === 'danger' && (
             <div className="ad-danger">
-              <h2 className="ad-h">{tx('Hapus aset', 'Delete item')}</h2>
+              <h2 className="ad-h">{tx('Hapus aset', 'Delete asset')}</h2>
               <p className="gh-muted">
                 {tx(
                   'Menghapus aset juga menghapus fitur, file, kebijakan, dan pengaturan berbaginya. Peta atau aplikasi yang memakainya akan kehilangan layer ini. Tindakan ini tidak dapat dibatalkan.',
-                  'Deleting the item also removes its features, file, policies and sharing. Maps or apps that use it lose this layer. This cannot be undone.'
+                  'Deleting the asset also removes its features, file, policies and sharing. Maps or apps that use it lose this layer. This cannot be undone.'
                 )}
               </p>
               <button className="gh-btn danger" onClick={() => void remove()}>
-                <Trash2 size={15} strokeWidth={1.75} /> {tx('Hapus aset ini', 'Delete this item')}
+                <Trash2 size={15} strokeWidth={1.75} /> {tx('Hapus aset ini', 'Delete this asset')}
               </button>
             </div>
           )}

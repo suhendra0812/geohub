@@ -10,7 +10,7 @@ Keep repeated records (e.g. inspections) as their own rows linked to a spatial f
 
 ### Tables
 
-A table is an ordinary `dataset` with `config.geometry_type = "none"` (*Buat aset → Buat baru → Tabel* / Create asset → Create new → Table). Policies, sync, history and the schema editor apply unchanged. Every write path (sync push, layer save, restore, conflict apply) rejects a geometry on a table. Map Studio and App Builder layer pickers leave tables out.
+A table is an ordinary `dataset` with `config.geometry_type = "none"` (*Buat Baru → Dataset baru → Tabel* / Create → New dataset → Table). Policies, sync, history and the schema editor apply unchanged. Every write path (sync push, layer save, restore, conflict apply) rejects a geometry on a table. Map Studio and App Builder layer pickers leave tables out.
 
 ### Relations (migration `0004_asset_relations.sql`)
 

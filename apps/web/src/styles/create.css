@@ -1,0 +1,332 @@
+/* Making an asset in steps (components/catalogue/StepForm).
+   A form is a raised card with fields; what was filled in is flat text on the sunken background. */
+.sf {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-4);
+}
+.sf-steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sf-steps li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.sf-steps li:not(:last-child) {
+  flex: 1;
+}
+.sf-steps li:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  min-width: var(--space-3);
+  height: 2px;
+  margin: 0 var(--space-2);
+  background: var(--border);
+}
+.sf-steps li.done::after {
+  background: var(--accent);
+}
+.sf-steps button,
+.sf-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--text-base);
+  white-space: nowrap;
+}
+.sf-steps button {
+  color: var(--text-2);
+  cursor: pointer;
+}
+.sf-steps button:hover .sf-name {
+  text-decoration: underline;
+}
+.sf-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.sf-steps .on .sf-step {
+  color: var(--text);
+  font-weight: 600;
+}
+.sf-steps .on .sf-num {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.sf-steps .done .sf-num {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+@container (max-width: 620px) {
+  .sf-steps li:not(.on) .sf-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.sf-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+.sf-title:focus {
+  outline: none;
+}
+.sf-body {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sf-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.sf-nav > span {
+  flex: 1;
+  text-align: right;
+}
+
+/* ---- What was filled in ---- */
+.sf-review,
+.sf-preview {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+}
+.sf-preview h3,
+.sf-part h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.sf-part {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.sf-part > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sf-part > header button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-soft-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.sf-part > header button:hover {
+  text-decoration: underline;
+}
+.sf-asset {
+  display: flex;
+  gap: var(--space-3);
+}
+.sf-asset > div {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.sf-asset strong {
+  font-size: var(--text-xl);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.sf-asset p {
+  margin: 0;
+  color: var(--text-2);
+  white-space: pre-line;
+}
+.sf-asset-type,
+.sf-asset-meta {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.sf-asset-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sf-facts {
+  display: grid;
+  gap: var(--space-1-5);
+  margin: 0;
+}
+.sf-facts > div {
+  display: grid;
+  grid-template-columns: min(180px, 36%) 1fr;
+  gap: var(--space-3);
+}
+.sf-facts dt {
+  color: var(--text-2);
+}
+.sf-facts dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.sf-table {
+  overflow-x: auto;
+}
+.sf-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.sf-table :is(th, td) {
+  max-width: 220px;
+  padding: var(--space-1-5) var(--space-3) var(--space-1-5) 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-table th {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+/* ---- Fields of a new dataset ---- */
+.fb-form {
+  display: grid;
+  gap: var(--space-3);
+}
+.fb-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--danger);
+}
+.fb-form input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.fb-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.fb-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fb-rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-1) 0;
+}
+.fb-rows li + li {
+  border-top: 1px solid var(--border);
+}
+.fb-type {
+  flex: none;
+  width: 34px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--accent-soft-text);
+}
+.fb-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.fb-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fb-name > span {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+/* ---- Choosing a file ---- */
+.fp-drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  padding: var(--space-8) var(--space-4);
+  border: 1.5px dashed var(--text-3);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.fp-drop:hover,
+.fp-drop.over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.fp-drop strong {
+  color: var(--text);
+}
+.fp-drop span {
+  font-size: var(--text-sm);
+}
+.fp-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+}
+.fp-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.fp-name strong {
+  overflow-wrap: anywhere;
+}
+.fp-name span {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

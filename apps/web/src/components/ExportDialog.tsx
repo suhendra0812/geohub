@@ -104,7 +104,7 @@ export function ExportDialog({ asset, onClose }: { asset: PortalAsset; onClose: 
 
   return (
     <Modal
-      title={tx('Ekspor ke berkas', 'Export to file')}
+      title={tx('Ekspor ke file', 'Export to file')}
       onClose={onClose}
       busy={phase.kind === 'running'}
     >
@@ -181,7 +181,7 @@ export function ExportDialog({ asset, onClose }: { asset: PortalAsset; onClose: 
 
       {phase.kind === 'running' && (
         <div className="ds-form" aria-live="polite">
-          <p>{tx('Menyiapkan berkas…', 'Preparing the file…')}</p>
+          <p>{tx('Menyiapkan file…', 'Preparing the file…')}</p>
           {phase.exp?.progress_total != null && (
             <>
               <progress

@@ -37,7 +37,7 @@ function apply(theme: ResolvedTheme, animate: boolean) {
   root.dataset.theme = theme
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', theme === 'dark' ? '#0f1619' : '#f3f6f2')
+    ?.setAttribute('content', theme === 'dark' ? '#0f172a' : '#f8fafc')
 }
 
 interface ThemeCtx {

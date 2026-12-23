@@ -41,26 +41,6 @@
   width: 60px;
   height: 60px;
   border-radius: var(--radius-lg);
-  background: var(--accent);
-  color: var(--accent-fg);
-}
-.ad-hero-icon.t-dataset,
-.ad-hero-icon.t-form {
-  background: var(--type-dataset);
-  color: #ffffff;
-}
-.ad-hero-icon.t-service,
-.ad-hero-icon.t-tile {
-  background: var(--type-service);
-  color: #ffffff;
-}
-.ad-hero-icon.t-app {
-  background: var(--type-app);
-  color: #ffffff;
-}
-.ad-hero-icon.t-file {
-  background: var(--type-file);
-  color: #ffffff;
 }
 .ad-hero-text {
   flex: 1;
@@ -165,15 +145,6 @@
   50% {
     opacity: 0.55;
   }
-}
-.ad-placeholder {
-  display: grid;
-  place-items: center;
-  height: 180px;
-  color: var(--accent);
-  background:
-    repeating-linear-gradient(135deg, transparent 0 14px, var(--bg-subtle) 14px 15px),
-    var(--accent-soft);
 }
 .ad-section-head {
   display: flex;
@@ -432,16 +403,6 @@ a.ad-layer-title:hover {
   z-index: 2;
   background: var(--bg-subtle);
 }
-.ad-pager {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding: var(--space-2-5) var(--space-4);
-  font-size: var(--text-base);
-  color: var(--text-2);
-}
-
 /* settings */
 .ad-settings {
   display: grid;
@@ -614,13 +575,7 @@ a.ad-layer-title:hover {
   color: var(--text-2);
 }
 .ad-asof input {
-  height: 30px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
+  width: auto;
 }
 .ad-asof-banner {
   display: flex;

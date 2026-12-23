@@ -242,7 +242,7 @@ export function parseExpression(src: string): Node {
             const id = next()
             if (id.t !== 'id')
               throw new ExprError(
-                tx('Nama field setelah $feature. tidak valid', 'Invalid field name after $feature.')
+                tx('Nama kolom setelah $feature. tidak valid', 'Invalid field name after $feature.')
               )
             return { k: 'field', name: id.v }
           }
@@ -857,7 +857,7 @@ export function validateExpression(src: string, fields: string[]): string | null
     const known = new Set(fields)
     const missing = [...referencedFields(tree)].filter((f) => !known.has(f))
     if (missing.length)
-      return tx('Field tidak ditemukan: {f}', 'Field not found: {f}', { f: missing.join(', ') })
+      return tx('Kolom tidak ditemukan: {f}', 'Field not found: {f}', { f: missing.join(', ') })
     return null
   } catch (e) {
     return (e as Error).message

@@ -4,7 +4,9 @@ import {
   Pencil,
   ChevronUp,
   ChevronDown,
+  Trash2,
   X,
+  ZoomIn,
   Table2,
   SlidersHorizontal,
   Filter as FilterIcon
@@ -16,6 +18,7 @@ import { useLanguage, tx } from '../i18n'
 import { LayerLegend, LayerSymbol } from './LayerLegend'
 import { filterActive, layerFeatures } from '../lib/layerView'
 import type { LayerTab } from './layer-panel/LayerPanel'
+import { AssetTypeIcon, Pager, usePages, type IconType } from './ui'
 
 interface SidebarProps {
   layers: LayerItem[]
@@ -56,10 +59,21 @@ function catalogKindLabel(k: CatalogKind): string {
     case 'raster':
       return 'Raster'
     case 'service':
-      return tx('Layanan Eksternal', 'External Service')
+      return tx('Layanan eksternal', 'External service')
     case 'tile':
-      return 'Tile Service'
+      return tx('Layanan tile', 'Tile service')
   }
+}
+
+/** An icon button at the bottom of a layer card. */
+interface CardAction {
+  key: string
+  icon: IconType
+  title: string
+  run: () => void
+  on?: boolean
+  disabled?: boolean
+  danger?: boolean
 }
 
 /** Only layers with features have an attribute table: not rasters or tile services. */
@@ -143,6 +157,68 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const matchesKind = catalogKind === 'all' || catalogKindOf(ds) === catalogKind
     return matchesFilter && matchesKind
   })
+  const catalogPages = usePages(
+    filteredCatalog,
+    [catalogScope, catalogKind, catalogSort, catalogFilter].join('\n')
+  )
+
+  const actionsOf = (layer: LayerItem, index: number): CardAction[] => [
+    {
+      key: 'zoom',
+      icon: ZoomIn,
+      title: t('sidebar.actionZoomTitle'),
+      run: () => onZoomToLayer(layer.id)
+    },
+    {
+      key: 'settings',
+      icon: SlidersHorizontal,
+      title: tx('Properti layer', 'Layer properties'),
+      run: () => onOpenSettings(layer.id, 'style')
+    },
+    ...(supportsTable(layer)
+      ? [
+          {
+            key: 'table',
+            icon: Table2,
+            title: tx('Tabel atribut', 'Attribute table'),
+            on: tableLayerId === layer.id,
+            run: () => onOpenTable(layer.id)
+          }
+        ]
+      : []),
+    ...(isEditable(layer)
+      ? [
+          {
+            key: 'edit',
+            icon: Pencil,
+            title: tx('Edit fitur', 'Edit features'),
+            on: editingTargetLayerId === layer.id,
+            run: () => onToggleEditingTarget(layer)
+          }
+        ]
+      : []),
+    {
+      key: 'up',
+      icon: ChevronUp,
+      title: t('sidebar.actionUpTitle'),
+      disabled: index === 0,
+      run: () => onMoveLayer(layer.id, 'up')
+    },
+    {
+      key: 'down',
+      icon: ChevronDown,
+      title: t('sidebar.actionDownTitle'),
+      disabled: index === layers.length - 1,
+      run: () => onMoveLayer(layer.id, 'down')
+    },
+    {
+      key: 'remove',
+      icon: Trash2,
+      title: t('sidebar.actionDeleteTitle'),
+      danger: true,
+      run: () => onRemoveLayer(layer.id)
+    }
+  ]
 
   return (
     <>
@@ -212,39 +288,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <button
-            className="collapse-toggle-btn"
-            onClick={() => onOpenChange(isCollapsed)}
-            title={isCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+            className="lp-icon collapse-toggle-btn"
+            onClick={() => onOpenChange(false)}
+            title={tx('Tutup panel', 'Close panel')}
+            aria-label={tx('Tutup panel', 'Close panel')}
           >
-            {isCollapsed ? (
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="5 12 19 12"></polyline>
-                <polyline points="12 5 19 12 12 19"></polyline>
-              </svg>
-            ) : (
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="19 12 5 12"></polyline>
-                <polyline points="12 5 5 12 12 19"></polyline>
-              </svg>
-            )}
+            <X size={16} />
           </button>
         </div>
 
@@ -297,39 +346,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         >
                           {/* Card Top Row */}
                           <div className="layer-card-top">
-                            <button
-                              className={`visibility-toggle ${layer.visible ? 'visible' : 'hidden'}`}
-                              onClick={() => onToggleLayerVisibility(layer.id)}
-                              title={
-                                layer.visible ? t('sidebar.hideLayer') : t('sidebar.showLayer')
-                              }
-                            >
-                              {layer.visible ? (
-                                <svg
-                                  width="18"
-                                  height="18"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                >
-                                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                  <circle cx="12" cy="12" r="3"></circle>
-                                </svg>
-                              ) : (
-                                <svg
-                                  width="18"
-                                  height="18"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                >
-                                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                                  <line x1="1" y1="1" x2="23" y2="23"></line>
-                                </svg>
-                              )}
-                            </button>
                             <LayerSymbol layer={layer} />
 
                             <div
@@ -340,7 +356,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 'Click to select, double-click to zoom'
                               )}
                             >
-                              <div className="layer-name">{layer.name}</div>
+                              <div className="layer-name" title={layer.name}>
+                                {layer.name}
+                              </div>
                               <div className="layer-meta">
                                 <span
                                   className={`geom-badge badge-${layer.geometryType.toLowerCase()}`}
@@ -375,13 +393,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                 {layer.isLive && <span className="live-pulse">LIVE</span>}
                               </div>
                             </div>
+                            <label
+                              className="lp-toggle layer-switch"
+                              title={
+                                layer.visible ? t('sidebar.hideLayer') : t('sidebar.showLayer')
+                              }
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <input
+                                type="checkbox"
+                                role="switch"
+                                checked={layer.visible}
+                                onChange={() => onToggleLayerVisibility(layer.id)}
+                                aria-label={tx('Tampilkan {l}', 'Show {l}', { l: layer.name })}
+                              />
+                              <span className="lp-switch" aria-hidden />
+                            </label>
                           </div>
 
                           {/* Opacity Control */}
                           <div className="layer-card-opacity">
-                            <label>
-                              {t('sidebar.opacity', { n: Math.round(layer.opacity * 100) })}
-                            </label>
+                            <span>{tx('Opasitas', 'Opacity')}</span>
                             <input
                               type="range"
                               min="0"
@@ -391,96 +423,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               onChange={(e) =>
                                 onChangeLayerOpacity(layer.id, parseFloat(e.target.value))
                               }
+                              aria-label={tx('Opasitas {l}', 'Opacity of {l}', { l: layer.name })}
                             />
+                            <output>{Math.round(layer.opacity * 100)}%</output>
                           </div>
 
                           <LayerLegend layer={layer} compact />
 
                           {/* Layer Actions Toolbar */}
                           <div className="layer-card-actions">
-                            <button
-                              className="card-action-btn"
-                              onClick={() => onZoomToLayer(layer.id)}
-                              title={t('sidebar.actionZoomTitle')}
-                            >
-                              <svg
-                                width="13"
-                                height="13"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                              >
-                                <circle cx="11" cy="11" r="8"></circle>
-                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                                <line x1="11" y1="8" x2="11" y2="14"></line>
-                                <line x1="8" y1="11" x2="14" y2="11"></line>
-                              </svg>
-                              <span>{t('sidebar.actionZoom')}</span>
-                            </button>
-
-                            <button
-                              className="card-action-btn"
-                              onClick={() => onOpenSettings(layer.id, 'style')}
-                              title={tx(
-                                'Properti layer: filter, gaya, pop-up, label, kolom, ekspresi, sumber',
-                                'Layer properties: filter, style, pop-up, labels, fields, expressions, source'
-                              )}
-                            >
-                              <SlidersHorizontal size={13} strokeWidth={1.75} />
-                              <span>{tx('Properti', 'Properties')}</span>
-                            </button>
-
-                            {supportsTable(layer) && (
+                            {actionsOf(layer, index).map((a) => (
                               <button
-                                className={`card-action-btn ${tableLayerId === layer.id ? 'editing-target-active' : ''}`}
-                                onClick={() => onOpenTable(layer.id)}
-                                title={tx(
-                                  'Buka tabel atribut layer ini',
-                                  "Open this layer's attribute table"
-                                )}
+                                key={a.key}
+                                type="button"
+                                className={`lp-icon card-action ${a.on ? 'on' : ''} ${a.danger ? 'danger' : ''}`}
+                                onClick={a.run}
+                                disabled={a.disabled}
+                                title={a.title}
+                                aria-label={a.title}
+                                aria-pressed={a.on}
                               >
-                                <Table2 size={13} strokeWidth={1.75} />
-                                <span>{tx('Tabel', 'Table')}</span>
+                                <a.icon size={16} strokeWidth={1.75} />
                               </button>
-                            )}
-
-                            {isEditable(layer) && (
-                              <button
-                                className={`card-action-btn ${editingTargetLayerId === layer.id ? 'editing-target-active' : ''}`}
-                                onClick={() => onToggleEditingTarget(layer)}
-                                title={t('sidebar.drawTargetTitle', { name: layer.name })}
-                              >
-                                <Pencil size={14} strokeWidth={1.75} />
-                                <span>{t('sidebar.drawTarget')}</span>
-                              </button>
-                            )}
-
-                            <button
-                              className="card-action-btn"
-                              disabled={index === 0}
-                              onClick={() => onMoveLayer(layer.id, 'up')}
-                              title={t('sidebar.actionUpTitle')}
-                            >
-                              <ChevronUp size={14} strokeWidth={1.75} />
-                            </button>
-
-                            <button
-                              className="card-action-btn"
-                              disabled={index === layers.length - 1}
-                              onClick={() => onMoveLayer(layer.id, 'down')}
-                              title={t('sidebar.actionDownTitle')}
-                            >
-                              <ChevronDown size={14} strokeWidth={1.75} />
-                            </button>
-
-                            <button
-                              className="card-action-btn delete-btn"
-                              onClick={() => onRemoveLayer(layer.id)}
-                              title={t('sidebar.actionDeleteTitle')}
-                            >
-                              <X size={14} strokeWidth={1.75} />
-                            </button>
+                            ))}
                           </div>
                         </div>
                       )
@@ -505,7 +470,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <select
                     value={catalogScope}
                     onChange={(e) => setCatalogScope(e.target.value as 'all' | 'mine' | 'shared')}
-                    className="category-select"
+
                     aria-label={tx('Cakupan aset', 'Asset scope')}
                   >
                     <option value="all">{tx('Semua', 'All')}</option>
@@ -516,7 +481,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <select
                       value={catalogKind}
                       onChange={(e) => setCatalogKind(e.target.value as CatalogKind | 'all')}
-                      className="category-select"
+
                       aria-label={tx('Jenis aset', 'Asset type')}
                     >
                       <option value="all">{t('sidebar.catAll')}</option>
@@ -531,7 +496,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onChange={(e) =>
                         setCatalogSort(e.target.value as NonNullable<AssetQuery['sort']>)
                       }
-                      className="category-select"
+
                       aria-label={tx('Urutkan', 'Sort')}
                     >
                       <option value="modified">{tx('Terakhir diubah', 'Last modified')}</option>
@@ -557,14 +522,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {!catalogLoading && filteredCatalog.length === 0 && (
                     <p className="section-tip">{t('sidebar.catalogEmpty')}</p>
                   )}
-                  {filteredCatalog.map((ds) => {
+                  {catalogPages.shown.map((ds) => {
                     const isAdded = layers.some((l) => l.id === ds.id)
                     const kind = catalogKindOf(ds)
                     return (
                       <div key={ds.id} className={`catalog-card ${isAdded ? 'already-added' : ''}`}>
                         <div className="catalog-card-header">
                           <div className="catalog-badge-row">
-                            <span className="cat-badge">{catalogKindLabel(kind)}</span>
+                            <span className="cat-badge">
+                              <AssetTypeIcon type={kind} size={12} /> {catalogKindLabel(kind)}
+                            </span>
                             {kind === 'dataset' && (
                               <span className={`geom-badge badge-${ds.geometryType.toLowerCase()}`}>
                                 {ds.geometryType}
@@ -596,6 +563,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     )
                   })}
                 </div>
+                <Pager {...catalogPages.pager} />
               </div>
             )}
           </div>

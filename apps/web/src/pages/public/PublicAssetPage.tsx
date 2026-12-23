@@ -6,7 +6,8 @@ import type { PortalAsset } from '../../types/portal'
 import { useAuth } from '../../auth'
 import { useLanguage, tx } from '../../i18n'
 import { PublicLayout } from '../../layouts/PublicLayout'
-import { AssetTypeIcon, EmptyState, timeAgo, assetFacet } from '../../components/ui'
+import { EmptyState, timeAgo, assetFacet } from '../../components/ui'
+import { previewKind } from '../../lib/assetPreview'
 import '../../styles/asset-details.css'
 
 const AssetPreviewMap = lazy(() => import('../../components/asset/AssetPreviewMap'))
@@ -30,7 +31,7 @@ export function PublicAssetPage() {
   const here = `/p/${id}`
   const back = (
     <Link className="link-btn" to="/">
-      <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Konten publik', 'Public content')}
+      <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Aset publik', 'Public assets')}
     </Link>
   )
 
@@ -39,14 +40,11 @@ export function PublicAssetPage() {
       <PublicLayout next={here}>
         <div className="page">
           {back}
-          <EmptyState
-            icon={FileQuestion}
-            title={tx('Konten tidak tersedia', 'Content unavailable')}
-          >
+          <EmptyState icon={FileQuestion} title={tx('Aset tidak tersedia', 'Asset unavailable')}>
             <span className="gh-muted">
               {tx(
-                'Konten ini tidak ditemukan atau tidak publik. Masuk untuk melihat yang dibagikan kepada Anda.',
-                'This item was not found or is not public. Sign in to see what is shared with you.'
+                'Aset ini tidak ditemukan atau tidak publik. Masuk untuk melihat yang dibagikan kepada Anda.',
+                'This asset was not found or is not public. Sign in to see what is shared with you.'
               )}
             </span>
           </EmptyState>
@@ -60,8 +58,6 @@ export function PublicAssetPage() {
       </PublicLayout>
     )
 
-  const hosted = asset.type === 'dataset'
-  const showMap = hosted || !!asset.extent
   return (
     <PublicLayout next={here}>
       <div className="page">
@@ -83,17 +79,11 @@ export function PublicAssetPage() {
             </Link>
           )}
         </div>
-        {showMap ? (
+        {previewKind(asset) && (
           <section className="ad-card ad-preview">
             <Suspense fallback={<div className="ad-map ad-map-wait" />}>
-              <AssetPreviewMap asset={asset} hosted={hosted} />
+              <AssetPreviewMap asset={asset} />
             </Suspense>
-          </section>
-        ) : (
-          <section className="ad-card ad-preview">
-            <div className={`ad-placeholder t-${asset.type}`}>
-              <AssetTypeIcon type={assetFacet(asset)} size={40} />
-            </div>
           </section>
         )}
         {asset.description && (

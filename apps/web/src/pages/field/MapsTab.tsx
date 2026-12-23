@@ -32,6 +32,7 @@ import type { PortalAsset } from '../../types/portal'
 import { PopMenu } from '../../components/PopMenu'
 import { confirmDialog } from '../../components/dialogs'
 import { getLocale, tx } from '../../i18n'
+import { Pager, usePages } from '../../components/ui'
 import { fmtMB, useBasemapJob } from './BasemapSheet'
 
 export const fmtTime = (iso: string | null) =>
@@ -100,6 +101,9 @@ export function MapsTab({
   const offered = others
     .filter((a) => match(a.title))
     .sort((a, b) => +isFavorite(b.id, b.favorited) - +isFavorite(a.id, a.favorited))
+  const minePages = usePages(mine, find)
+  const offeredPages = usePages(offered, find)
+  const legacyPages = usePages(legacy)
   const favorite = async (d: DeploymentMeta) => {
     const done = chooseFavorite(d.id, !isFavorite(d.id, d.favorite))
     redraw((n) => n + 1)
@@ -181,7 +185,7 @@ export function MapsTab({
           )}
         </p>
       )}
-      {mine.map((d) => {
+      {minePages.shown.map((d) => {
         const starred = isFavorite(d.id, d.favorite)
         const syncing = !!sync?.running && (!sync.only || sync.only === d.id)
         return (
@@ -320,6 +324,7 @@ export function MapsTab({
           </div>
         )
       })}
+      <Pager {...minePages.pager} />
 
       <h3>
         {tx('Belum diunduh', 'Not downloaded')}{' '}
@@ -331,12 +336,12 @@ export function MapsTab({
           {deployments.length
             ? tx('Tidak ada peta lain.', 'No other maps.')
             : tx(
-                'Belum ada peta untuk Anda. Minta pengelola membuat deployment lewat “Deploy ke Field” di Map Studio dan membagikannya.',
+                'Belum ada peta untuk Anda. Minta pengelola membuat peta Field lewat “Deploy ke Field” di Map Studio dan membagikannya.',
                 'No maps for you yet. Ask a manager to create a deployment with “Deploy to Field” in Map Studio and to share it.'
               )}
         </p>
       )}
-      {offered.map((a) => (
+      {offeredPages.shown.map((a) => (
         <div key={a.id} className="field-card">
           <span className="field-card-icon off">
             <MapIcon size={22} strokeWidth={1.5} />
@@ -354,6 +359,7 @@ export function MapsTab({
           </button>
         </div>
       ))}
+      <Pager {...offeredPages.pager} />
 
       {legacy.length > 0 && (
         <>
@@ -364,7 +370,7 @@ export function MapsTab({
               'Datasets from the previous version, which did not use maps. Unsent changes are still synced.'
             )}
           </p>
-          {legacy.map((m) => (
+          {legacyPages.shown.map((m) => (
             <div key={m.id} className="field-card">
               <span className="grow">
                 <strong>{m.title}</strong>
@@ -375,6 +381,7 @@ export function MapsTab({
               </button>
             </div>
           ))}
+          <Pager {...legacyPages.pager} />
         </>
       )}
     </section>

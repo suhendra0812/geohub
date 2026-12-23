@@ -25,6 +25,17 @@ export function initialValues(schema: DsConfigField[], settings: ConfigValues = 
   return { ...v, ...settings }
 }
 
+/** Label of a setting in the language of the app. */
+export const fieldLabel = (f: DsConfigField) => (getLang() === 'en' ? f.labelEn : f.labelId)
+
+/** A setting as text, empty when it has none. Never give it a secret. */
+export function fieldText(f: DsConfigField, values: ConfigValues): string {
+  const v = values[f.name] ?? f.default
+  if (f.kind === 'boolean') return v ? tx('Ya', 'Yes') : tx('Tidak', 'No')
+  if (v === undefined || v === null || v === '') return ''
+  return f.options?.find(([o]) => o === String(v))?.[1] ?? String(v)
+}
+
 /** Splits form values into settings (stored in config) and secrets (sealed apart). */
 export function splitValues(
   schema: DsConfigField[],
@@ -59,12 +70,11 @@ export function ConfigForm({
   secretsSet?: string[]
   disabled?: boolean
 }) {
-  const id = getLang() !== 'en'
   const set = (name: string, v: unknown) => onChange({ ...values, [name]: v })
   return (
     <div className="ds-form">
       {visibleFields(schema, values).map((f) => {
-        const label = (id ? f.labelId : f.labelEn) + (f.required ? ' *' : '')
+        const label = fieldLabel(f) + (f.required ? ' *' : '')
         const stored = f.secret && secretsSet.includes(f.name)
         const v = values[f.name]
         let input

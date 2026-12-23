@@ -31,6 +31,8 @@ export function setToken(token: string | null): void {
 
 export function clearToken(): void {
   accessToken = null
+  // A renewal from before signing out says nothing about the session after it.
+  refreshing = null
 }
 
 /** Kept for API compatibility; tokens are refreshed transparently. */
@@ -59,7 +61,7 @@ export const isSessionEnded = () => sessionEnded
 /** Exchange the refresh cookie for a new access token. */
 export function refreshSession(): Promise<boolean> {
   if (!refreshing) {
-    refreshing = (async () => {
+    const current = (async () => {
       try {
         const res = await fetch(`${BASE}/api/auth/refresh`, {
           method: 'POST',
@@ -80,9 +82,12 @@ export function refreshSession(): Promise<boolean> {
         // Network failure (offline): keep state, caller decides.
         return false
       } finally {
-        setTimeout(() => (refreshing = null), 0)
+        setTimeout(() => {
+          if (refreshing === current) refreshing = null
+        }, 0)
       }
     })()
+    refreshing = current
   }
   return refreshing
 }

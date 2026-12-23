@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  ChevronDown,
   ChevronRight,
   Database,
   Folder,
   Layers,
+  Pencil,
   Plug,
+  PlugZap,
   Server,
   Table2
 } from 'lucide-react'
@@ -19,14 +20,24 @@ import {
   updateDataSourceSettings,
   type DataSourceKind,
   type DsInfo,
-  type DsPreview,
-  type DsResource
+  type DsPreview
 } from '../../services/api'
 import type { PortalAsset } from '../../types/portal'
 import { tx } from '../../i18n'
-import { ConfigForm, initialValues, splitValues, type ConfigValues } from './ConfigForm'
+import {
+  ConfigForm,
+  fieldLabel,
+  fieldText,
+  initialValues,
+  splitValues,
+  visibleFields,
+  type ConfigValues
+} from './ConfigForm'
+import { Facts } from '../catalogue/StepForm'
 import { ImportDialog } from './ImportDialog'
 import { DATASOURCE_COPY_ENABLED } from '../../config/features'
+import { pathTo, ROOT, searchLevels, unread, type DsLevels } from '../../lib/dsLevels'
+import { Pager, usePages } from '../ui'
 import './datasource.css'
 
 const ICONS: Record<string, typeof Folder> = {
@@ -37,6 +48,11 @@ const ICONS: Record<string, typeof Folder> = {
   view: Table2,
   layer: Layers
 }
+
+/** Rows asked for in a preview; the API gives 100 at most. */
+const PREVIEW_ROWS = 100
+/** Folders one search reads by itself: the API allows 20 requests a minute per user. */
+const SEARCH_BATCH = 12
 
 /** Data source detail: connection (managers), test, browse and preview. Read-only: nothing is copied (see `DATASOURCE_COPY_ENABLED`). */
 export function DataSourceView({
@@ -106,124 +122,310 @@ export function DataSourceView({
     )
   }
 
+  const cancel = () => {
+    // What was typed goes away, also a password.
+    if (info)
+      setValues(initialValues(info.config_schema, (asset.config?.settings as ConfigValues) ?? {}))
+    setMsg(null)
+    setEditing(false)
+  }
+
   return (
     <div className="ds-view">
       <section className="ds-card">
         <div className="ds-card-head">
           <h2 className="ad-h">
-            {tx('Koneksi', 'Connection')} · {info?.label ?? kind}
+            {editing ? tx('Ubah koneksi', 'Edit connection') : tx('Koneksi', 'Connection')}
           </h2>
-          <div className="ds-actions">
-            <button className="gh-btn ghost small" disabled={busy} onClick={() => void test()}>
-              {tx('Uji koneksi', 'Test connection')}
-            </button>
-            {!editing && (
-              <button className="gh-btn ghost small" onClick={() => setEditing(true)}>
-                {tx('Ubah', 'Edit')}
+          {!editing && (
+            <div className="ds-actions">
+              <button className="gh-btn ghost small" disabled={busy} onClick={() => void test()}>
+                <PlugZap size={14} strokeWidth={1.75} /> {tx('Uji koneksi', 'Test connection')}
               </button>
-            )}
-          </div>
+              <button
+                className="gh-btn ghost small"
+                disabled={busy || !info}
+                onClick={() => (setMsg(null), setEditing(true))}
+              >
+                <Pencil size={14} strokeWidth={1.75} /> {tx('Ubah', 'Edit')}
+              </button>
+            </div>
+          )}
         </div>
-        {msg && <div className={`gh-alert ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</div>}
-        {info && (
-          <ConfigForm
-            schema={info.config_schema}
-            values={values}
-            onChange={setValues}
-            secretsSet={asset.secretsSet}
-            disabled={!editing}
-          />
-        )}
-        {editing && (
-          <p className="gh-muted small">
-            {tx(
-              'Mengubah host, port, database atau URL menghapus password/token tersimpan — isi ulang di form ini.',
-              'Changing the host, port, database or URL removes the stored password/token — enter it again in this form.'
-            )}
-          </p>
-        )}
-        {editing && (
-          <div className="ds-actions">
-            <button className="gh-btn" disabled={busy} onClick={() => void save()}>
-              {tx('Simpan', 'Save')}
-            </button>
-            <button className="gh-btn ghost" onClick={() => setEditing(false)}>
-              {tx('Batal', 'Cancel')}
-            </button>
+        {msg && (
+          <div className={`gh-alert ${msg.ok ? 'ok' : 'err'}`} role="status">
+            {msg.text}
           </div>
+        )}
+        {!editing && (
+          <div className="ds-props">
+            <Facts rows={connectionRows(info, kind, values, asset.secretsSet ?? [])} />
+          </div>
+        )}
+        {editing && info && (
+          <>
+            <ConfigForm
+              schema={info.config_schema}
+              values={values}
+              onChange={setValues}
+              secretsSet={asset.secretsSet}
+              disabled={busy}
+            />
+            <p className="gh-muted small">
+              {tx(
+                'Mengubah host, port, database atau URL menghapus password/token tersimpan — isi ulang di form ini.',
+                'Changing the host, port, database or URL removes the stored password/token — enter it again in this form.'
+              )}
+            </p>
+            <div className="ds-actions">
+              <button className="gh-btn" disabled={busy} onClick={() => void save()}>
+                {tx('Simpan', 'Save')}
+              </button>
+              <button className="gh-btn ghost" disabled={busy} onClick={cancel}>
+                {tx('Batal', 'Cancel')}
+              </button>
+            </div>
+          </>
         )}
       </section>
 
       <section className="ds-card">
         <h2 className="ad-h">{tx('Jelajahi data', 'Browse data')}</h2>
-        {kind === 'rest' ? (
-          <RestEndpoint onPick={setPicked} />
-        ) : (
-          <Tree assetId={asset.id} parent={undefined} onPick={setPicked} picked={picked?.id} />
-        )}
+        <div className="ds-browse">
+          <div className="ds-browse-list">
+            {kind === 'rest' ? (
+              <RestEndpoint onPick={setPicked} />
+            ) : (
+              <Levels
+                key={asset.modified}
+                assetId={asset.id}
+                onPick={setPicked}
+                picked={picked?.id}
+              />
+            )}
+          </div>
+          {picked ? (
+            <ResourcePreview key={picked.id} asset={asset} resource={picked} />
+          ) : (
+            <div className="ds-browse-empty">
+              <Table2 size={24} strokeWidth={1.5} aria-hidden />
+              <p>
+                {kind === 'rest'
+                  ? tx(
+                      'Isi endpoint lalu tekan Pratinjau untuk melihat datanya.',
+                      'Fill in an endpoint and press Preview to see its data.'
+                    )
+                  : tx(
+                      'Pilih tabel atau layer untuk melihat datanya.',
+                      'Choose a table or layer to see its data.'
+                    )}
+              </p>
+            </div>
+          )}
+        </div>
       </section>
-
-      {picked && <ResourcePreview key={picked.id} asset={asset} resource={picked} />}
     </div>
   )
 }
 
-function Tree({
+/** What identifies the connection: settings with a value, and whether the credentials are there. */
+function connectionRows(
+  info: DataSourceKind | null,
+  kind: string,
+  values: ConfigValues,
+  stored: string[]
+): [string, ReactNode][] {
+  const fields = info ? visibleFields(info.config_schema, values) : []
+  const secrets = fields.filter((f) => f.secret)
+  const lacking = secrets.filter((f) => f.required && !stored.includes(f.name))
+  return [
+    [tx('Jenis', 'Type'), info?.label ?? kind],
+    ...fields
+      .filter((f) => !f.secret)
+      .map((f): [string, ReactNode] => [
+        fieldLabel(f),
+        // A certificate is pages of text; that there is one says enough.
+        f.kind === 'textarea'
+          ? fieldText(f, values) && tx('Terpasang', 'Installed')
+          : fieldText(f, values)
+      ]),
+    [
+      tx('Kredensial', 'Credentials'),
+      lacking.length > 0 ? (
+        <span className="ds-lacking">
+          {tx('Belum diisi: {f}', 'Not filled in: {f}', { f: lacking.map(fieldLabel).join(', ') })}
+        </span>
+      ) : (
+        secrets.some((f) => stored.includes(f.name)) &&
+        tx('Tersimpan terenkripsi', 'Stored encrypted')
+      )
+    ]
+  ]
+}
+
+/**
+ * The folders, services and tables of a source, one level at a time. One search for the whole
+ * source and one pager, whatever the level.
+ */
+function Levels({
   assetId,
-  parent,
   onPick,
   picked
 }: {
   assetId: string
-  parent?: string
   onPick: (r: { id: string; name: string }) => void
   picked?: string
 }) {
-  const [items, setItems] = useState<DsResource[] | null>(null)
+  const [levels, setLevels] = useState<DsLevels>({})
+  const [at, setAt] = useState(ROOT)
+  const [q, setQ] = useState('')
   const [err, setErr] = useState<string | null>(null)
-  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const [reading, setReading] = useState(false)
+  const list = useRef<HTMLUListElement>(null)
+  /** The page of each level, to come back to. */
+  const pageOf = useRef<Record<string, number>>({})
+  const needle = q.trim()
+  const items = needle ? searchLevels(levels, needle) : levels[at]
+  const pages = usePages(items ?? [])
+  const left = needle ? unread(levels) : []
+
+  const read = useCallback(
+    async (ids: string[]) => {
+      setErr(null)
+      setReading(true)
+      try {
+        for (const id of ids) {
+          const found = await listDsResources(assetId, id || undefined)
+          setLevels((cur) => ({ ...cur, [id]: found }))
+        }
+      } catch (e) {
+        setErr((e as Error).message)
+      } finally {
+        setReading(false)
+      }
+    },
+    [assetId]
+  )
+  useEffect(() => void read([ROOT]), [read])
+
+  // The first search reads the folders that were not opened yet; a further batch is a click away.
+  const searchFolders = useRef(() => {})
+  searchFolders.current = () => {
+    if (!reading && left.length) void read(left.slice(0, SEARCH_BATCH).map((r) => r.id))
+  }
+  const searching = needle !== ''
   useEffect(() => {
-    listDsResources(assetId, parent)
-      .then(setItems)
-      .catch((e) => setErr((e as Error).message))
-  }, [assetId, parent])
-  if (err) return <div className="gh-alert err">{err}</div>
-  if (!items) return <p className="gh-muted small">{tx('Memuat…', 'Loading…')}</p>
-  if (!items.length) return <p className="gh-muted small">{tx('Kosong.', 'Empty.')}</p>
+    if (!searching) return
+    const timer = setTimeout(() => searchFolders.current(), 400)
+    return () => clearTimeout(timer)
+  }, [searching])
+
+  const open = (id: string) => {
+    if (!needle) pageOf.current[at] = pages.pager.page
+    setQ('')
+    setAt(id)
+    pages.pager.onPage(pageOf.current[id] ?? 0)
+    if (!levels[id]) void read([id])
+    list.current?.focus()
+  }
+  const here = Object.values(levels)
+    .flat()
+    .find((r) => r.id === at)
+  const crumbs = here ? [...pathTo(levels, at), here] : []
+
   return (
-    <ul className="ds-tree">
-      {items.map((r) => {
-        const Icon = ICONS[r.kind] ?? Layers
-        return (
-          <li key={r.id}>
-            <button
-              className={`ds-node${picked === r.id ? ' on' : ''}`}
-              onClick={() =>
-                r.has_children
-                  ? setOpen((o) => ({ ...o, [r.id]: !o[r.id] }))
-                  : r.selectable && onPick({ id: r.id, name: r.name })
-              }
-            >
-              {r.has_children ? (
-                open[r.id] ? (
-                  <ChevronDown size={14} />
-                ) : (
-                  <ChevronRight size={14} />
-                )
+    <div className="ds-levels">
+      <input
+        type="search"
+        value={q}
+        onChange={(e) => {
+          if (!needle) pageOf.current[at] = pages.pager.page
+          setQ(e.target.value)
+          pages.pager.onPage(e.target.value.trim() ? 0 : (pageOf.current[at] ?? 0))
+        }}
+        placeholder={tx('Cari di sumber data ini…', 'Search this data source…')}
+        aria-label={tx('Cari di sumber data ini', 'Search this data source')}
+      />
+      {!needle && crumbs.length > 0 && (
+        <nav className="ds-crumbs" aria-label={tx('Lokasi', 'Location')}>
+          <button type="button" onClick={() => open(ROOT)}>
+            {tx('Semua', 'All')}
+          </button>
+          {crumbs.map((c, i) => (
+            <Fragment key={c.id}>
+              <ChevronRight size={12} strokeWidth={2} aria-hidden />
+              {i < crumbs.length - 1 ? (
+                <button type="button" onClick={() => open(c.id)}>
+                  {c.name}
+                </button>
               ) : (
-                <span className="ds-pad" />
+                <span aria-current="location">{c.name}</span>
               )}
-              <Icon size={14} strokeWidth={1.75} />
-              <span>{r.name}</span>
-              {r.geometry_type && <em className="gh-muted small">{r.geometry_type}</em>}
-            </button>
-            {r.has_children && open[r.id] && (
-              <Tree assetId={assetId} parent={r.id} onPick={onPick} picked={picked} />
-            )}
-          </li>
-        )
-      })}
-    </ul>
+            </Fragment>
+          ))}
+        </nav>
+      )}
+      <ul className="ds-list" ref={list} tabIndex={-1}>
+        {pages.shown.map((r) => {
+          const Icon = ICONS[r.kind] ?? Layers
+          const path = needle ? pathTo(levels, r.id) : []
+          return (
+            <li key={r.id}>
+              <button
+                type="button"
+                className={`ds-node${picked === r.id ? ' on' : ''}`}
+                disabled={!r.has_children && !r.selectable}
+                aria-current={picked === r.id || undefined}
+                onClick={() => (r.has_children ? open(r.id) : onPick({ id: r.id, name: r.name }))}
+              >
+                <Icon size={16} strokeWidth={1.75} aria-hidden />
+                <span>
+                  {r.name}
+                  {(path.length > 0 || r.geometry_type) && (
+                    <small>{path.map((p) => p.name).join(' / ') || r.geometry_type}</small>
+                  )}
+                </span>
+                {r.has_children && <ChevronRight size={14} strokeWidth={2} aria-hidden />}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {reading && (
+        <p className="gh-muted small" role="status">
+          {needle
+            ? tx('Mencari di folder lain…', 'Searching other folders…')
+            : tx('Memuat…', 'Loading…')}
+        </p>
+      )}
+      {!reading && !err && items?.length === 0 && (
+        <p className="gh-muted small">
+          {needle ? tx('Tidak ada yang cocok.', 'Nothing matches.') : tx('Kosong.', 'Empty.')}
+        </p>
+      )}
+      {err && (
+        <div className="gh-alert err" role="alert">
+          {err}
+        </div>
+      )}
+      {!reading && !needle && err && !levels[at] && (
+        <button type="button" className="gh-btn ghost small" onClick={() => void read([at])}>
+          {tx('Coba lagi', 'Try again')}
+        </button>
+      )}
+      {!reading && left.length > 0 && (
+        <button
+          type="button"
+          className="gh-btn ghost small"
+          onClick={() => void read(left.slice(0, SEARCH_BATCH).map((r) => r.id))}
+        >
+          {tx('Cari juga di folder lainnya ({n})', 'Search the other folders too ({n})', {
+            n: left.length
+          })}
+        </button>
+      )}
+      <Pager {...pages.pager} />
+    </div>
   )
 }
 
@@ -269,11 +471,11 @@ function RestEndpoint({ onPick }: { onPick: (r: { id: string; name: string }) =>
       </label>
       <div className="ds-row">
         <label>
-          <span>{tx('Field bujur (opsional)', 'Longitude field (optional)')}</span>
+          <span>{tx('Kolom bujur (opsional)', 'Longitude field (optional)')}</span>
           <input value={lon} onChange={(e) => setLon(e.target.value)} placeholder="lon" />
         </label>
         <label>
-          <span>{tx('Field lintang', 'Latitude field')}</span>
+          <span>{tx('Kolom lintang', 'Latitude field')}</span>
           <input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="lat" />
         </label>
       </div>
@@ -330,20 +532,32 @@ function ResourcePreview({
   const [pv, setPv] = useState<DsPreview | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const pages = usePages(pv?.rows ?? [], resource.id)
   useEffect(() => {
     Promise.all([
       describeDsResource(asset.id, resource.id),
-      previewDsResource(asset.id, resource.id, 20)
+      previewDsResource(asset.id, resource.id, PREVIEW_ROWS)
     ])
       .then(([i, p]) => (setInfo(i), setPv(p)))
       .catch((e) => setErr((e as Error).message))
   }, [asset.id, resource.id])
   return (
-    <section className="ds-card">
+    <section className="ds-preview" aria-label={tx('Pratinjau', 'Preview')}>
       <div className="ds-card-head">
-        <h2 className="ad-h">
-          {tx('Pratinjau', 'Preview')} · {resource.name}
-        </h2>
+        <div>
+          <h3>{resource.name}</h3>
+          {info && (
+            <p className="gh-muted small">
+              {info.geometry
+                ? tx('Geometri: {g}', 'Geometry: {g}', { g: info.geometry.geometry_type })
+                : tx('Tanpa geometri', 'No geometry')}
+              , {tx('{n} kolom', '{n} fields', { n: info.fields.length })}
+              {pv &&
+                pv.rows.length >= PREVIEW_ROWS &&
+                tx(', {n} baris pertama', ', first {n} rows', { n: PREVIEW_ROWS })}
+            </p>
+          )}
+        </div>
         {info && DATASOURCE_COPY_ENABLED && (
           <button
             className="gh-btn"
@@ -355,17 +569,13 @@ function ResourcePreview({
         )}
       </div>
       {err && <div className="gh-alert err">{err}</div>}
-      {info && (
-        <p className="gh-muted small">
-          {info.geometry
-            ? tx('Geometri: {g}', 'Geometry: {g}', { g: info.geometry.geometry_type })
-            : tx('Tanpa geometri — data tabel', 'No geometry — table data')}{' '}
-          · {tx('{n} field', '{n} fields', { n: info.fields.length })}
-        </p>
+      {!pv && !err && <p className="gh-muted small">{tx('Memuat…', 'Loading…')}</p>}
+      {pv && pv.rows.length === 0 && (
+        <p className="gh-muted small">{tx('Tidak ada baris.', 'No rows.')}</p>
       )}
-      {pv && (
+      {pv && pv.rows.length > 0 && (
         <div className="ds-grid">
-          <table>
+          <table className="ad-table">
             <thead>
               <tr>
                 {pv.fields.map((f) => (
@@ -376,17 +586,23 @@ function ResourcePreview({
               </tr>
             </thead>
             <tbody>
-              {pv.rows.map((r) => (
+              {pages.shown.map((r) => (
                 <tr key={r.key}>
-                  {pv.fields.map((f) => (
-                    <td key={f.name}>{fmt(r.properties[f.name])}</td>
-                  ))}
+                  {pv.fields.map((f) => {
+                    const text = fmt(r.properties[f.name])
+                    return (
+                      <td key={f.name} title={text}>
+                        {text || <span className="gh-muted">—</span>}
+                      </td>
+                    )
+                  })}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      <Pager {...pages.pager} />
       {importing && info && (
         <ImportDialog
           source={asset}

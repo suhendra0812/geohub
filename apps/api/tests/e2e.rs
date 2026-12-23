@@ -1434,6 +1434,12 @@ async fn data_sources(c: &HistoryCtx) {
     assert!(seen.get("secrets_set").is_none_or(Value::is_null), "{seen}");
     let (_, list) = viewer.get(&format!("/api/assets?q={run}&type=datasource")).await;
     assert!(!list.to_string().contains("base_url"), "settings in listing: {list}");
+    // `facet` is the type as shown: a REST source is a service there, and still a `datasource` for `type`.
+    assert!(list.to_string().contains(&src), "{list}");
+    let (_, list) = viewer.get("/api/assets?facet=service&limit=200").await;
+    assert!(list.to_string().contains(&src), "{list}");
+    let (_, list) = viewer.get("/api/assets?facet=datasource&limit=200").await;
+    assert!(!list.to_string().contains(&src), "{list}");
     let (s, r) = viewer.put(&format!("/api/assets/{src}/secrets"), json!({ "token": "x" })).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "{r}");
 
@@ -1947,6 +1953,15 @@ async fn org_branding() {
     let (s, v) = admin.put("/api/organization/branding", json!({ "app_name": "Peta Kawasan", "show_app_name": false })).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["show_app_name"], false);
+    // The accent is one of the choices, and stays when a client leaves it out.
+    let (s, v) = admin.put("/api/organization/branding", json!({ "app_name": "Peta Kawasan", "accent": "blue" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["accent"], "blue");
+    let (s, v) = admin.put("/api/organization/branding", json!({ "app_name": "Peta Kawasan" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["accent"], "blue");
+    let (s, _) = admin.put("/api/organization/branding", json!({ "accent": "#ff0000" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
     let (s, _) = admin.put("/api/organization/branding", json!({ "app_name": "x".repeat(41) })).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
 
@@ -2017,7 +2032,7 @@ async fn org_branding() {
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
 
     // Restore the text (images from before are not restored if the run replaced them).
-    let (s, _) = admin.put("/api/organization/branding", json!({ "app_name": before["app_name"], "hero_title": before["hero_title"], "hero_subtitle": before["hero_subtitle"], "show_app_name": before["show_app_name"] })).await;
+    let (s, _) = admin.put("/api/organization/branding", json!({ "app_name": before["app_name"], "hero_title": before["hero_title"], "hero_subtitle": before["hero_subtitle"], "show_app_name": before["show_app_name"], "accent": before["accent"] })).await;
     assert_eq!(s, StatusCode::OK);
 }
 

@@ -1,30 +1,29 @@
 // Small, non-interactive-by-default map preview for the asset details page:
-// hosted datasets are drawn from the policy-checked vector tiles, other items
-// with a known extent show its outline. Loaded lazily (pulls in MapLibre).
+// datasets are drawn from the policy-checked vector tiles, rasters from their COG.
+// Only for assets with a `previewKind`. Loaded lazily (pulls in MapLibre).
 import { useEffect, useRef } from 'react'
 import { maplibregl, transformRequest } from '../../lib/maplibre'
 import { BASEMAPS, DEFAULT_BASEMAP } from '../../services/basemaps'
-import { tileUrl } from '../../services/api'
+import { tileUrl, type RasterInfo } from '../../services/api/assets'
+import { rasterAssetFromAsset } from '../../services/datasets'
+import { previewKind } from '../../lib/assetPreview'
+import { cogSourceUrl, registerCogProtocol } from '../../lib/cog'
 import { useTheme } from '../../theme'
 import type { PortalAsset } from '../../types/portal'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-const ACCENT = '#2563eb'
-
-export default function AssetPreviewMap({
-  asset,
-  hosted
-}: {
-  asset: PortalAsset
-  hosted: boolean
-}) {
+export default function AssetPreviewMap({ asset }: { asset: PortalAsset }) {
   const el = useRef<HTMLDivElement>(null)
   const { theme } = useTheme()
   const style = (
     BASEMAPS.find((b) => b.id === (theme === 'dark' ? 'ofm-dark' : 'ofm-positron')) ??
     DEFAULT_BASEMAP
   ).styleSpec
-  const extent = asset.extent
+  const kind = previewKind(asset)
+  const cog = kind === 'raster' ? rasterAssetFromAsset(asset)?.url : undefined
+  const extent =
+    (kind === 'raster' ? (asset.config?.raster as RasterInfo | undefined)?.bounds : null) ??
+    asset.extent
 
   useEffect(() => {
     if (!el.current) return
@@ -45,7 +44,12 @@ export default function AssetPreviewMap({
         maxZoom: 16
       })
     map.on('load', () => {
-      if (hosted) {
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()
+      if (cog) {
+        registerCogProtocol()
+        map.addSource('asset', { type: 'raster', url: cogSourceUrl(cog), tileSize: 256 })
+        map.addLayer({ id: 'asset-raster', type: 'raster', source: 'asset' })
+      } else if (kind === 'features') {
         map.addSource('asset', {
           type: 'vector',
           tiles: [window.location.origin + tileUrl(asset.id)],
@@ -58,7 +62,7 @@ export default function AssetPreviewMap({
           source: 'asset',
           'source-layer': 'features',
           filter: ['==', ['geometry-type'], 'Polygon'],
-          paint: { 'fill-color': ACCENT, 'fill-opacity': 0.22 }
+          paint: { 'fill-color': accent, 'fill-opacity': 0.22 }
         })
         map.addLayer({
           id: 'asset-line',
@@ -66,7 +70,7 @@ export default function AssetPreviewMap({
           source: 'asset',
           'source-layer': 'features',
           filter: ['!=', ['geometry-type'], 'Point'],
-          paint: { 'line-color': ACCENT, 'line-width': 1.4 }
+          paint: { 'line-color': accent, 'line-width': 1.4 }
         })
         map.addLayer({
           id: 'asset-pt',
@@ -75,44 +79,11 @@ export default function AssetPreviewMap({
           'source-layer': 'features',
           filter: ['==', ['geometry-type'], 'Point'],
           paint: {
-            'circle-color': ACCENT,
+            'circle-color': accent,
             'circle-radius': 4,
             'circle-stroke-color': '#fff',
             'circle-stroke-width': 1.2
           }
-        })
-      } else if (extent) {
-        const [x0, y0, x1, y1] = extent
-        map.addSource('extent', {
-          type: 'geojson',
-          data: {
-            type: 'Feature',
-            properties: {},
-            geometry: {
-              type: 'Polygon',
-              coordinates: [
-                [
-                  [x0, y0],
-                  [x1, y0],
-                  [x1, y1],
-                  [x0, y1],
-                  [x0, y0]
-                ]
-              ]
-            }
-          }
-        })
-        map.addLayer({
-          id: 'extent-fill',
-          type: 'fill',
-          source: 'extent',
-          paint: { 'fill-color': ACCENT, 'fill-opacity': 0.08 }
-        })
-        map.addLayer({
-          id: 'extent-line',
-          type: 'line',
-          source: 'extent',
-          paint: { 'line-color': ACCENT, 'line-width': 1.5, 'line-dasharray': [2, 2] }
         })
       }
     })
@@ -123,7 +94,7 @@ export default function AssetPreviewMap({
       map.remove()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asset.id, hosted, style, extent?.join(',')])
+  }, [asset.id, kind, cog, style, extent?.join(',')])
 
   return <div ref={el} className="ad-map" />
 }

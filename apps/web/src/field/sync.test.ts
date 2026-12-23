@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearToken } from '../services/api/http'
+import { clearToken, refreshSession } from '../services/api/http'
 import { FieldServer, point } from '../test/fieldServer'
 import {
   db,
@@ -198,6 +198,33 @@ describe('refused edits', () => {
     server.signedIn = false
     expect(await syncAll()).toBe(false)
     expect(await db.get<DeploymentMeta>('deployments', 'A')).toMatchObject({ status: 'ready' })
+    expect(await queue()).toHaveLength(1)
+    expect(await cards()).toEqual([])
+  })
+
+  it('does not reuse a session renewed just before signing out', async () => {
+    await edit('hidran', 'h1', { kondisi: 'Rusak' })
+    clearToken()
+    await refreshSession()
+    clearToken()
+    server.signedIn = false
+    expect(await syncAll()).toBe(false)
+    expect(await cards()).toEqual([])
+  })
+
+  it('does not take a session that ends during a sync for "withdrawn"', async () => {
+    server.dataset('katup')
+    server.write('katup', 'k1', { nama: 'K1' }, point(107, -6))
+    server.deploy('B', ['katup'])
+    await downloadDeployment('B')
+    await edit('katup', 'k1', { kondisi: 'Rusak' })
+    server.before = (method, path) => {
+      if (method !== 'GET' || !path.startsWith('/api/assets/hidran/sync')) return
+      clearToken()
+      server.signedIn = false
+    }
+    expect(await syncAll()).toBe(false)
+    expect(lastError()).toMatch(/masuk lagi|sign in again/i)
     expect(await queue()).toHaveLength(1)
     expect(await cards()).toEqual([])
   })

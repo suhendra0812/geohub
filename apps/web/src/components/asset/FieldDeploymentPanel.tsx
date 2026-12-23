@@ -57,7 +57,7 @@ export function FieldDeploymentPanel({ asset }: { asset: PortalAsset }) {
           <div>
             <p className="gh-muted">
               {tx(
-                'Pindai kode atau kirim tautannya. Petugas masuk dengan akunnya sendiri, dan membutuhkan akses ke deployment ini, petanya, dan dataset di dalamnya.',
+                'Pindai kode atau kirim tautannya. Petugas masuk dengan akunnya sendiri, dan membutuhkan akses ke peta Field ini, peta sumbernya, dan dataset di dalamnya.',
                 'Scan the code or send the link. Officers sign in with their own account, and need access to this deployment, its map and the datasets in it.'
               )}
             </p>

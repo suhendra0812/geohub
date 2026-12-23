@@ -27,7 +27,7 @@ export function AppViewerPage() {
     fetchAsset(id)
       .then((a) => {
         if (a.type !== 'app')
-          throw new Error(tx('Aset ini bukan aplikasi', 'This item is not an app'))
+          throw new Error(tx('Aset ini bukan aplikasi', 'This asset is not an app'))
         setAsset(a)
         setApp(normalizeConfig(a.config, a.title))
         document.title = `${a.title} · ${document.documentElement.dataset.appName || 'GeoHub'}`

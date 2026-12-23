@@ -324,13 +324,6 @@
 }
 
 /* strip button for the Edit tool */
-.lp-strip-sep {
-  width: 60%;
-  height: 1px;
-  margin: var(--space-1) auto;
-  background: var(--border);
-}
-
 /* ---- snapping switch */
 .ep-snap {
   display: flex;

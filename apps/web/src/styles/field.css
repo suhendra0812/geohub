@@ -789,10 +789,7 @@ a.field-round {
   font-weight: 500;
   color: var(--text-2);
 }
-.field-form input[type='text'],
-.field-form input[type='number'],
-.field-form input[type='date'],
-.field-form input[type='file'],
+.field-form input:not([type='checkbox']),
 .field-form select {
   min-height: 46px;
   padding: 0 var(--space-3);

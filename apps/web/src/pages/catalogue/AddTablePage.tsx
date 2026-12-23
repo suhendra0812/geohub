@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import { createAsset } from '../../services/api'
-import { PageHeader } from '../../components/ui'
-import { AssetBasicsCard, useAssetBasics } from '../../components/catalogue/AssetBasics'
+import { basicsStep, useAssetBasics } from '../../components/catalogue/AssetBasics'
+import { fieldsStep, useFieldBuilder } from '../../components/catalogue/FieldBuilder'
+import { CreatePage, StepForm, useCancel } from '../../components/catalogue/StepForm'
 import { errMsg } from '../../components/asset/AssetPanels'
 import { tx } from '../../i18n'
-import '../../components/datasource/datasource.css'
 
-/** Catalogue → Buat aset → Buat baru → Tabel: data without geometry (inspection records, lookups); fields are added on its page. */
+/** Catalogue → Create → New dataset → Table: data without geometry (inspection records, lookups). */
 export function AddTablePage() {
   const navigate = useNavigate()
+  const cancel = useCancel()
   const basics = useAssetBasics()
+  const builder = useFieldBuilder()
   const [err, setErr] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -24,7 +25,7 @@ export function AddTablePage() {
         description: basics.description.trim(),
         type: 'dataset',
         access: basics.access,
-        config: { kind: 'table', geometry_type: 'none', schema: [] },
+        config: { kind: 'table', geometry_type: 'none', schema: builder.fields },
         folder: basics.folder || undefined
       })
       navigate(`/catalogue/item/${a.id}?tab=data`)
@@ -35,33 +36,28 @@ export function AddTablePage() {
   }
 
   return (
-    <div className="page-add-asset ds-page">
-      <button className="gh-btn ghost small" onClick={() => navigate(-1)} disabled={saving}>
-        <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Kembali', 'Back')}
-      </button>
-      <PageHeader
-        title={tx('Tabel baru', 'New table')}
-        subtitle={tx(
-          'Data tanpa geometri, misalnya catatan inspeksi atau tabel rujukan. Kolomnya ditambahkan setelah tabel dibuat.',
-          'Data without geometry, such as inspection records or lookup tables. Add its columns after the table is created.'
-        )}
+    <CreatePage
+      title={tx('Tabel baru', 'New table')}
+      subtitle={tx(
+        'Data tanpa geometri, misalnya catatan inspeksi atau tabel rujukan.',
+        'Data without geometry, such as inspection records or lookup tables.'
+      )}
+      error={err}
+    >
+      <StepForm
+        busy={saving}
+        submitLabel={tx('Buat tabel', 'Create table')}
+        busyLabel={tx('Membuat…', 'Creating…')}
+        onSubmit={() => void save()}
+        onCancel={cancel}
+        steps={[
+          fieldsStep(builder),
+          basicsStep(basics, 'dataset', {
+            titleLabel: tx('Nama tabel', 'Table name'),
+            placeholder: tx('mis. Catatan inspeksi', 'e.g. Inspection records')
+          })
+        ]}
       />
-      {err && <div className="gh-alert err">{err}</div>}
-      <AssetBasicsCard
-        basics={basics}
-        titleLabel={tx('Nama tabel', 'Table name')}
-        placeholder={tx('mis. Catatan inspeksi', 'e.g. Inspection records')}
-        disabled={saving}
-      />
-      <div>
-        <button
-          className="gh-btn"
-          disabled={saving || !basics.title.trim()}
-          onClick={() => void save()}
-        >
-          {saving ? tx('Membuat…', 'Creating…') : tx('Buat tabel', 'Create table')}
-        </button>
-      </div>
-    </div>
+    </CreatePage>
   )
 }

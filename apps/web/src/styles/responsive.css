@@ -208,9 +208,9 @@
   .add-dataset-btn {
     min-height: 38px;
   }
-  .card-action-btn {
-    min-width: 34px;
-    min-height: 34px;
+  .card-action {
+    width: 40px;
+    height: 40px;
   }
   .nav-btn {
     min-height: 42px;
@@ -295,6 +295,23 @@
 }
 .map-dock {
   display: none;
+}
+/* Number of layers, on the button that opens the layers panel (every screen size) */
+.map-dock-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xl);
+  background: var(--danger);
+  color: var(--danger-fg);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  border: 2px solid var(--surface);
 }
 .map-studio-sidebar .sidebar-sheet-head {
   display: none;
@@ -409,24 +426,17 @@
     opacity: 0.45;
     cursor: default;
   }
-  .map-dock-badge {
-    position: absolute;
-    top: -5px;
-    right: -5px;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-xl);
-    background: var(--danger);
-    color: var(--danger-fg);
-    font-size: var(--text-xs);
-    font-weight: 800;
-    line-height: 16px;
-    text-align: center;
-    border: 2px solid var(--surface);
-  }
 
+  /* So do the map credits when they are open, unless the table is between them and the dock. */
+  .map-studio-app
+    .map-view-wrapper:last-child
+    .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) {
+    bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+  }
   /* The attribute table stops above the dock too. */
+  .map-studio-app .at-dock {
+    padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+  }
   .attribute-table-drawer {
     bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
   }

@@ -6,8 +6,10 @@ import { Geoman } from '@geoman-io/maplibre-geoman-free'
 import type { GeoEditorOptions } from 'maplibre-gl-geo-editor'
 import { BasemapOption, EditorGeomanTool, LayerItem } from '../../types/map'
 import { getGeoJsonBounds } from '../../services/gisUtils'
+import { fitPadding, NO_INSETS, type Insets } from '../../lib/mapInsets'
 import { queryableLayerIds } from '../../lib/mapSync'
 import { Snapper } from '../../lib/snapping'
+import { WIDE_QUERY } from '../../lib/breakpoints'
 import { tx } from '../../i18n'
 import { alertDialog } from '../../components/dialogs'
 
@@ -201,6 +203,24 @@ export function useMap(basemap: BasemapOption) {
     const { lng, lat, zoom, pitch, bearing } = next
     mapRef.current?.jumpTo({ center: [lng, lat], zoom, pitch, bearing })
   }, [])
+  // What the panels cover: the camera centres and fits in the part of the map that is free.
+  const insetsRef = useRef<Insets>(NO_INSETS)
+  const setInsets = useCallback((insets: Insets) => {
+    const was = insetsRef.current
+    insetsRef.current = insets
+    const map = mapRef.current
+    if (!map) return
+    const same = (Object.keys(insets) as (keyof Insets)[]).every((k) => was[k] === insets[k])
+    if (same) return
+    // Whatever ends this move (or the one under way, or cuts it short), the padding is right after.
+    map.once('moveend', () => {
+      const now = map.getPadding()
+      const want = insetsRef.current
+      if ((Object.keys(want) as (keyof Insets)[]).some((k) => now[k] !== want[k]))
+        map.setPadding(want)
+    })
+    if (!map.isMoving()) map.easeTo({ padding: insets, duration: 200 })
+  }, [])
   const [is3d, setIs3d] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
@@ -242,6 +262,8 @@ export function useMap(basemap: BasemapOption) {
     if (!mapContainer.current) return
     let mapInstance: MapLibreMap | null = null
     let resizeObserver: ResizeObserver | null = null
+    const wide = window.matchMedia(WIDE_QUERY)
+    let foldCredits = () => {}
 
     try {
       mapInstance = new maplibregl.Map({
@@ -254,7 +276,24 @@ export function useMap(basemap: BasemapOption) {
         canvasContextAttributes: { preserveDrawingBuffer: true }
       })
 
+      mapInstance.setPadding(insetsRef.current)
       mapRef.current = mapInstance
+
+      // Without much room the map credits start as their (i) button, which opens them.
+      // MapLibre unfolds them once, when the first source tells who to credit.
+      const map = mapInstance
+      foldCredits = () => {
+        const credits = map
+          .getContainer()
+          .querySelector('.maplibregl-ctrl-attrib.maplibregl-compact')
+        if (!credits) return
+        map.off('styledata', foldCredits)
+        map.off('sourcedata', foldCredits)
+        if (!wide.matches) credits.classList.remove('maplibregl-compact-show')
+      }
+      map.on('styledata', foldCredits)
+      map.on('sourcedata', foldCredits)
+      wide.addEventListener('change', foldCredits)
 
       const editorOptions: GeoEditorOptions = {
         position: 'top-left',
@@ -470,6 +509,7 @@ export function useMap(basemap: BasemapOption) {
       snapperRef.current = null
       dragPointerRef.current = null
       setActiveEditorTool(null)
+      wide.removeEventListener('change', foldCredits)
       if (resizeObserver) resizeObserver.disconnect()
       if (mapInstance) {
         try {
@@ -617,7 +657,12 @@ export function useMap(basemap: BasemapOption) {
       if (!map || !data) return
       const bounds = getGeoJsonBounds(data)
       if (bounds) {
-        map.fitBounds(bounds, { padding, maxZoom, duration: 1500 })
+        const { clientWidth, clientHeight } = map.getContainer()
+        map.fitBounds(bounds, {
+          padding: fitPadding(padding, clientWidth, clientHeight, insetsRef.current),
+          maxZoom,
+          duration: 1500
+        })
       }
     },
     []
@@ -783,6 +828,7 @@ export function useMap(basemap: BasemapOption) {
     isWebGLSupported,
     mapCoords,
     setView,
+    setInsets,
     is3d,
     setIs3d,
     isFullscreen,

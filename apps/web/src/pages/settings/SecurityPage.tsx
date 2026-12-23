@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../../auth'
 import { tx } from '../../i18n'
 import { MfaCard } from '../../components/MfaCard'
+import { Pager, usePages } from '../../components/ui'
 
 const fmt = (s: string | null) => (s ? new Date(s).toLocaleString() : '—')
 const err = (e: unknown) => (e instanceof ApiError ? e.message : String((e as Error)?.message ?? e))
@@ -27,6 +28,9 @@ export function SecurityPage() {
   const [keyDays, setKeyDays] = useState(90)
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const sessionPages = usePages(sessions)
+  const keyPages = usePages(keys)
 
   const load = useCallback(async () => {
     try {
@@ -66,7 +70,7 @@ export function SecurityPage() {
         <h3>{tx('Perangkat & sesi aktif', 'Devices & active sessions')}</h3>
         <p className="gh-muted small">
           {tx(
-            'Setiap login membuat sesi per perangkat. Cabut sesi yang tidak dikenali.',
+            'Setiap kali masuk, GeoHub membuat sesi per perangkat. Cabut sesi yang tidak dikenali.',
             "Every sign-in creates a session per device. Revoke sessions you don't recognize."
           )}
         </p>
@@ -80,7 +84,7 @@ export function SecurityPage() {
             </tr>
           </thead>
           <tbody>
-            {sessions.map((s) => (
+            {sessionPages.shown.map((s) => (
               <tr key={s.id}>
                 <td title={s.user_agent}>{s.user_agent.slice(0, 60) || '—'}</td>
                 <td>{s.ip}</td>
@@ -99,6 +103,7 @@ export function SecurityPage() {
             ))}
           </tbody>
         </table>
+        <Pager {...sessionPages.pager} />
       </section>
 
       <section className="gh-card">
@@ -158,7 +163,7 @@ export function SecurityPage() {
         </div>
         <table className="gh-table">
           <tbody>
-            {keys.map((k) => (
+            {keyPages.shown.map((k) => (
               <tr key={k.id}>
                 <td>
                   <b>{k.name}</b> <code className="gh-code">{k.prefix}…</code>
@@ -182,17 +187,18 @@ export function SecurityPage() {
             ))}
           </tbody>
         </table>
+        <Pager {...keyPages.pager} />
         <h4>{tx('Hubungkan QGIS', 'Connect QGIS')}</h4>
         <ol className="gh-muted small">
           <li>
             {tx(
-              'Minta berkas ZIP plugin GeoHub (geohub_qgis-<versi>.zip) dari administrator.',
+              'Minta file ZIP plugin GeoHub (geohub_qgis-<versi>.zip) dari administrator.',
               'Get the GeoHub plugin ZIP file (geohub_qgis-<version>.zip) from your administrator.'
             )}
           </li>
           <li>
             {tx(
-              'Di QGIS 4: Plugins → Manage and Install Plugins → Install from ZIP, pilih berkas itu lalu Install Plugin.',
+              'Di QGIS 4: Plugins → Manage and Install Plugins → Install from ZIP, pilih file itu lalu Install Plugin.',
               'In QGIS 4: Plugins → Manage and Install Plugins → Install from ZIP, choose the file and click Install Plugin.'
             )}
           </li>

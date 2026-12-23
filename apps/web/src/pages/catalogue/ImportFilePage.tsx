@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, FileUp } from 'lucide-react'
-import { fetchFolders, type ContentFolder } from '../../services/api'
 import {
   FILE_IMPORT_EXTENSIONS,
   createUpload,
@@ -16,18 +14,24 @@ import {
   type ImportResult,
   type InspectLayer
 } from '../../services/api/fileImports'
-import { can } from '../../types/portal'
-import { useAuth } from '../../auth'
 import { useLanguage } from '../../i18n'
-import { PageHeader } from '../../components/ui'
-import '../../components/datasource/datasource.css'
+import { Pager, formatBytes, usePages } from '../../components/ui'
+import { basicsStep, useAssetBasics } from '../../components/catalogue/AssetBasics'
+import { FilePicker } from '../../components/catalogue/FilePicker'
+import {
+  CreatePage,
+  Facts,
+  PreviewPanel,
+  StepForm,
+  useCancel
+} from '../../components/catalogue/StepForm'
 
 const POLL_MS = 1500
 const FAMILIES: GeometryFamily[] = ['point', 'line', 'polygon']
+const LIST = FILE_IMPORT_EXTENSIONS.join(', ')
 const ACCEPT = FILE_IMPORT_EXTENSIONS.map((e) => `.${e}`).join(',')
 
 type Phase = 'pick' | 'uploading' | 'inspecting' | 'layers' | 'importing' | 'done'
-type Access = 'private' | 'org' | 'public'
 type TabularMode = 'xy' | 'wkt' | 'none'
 
 const extOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
@@ -43,18 +47,20 @@ function initialCrs(l: InspectLayer): string {
   return ''
 }
 
-/** Catalogue → Buat aset → Impor file → Impor dari berkas: one layer of a geodata file into a new dataset. */
+/** Catalogue → Buat Baru → Impor file → Impor dari file: one layer of a geodata file into a new dataset. */
 export function ImportFilePage() {
   const { tx } = useLanguage()
-  const { user } = useAuth()
+  const cancel = useCancel()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const toMapStudio = params.get('return') === 'map-studio'
 
   const [phase, setPhase] = useState<Phase>('pick')
+  const [step, setStep] = useState('file')
   const [err, setErr] = useState<string | null>(null)
   const [progress, setProgress] = useState(0)
   const [upload, setUpload] = useState<{ id: string; filename: string } | null>(null)
+  const [file, setFile] = useState<{ name: string; size: number } | null>(null)
   const [layers, setLayers] = useState<InspectLayer[]>([])
   /** A layer whose re-inspection failed: its details on screen are stale until it succeeds. */
   const [failedLayer, setFailedLayer] = useState<string | null>(null)
@@ -68,12 +74,10 @@ export function ImportFilePage() {
   const [yCol, setYCol] = useState('')
   const [wktCol, setWktCol] = useState('')
   const [family, setFamily] = useState<GeometryFamily | ''>('')
-  const [title, setTitle] = useState('')
-  const [titleTouched, setTitleTouched] = useState(false)
-  const [description, setDescription] = useState('')
-  const [folders, setFolders] = useState<ContentFolder[]>([])
-  const [folder, setFolder] = useState('')
-  const [access, setAccess] = useState<Access>('private')
+  const basics = useAssetBasics()
+  const { title, setTitle } = basics
+  /** The title taken from the file or layer; one the user typed is never replaced. */
+  const autoTitle = useRef('')
   const [result, setResult] = useState<ImportResult | null>(null)
   /** Families already imported per layer from this upload. */
   const [imported, setImported] = useState<Record<string, GeometryFamily[]>>({})
@@ -90,12 +94,6 @@ export function ImportFilePage() {
     }
   }, [])
 
-  useEffect(() => {
-    fetchFolders()
-      .then((r) => alive.current && setFolders(r.folders))
-      .catch(() => {})
-  }, [])
-
   /** Polls the upload until its job ends; null when the page was left meanwhile. */
   const waitForJob = useCallback(async (id: string): Promise<FileImport | null> => {
     for (;;) {
@@ -106,6 +104,7 @@ export function ImportFilePage() {
     }
   }, [])
 
+  const layerPages = usePages(layers, upload?.id)
   const layer = layers.find((l) => l.name === layerName) ?? null
   const tabular = !!layer?.geometry_columns
   const crs = layer ? (crsByLayer[layer.name] ?? '') : ''
@@ -130,9 +129,12 @@ export function ImportFilePage() {
       const left = presentFamilies(l).filter((f) => !(done[l.name] ?? []).includes(f))
       // With several families left the user picks one deliberately.
       setFamily(left.length === 1 ? left[0] : '')
-      if (!titleTouched) setTitle(many ? l.name : stem(filename))
+      const before = autoTitle.current
+      const next = many ? l.name : stem(filename)
+      autoTitle.current = next
+      setTitle((cur) => (cur === before ? next : cur))
     },
-    [titleTouched]
+    [setTitle]
   )
 
   /** Runs an inspection and applies its outcome. A layer inspection that fails marks that
@@ -146,9 +148,7 @@ export function ImportFilePage() {
         const u = await waitForJob(id)
         if (!u) return
         if (u.status === 'error' || !u.inspect) {
-          setErr(
-            u.message || tx('Berkas tidak dapat diperiksa.', 'The file could not be inspected.')
-          )
+          setErr(u.message || tx('File tidak dapat diperiksa.', 'The file could not be inspected.'))
           if (opts.layer) setFailedLayer(opts.layer)
           else {
             setLayers([])
@@ -164,12 +164,13 @@ export function ImportFilePage() {
         } else {
           inspectedCrs.current = Object.fromEntries(ls.map((l) => [l.name, opts.s_srs ?? '']))
           if (ls.length === 0) {
-            setErr(tx('Berkas tidak berisi lapisan.', 'The file has no layers.'))
+            setErr(tx('File tidak berisi layer.', 'The file has no layers.'))
             setPhase('pick')
             return
           }
           selectLayer(ls[0], filename, ls.length > 1)
           setPhase('layers')
+          setStep('layer')
         }
       } catch (e) {
         setErr((e as Error).message)
@@ -184,7 +185,7 @@ export function ImportFilePage() {
     if (!(FILE_IMPORT_EXTENSIONS as readonly string[]).includes(extOf(file.name))) {
       setErr(
         tx(
-          'Jenis berkas tidak didukung (yang didukung: {list}).',
+          'Jenis file tidak didukung (yang didukung: {list}).',
           'Unsupported file type (supported: {list}).',
           { list: FILE_IMPORT_EXTENSIONS.join(', ') }
         )
@@ -192,6 +193,7 @@ export function ImportFilePage() {
       return
     }
     setErr(null)
+    setFile({ name: file.name, size: file.size })
     setProgress(0)
     setUpload(null)
     setFailedLayer(null)
@@ -200,7 +202,8 @@ export function ImportFilePage() {
     setCrsByLayer({})
     setImported({})
     setResult(null)
-    setTitleTouched(false)
+    autoTitle.current = ''
+    setTitle('')
     try {
       const slot = await createUpload(file.name, file.size)
       await putFile(slot.upload_url, slot.headers, file, setProgress)
@@ -256,26 +259,26 @@ export function ImportFilePage() {
   // A layer with a declared CRS needs no input; otherwise geometry needs one.
   const crsRequired = hasGeometry && !layer?.crs
 
-  const missing: string[] = []
-  if (!layer) missing.push(tx('lapisan', 'layer'))
-  if (layer && failedLayer === layer.name)
-    missing.push(tx('pemeriksaan lapisan yang berhasil', 'a successful layer inspection'))
-  if (crsRequired && !crs.trim()) missing.push('CRS')
-  if (geometry.mode === 'xy' && (!xCol || !yCol)) missing.push(tx('kolom X/Y', 'X/Y columns'))
-  if (geometry.mode === 'wkt' && !wktCol) missing.push(tx('kolom WKT', 'WKT column'))
-  if (geometry.mode === 'native' && families.length === 0) {
-    missing.push(
+  const layerMissing: string[] = []
+  if (!layer) layerMissing.push(tx('layer', 'layer'))
+  else if (!tabular && families.length === 0)
+    layerMissing.push(
       tx(
-        'geometri titik, garis atau poligon di lapisan',
+        'geometri titik, garis atau poligon di layer',
         'point, line or polygon geometry in the layer'
       )
     )
-  }
-  if (familyPicker && !family) missing.push(tx('jenis geometri', 'geometry type'))
-  if (!title.trim()) missing.push(tx('judul', 'title'))
+  const geometryMissing: string[] = []
+  if (layer && failedLayer === layer.name)
+    geometryMissing.push(tx('pemeriksaan layer yang berhasil', 'a successful layer inspection'))
+  if (crsRequired && !crs.trim()) geometryMissing.push('CRS')
+  if (geometry.mode === 'xy' && (!xCol || !yCol))
+    geometryMissing.push(tx('kolom X/Y', 'X/Y columns'))
+  if (geometry.mode === 'wkt' && !wktCol) geometryMissing.push(tx('kolom WKT', 'WKT column'))
+  if (familyPicker && !family) geometryMissing.push(tx('jenis geometri', 'geometry type'))
 
   const runImport = async () => {
-    if (!upload || !layer || missing.length > 0) return
+    if (!upload || !layer) return // the form only submits when nothing is missing
     const chosenFamily = !hasGeometry
       ? null
       : geometry.mode === 'xy'
@@ -287,11 +290,11 @@ export function ImportFilePage() {
       layer: layer.name,
       geometry,
       title: title.trim(),
-      access,
+      access: basics.access,
       ...(crs.trim() ? { s_srs: crs.trim() } : {}),
       ...(familyPicker && family ? { family } : {}),
-      ...(description.trim() ? { description: description.trim() } : {}),
-      ...(folder ? { folder } : {})
+      ...(basics.description.trim() ? { description: basics.description.trim() } : {}),
+      ...(basics.folder ? { folder: basics.folder } : {})
     }
     setErr(null)
     setPhase('importing')
@@ -339,394 +342,33 @@ export function ImportFilePage() {
     setTitle(
       `${layers.length > 1 ? lastLayer.name : stem(upload.filename)} (${familyLabel(left[0])})`
     )
-    setTitleTouched(true)
     setResult(null)
     setErr(null)
     setPhase('layers')
+    setStep('geometry')
   }
 
-  const canOrg = can(user, 'share:org')
-  const canPublic = can(user, 'share:public')
-  const busy = phase === 'uploading' || phase === 'inspecting' || phase === 'importing'
+  const reading = phase === 'uploading' || phase === 'inspecting'
+  const inspected = !!upload && (phase === 'layers' || phase === 'importing')
+  const geometryText =
+    geometry.mode === 'none'
+      ? tx('Tanpa geometri (tabel)', 'No geometry (table)')
+      : geometry.mode === 'xy'
+        ? `${tx('Kolom X/Y (titik)', 'X/Y columns (points)')}: ${xCol}, ${yCol}`
+        : geometry.mode === 'wkt'
+          ? `${tx('Kolom WKT', 'WKT column')}: ${wktCol}`
+          : familyLabel(family || families[0] || 'none')
 
   return (
-    <div className="page-add-asset ds-page">
-      <button
-        className="gh-btn ghost small"
-        onClick={() => navigate(-1)}
-        disabled={phase === 'importing'}
-      >
-        <ArrowLeft size={14} strokeWidth={1.75} /> {tx('Kembali', 'Back')}
-      </button>
-      <PageHeader
-        title={tx('Impor dari berkas', 'Import from file')}
-        subtitle={tx(
-          'Buat dataset baru dari Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON.',
-          'Create a new dataset from a Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file.'
-        )}
-      />
-      {err && <div className="gh-alert err">{err}</div>}
-
-      {/* 1. Pick a file and upload it */}
-      {(phase === 'pick' || phase === 'uploading') && (
-        <div className="ds-card">
-          <label className="ds-form">
-            <span>{tx('Berkas', 'File')} *</span>
-            <input
-              type="file"
-              accept={ACCEPT}
-              disabled={phase === 'uploading'}
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                e.target.value = ''
-                if (f) void onFile(f)
-              }}
-            />
-          </label>
-          <p className="gh-muted small">
-            {tx(
-              'Didukung: {list}. Zip berisi satu atau beberapa Shapefile.',
-              'Supported: {list}. A zip holds one or more Shapefiles.',
-              {
-                list: FILE_IMPORT_EXTENSIONS.join(', ')
-              }
-            )}
-          </p>
-          {phase === 'uploading' && (
-            <div>
-              <div className="progress">
-                <div style={{ width: `${progress}%` }} />
-              </div>
-              <div className="progress-legend">
-                <span>{tx('Mengunggah…', 'Uploading…')}</span>
-                <span>{progress}%</span>
-              </div>
-            </div>
-          )}
-          {phase === 'pick' && upload && err && (
-            <button
-              className="gh-btn ghost small"
-              onClick={() =>
-                void runInspect(
-                  upload.id,
-                  upload.filename,
-                  isTabularFile(upload.filename) ? { s_srs: 'EPSG:4326' } : {}
-                )
-              }
-            >
-              {tx('Periksa lagi {name}', 'Inspect {name} again', { name: upload.filename })}
-            </button>
-          )}
-        </div>
+    <CreatePage
+      title={tx('Impor dari file', 'Import from file')}
+      subtitle={tx(
+        'Buat dataset baru dari Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF atau GeoJSON.',
+        'Create a new dataset from a Shapefile (zip), GeoPackage, KML/KMZ, CSV, XLSX, DXF or GeoJSON file.'
       )}
-
-      {/* 2. Inspecting */}
-      {phase === 'inspecting' && (
-        <div className="ds-card">
-          <p>{tx('Memeriksa {name}…', 'Inspecting {name}…', { name: upload?.filename ?? '' })}</p>
-        </div>
-      )}
-
-      {/* 3 + 4. Layer settings, then title, folder and access */}
-      {(phase === 'layers' || phase === 'importing') && upload && (
-        <>
-          <div className="ds-card">
-            <div className="ds-card-head">
-              <strong>
-                <FileUp size={14} strokeWidth={1.75} /> {upload.filename}
-              </strong>
-              <button
-                className="gh-btn ghost small"
-                disabled={busy}
-                onClick={() => {
-                  setUpload(null)
-                  setLayers([])
-                  setFailedLayer(null)
-                  setErr(null)
-                  setPhase('pick')
-                }}
-              >
-                {tx('Pilih berkas lain', 'Choose another file')}
-              </button>
-            </div>
-
-            <fieldset className="ds-form" disabled={busy || reinspecting}>
-              <legend>{tx('Lapisan', 'Layer')}</legend>
-              {layers.map((l) => (
-                <label key={l.name} className="ds-radio">
-                  <input
-                    type="radio"
-                    name="layer"
-                    checked={l.name === layerName}
-                    onChange={() => selectLayer(l, upload.filename, layers.length > 1, imported)}
-                  />
-                  <span>
-                    <strong>{l.name}</strong>{' '}
-                    <span className="gh-muted small">
-                      {tx('{n} fitur', '{n} features', { n: l.count })}
-                      {(['point', 'line', 'polygon', 'collection', 'none'] as const)
-                        .filter((f) => (l.families[f] ?? 0) > 0)
-                        .map((f) => ` · ${l.families[f]} ${familyLabel(f)}`)
-                        .join('')}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-
-            {layer && (
-              <div className="ds-form">
-                {tabular && (
-                  <fieldset className="ds-form" disabled={busy}>
-                    <legend>{tx('Geometri', 'Geometry')}</legend>
-                    <label className="ds-radio">
-                      <input
-                        type="radio"
-                        name="tabmode"
-                        checked={tabMode === 'xy'}
-                        onChange={() => setTabMode('xy')}
-                      />
-                      {tx('Kolom X/Y (titik)', 'X/Y columns (points)')}
-                    </label>
-                    {tabMode === 'xy' && (
-                      <div className="ds-row" style={{ display: 'flex', gap: 8 }}>
-                        <label>
-                          <span>{tx('X (bujur)', 'X (longitude)')}</span>
-                          <select value={xCol} onChange={(e) => setXCol(e.target.value)}>
-                            <option value="">—</option>
-                            {fieldNames.map((n) => (
-                              <option key={n} value={n}>
-                                {n}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          <span>{tx('Y (lintang)', 'Y (latitude)')}</span>
-                          <select value={yCol} onChange={(e) => setYCol(e.target.value)}>
-                            <option value="">—</option>
-                            {fieldNames.map((n) => (
-                              <option key={n} value={n}>
-                                {n}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-                    )}
-                    <label className="ds-radio">
-                      <input
-                        type="radio"
-                        name="tabmode"
-                        checked={tabMode === 'wkt'}
-                        onChange={() => setTabMode('wkt')}
-                      />
-                      {tx('Kolom WKT', 'WKT column')}
-                    </label>
-                    {tabMode === 'wkt' && (
-                      <div className="ds-row">
-                        <select value={wktCol} onChange={(e) => setWktCol(e.target.value)}>
-                          <option value="">—</option>
-                          {fieldNames.map((n) => (
-                            <option key={n} value={n}>
-                              {n}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                    <label className="ds-radio">
-                      <input
-                        type="radio"
-                        name="tabmode"
-                        checked={tabMode === 'none'}
-                        onChange={() => setTabMode('none')}
-                      />
-                      {tx('Tanpa geometri (tabel)', 'No geometry (table)')}
-                    </label>
-                  </fieldset>
-                )}
-
-                {hasGeometry && (
-                  <label>
-                    <span>
-                      {tx('CRS sumber', 'Source CRS')}
-                      {crsRequired ? ' *' : ''}
-                    </span>
-                    <input
-                      value={crs}
-                      disabled={busy}
-                      placeholder={
-                        layer.crs ? tx('CRS dari berkas', 'CRS from the file') : 'EPSG:32748'
-                      }
-                      onChange={(e) =>
-                        setCrsByLayer((prev) => ({ ...prev, [layer.name]: e.target.value }))
-                      }
-                      onBlur={() => void commitCrs()}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          void commitCrs()
-                        }
-                      }}
-                    />
-                    <span className="gh-muted small">
-                      {layer.crs
-                        ? tx(
-                            'Dari berkas: {crs}. Ubah hanya jika keliru.',
-                            'From the file: {crs}. Change it only if it is wrong.',
-                            {
-                              crs: layer.crs.epsg ? `EPSG:${layer.crs.epsg}` : 'WKT'
-                            }
-                          )
-                        : tx(
-                            'Berkas tidak menyebut CRS. Isi kode EPSG (mis. EPSG:32748) atau WKT.',
-                            'The file does not state a CRS. Enter an EPSG code (e.g. EPSG:32748) or WKT.'
-                          )}
-                    </span>
-                  </label>
-                )}
-
-                {familyPicker && (
-                  <fieldset className="ds-form" disabled={busy}>
-                    <legend>
-                      {tx('Jenis geometri yang diimpor', 'Geometry type to import')} *
-                    </legend>
-                    {familyOptions.map((f) => (
-                      <label key={f} className="ds-radio">
-                        <input
-                          type="radio"
-                          name="family"
-                          checked={family === f}
-                          onChange={() => setFamily(f)}
-                        />
-                        <span>
-                          {familyLabel(f)} ({layer.families[f]})
-                        </span>
-                        {(imported[layer.name] ?? []).includes(f) && (
-                          <small className="gh-muted">
-                            {tx('sudah diimpor', 'already imported')}
-                          </small>
-                        )}
-                      </label>
-                    ))}
-                    <span className="gh-muted small">
-                      {tx(
-                        'Satu dataset hanya menampung satu jenis geometri; jenis lain bisa diimpor sesudahnya.',
-                        'A dataset holds one geometry type; import the others afterwards.'
-                      )}
-                    </span>
-                  </fieldset>
-                )}
-
-                {reinspecting && (
-                  <p className="gh-muted small">
-                    {tx('Memeriksa lapisan…', 'Inspecting the layer…')}
-                  </p>
-                )}
-                {failedLayer === layer.name ? (
-                  <p className="gh-muted small">
-                    {tx(
-                      'Pemeriksaan lapisan ini gagal. Perbaiki CRS lalu tekan Enter untuk memeriksa lagi.',
-                      'Inspecting this layer failed. Fix the CRS and press Enter to inspect it again.'
-                    )}
-                  </p>
-                ) : (
-                  <>
-                    <div>
-                      <span>{tx('Kolom ({n})', 'Fields ({n})', { n: layer.fields.length })}</span>
-                      {layer.fields.length === 0 ? (
-                        <p className="gh-muted small">
-                          {tx('Tidak ada kolom atribut.', 'No attribute fields.')}
-                        </p>
-                      ) : (
-                        <table className="add-asset-review-table">
-                          <thead>
-                            <tr>
-                              <th>{tx('Nama', 'Name')}</th>
-                              <th>{tx('Tipe di berkas', 'Type in the file')}</th>
-                              <th>{tx('Tipe GeoHub', 'GeoHub type')}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {layer.fields.map((f) => (
-                              <tr key={f.name}>
-                                <td>{f.name}</td>
-                                <td>{f.source_type}</td>
-                                <td>{f.type}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      )}
-                    </div>
-                    <SampleList layer={layer} />
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="ds-card">
-            <fieldset className="ds-form" disabled={busy}>
-              <label>
-                <span>{tx('Judul dataset', 'Dataset title')} *</span>
-                <input
-                  value={title}
-                  maxLength={200}
-                  onChange={(e) => {
-                    setTitle(e.target.value)
-                    setTitleTouched(true)
-                  }}
-                />
-              </label>
-              <label>
-                <span>{tx('Deskripsi', 'Description')}</span>
-                <textarea
-                  value={description}
-                  rows={2}
-                  maxLength={10000}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </label>
-              <label>
-                <span>{tx('Folder', 'Folder')}</span>
-                <select value={folder} onChange={(e) => setFolder(e.target.value)}>
-                  <option value="">{tx('(Akar konten saya)', '(My content root)')}</option>
-                  {folders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>{tx('Akses', 'Access')}</span>
-                <select value={access} onChange={(e) => setAccess(e.target.value as Access)}>
-                  <option value="private">{tx('Pribadi', 'Private')}</option>
-                  {canOrg && <option value="org">{tx('Organisasi', 'Organization')}</option>}
-                  {canPublic && <option value="public">{tx('Publik', 'Public')}</option>}
-                </select>
-              </label>
-            </fieldset>
-            {missing.length > 0 && phase === 'layers' && (
-              <p className="gh-muted small">
-                {tx('Lengkapi: {list}', 'Still needed: {list}', { list: missing.join(', ') })}
-              </p>
-            )}
-            <button
-              className="gh-btn"
-              disabled={busy || reinspecting || missing.length > 0}
-              onClick={() => void runImport()}
-            >
-              {phase === 'importing' ? tx('Mengimpor…', 'Importing…') : tx('Impor', 'Import')}
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* 6. Done */}
-      {phase === 'done' && result && (
+      error={err}
+    >
+      {phase === 'done' && result ? (
         <div className="ds-card">
           <strong>
             {tx('Impor selesai: {n} fitur ditambahkan.', 'Import finished: {n} features added.', {
@@ -757,7 +399,7 @@ export function ImportFilePage() {
             )}
             {canImportOther && (
               <button className="gh-btn ghost" onClick={importOther}>
-                {tx('Impor jenis lain dari berkas ini', 'Import another type from this file')}
+                {tx('Impor jenis lain dari file ini', 'Import another type from this file')}
               </button>
             )}
             {layers.length > 1 && (
@@ -765,58 +407,379 @@ export function ImportFilePage() {
                 className="gh-btn ghost"
                 onClick={() => {
                   setResult(null)
-                  setTitleTouched(false)
+                  autoTitle.current = title
                   setPhase('layers')
+                  setStep('layer')
                 }}
               >
-                {tx('Impor lapisan lain', 'Import another layer')}
+                {tx('Impor layer lain', 'Import another layer')}
               </button>
             )}
           </div>
         </div>
+      ) : (
+        <StepForm
+          at={step}
+          onStep={(id) => (setErr(null), setStep(id))}
+          busy={phase === 'importing'}
+          waiting={reading || reinspecting}
+          submitLabel={tx('Impor', 'Import')}
+          busyLabel={tx('Mengimpor…', 'Importing…')}
+          onSubmit={() => void runImport()}
+          onCancel={cancel}
+          steps={[
+            {
+              id: 'file',
+              title: tx('File', 'File'),
+              missing: inspected || reading ? [] : [tx('file', 'file')],
+              body: (
+                <>
+                  <FilePicker
+                    file={file}
+                    accept={ACCEPT}
+                    disabled={reading}
+                    hint={tx(
+                      'Didukung: {list}. Zip berisi satu atau beberapa Shapefile.',
+                      'Supported: {list}. A zip holds one or more Shapefiles.',
+                      { list: LIST }
+                    )}
+                    onPick={(f) => void onFile(f)}
+                  />
+                  {phase === 'uploading' && (
+                    <div>
+                      <div className="progress">
+                        <div style={{ width: `${progress}%` }} />
+                      </div>
+                      <div className="progress-legend">
+                        <span>{tx('Mengunggah…', 'Uploading…')}</span>
+                        <span>{progress}%</span>
+                      </div>
+                    </div>
+                  )}
+                  {phase === 'inspecting' && (
+                    <p className="gh-muted small" role="status">
+                      {tx('Memeriksa {name}…', 'Inspecting {name}…', { name: file?.name ?? '' })}
+                    </p>
+                  )}
+                  {phase === 'pick' && upload && err && (
+                    <button
+                      type="button"
+                      className="gh-btn ghost small"
+                      onClick={() =>
+                        void runInspect(
+                          upload.id,
+                          upload.filename,
+                          isTabularFile(upload.filename) ? { s_srs: 'EPSG:4326' } : {}
+                        )
+                      }
+                    >
+                      {tx('Periksa lagi {name}', 'Inspect {name} again', { name: upload.filename })}
+                    </button>
+                  )}
+                </>
+              ),
+              review: file && (
+                <Facts
+                  rows={[
+                    [tx('Nama file', 'File name'), file.name],
+                    [tx('Ukuran', 'Size'), formatBytes(file.size)]
+                  ]}
+                />
+              )
+            },
+            {
+              id: 'layer',
+              title: tx('Layer', 'Layer'),
+              missing: layerMissing,
+              body: (
+                <>
+                  <div className="ds-form" role="radiogroup" aria-label="Layer">
+                    {layerPages.shown.map((l) => (
+                      <label key={l.name} className="ds-radio">
+                        <input
+                          type="radio"
+                          name="layer"
+                          checked={l.name === layerName}
+                          onChange={() =>
+                            upload && selectLayer(l, upload.filename, layers.length > 1, imported)
+                          }
+                        />
+                        <span>
+                          <strong>{l.name}</strong>{' '}
+                          <span className="gh-muted small">
+                            {tx('{n} fitur', '{n} features', { n: l.count })}
+                            {(['point', 'line', 'polygon', 'collection', 'none'] as const)
+                              .filter((f) => (l.families[f] ?? 0) > 0)
+                              .map((f) => ` · ${l.families[f]} ${familyLabel(f)}`)
+                              .join('')}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+
+                  <Pager {...layerPages.pager} />
+                  {layer && <LayerPreview key={layer.name} layer={layer} />}
+                </>
+              ),
+              review: layer && (
+                <Facts
+                  rows={[
+                    [tx('Nama', 'Name'), layer.name],
+                    [tx('Jumlah fitur', 'Features'), layer.count],
+                    [tx('Kolom', 'Fields'), layer.fields.map((f) => f.name).join(', ')]
+                  ]}
+                />
+              )
+            },
+            {
+              id: 'geometry',
+              title: tx('Geometri', 'Geometry'),
+              missing: geometryMissing,
+              body: layer && (
+                <div className="ds-form">
+                  {tabular && (
+                    <fieldset className="ds-form">
+                      <legend>{tx('Geometri', 'Geometry')}</legend>
+                      <label className="ds-radio">
+                        <input
+                          type="radio"
+                          name="tabmode"
+                          checked={tabMode === 'xy'}
+                          onChange={() => setTabMode('xy')}
+                        />
+                        {tx('Kolom X/Y (titik)', 'X/Y columns (points)')}
+                      </label>
+                      {tabMode === 'xy' && (
+                        <div className="ds-row">
+                          <label>
+                            <span>{tx('X (bujur)', 'X (longitude)')}</span>
+                            <select value={xCol} onChange={(e) => setXCol(e.target.value)}>
+                              <option value="">—</option>
+                              {fieldNames.map((n) => (
+                                <option key={n} value={n}>
+                                  {n}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            <span>{tx('Y (lintang)', 'Y (latitude)')}</span>
+                            <select value={yCol} onChange={(e) => setYCol(e.target.value)}>
+                              <option value="">—</option>
+                              {fieldNames.map((n) => (
+                                <option key={n} value={n}>
+                                  {n}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                      )}
+                      <label className="ds-radio">
+                        <input
+                          type="radio"
+                          name="tabmode"
+                          checked={tabMode === 'wkt'}
+                          onChange={() => setTabMode('wkt')}
+                        />
+                        {tx('Kolom WKT', 'WKT column')}
+                      </label>
+                      {tabMode === 'wkt' && (
+                        <div className="ds-row">
+                          <select value={wktCol} onChange={(e) => setWktCol(e.target.value)}>
+                            <option value="">—</option>
+                            {fieldNames.map((n) => (
+                              <option key={n} value={n}>
+                                {n}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                      <label className="ds-radio">
+                        <input
+                          type="radio"
+                          name="tabmode"
+                          checked={tabMode === 'none'}
+                          onChange={() => setTabMode('none')}
+                        />
+                        {tx('Tanpa geometri (tabel)', 'No geometry (table)')}
+                      </label>
+                    </fieldset>
+                  )}
+
+                  {hasGeometry && (
+                    <label>
+                      <span>
+                        {tx('CRS sumber', 'Source CRS')}
+                        {crsRequired ? ' *' : ''}
+                      </span>
+                      <input
+                        value={crs}
+
+                        placeholder={
+                          layer.crs ? tx('CRS dari file', 'CRS from the file') : 'EPSG:32748'
+                        }
+                        onChange={(e) =>
+                          setCrsByLayer((prev) => ({ ...prev, [layer.name]: e.target.value }))
+                        }
+                        onBlur={() => void commitCrs()}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            void commitCrs()
+                          }
+                        }}
+                      />
+                      <span className="gh-muted small">
+                        {layer.crs
+                          ? tx(
+                              'Dari file: {crs}. Ubah hanya jika keliru.',
+                              'From the file: {crs}. Change it only if it is wrong.',
+                              {
+                                crs: layer.crs.epsg ? `EPSG:${layer.crs.epsg}` : 'WKT'
+                              }
+                            )
+                          : tx(
+                              'File tidak menyebut CRS. Isi kode EPSG (mis. EPSG:32748) atau WKT.',
+                              'The file does not state a CRS. Enter an EPSG code (e.g. EPSG:32748) or WKT.'
+                            )}
+                      </span>
+                    </label>
+                  )}
+
+                  {familyPicker && (
+                    <fieldset className="ds-form">
+                      <legend>
+                        {tx('Jenis geometri yang diimpor', 'Geometry type to import')} *
+                      </legend>
+                      {familyOptions.map((f) => (
+                        <label key={f} className="ds-radio">
+                          <input
+                            type="radio"
+                            name="family"
+                            checked={family === f}
+                            onChange={() => setFamily(f)}
+                          />
+                          <span>
+                            {familyLabel(f)} ({layer.families[f]})
+                          </span>
+                          {(imported[layer.name] ?? []).includes(f) && (
+                            <small className="gh-muted">
+                              {tx('sudah diimpor', 'already imported')}
+                            </small>
+                          )}
+                        </label>
+                      ))}
+                      <span className="gh-muted small">
+                        {tx(
+                          'Satu dataset hanya menampung satu jenis geometri; jenis lain bisa diimpor sesudahnya.',
+                          'A dataset holds one geometry type; import the others afterwards.'
+                        )}
+                      </span>
+                    </fieldset>
+                  )}
+
+                  {reinspecting && (
+                    <p className="gh-muted small">
+                      {tx('Memeriksa layer…', 'Inspecting the layer…')}
+                    </p>
+                  )}
+                  {failedLayer === layer.name && (
+                    <p className="gh-muted small">
+                      {tx(
+                        'Pemeriksaan layer ini gagal. Perbaiki CRS lalu tekan Enter untuk memeriksa lagi.',
+                        'Inspecting this layer failed. Fix the CRS and press Enter to inspect it again.'
+                      )}
+                    </p>
+                  )}
+                </div>
+              ),
+              review: (
+                <Facts
+                  rows={[
+                    [tx('Jenis', 'Type'), geometryText],
+                    ['CRS', hasGeometry && (crs.trim() || tx('Dari file', 'From the file'))]
+                  ]}
+                />
+              )
+            },
+            basicsStep(basics, 'dataset', { titleLabel: tx('Judul dataset', 'Dataset title') })
+          ]}
+        />
       )}
-    </div>
+    </CreatePage>
   )
 }
 
-/** The sample features' attributes (the API gives up to five, in EPSG:4326). */
-function SampleList({ layer }: { layer: InspectLayer }) {
+/** What is in a layer: its fields, or the attributes of the first features (the API gives up to five). */
+function LayerPreview({ layer }: { layer: InspectLayer }) {
   const { tx } = useLanguage()
-  if (layer.sample.length === 0) {
-    return (
-      <p className="gh-muted small">
-        {tx(
-          'Contoh fitur belum tersedia (CRS belum diketahui).',
-          'No sample features yet (the CRS is unknown).'
-        )}
-      </p>
-    )
-  }
+  const pages = usePages(layer.fields)
   const cols = layer.fields.slice(0, 6).map((f) => f.name)
   return (
-    <div>
-      <span>{tx('Contoh fitur', 'Sample features')}</span>
-      <table className="add-asset-review-table">
-        <thead>
-          <tr>
-            <th>{tx('Geometri', 'Geometry')}</th>
-            {cols.map((c) => (
-              <th key={c}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {layer.sample.map((f, i) => (
-            <tr key={i}>
-              <td>{f.geometry?.type ?? '—'}</td>
-              {cols.map((c) => {
-                const v = f.properties?.[c]
-                return <td key={c}>{v == null ? '—' : String(v)}</td>
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <PreviewPanel title={tx('Kolom ({n})', 'Fields ({n})', { n: layer.fields.length })}>
+        {layer.fields.length === 0 ? (
+          <p className="gh-muted small">{tx('Tidak ada kolom atribut.', 'No attribute fields.')}</p>
+        ) : (
+          <div className="sf-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>{tx('Nama', 'Name')}</th>
+                  <th>{tx('Tipe di file', 'Type in the file')}</th>
+                  <th>{tx('Tipe GeoHub', 'GeoHub type')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pages.shown.map((f) => (
+                  <tr key={f.name}>
+                    <td>{f.name}</td>
+                    <td>{f.source_type}</td>
+                    <td>{f.type}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pager {...pages.pager} />
+      </PreviewPanel>
+      <PreviewPanel title={tx('Contoh fitur', 'Sample features')}>
+        {layer.sample.length === 0 ? (
+          <p className="gh-muted small">
+            {tx(
+              'Belum tersedia karena CRS belum diketahui.',
+              'Not available yet, because the CRS is unknown.'
+            )}
+          </p>
+        ) : (
+          <div className="sf-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>{tx('Geometri', 'Geometry')}</th>
+                  {cols.map((c) => (
+                    <th key={c}>{c}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {layer.sample.map((f, i) => (
+                  <tr key={i}>
+                    <td>{f.geometry?.type ?? '—'}</td>
+                    {cols.map((c) => (
+                      <td key={c}>{String(f.properties?.[c] ?? '—')}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </PreviewPanel>
+    </>
   )
 }

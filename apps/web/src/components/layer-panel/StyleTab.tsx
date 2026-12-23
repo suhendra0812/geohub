@@ -17,7 +17,18 @@ import {
   numericValues,
   rampColors
 } from '../../lib/layerView'
-import { ColorInput, FieldSelect, Range, Row, Section, Seg, Toggle } from './controls'
+import {
+  ColorInput,
+  FieldSelect,
+  PalettePicker,
+  rampBackground,
+  stepsBackground,
+  Range,
+  Row,
+  Section,
+  Seg,
+  Toggle
+} from './controls'
 import { getLocale, tx } from '../../i18n'
 import { isCogLayer } from '../../lib/cogUrl'
 import { RasterStyleTab } from './RasterStyleTab'
@@ -87,13 +98,6 @@ const METHODS: { value: ClassMethod; label: string }[] = [
     }
   }
 ]
-
-function RampPreview({ ramp, reverse }: { ramp: string; reverse?: boolean }) {
-  const c = rampColors(ramp, 7, reverse)
-  return (
-    <span className="lp-ramp" style={{ background: `linear-gradient(90deg, ${c.join(', ')})` }} />
-  )
-}
 
 function BaseSymbol({
   layer,
@@ -234,18 +238,17 @@ function UniqueEditor({
   const total = distinctValues(layer, r.field ?? '', 10_000).filter((v) => v.value !== '').length
   return (
     <>
-      <Row label={tx('Palet warna', 'Color palette')}>
-        <select
-          className="lp-input"
+      <Row label={tx('Palet warna', 'Color palette')} group>
+        <PalettePicker
+          label={tx('Palet warna', 'Color palette')}
           value={r.palette ?? 'vivid'}
-          onChange={(e) => set({ ...r, palette: e.target.value }, true)}
-        >
-          {Object.entries(PALETTES).map(([id, p]) => (
-            <option key={id} value={id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+          onChange={(palette) => set({ ...r, palette }, true)}
+          options={Object.entries(PALETTES).map(([id, p]) => ({
+            id,
+            name: p.name,
+            background: stepsBackground(p.colors)
+          }))}
+        />
       </Row>
       <div className="lp-classes">
         {classes.map((c, i) => (
@@ -397,20 +400,18 @@ function GraduatedEditor({
         </Row>
       )}
       {(r.vary ?? 'color') === 'color' ? (
-        <Row label={tx('Gradasi warna', 'Color ramp')}>
+        <Row label={tx('Gradasi warna', 'Color ramp')} group>
           <div className="lp-ramp-pick">
-            <select
-              className="lp-input"
+            <PalettePicker
+              label={tx('Gradasi warna', 'Color ramp')}
               value={r.ramp ?? 'blues'}
-              onChange={(e) => set({ ...r, ramp: e.target.value }, true)}
-            >
-              {Object.entries(RAMPS).map(([id, p]) => (
-                <option key={id} value={id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <RampPreview ramp={r.ramp ?? 'blues'} reverse={r.reverse} />
+              onChange={(ramp) => set({ ...r, ramp }, true)}
+              options={Object.entries(RAMPS).map(([id, p]) => ({
+                id,
+                name: p.name,
+                background: rampBackground(rampColors(id, 7, r.reverse))
+              }))}
+            />
             <Toggle
               checked={!!r.reverse}
               onChange={(reverse) => set({ ...r, reverse }, true)}

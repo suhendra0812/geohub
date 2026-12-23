@@ -24,20 +24,9 @@ import {
   type SchemaField
 } from '../services/api'
 import { getLocale, tx } from '../i18n'
+import { FIELD_NAME, FIELD_TYPES, fieldTypeLabel } from '../lib/schemaFields'
 import { confirmDialog } from './dialogs'
 import '../styles/schema.css'
-
-const TYPES: FieldDataType[] = ['text', 'integer', 'decimal', 'boolean', 'date']
-const typeLabel = (t: FieldDataType) =>
-  ({
-    text: tx('Teks', 'Text'),
-    integer: tx('Bilangan bulat', 'Integer'),
-    decimal: tx('Desimal', 'Decimal'),
-    boolean: tx('Ya/Tidak', 'Yes/No'),
-    date: tx('Tanggal', 'Date')
-  })[t]
-
-const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 
 interface Row extends SchemaField {
   key: string
@@ -60,7 +49,7 @@ function inferType(types: Record<string, number> | undefined): FieldDataType {
 
 function toRows(s: DatasetSchema): Row[] {
   return s.fields.map((f) => {
-    const dataType = TYPES.includes(f.dataType) ? f.dataType : 'text'
+    const dataType = FIELD_TYPES.includes(f.dataType) ? f.dataType : 'text'
     return {
       ...f,
       dataType,
@@ -326,7 +315,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
       const lower = r.name.trim().toLowerCase()
       const changedName = r.orig === null || r.orig !== r.name
       if (!r.name.trim()) out[r.key] = tx('Nama wajib diisi', 'Name is required')
-      else if (changedName && !NAME_RE.test(r.name))
+      else if (changedName && !FIELD_NAME.test(r.name))
         out[r.key] = tx(
           'Gunakan huruf, angka, dan _ (tidak diawali angka)',
           'Use letters, digits and _ (not starting with a digit)'
@@ -370,7 +359,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
     if (drops.length)
       lines.push(
         tx(
-          'Hapus field (nilainya ikut terhapus): {f}',
+          'Hapus kolom (nilainya ikut terhapus): {f}',
           'Delete fields (their values are removed): {f}',
           { f: drops.join(', ') }
         )
@@ -385,7 +374,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
       lines.push(
         tx('Ubah tipe (nilai dikonversi): {f}', 'Change type (values are converted): {f}', {
           f: retypes
-            .map((r) => `${r.name}: ${typeLabel(r.origType!)} → ${typeLabel(r.dataType)}`)
+            .map((r) => `${r.name}: ${fieldTypeLabel(r.origType!)} → ${fieldTypeLabel(r.dataType)}`)
             .join(', ')
         })
       )
@@ -396,7 +385,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
           lines.join('\n') +
           '\n\n' +
           tx(
-            'Data yang tersimpan ikut diubah. Peta, aplikasi, atau label yang memakai nama field lama perlu disesuaikan.',
+            'Data yang tersimpan ikut diubah. Peta, aplikasi, atau label yang memakai nama kolom lama perlu disesuaikan.',
             'Stored data is changed too. Maps, apps or labels that use the old field names need updating.'
           ),
         confirmLabel: tx('Terapkan', 'Apply'),
@@ -451,10 +440,10 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
         <span>
           {tx('{n} fitur', '{n} features', { n: fmt(schema.feature_count) })}
           {schema.geometry_type ? ` · ${schema.geometry_type}` : ''} ·{' '}
-          {tx('{n} field', '{n} fields', { n: live.length })}
+          {tx('{n} kolom', '{n} fields', { n: live.length })}
         </span>
         <button className="gh-btn ghost small" onClick={addField}>
-          <Plus size={14} strokeWidth={1.75} /> {tx('Tambah field', 'Add field')}
+          <Plus size={14} strokeWidth={1.75} /> {tx('Tambah kolom', 'Add field')}
         </button>
       </div>
 
@@ -478,7 +467,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
       <div className="sc-table" role="table">
         <div className="sc-tr sc-th" role="row">
           <span />
-          <span>{tx('Nama field', 'Field name')}</span>
+          <span>{tx('Nama kolom', 'Field name')}</span>
           <span>{tx('Alias', 'Alias')}</span>
           <span>{tx('Tipe', 'Type')}</span>
           <span>{tx('Terisi', 'Filled')}</span>
@@ -498,7 +487,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                 <button
                   className="ui-icon-btn sm"
                   onClick={() => setOpen(expanded ? null : r.key)}
-                  aria-label={tx('Detail field', 'Field details')}
+                  aria-label={tx('Detail kolom', 'Field details')}
                   disabled={r.deleted}
                 >
                   {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -522,7 +511,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                 </span>
                 <span className="sc-alias">{r.alias || '—'}</span>
                 <span>
-                  {typeLabel(r.dataType)}
+                  {fieldTypeLabel(r.dataType)}
                   {r.origType && r.origType !== r.dataType && (
                     <em className="sc-tag warn">{tx('dikonversi', 'converted')}</em>
                   )}
@@ -579,7 +568,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                           ? set(r.key, { deleted: true })
                           : setRows((rs) => rs.filter((x) => x.key !== r.key))
                       }
-                      title={tx('Hapus field', 'Delete field')}
+                      title={tx('Hapus kolom', 'Delete field')}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -591,7 +580,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                 <div className="sc-edit">
                   <div className="sc-grid">
                     <label>
-                      <span>{tx('Nama field', 'Field name')}</span>
+                      <span>{tx('Nama kolom', 'Field name')}</span>
                       <input
                         className="input"
                         value={r.name}
@@ -630,9 +619,9 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
                           })
                         }
                       >
-                        {TYPES.map((t) => (
+                        {FIELD_TYPES.map((t) => (
                           <option key={t} value={t}>
-                            {typeLabel(t)}
+                            {fieldTypeLabel(t)}
                           </option>
                         ))}
                       </select>
@@ -745,7 +734,7 @@ export function SchemaEditor({ assetId, onSaved }: { assetId: string; onSaved?: 
         {!rows.length && (
           <p className="gh-muted sc-empty">
             {tx(
-              'Belum ada field. Tambahkan field atau daftarkan properti dari data.',
+              'Belum ada kolom. Tambahkan kolom atau daftarkan properti dari data.',
               'No fields yet. Add a field or register properties from the data.'
             )}
           </p>

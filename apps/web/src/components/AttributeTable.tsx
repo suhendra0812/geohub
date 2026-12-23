@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ChevronDown,
   ChevronUp,
@@ -10,6 +11,7 @@ import {
   X,
   ZoomIn
 } from 'lucide-react'
+import { Pager, usePages } from './ui'
 import { LayerItem } from '../types/map'
 import {
   filterActive,
@@ -35,6 +37,9 @@ interface AttributeTableProps {
   layer: LayerItem
   height: number
   onResize: (h: number) => void
+  /** Only the header is shown. */
+  collapsed?: boolean
+  onCollapse?: (collapsed: boolean) => void
   selectedFid: number | null
   onSelectFeature: (fid: number) => void
   onZoomToFeature: (feature: GeoJSON.Feature) => void
@@ -49,13 +54,13 @@ interface EditorState {
   values: Record<string, unknown>
 }
 
-const PAGE_SIZES = [25, 50, 100]
-
-/** Attribute table docked under the map for one layer (opened from the layer list). */
+/** Attribute table at the bottom of the map for one layer (opened from the layer list). */
 export const AttributeTable: React.FC<AttributeTableProps> = ({
   layer,
   height,
   onResize,
+  collapsed,
+  onCollapse,
   selectedFid,
   onSelectFeature,
   onZoomToFeature,
@@ -66,8 +71,6 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
 }) => {
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<{ col: string; asc: boolean } | null>(null)
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
   const [onlyFiltered, setOnlyFiltered] = useState(true)
   const [editor, setEditor] = useState<EditorState | null>(null)
   const dragRef = useRef<{ y: number; h: number } | null>(null)
@@ -81,7 +84,6 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   const schema = layer.schema ?? []
 
   useEffect(() => {
-    setPage(1)
     setEditor(null)
     setSort(null)
     setSearch('')
@@ -117,17 +119,13 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
     return list
   }, [base, search, sort, columns, fields])
 
-  const pages = Math.max(1, Math.ceil(rows.length / pageSize))
-  useEffect(() => {
-    if (page > pages) setPage(pages)
-  }, [page, pages])
-  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize)
+  const { shown: pageRows, pager } = usePages(rows, layer.id + '\n' + search)
 
   // Jump to the page of a feature selected on the map.
   useEffect(() => {
     if (selectedFid === null) return
     const idx = rows.findIndex((r) => r.index === selectedFid)
-    if (idx >= 0) setPage(Math.floor(idx / pageSize) + 1)
+    if (idx >= 0) pager.onPage(Math.floor(idx / pager.size))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedFid])
 
@@ -217,12 +215,18 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   }
 
   return (
-    <section className="at-dock" style={{ height }} aria-label={`Tabel atribut ${layer.name}`}>
-      <div
-        className="at-grip"
-        onPointerDown={startResize}
-        title={tx('Seret untuk mengubah tinggi', 'Drag to resize')}
-      />
+    <section
+      className={`at-dock ${collapsed ? 'collapsed' : ''}`}
+      style={{ height: collapsed ? undefined : height }}
+      aria-label={tx('Tabel atribut {l}', 'Attribute table {l}', { l: layer.name })}
+    >
+      {!collapsed && (
+        <div
+          className="at-grip"
+          onPointerDown={startResize}
+          title={tx('Seret untuk mengubah tinggi', 'Drag to resize')}
+        />
+      )}
       <header className="at-head">
         <div className="at-title">
           <strong>{layer.name}</strong>
@@ -261,7 +265,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
             className="lp-input at-search"
             placeholder={tx('Cari…', 'Search…')}
             value={search}
-            onChange={(e) => (setSearch(e.target.value), setPage(1))}
+            onChange={(e) => setSearch(e.target.value)}
           />
           <button
             className="lp-icon"
@@ -270,6 +274,21 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
           >
             <Download size={15} strokeWidth={1.75} />
           </button>
+          {onCollapse && (
+            <button
+              className="lp-icon"
+              onClick={() => onCollapse(!collapsed)}
+              aria-expanded={!collapsed}
+              title={
+                collapsed ? tx('Buka tabel', 'Expand table') : tx('Ciutkan tabel', 'Collapse table')
+              }
+              aria-label={
+                collapsed ? tx('Buka tabel', 'Expand table') : tx('Ciutkan tabel', 'Collapse table')
+              }
+            >
+              {collapsed ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+          )}
           <button
             className="lp-icon"
             onClick={onClose}
@@ -374,87 +393,61 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
       </div>
 
       <footer className="at-foot">
-        <select
-          className="lp-input at-size"
-          value={pageSize}
-          onChange={(e) => (setPageSize(Number(e.target.value)), setPage(1))}
-          aria-label={tx('Baris per halaman', 'Rows per page')}
-        >
-          {PAGE_SIZES.map((n) => (
-            <option key={n} value={n}>
-              {n} / halaman
-            </option>
-          ))}
-        </select>
-        <span className="push" />
-        <button
-          className="lp-btn ghost small"
-          disabled={page <= 1}
-          onClick={() => setPage(page - 1)}
-        >
-          {tx('Sebelumnya', 'Previous')}
-        </button>
-        <span className="at-page">
-          {page} / {pages}
-        </span>
-        <button
-          className="lp-btn ghost small"
-          disabled={page >= pages}
-          onClick={() => setPage(page + 1)}
-        >
-          {tx('Berikutnya', 'Next')}
-        </button>
+        <Pager {...pager} />
       </footer>
 
-      {editor && (
-        <div className="attr-editor-overlay" onClick={() => setEditor(null)}>
-          <div className="attr-editor-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="attr-editor-header">
-              <h4>{tx('Ubah atribut', 'Edit attributes')}</h4>
-              <button
-                className="lp-icon"
-                onClick={() => setEditor(null)}
-                aria-label={tx('Tutup', 'Close')}
-              >
-                <X size={16} />
-              </button>
+      {/* In the body: inside the table the map tools would lie over it. */}
+      {editor &&
+        createPortal(
+          <div className="attr-editor-overlay" onClick={() => setEditor(null)}>
+            <div className="attr-editor-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="attr-editor-header">
+                <h4>{tx('Ubah atribut', 'Edit attributes')}</h4>
+                <button
+                  className="lp-icon"
+                  onClick={() => setEditor(null)}
+                  aria-label={tx('Tutup', 'Close')}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="attr-editor-body">
+                {editable.map((f) => (
+                  <label className="attr-editor-row" key={f.name}>
+                    <span className="attr-editor-label">{f.alias}</span>
+                    <input
+                      type={
+                        f.type === 'number'
+                          ? 'number'
+                          : f.type === 'date' &&
+                              /^\d{4}-\d{2}-\d{2}$/.test(String(editor.values[f.name] ?? ''))
+                            ? 'date'
+                            : 'text'
+                      }
+                      step="any"
+                      value={String(editor.values[f.name] ?? '')}
+                      placeholder={f.type === 'boolean' ? 'true / false' : ''}
+                      onChange={(e) =>
+                        setEditor((p) =>
+                          p ? { ...p, values: { ...p.values, [f.name]: e.target.value } } : p
+                        )
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="attr-editor-footer">
+                <button className="attr-editor-btn cancel" onClick={() => setEditor(null)}>
+                  {tx('Batal', 'Cancel')}
+                </button>
+                <button className="attr-editor-btn save" onClick={saveEdit}>
+                  {tx('Simpan', 'Save')}
+                </button>
+              </div>
             </div>
-            <div className="attr-editor-body">
-              {editable.map((f) => (
-                <label className="attr-editor-row" key={f.name}>
-                  <span className="attr-editor-label">{f.alias}</span>
-                  <input
-                    type={
-                      f.type === 'number'
-                        ? 'number'
-                        : f.type === 'date' &&
-                            /^\d{4}-\d{2}-\d{2}$/.test(String(editor.values[f.name] ?? ''))
-                          ? 'date'
-                          : 'text'
-                    }
-                    step="any"
-                    value={String(editor.values[f.name] ?? '')}
-                    placeholder={f.type === 'boolean' ? 'true / false' : ''}
-                    onChange={(e) =>
-                      setEditor((p) =>
-                        p ? { ...p, values: { ...p.values, [f.name]: e.target.value } } : p
-                      )
-                    }
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="attr-editor-footer">
-              <button className="attr-editor-btn cancel" onClick={() => setEditor(null)}>
-                {tx('Batal', 'Cancel')}
-              </button>
-              <button className="attr-editor-btn save" onClick={saveEdit}>
-                {tx('Simpan', 'Save')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </section>
   )
 }

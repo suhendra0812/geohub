@@ -12,6 +12,7 @@ import {
 } from '../../services/api'
 import { tx } from '../../i18n'
 import { confirmDialog, errorDialog } from '../dialogs'
+import { Pager, usePages } from '../ui'
 
 /** Settings → Relations: link this spatial dataset to child tables (1:N). */
 export function RelationsPanel({
@@ -29,6 +30,7 @@ export function RelationsPanel({
   const [key, setKey] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const parentSide = !isTable(asset)
+  const pages = usePages(rels ?? [])
 
   const load = useCallback(async () => {
     setRels(await listRelations(asset.id))
@@ -67,7 +69,7 @@ export function RelationsPanel({
     const ok = await confirmDialog({
       title: tx('Hapus relasi “{n}”?', 'Remove relation “{n}”?', { n: r.name }),
       message: tx(
-        'Data {n} tetap disimpan; field kunci menjadi field biasa.',
+        'Data {n} tetap disimpan; kolom kunci menjadi kolom biasa.',
         '{n} records are kept; the key becomes an ordinary field.',
         { n: r.name }
       ),
@@ -105,7 +107,7 @@ export function RelationsPanel({
         <p className="gh-muted">{tx('Belum ada relasi.', 'No relations yet.')}</p>
       ) : (
         <ul className="ad-rel-list">
-          {rels.map((r) => (
+          {pages.shown.map((r) => (
             <li key={r.id}>
               <Link2 size={15} strokeWidth={1.75} />
               <div>
@@ -115,7 +117,7 @@ export function RelationsPanel({
                     ? tx('Tabel anak', 'Child table')
                     : tx('Dataset induk', 'Parent dataset')}
                   : <Link to={`/catalogue/item/${r.other.id}`}>{r.other.title}</Link> ·{' '}
-                  {tx('field kunci', 'key field')} <code>{r.child_key}</code>
+                  {tx('kolom kunci', 'key field')} <code>{r.child_key}</code>
                 </span>
               </div>
               {r.role === 'parent' && (
@@ -131,6 +133,7 @@ export function RelationsPanel({
           ))}
         </ul>
       )}
+      <Pager {...pages.pager} />
       {parentSide && !adding && (
         <button className="gh-btn" onClick={() => setAdding(true)}>
           <Plus size={15} strokeWidth={1.75} /> {tx('Relasi', 'Relation')}
@@ -158,8 +161,8 @@ export function RelationsPanel({
           {tables.length === 0 && (
             <p className="gh-muted small">
               {tx(
-                'Belum ada tabel. Buat lewat Katalog → Buat aset → Buat baru → Tabel.',
-                'No tables yet. Create one via Catalogue → Create asset → Create new → Table.'
+                'Belum ada tabel. Buat lewat Katalog → Buat Baru → Dataset baru → Tabel.',
+                'No tables yet. Create one via Catalogue → Create → New dataset → Table.'
               )}
             </p>
           )}
@@ -173,7 +176,7 @@ export function RelationsPanel({
             />
           </label>
           <label>
-            {tx('Nama field kunci (opsional)', 'Key field name (optional)')}
+            {tx('Nama kolom kunci (opsional)', 'Key field name (optional)')}
             <input
               value={key}
               onChange={(e) => setKey(e.target.value)}

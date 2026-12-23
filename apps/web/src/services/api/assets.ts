@@ -50,6 +50,8 @@ export function mapAsset(a: Record<string, unknown>): PortalAsset {
 export interface AssetQuery {
   q?: string
   type?: PortalAsset['type']
+  /** The type as shown (`assetFacet`): `service` includes ArcGIS and REST connections. */
+  facet?: PortalAsset['type']
   owner?: 'me'
   favorites?: boolean
   shared_with_me?: boolean

@@ -7,7 +7,7 @@ import { colorScale } from '@geomatico/maplibre-cog-protocol'
 import type { LayerItem, RasterStyle } from '../../types/map'
 import { RASTER_RAMPS, rampDefaults, rasterStyleOf, supportsRamp } from '../../lib/rasterStyle'
 import { tx } from '../../i18n'
-import { Range, Row, Section, Seg, Toggle } from './controls'
+import { PalettePicker, Range, Row, Section, Seg, Toggle } from './controls'
 
 /** A CSS gradient previewing a ramp. */
 function rampGradient(ramp: string, continuous: boolean, reverse: boolean): string {
@@ -76,18 +76,17 @@ export function RasterStyleTab({
 
       {pseudo && (
         <Section title={tx('Palet warna', 'Color ramp')}>
-          <Row label={tx('Palet', 'Ramp')}>
-            <select
-              className="lp-input"
+          <Row label={tx('Palet', 'Ramp')} group>
+            <PalettePicker
+              label={tx('Palet', 'Ramp')}
               value={s.ramp}
-              onChange={(e) => set({ ramp: e.target.value })}
-            >
-              {RASTER_RAMPS.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label()}
-                </option>
-              ))}
-            </select>
+              onChange={(ramp) => set({ ramp })}
+              options={RASTER_RAMPS.map((r) => ({
+                id: r.id,
+                name: r.label(),
+                background: rampGradient(r.id, s.continuous, s.reverse)
+              }))}
+            />
           </Row>
           <div
             className="lp-ramp-preview"

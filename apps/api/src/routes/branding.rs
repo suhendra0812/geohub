@@ -1,4 +1,4 @@
-//! Organization branding: app name, logo and home-page hero.
+//! Organization branding: app name, accent color, logo and home-page hero.
 //!
 //! Reading is public, because the sign-in page shows the brand before anyone
 //! is authenticated. An anonymous caller gets the instance's first
@@ -30,6 +30,18 @@ pub const FAVICON_MAX: usize = 128 * 1024;
 const NAME_MAX: usize = 40;
 const TITLE_MAX: usize = 120;
 const SUBTITLE_MAX: usize = 300;
+
+/// Accent colors an organization can choose. The colors are in `apps/web/src/styles/accents.css`,
+/// where each one is readable in the light and the dark theme; so a free color is not accepted.
+pub const ACCENTS: [&str; 7] = ["emerald", "teal", "blue", "violet", "magenta", "orange", "slate"];
+
+/// Empty means "use the default".
+pub fn check_accent(accent: &str) -> Result<()> {
+    if accent.is_empty() || ACCENTS.contains(&accent) {
+        return Ok(());
+    }
+    Err(AppError::bad(format!("accent must be one of: {}", ACCENTS.join(", "))))
+}
 
 /// Which image a request is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,6 +145,7 @@ struct Row {
     hero_title: String,
     hero_subtitle: String,
     show_app_name: bool,
+    accent: String,
     has_logo: bool,
     has_hero: bool,
     has_favicon: bool,
@@ -151,11 +164,11 @@ async fn org_for(state: &AppState, who: Option<&geohub_policy::Principal>) -> Re
 async fn branding_json(state: &AppState, org: Option<Uuid>) -> Result<Value> {
     let Some(org) = org else {
         return Ok(
-            json!({ "org_id": null, "app_name": "", "hero_title": "", "hero_subtitle": "", "show_app_name": true, "logo_url": null, "hero_image_url": null, "favicon_url": null }),
+            json!({ "org_id": null, "app_name": "", "hero_title": "", "hero_subtitle": "", "show_app_name": true, "accent": "", "logo_url": null, "hero_image_url": null, "favicon_url": null }),
         );
     };
     let row: Option<Row> = sqlx::query_as(
-        "SELECT app_name, hero_title, hero_subtitle, show_app_name, logo IS NOT NULL AS has_logo, hero_image IS NOT NULL AS has_hero, favicon IS NOT NULL AS has_favicon, updated_at
+        "SELECT app_name, hero_title, hero_subtitle, show_app_name, accent, logo IS NOT NULL AS has_logo, hero_image IS NOT NULL AS has_hero, favicon IS NOT NULL AS has_favicon, updated_at
            FROM org_branding WHERE org_id = $1",
     )
     .bind(org)
@@ -163,7 +176,7 @@ async fn branding_json(state: &AppState, org: Option<Uuid>) -> Result<Value> {
     .await?;
     let Some(r) = row else {
         return Ok(
-            json!({ "org_id": org, "app_name": "", "hero_title": "", "hero_subtitle": "", "show_app_name": true, "logo_url": null, "hero_image_url": null, "favicon_url": null }),
+            json!({ "org_id": org, "app_name": "", "hero_title": "", "hero_subtitle": "", "show_app_name": true, "accent": "", "logo_url": null, "hero_image_url": null, "favicon_url": null }),
         );
     };
     let v = r.updated_at.timestamp_millis();
@@ -174,6 +187,7 @@ async fn branding_json(state: &AppState, org: Option<Uuid>) -> Result<Value> {
         "hero_title": r.hero_title,
         "hero_subtitle": r.hero_subtitle,
         "show_app_name": r.show_app_name,
+        "accent": r.accent,
         "logo_url": r.has_logo.then(|| url("logo")),
         "hero_image_url": r.has_hero.then(|| url("hero")),
         "favicon_url": r.has_favicon.then(|| url("favicon")),
@@ -220,26 +234,31 @@ pub struct TextIn {
     hero_subtitle: String,
     #[serde(default = "yes")]
     show_app_name: bool,
+    /// Left out by a client that does not know it: then it stays as it is.
+    accent: Option<String>,
 }
 
 fn yes() -> bool {
     true
 }
 
-/// `PUT /api/organization/branding` — the text fields. Empty means "use the default".
+/// `PUT /api/organization/branding` — the text fields and the accent color. Empty means "use the default".
 pub async fn put_text(State(state): State<AppState>, Auth(p): Auth, meta: ReqMeta, Json(b): Json<TextIn>) -> Result<Response> {
     auth::require(&p, Privilege::OrgAdmin)?;
     let (name, title, subtitle) = clean_text(&b.app_name, &b.hero_title, &b.hero_subtitle)?;
+    check_accent(b.accent.as_deref().unwrap_or_default())?;
     sqlx::query(
-        "INSERT INTO org_branding (org_id, app_name, hero_title, hero_subtitle, show_app_name) VALUES ($1, $2, $3, $4, $5)
+        "INSERT INTO org_branding (org_id, app_name, hero_title, hero_subtitle, show_app_name, accent) VALUES ($1, $2, $3, $4, $5, COALESCE($6, ''))
          ON CONFLICT (org_id) DO UPDATE SET app_name = EXCLUDED.app_name, hero_title = EXCLUDED.hero_title,
-             hero_subtitle = EXCLUDED.hero_subtitle, show_app_name = EXCLUDED.show_app_name",
+             hero_subtitle = EXCLUDED.hero_subtitle, show_app_name = EXCLUDED.show_app_name,
+             accent = COALESCE($6, org_branding.accent)",
     )
     .bind(p.org_id)
     .bind(&name)
     .bind(&title)
     .bind(&subtitle)
     .bind(b.show_app_name)
+    .bind(&b.accent)
     .execute(&state.db)
     .await?;
     audit::record(
@@ -355,6 +374,14 @@ mod tests {
         assert!(clean_text("", "", &"x".repeat(301)).is_err());
         assert!(clean_text("a\u{7}b", "", "").is_err());
         assert!(clean_text(&"é".repeat(40), "", "").is_ok(), "limit counts characters, not bytes");
+    }
+
+    #[test]
+    fn accent_is_one_of_the_choices() {
+        assert!(check_accent("").is_ok());
+        assert!(check_accent("blue").is_ok());
+        assert!(check_accent("#ff0000").is_err());
+        assert!(check_accent("Blue").is_err());
     }
 
     #[test]

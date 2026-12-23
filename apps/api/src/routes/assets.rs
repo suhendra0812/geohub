@@ -76,6 +76,8 @@ pub struct ListQuery {
     q: Option<String>,
     #[serde(rename = "type", alias = "asset_type")]
     asset_type: Option<String>,
+    /// The type as the web app shows it: like `type`, but an ArcGIS or REST data source is a `service`.
+    facet: Option<String>,
     /// `me` → only my content
     owner: Option<String>,
     favorites: Option<bool>,
@@ -109,6 +111,7 @@ pub async fn list(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Query(
     let (uid, org, admin, teams) = acl::visible_binds(p.as_ref());
     let search = q.q.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(|s| s.chars().take(200).collect::<String>());
     let asset_type = q.asset_type.filter(|t| ASSET_TYPES.contains(&t.as_str()));
+    let facet = q.facet.filter(|t| ASSET_TYPES.contains(&t.as_str()));
     let only_mine = q.owner.as_deref() == Some("me");
     let bbox = q.bbox.as_deref().map(parse_bbox).transpose()?;
     // folder filter implies "my content"; (filter on?, folder id or root)
@@ -138,6 +141,8 @@ pub async fn list(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Query(
             AND ($11::text IS NULL OR $11 = ANY(a.tags))
             AND ($12::float8 IS NULL OR ST_Intersects(a.extent, ST_MakeEnvelope($12, $13, $14, $15, 4326)))
             AND (NOT $18 OR (a.owner_id = $1 AND a.folder_id IS NOT DISTINCT FROM $19))
+            AND ($20::text IS NULL OR $20 = CASE WHEN a.asset_type = 'datasource' AND a.config->>'kind' IN ('arcgis', 'rest')
+                     THEN 'service' ELSE a.asset_type END)
           ORDER BY {order}
           LIMIT $16 OFFSET $17"
     );
@@ -167,6 +172,7 @@ pub async fn list(State(state): State<AppState>, MaybeAuth(p): MaybeAuth, Query(
         .bind(offset)
         .bind(by_folder)
         .bind(folder_id)
+        .bind(&facet)
         .fetch_all(&state.db)
         .await?;
     let total = rows.first().map(|r| r.total).unwrap_or(0);

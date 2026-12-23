@@ -618,7 +618,8 @@ async function push(assetId: string) {
       results = (await send<{ results: OpResult[] }>('POST', `/api/assets/${assetId}/sync`, body))
         .results
     } catch (e) {
-      if (![403, 404, 409].includes(statusOf(e))) throw e
+      // Signed out, the API answers 404 for every private item: that is no refusal.
+      if (!getToken() || ![403, 404, 409].includes(statusOf(e))) throw e
       // The whole dataset is refused (share withdrawn, item deleted, now read-only).
       // The edits stay queued and are tried again on every sync until the officer discards them.
       for (const o of ops.slice(i))
@@ -763,6 +764,8 @@ export async function syncAll(only?: string): Promise<boolean> {
         try {
           await syncDataset(id, queuedAssets.has(id), !used.has(id))
         } catch (e) {
+          // The session ended on the way: say that, not "not found".
+          if (!getToken()) await ensureSession()
           // No connection, signed out or asked to slow down: the rest would fail as well.
           if ([0, 401, 429].includes(statusOf(e))) throw e
           problems.push(

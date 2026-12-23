@@ -1,5 +1,5 @@
 // The attribute form of a feature, with its attachments and related records.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import {
@@ -9,6 +9,7 @@ import {
   type FieldField,
   type FieldRelation
 } from '../../field/db'
+import type { Draft, SavedForm } from '../../field/forms'
 import { attach, deleteFeature, saveFeature, subscribe, syncAll } from '../../field/sync'
 import { isComplete, pathsOf } from '../../lib/geometryEdit'
 import { tx } from '../../i18n'
@@ -16,14 +17,7 @@ import { confirmDialog } from '../../components/dialogs'
 import { FieldSheet } from './FieldSheet'
 import { GeometryBar } from './GeometryBar'
 import type { Reshape } from './useReshape'
-
-export type Draft = {
-  id: string | null
-  geometry: GeoJSON.Geometry | null
-  props: Record<string, unknown>
-  /** The row being edited, as it was when the form opened. */
-  seen?: CachedFeature
-}
+import { FormPlace, useSavedForm } from './useSavedForm'
 
 export const draftOf = (row: CachedFeature): Draft => ({
   id: row.id,
@@ -50,7 +44,9 @@ export function FeatureForm({
   dataset,
   features,
   draft,
+  resumed,
   record,
+  relation,
   shape,
   onPlace,
   onStartShape,
@@ -61,8 +57,12 @@ export function FeatureForm({
   dataset: DatasetMeta
   features: CachedFeature[]
   draft: Draft
+  /** What was entered before, in a form that was not saved. */
+  resumed?: SavedForm
   /** What a record of a related table is called; it is not a feature on the map. */
   record?: string
+  /** The relation and the parent of that record. */
+  relation?: SavedForm['relation']
   /** The shape on the map. A table record has none. */
   shape?: Reshape
   onPlace?: (how: 'add' | 'move') => void
@@ -73,7 +73,7 @@ export function FeatureForm({
   onSaved: (id: string | null) => void
 }) {
   // New features start with the schema's default values.
-  const [values, setValues] = useState<Record<string, unknown>>(() =>
+  const [initial] = useState<Record<string, unknown>>(() =>
     draft.id
       ? draft.props
       : {
@@ -85,8 +85,8 @@ export function FeatureForm({
           ...draft.props
         }
   )
-  const [initial] = useState(values)
-  const [photos, setPhotos] = useState<File[]>([])
+  const [values, setValues] = useState(resumed?.values ?? initial)
+  const [photos, setPhotos] = useState<File[]>(resumed?.photos ?? [])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   // The state only disables the buttons after a render; a double tap can be faster.
@@ -96,8 +96,29 @@ export function FeatureForm({
     setSaving(on)
   }
   // What an attempt that failed halfway already stored: trying again must not store it twice.
-  const storedId = useRef<string | null>(null)
+  const storedId = useRef<string | null>(resumed?.storedId ?? null)
   const attached = useRef(new Set<File>())
+  const dirty =
+    JSON.stringify(values) !== JSON.stringify(initial) || photos.length > 0 || !!shape?.canUndo
+  const place = useContext(FormPlace)
+  const form = useSavedForm(
+    () =>
+      place && dirty
+        ? {
+            deploymentId: place.deploymentId,
+            layerId: place.layerId,
+            relation,
+            title: record ?? dataset.title,
+            draft,
+            values,
+            photos: photos.filter((p) => !attached.current.has(p)),
+            step: shape?.canUndo ? shape.step : undefined,
+            storedId: storedId.current
+          }
+        : null,
+    [values, photos, shape?.step],
+    resumed
+  )
 
   // Schema from the dataset definition; otherwise infer from cached rows.
   const fields: FieldField[] = useMemo(() => {
@@ -196,9 +217,11 @@ export function FeatureForm({
         await attach(dataset.id, id, p, p.name || `foto-${Date.now()}.jpg`)
         attached.current.add(p)
       }
+      await form.finish()
       onSaved(id)
     } catch (e) {
       setError(tx('Gagal menyimpan: {m}', 'Could not save: {m}', { m: (e as Error).message }))
+      void form.keep()
       setBusy(false)
     }
   }
@@ -219,6 +242,7 @@ export function FeatureForm({
     setBusy(true)
     try {
       await deleteFeature(dataset.id, draft.id, draft.seen)
+      await form.finish()
       onSaved(null)
     } catch (e) {
       setError(tx('Gagal menghapus: {m}', 'Could not delete: {m}', { m: (e as Error).message }))
@@ -228,8 +252,6 @@ export function FeatureForm({
 
   // A complaint about the shape is out of date as soon as the shape changes.
   useEffect(() => setError(null), [shape?.step?.geometry])
-  const dirty =
-    JSON.stringify(values) !== JSON.stringify(initial) || photos.length > 0 || !!shape?.canUndo
   const close = async () => {
     if (busy.current) return
     if (
@@ -242,6 +264,7 @@ export function FeatureForm({
       }))
     )
       return
+    await form.finish()
     onClose()
   }
 
@@ -401,7 +424,9 @@ export function RelatedSection({
 }) {
   const [child, setChild] = useState<DatasetMeta | null>(null)
   const [rows, setRows] = useState<CachedFeature[]>([])
-  const [open, setOpen] = useState<Draft | null>(null)
+  const [open, setOpen] = useState<{ draft: Draft; resumed?: SavedForm } | null>(null)
+  const place = useContext(FormPlace)
+  const again = place?.open
   const load = useCallback(async () => {
     const meta = await db.get<DatasetMeta>('datasets', relation.childId)
     setChild(meta ? { ...meta, canWrite: meta.canWrite && !meta.imported && !readOnly } : null)
@@ -413,6 +438,12 @@ export function RelatedSection({
   useEffect(() => void load(), [load])
   // A sync gives the records their server version and may bring in new ones.
   useEffect(() => subscribe((s) => void (s.running || load())), [load])
+  // A form of this parent that was not saved: once, when the table is known.
+  const ready = !!child
+  useEffect(() => {
+    if (ready && again?.relation?.id === relation.id && again.relation.parentId === parentId)
+      setOpen({ draft: again.draft, resumed: again })
+  }, [ready, again, relation.id, parentId])
   if (!child) return null
   const shown = (child.schema ?? [])
     .filter((f) => !f.relation && !f.name.startsWith('_'))
@@ -427,7 +458,9 @@ export function RelatedSection({
           <button
             className="field-btn small"
             onClick={() =>
-              setOpen({ id: null, geometry: null, props: { [relation.childKey]: parentId } })
+              setOpen({
+                draft: { id: null, geometry: null, props: { [relation.childKey]: parentId } }
+              })
             }
           >
             <Plus size={14} strokeWidth={1.75} /> {relation.name} {tx('baru', 'new')}
@@ -435,7 +468,11 @@ export function RelatedSection({
         )}
       </div>
       {rows.slice(0, 5).map((f) => (
-        <button key={f.id} className="field-related-row" onClick={() => setOpen(draftOf(f))}>
+        <button
+          key={f.id}
+          className="field-related-row"
+          onClick={() => setOpen({ draft: draftOf(f) })}
+        >
           {shown.map((s) => String(f.feature.properties?.[s.name] ?? '—')).join(' · ') ||
             f.id.slice(0, 8)}
           {f.dirty && <span className="ui-badge warning">{tx('belum sinkron', 'not synced')}</span>}
@@ -446,8 +483,10 @@ export function RelatedSection({
           <FeatureForm
             dataset={child}
             features={rows}
-            draft={open}
+            draft={open.draft}
+            resumed={open.resumed}
             record={relation.name}
+            relation={{ id: relation.id, parentId }}
             onClose={() => setOpen(null)}
             onSaved={async () => {
               setOpen(null)

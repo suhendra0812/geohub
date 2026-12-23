@@ -64,6 +64,13 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
 - It is never public, because Field needs a sign-in. When it is open to the organization, members can only view its layers: visibility never gives edit.
 - The deployment page shows each layer as *editable*, *read-only* or *online only* (services, tiles and rasters).
 
+### Unsaved forms
+
+- While a form is filled in, its values, photos and changed shape are kept on the device (`field/forms.ts`, `useSavedForm.ts`), also when the app goes to the background. Saving or discarding the form removes them.
+- The list of maps marks a map with unsaved forms, and the map offers *Continue* or *Discard*, newest first. A record of a related table opens again under its parent.
+- An edit continues from the version it started with, so a change made by someone else in the meantime is still a conflict.
+- They live in an IndexedDB database of their own, are never sent, and are removed with their map.
+
 ### Related tables
 
 - Downloading a parent dataset also downloads each related table the officer can view. The tables are refreshed on every sync, and are reached through the parent form instead of their own list entry.
@@ -81,9 +88,8 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
 
 - No automatic merge of conflicting edits; a person chooses.
 - A dataset with more than 50,000 features is not downloaded; its layer is marked *too large for offline*. A related table above that size is not shown.
-- Everyone who signs in on a device shares its data and queue; edits are sent as the person signed in at that moment.
+- Everyone who signs in on a device shares its data, queue and unsaved forms; edits are sent as the person signed in at that moment.
 - A deleted feature or a related record in *Not sent* does not open a map: it has no place on one.
-- A form that was not saved is not kept as a draft when the app closes.
 - The basemap works offline only in areas already viewed online.
 - Attachments sync only from Field. The QGIS plugin does not handle them.
 
@@ -94,7 +100,8 @@ A deployment is an asset of type `field` that points to a map (`config = {versio
   - `feature_history` covers stored conflicts;
   - `asset_relations` covers the parent-before-child ordering;
   - `field_deployments` (inside `file_export_access`) covers the map check, and that a shared deployment does not open its map.
-- No web unit-test runner; Field is verified in the browser.
+- `apps/web/src/field/*.test.ts` (`npm test`, in CI) run the real sync code against a stand-in for the API (`src/test/fieldServer.ts`): merging and sending edits, conflicts, refused edits, parents before children, attachments, sync and reload of one map, favorites, *Not sent* and unsaved forms. The stand-in copies the API's rules by hand, so change it with `routes::features`.
+- Screens are checked in the browser.
 
 ## Code
 

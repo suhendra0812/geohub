@@ -6,6 +6,7 @@ import {
   Download,
   Map as MapIcon,
   MoreVertical,
+  PencilLine,
   RefreshCw,
   Search,
   Star,
@@ -21,6 +22,7 @@ import {
   removeDeployment,
   removeLegacy
 } from '../../field/deployments'
+import { dropFormsOf } from '../../field/forms'
 import { hasUnsent, type SyncState } from '../../field/sync'
 import { fieldLayerMode } from '../../lib/fieldLayers'
 import type { PortalAsset } from '../../types/portal'
@@ -39,6 +41,7 @@ export function MapsTab({
   deployments,
   legacy,
   unsent,
+  forms,
   online,
   sync,
   busy,
@@ -53,6 +56,8 @@ export function MapsTab({
   legacy: DatasetMeta[]
   /** Edits and attachments of a map waiting to be sent. */
   unsent: (d: DeploymentMeta) => number
+  /** Forms of a map that were filled in but not saved. */
+  forms: (d: DeploymentMeta) => number
   online: boolean
   sync: SyncState | null
   /** The running download, if any. */
@@ -98,16 +103,28 @@ export function MapsTab({
       : idle
 
   const remove = async (d: DeploymentMeta) => {
+    const lost = forms(d)
     const ok = await confirmDialog({
       title: tx('Hapus “{t}” dari perangkat?', 'Remove “{t}” from this device?', { t: d.title }),
-      message: tx(
-        'Peta ini bisa diunduh lagi. Perubahan yang belum terkirim tetap disimpan sampai tersinkron.',
-        'You can download this map again. Unsent changes are kept until they are synced.'
-      ),
-      confirmLabel: tx('Hapus', 'Remove')
+      message:
+        tx(
+          'Peta ini bisa diunduh lagi. Perubahan yang belum terkirim tetap disimpan sampai tersinkron.',
+          'You can download this map again. Unsent changes are kept until they are synced.'
+        ) +
+        (lost
+          ? ' ' +
+            tx(
+              '{n} isian yang belum disimpan ikut dibuang.',
+              '{n} unsaved forms are discarded with it.',
+              { n: lost }
+            )
+          : ''),
+      confirmLabel: tx('Hapus', 'Remove'),
+      danger: lost > 0
     })
     if (!ok) return
     const kept = await removeDeployment(d.id)
+    if (lost) await dropFormsOf(d.id).catch(() => {})
     if (kept.length)
       onMessage(
         tx(
@@ -251,6 +268,15 @@ export function MapsTab({
                 <MoreVertical size={20} strokeWidth={1.75} />
               </PopMenu>
             </div>
+            {forms(d) > 0 && d.status !== 'partial' && (
+              <Link to={`/field/${d.id}`} className="field-card-unsent warn">
+                <PencilLine size={16} strokeWidth={1.75} />
+                <span className="grow">
+                  {tx('{n} isian belum disimpan', '{n} unsaved forms', { n: forms(d) })}
+                </span>
+                <ChevronRight size={16} strokeWidth={1.75} />
+              </Link>
+            )}
             {unsent(d) > 0 && (
               <Link to={`/field?view=unsent&map=${d.id}`} className="field-card-unsent">
                 <UploadCloud size={16} strokeWidth={1.75} />

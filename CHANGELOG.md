@@ -4,6 +4,14 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- GeoHub Field: a form that was not saved is kept on the device, with its photos and changed geometry, when the app closes. The list of maps marks it, and the map offers to continue or discard it.
+- Automated tests for the web app: offline sync, conflicts, snapping, geometry editing and number formatting. They run on every pull request (`npm test`).
+
+### Fixed
+- Years are shown as `2019` instead of `2,019` in popups, the attribute table and GeoHub Field. This applies to fields named as a year (*tahun*, *thn*, *year*, *yr*); the *Thousands separator* setting of a field still decides when it is set.
+- `node scripts/dev.mjs` no longer picks up settings from `.env`, which made development call itself `STAGING` beside a staging install.
+
 ## [0.15.0] - 2026-12-23
 
 ### Added

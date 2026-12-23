@@ -32,7 +32,8 @@ export interface Reshape {
   canRemove: boolean
   canAdd: boolean
   canMove: boolean
-  begin: (geometry: GeoJSON.Geometry, live: boolean) => void
+  /** `later`: a change to this geometry made before, in a form that is opened again. */
+  begin: (geometry: GeoJSON.Geometry, live: boolean, later?: Step) => void
   goLive: () => void
   end: () => void
   add: (to: Pos, accuracy: number | null) => void
@@ -222,9 +223,13 @@ export function useReshape(
       canRemove: !!g && !!picked && !single && canRemovePoint(g, picked),
       canAdd: live && (empty || (!single && !!picked)),
       canMove: live && !!picked,
-      begin: (geometry, on) => {
+      begin: (geometry, on, later) => {
         const own = handlesOf(geometry)
-        setSteps([{ geometry, picked: geometry.type === 'Point' && own.length ? own[0] : null }])
+        const first = {
+          geometry,
+          picked: geometry.type === 'Point' && own.length ? own[0] : null
+        }
+        setSteps(later ? [first, later] : [first])
         setLive(on)
       },
       goLive: () => setLive(true),

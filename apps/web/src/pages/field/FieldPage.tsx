@@ -17,6 +17,7 @@ import { useAuth } from '../../auth'
 import { useBranding } from '../../branding'
 import { db, type ConflictRecord, type DatasetMeta, type DeploymentMeta } from '../../field/db'
 import { downloadDeployment, legacyDatasets } from '../../field/deployments'
+import { savedForms } from '../../field/forms'
 import {
   datasetsOf,
   isGone,
@@ -58,6 +59,8 @@ export function FieldPage() {
   const [legacy, setLegacy] = useState<DatasetMeta[]>([])
   const [datasets, setDatasets] = useState<DatasetMeta[]>([])
   const [unsent, setUnsent] = useState<UnsentItem[]>([])
+  /** The map of every form that was not saved. */
+  const [forms, setForms] = useState<string[]>([])
   const [issues, setIssues] = useState<ConflictRecord[]>([])
   const [busy, setBusy] = useState<{ id: string; done: number; total: number } | null>(null)
   const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null)
@@ -69,6 +72,7 @@ export function FieldPage() {
       setDatasets(await db.all<DatasetMeta>('datasets'))
       setIssues(await db.all<ConflictRecord>('conflicts'))
       setUnsent(await listUnsent())
+      setForms((await savedForms().catch(() => [])).map((f) => f.deploymentId))
       setDeployments(list.sort((a, b) => a.title.localeCompare(b.title)))
     } catch (e) {
       setMsg({ text: (e as Error).message, err: true })
@@ -91,6 +95,9 @@ export function FieldPage() {
       window.removeEventListener('offline', off)
     }
   }, [reload])
+  useEffect(() => {
+    if (!activeId) void reload() // back from a map
+  }, [activeId, reload])
   // Good news goes away by itself; what went wrong stays until it is read.
   useEffect(() => {
     if (!msg || msg.err) return
@@ -352,6 +359,7 @@ export function FieldPage() {
               deployments={deployments ?? []}
               legacy={legacy}
               unsent={(d) => unsentOf(d).length}
+              forms={(d) => forms.filter((id) => id === d.id).length}
               online={online}
               sync={sync}
               busy={busy}

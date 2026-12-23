@@ -87,6 +87,8 @@ export interface DeploymentMeta {
   datasets: Record<string, DatasetState>
   /** `partial`: an unfinished download. `unavailable`: withdrawn or deleted on the server. */
   status: 'partial' | 'ready' | 'unavailable'
+  /** As the server knows it; see `isFavorite` for a choice made offline. */
+  favorite?: boolean
   downloadedAt: string
 }
 
@@ -116,6 +118,8 @@ export type QueuedOp =
       op: 'delete'
       id: string
       base_version: number | null
+      /** The attributes it had, to name it in the list of unsent changes. Not sent. */
+      was?: Record<string, unknown> | null
       at: string
     }
 

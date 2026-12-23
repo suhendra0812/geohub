@@ -2,15 +2,25 @@ import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronRight,
   Download,
   Map as MapIcon,
+  RefreshCw,
   Search,
+  Star,
   Trash2,
   UploadCloud
 } from 'lucide-react'
-import { db, type DatasetMeta, type DeploymentMeta } from '../../field/db'
-import { availableDeployments, removeDeployment, removeLegacy } from '../../field/deployments'
-import { hasUnsent } from '../../field/sync'
+import { Link } from 'react-router-dom'
+import type { DatasetMeta, DeploymentMeta } from '../../field/db'
+import {
+  availableDeployments,
+  chooseFavorite,
+  isFavorite,
+  removeDeployment,
+  removeLegacy
+} from '../../field/deployments'
+import { hasUnsent, type SyncState } from '../../field/sync'
 import { fieldLayerMode } from '../../lib/fieldLayers'
 import type { PortalAsset } from '../../types/portal'
 import { confirmDialog } from '../../components/dialogs'
@@ -26,29 +36,37 @@ const editableCount = (d: DeploymentMeta) =>
 export function MapsTab({
   deployments,
   legacy,
-  queued,
+  unsent,
   online,
+  sync,
   busy,
   onOpen,
   onDownload,
+  onReload,
+  onSync,
   onChanged,
   onMessage
 }: {
   deployments: DeploymentMeta[]
   legacy: DatasetMeta[]
-  /** Edits waiting to be sent, per dataset. */
-  queued: Record<string, number>
+  /** Edits and attachments of a map waiting to be sent. */
+  unsent: (d: DeploymentMeta) => number
   online: boolean
+  sync: SyncState | null
   /** The running download, if any. */
   busy: { id: string; done: number; total: number } | null
   onOpen: (id: string) => void
   onDownload: (id: string) => void
+  /** Load the map and all its data again. */
+  onReload: (id: string) => void
+  onSync: (d: DeploymentMeta) => void
   onChanged: () => Promise<void>
   onMessage: (text: string) => void
 }) {
   const [available, setAvailable] = useState<PortalAsset[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [find, setFind] = useState('')
+  const [, redraw] = useState(0)
   useEffect(() => {
     if (!online) return
     availableDeployments()
@@ -59,10 +77,19 @@ export function MapsTab({
   const onDevice = new Set(deployments.map((d) => d.id))
   const others = (available ?? []).filter((a) => !onDevice.has(a.id))
   const match = (title: string) => title.toLowerCase().includes(find.trim().toLowerCase())
-  const mine = deployments.filter((d) => match(d.title))
-  const offered = others.filter((a) => match(a.title))
-  const unsent = (d: DeploymentMeta) =>
-    Object.keys(d.datasets).reduce((sum, id) => sum + (queued[id] ?? 0), 0)
+  // Favourites first; both lists come sorted by title.
+  const mine = deployments
+    .filter((d) => match(d.title))
+    .sort((a, b) => +isFavorite(b.id, b.favorite) - +isFavorite(a.id, a.favorite))
+  const offered = others
+    .filter((a) => match(a.title))
+    .sort((a, b) => +isFavorite(b.id, b.favorited) - +isFavorite(a.id, a.favorited))
+  const favorite = async (d: DeploymentMeta) => {
+    const done = chooseFavorite(d.id, !isFavorite(d.id, d.favorite))
+    redraw((n) => n + 1)
+    await done
+    await onChanged()
+  }
   const progress = (id: string, idle: string) =>
     busy?.id === id
       ? `${tx('Mengunduh', 'Downloading')} ${busy.done + 1}/${Math.max(busy.total, 1)}`
@@ -126,57 +153,102 @@ export function MapsTab({
           )}
         </p>
       )}
-      {mine.map((d) => (
-        <div key={d.id} className="field-card">
-          <button
-            className="field-card-open"
-            disabled={d.status === 'partial' && (!online || !!busy)}
-            onClick={() => (d.status === 'partial' ? onDownload(d.id) : onOpen(d.id))}
-          >
-            <span className="field-card-icon">
-              <MapIcon size={22} strokeWidth={1.5} />
-            </span>
-            <span className="grow">
-              <strong>{d.title}</strong>
-              {d.status === 'partial' ? (
-                <span className="field-state warn">
-                  <AlertTriangle size={14} strokeWidth={1.75} />
-                  {progress(
-                    d.id,
-                    tx('Unduhan belum selesai. Ketuk untuk lanjut', 'Not finished. Tap to resume')
-                  )}
-                </span>
-              ) : d.status === 'unavailable' ? (
-                <span className="field-state warn">
-                  <AlertTriangle size={14} strokeWidth={1.75} />
-                  {tx('Tidak tersedia lagi; hanya-baca', 'No longer available; read-only')}
-                </span>
-              ) : (
-                <span className="field-state ok">
-                  <CheckCircle2 size={14} strokeWidth={1.75} />
-                  {tx('Siap offline', 'Ready offline')} ·{' '}
-                  {tx('{n} layer bisa diedit', '{n} editable layers', { n: editableCount(d) })}
-                </span>
-              )}
-              {unsent(d) > 0 && (
-                <span className="field-state send">
-                  <UploadCloud size={14} strokeWidth={1.75} />
+      {mine.map((d) => {
+        const starred = isFavorite(d.id, d.favorite)
+        const syncing = !!sync?.running && (!sync.only || sync.only === d.id)
+        return (
+          <div key={d.id} className="field-card column">
+            <button
+              className="field-card-open"
+              disabled={d.status === 'partial' && (!online || !!busy)}
+              onClick={() => (d.status === 'partial' ? onDownload(d.id) : onOpen(d.id))}
+            >
+              <span className="field-card-icon">
+                <MapIcon size={22} strokeWidth={1.5} />
+              </span>
+              <span className="grow">
+                <strong>{d.title}</strong>
+                {d.status === 'partial' ? (
+                  <span className="field-state warn">
+                    <AlertTriangle size={14} strokeWidth={1.75} />
+                    {progress(
+                      d.id,
+                      tx('Unduhan belum selesai. Ketuk untuk lanjut', 'Not finished. Tap to resume')
+                    )}
+                  </span>
+                ) : busy?.id === d.id ? (
+                  <span className="field-state">{progress(d.id, '')}</span>
+                ) : d.status === 'unavailable' ? (
+                  <span className="field-state warn">
+                    <AlertTriangle size={14} strokeWidth={1.75} />
+                    {tx('Tidak tersedia lagi; hanya-baca', 'No longer available; read-only')}
+                  </span>
+                ) : (
+                  <span className="field-state ok">
+                    <CheckCircle2 size={14} strokeWidth={1.75} />
+                    {tx('Siap offline', 'Ready offline')} ·{' '}
+                    {tx('{n} layer bisa diedit', '{n} editable layers', { n: editableCount(d) })}
+                  </span>
+                )}
+              </span>
+            </button>
+            {unsent(d) > 0 && (
+              <Link to={`/field?view=unsent&map=${d.id}`} className="field-card-unsent">
+                <UploadCloud size={16} strokeWidth={1.75} />
+                <span className="grow">
                   {tx('{n} perubahan belum terkirim', '{n} changes not sent', { n: unsent(d) })}
                 </span>
+                <ChevronRight size={16} strokeWidth={1.75} />
+              </Link>
+            )}
+            <div className="field-card-actions">
+              {d.status !== 'partial' && (
+                <>
+                  <button
+                    title={tx(
+                      'Muat ulang peta dan semua datanya',
+                      'Load the map and all its data again'
+                    )}
+                    disabled={!online || !!busy}
+                    onClick={() => onReload(d.id)}
+                  >
+                    <Download size={18} strokeWidth={1.75} />
+                    {tx('Muat ulang', 'Reload')}
+                  </button>
+                  <button
+                    title={tx(
+                      'Kirim dan ambil perubahan peta ini',
+                      'Send and get the changes of this map'
+                    )}
+                    disabled={!online || !!busy || sync?.running}
+                    onClick={() => onSync(d)}
+                  >
+                    <RefreshCw size={18} strokeWidth={1.75} className={syncing ? 'spin' : ''} />
+                    {tx('Sinkron', 'Sync')}
+                  </button>
+                </>
               )}
-            </span>
-          </button>
-          <button
-            className="field-icon"
-            title={tx('Hapus dari perangkat', 'Remove from device')}
-            aria-label={tx('Hapus dari perangkat', 'Remove from device')}
-            disabled={busy?.id === d.id}
-            onClick={() => void remove(d)}
-          >
-            <Trash2 size={18} strokeWidth={1.75} />
-          </button>
-        </div>
-      ))}
+              <button
+                className={starred ? 'on' : ''}
+                title={tx('Favorit tampil paling atas', 'Favorites are listed first')}
+                aria-pressed={starred}
+                onClick={() => void favorite(d)}
+              >
+                <Star size={18} strokeWidth={1.75} />
+                {tx('Favorit', 'Favorite')}
+              </button>
+              <button
+                title={tx('Hapus dari perangkat', 'Remove from device')}
+                disabled={busy?.id === d.id}
+                onClick={() => void remove(d)}
+              >
+                <Trash2 size={18} strokeWidth={1.75} />
+                {tx('Hapus', 'Remove')}
+              </button>
+            </div>
+          </div>
+        )
+      })}
 
       <h3>
         {tx('Belum diunduh', 'Not downloaded')}{' '}
@@ -236,9 +308,4 @@ export function MapsTab({
       )}
     </section>
   )
-}
-
-/** Titles of the datasets on this device, for the Issues tab. */
-export async function datasetTitles(): Promise<Map<string, string>> {
-  return new Map((await db.all<DatasetMeta>('datasets')).map((m) => [m.id, m.title]))
 }

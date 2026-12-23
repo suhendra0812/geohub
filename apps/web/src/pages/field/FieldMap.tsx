@@ -2,7 +2,7 @@
 // adding and editing features on the layers the map allows.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, RefreshCw } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
 import { maplibregl, transformRequest } from '../../lib/maplibre'
 import { queryableLayerIds, resetLayerOrder, styleReady, syncLayersToMap } from '../../lib/mapSync'
@@ -356,6 +356,25 @@ export function FieldMap({
       )
     }
   })
+
+  // ---- opened for one feature (`?feature=<dataset>:<id>`, from the list of unsent changes)
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('feature')
+  useEffect(() => {
+    const map = mapRef.current
+    if (!wanted || !map) return
+    const [assetId, id] = wanted.split(':')
+    const layer = layers.find((l) => l.assetId === assetId && datasetOf(l.id))
+    if (!layer) return // its rows are still being read
+    setParams({}, { replace: true })
+    const fid = datasetOf(layer.id)!.rows.findIndex((r) => r.id === id)
+    const at = fid >= 0 && middleOf(datasetOf(layer.id)!.rows[fid].feature.geometry)
+    if (!at) return
+    if (!layer.visible) toggle(layer.id, true)
+    map.jumpTo({ center: at, zoom: Math.max(map.getZoom(), 17) })
+    setSheet({ kind: 'feature', hit: { layerId: layer.id, fid, featureId: id, coordinates: at } })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, layers])
 
   // ---- GPS
   useEffect(() => {

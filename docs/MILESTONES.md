@@ -20,6 +20,7 @@ Each milestone is a minor version (see [VERSIONING.md](VERSIONING.md)). What cha
 | 0.14.0 | 2026-12-22 | GeoHub Field on maps & production deployment | [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [deployment](DEPLOYMENT.md) | #40, #49, #51, #52, #53, #54 |
 | 0.15.0 | 2026-12-23 | Geometry editing & snapping | [sync & Field](modules/sync-field.md), [Map Studio](modules/map-studio.md), [runtime modes](modules/runtime-modes.md) | #56, #57, #58, #59, #60 |
 | 0.16.0 | 2026-12-23 | Offline basemap & form drafts | [sync & Field](modules/sync-field.md) | #62, #63 |
+| 0.17.0 | 2026-12-23 | Portal & Map Studio redesign | [design system](design-system.md), [branding](modules/branding.md), [assets & Catalogue](modules/assets-catalogue.md), [Map Studio](modules/map-studio.md) | #65, #66 |
 
 ## Before 0.1.0
 
@@ -135,6 +136,16 @@ GeoHub started as `geohub-cms`: separate backend and frontend repositories, from
 - **Form drafts**: a form that was not saved in GeoHub Field is kept on the device, with its photos and geometry, when the app closes.
 - **Years** are shown without a thousands separator.
 - **Automated web tests** run on every pull request.
+
+## 0.17.0 — Portal & Map Studio redesign
+
+- **New look** in both themes, with an accent color each organization can choose.
+- **Portal**: navigation in the middle of the top bar, search with `Ctrl K`, and a Catalogue with a sidebar and a summary beside the list.
+- **Creating an asset** goes in steps that end with a review, from one *Create* menu.
+- **Map Studio**: the map fills the window and the panels float over it; an automatic basemap follows the theme.
+- **Lists and tables** are shown in pages of 10 everywhere.
+- **One word per concept** in the whole app, listed in [NOMENCLATURE.md](NOMENCLATURE.md).
+- **Database**: migration 0016 adds the accent color to the organization's branding.
 
 ## Next
 

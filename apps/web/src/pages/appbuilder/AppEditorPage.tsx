@@ -1,30 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
-  Eye,
+  ExternalLink,
   Monitor,
   MousePointer2,
-  PanelLeft,
+  Play,
+  Plus,
   Redo2,
   Save,
   Settings2,
   Smartphone,
   Tablet,
-  Undo2,
-  X
+  Undo2
 } from 'lucide-react'
 import { fetchAsset, updateAsset } from '../../services/api'
 import type { PortalAsset } from '../../types/portal'
 import { ThemeCycleButton } from '../../theme'
-import { AppCanvas, dragging, DRAG_MIME } from '../../appbuilder/Canvas'
+import { AppCanvas } from '../../appbuilder/Canvas'
 import { AppDataProvider } from '../../appbuilder/data'
 import { isHostedDataset, useLinkedMap } from '../../appbuilder/linkedMap'
 import { layerSourceId } from '../../appbuilder/layerSource'
-import { AppConfigCtx, Num, Pick, Section, Seg, Text, Toggle } from '../../appbuilder/controls'
-import { CATEGORIES, WIDGET_LIST, WIDGETS } from '../../appbuilder/widgets/registry'
+import { AppConfigCtx } from '../../appbuilder/controls'
+import { WIDGETS } from '../../appbuilder/widgets/registry'
 import {
-  deriveSmall,
   newId,
   reconcileSmall,
   type AppConfig,
@@ -32,12 +31,26 @@ import {
   type WidgetType
 } from '../../appbuilder/types'
 import { AppView, normalizeConfig } from '../../appbuilder/AppView'
+import { AppPanel, WidgetPanel } from './Inspector'
+import { WidgetPalette } from './WidgetPalette'
 import '../../styles/appbuilder.css'
-import { tx, useLanguage } from '../../i18n'
+import { tx } from '../../i18n'
 import { confirmDialog } from '../../components/dialogs'
 
 type Device = 'desktop' | 'tablet' | 'phone'
 const DEVICE_WIDTH: Record<Device, number | null> = { desktop: null, tablet: 900, phone: 390 }
+
+function useMedia(query: string) {
+  const [on, setOn] = useState(() => matchMedia(query).matches)
+  useEffect(() => {
+    const m = matchMedia(query)
+    const update = () => setOn(m.matches)
+    update()
+    m.addEventListener('change', update)
+    return () => m.removeEventListener('change', update)
+  }, [query])
+  return on
+}
 
 function useHistory(initial: AppConfig | null) {
   const [state, setState] = useState<{
@@ -88,167 +101,6 @@ function useHistory(initial: AppConfig | null) {
   }
 }
 
-function WidgetPanel({
-  w,
-  app,
-  onChange,
-  onClose
-}: {
-  w: WidgetConfig
-  app: AppConfig
-  onChange: (fn: (w: WidgetConfig) => WidgetConfig) => void
-  onClose: () => void
-}) {
-  const def = WIDGETS[w.type]
-  const S = def.Settings
-  return (
-    <div className="ab-panel-body">
-      <div className="ab-panel-head">
-        <span className="ui-icon-box">
-          <def.icon size={16} strokeWidth={1.75} />
-        </span>
-        <div className="grow">
-          <strong>{def.label}</strong>
-          <span>{def.description}</span>
-        </div>
-        <button className="ab-mini" onClick={onClose} aria-label={tx('Tutup', 'Close')}>
-          <X size={14} />
-        </button>
-      </div>
-      <Section title={tx('Umum', 'General')}>
-        <Text
-          label={tx('Judul', 'Title')}
-          value={w.title}
-          onChange={(v) => onChange((x) => ({ ...x, title: v }))}
-        />
-        <Toggle
-          label={tx('Tampilkan judul', 'Show title')}
-          value={w.showTitle}
-          onChange={(v) => onChange((x) => ({ ...x, showTitle: v }))}
-        />
-        <Seg
-          label={tx('Bingkai', 'Frame')}
-          value={w.frame ?? 'card'}
-          onChange={(v) => onChange((x) => ({ ...x, frame: v }))}
-          options={[
-            { value: 'card', label: tx('Kartu', 'Card') },
-            { value: 'plain', label: tx('Polos', 'Plain') },
-            { value: 'accent', label: tx('Aksen', 'Accent') }
-          ]}
-        />
-      </Section>
-      {S && (
-        <Section title={tx('Pengaturan', 'Settings')}>
-          <S
-            w={w}
-            app={app}
-            set={(patch) => onChange((x) => ({ ...x, props: { ...x.props, ...patch } }))}
-          />
-        </Section>
-      )}
-    </div>
-  )
-}
-
-function AppPanel({
-  app,
-  onChange
-}: {
-  app: AppConfig
-  onChange: (fn: (a: AppConfig) => AppConfig) => void
-}) {
-  return (
-    <div className="ab-panel-body">
-      <div className="ab-panel-head">
-        <span className="ui-icon-box">
-          <Settings2 size={16} strokeWidth={1.75} />
-        </span>
-        <div className="grow">
-          <strong>{tx('Pengaturan aplikasi', 'App settings')}</strong>
-          <span>
-            {tx(
-              'Klik widget di kanvas untuk mengubahnya.',
-              'Click a widget on the canvas to edit it.'
-            )}
-          </span>
-        </div>
-      </div>
-      <Section title="Header">
-        <Toggle
-          label={tx('Tampilkan header', 'Show header')}
-          value={app.header.show}
-          onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, show: v } }))}
-        />
-        <Text
-          label={tx('Judul', 'Title')}
-          value={app.header.title}
-          onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, title: v } }))}
-        />
-        <Text
-          label={tx('Subjudul', 'Subtitle')}
-          value={app.header.subtitle}
-          onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, subtitle: v } }))}
-        />
-        <Text
-          label={tx('URL logo', 'Logo URL')}
-          value={app.header.logoUrl ?? ''}
-          onChange={(v) => onChange((a) => ({ ...a, header: { ...a.header, logoUrl: v } }))}
-          placeholder="https://…"
-        />
-      </Section>
-      <Section title={tx('Tata letak', 'Layout')}>
-        <Seg
-          label={tx('Kepadatan', 'Density')}
-          value={app.theme.density}
-          onChange={(v) => onChange((a) => ({ ...a, theme: { ...a.theme, density: v } }))}
-          options={[
-            { value: 'comfortable', label: tx('Lega', 'Comfortable') },
-            { value: 'compact', label: tx('Rapat', 'Compact') }
-          ]}
-        />
-        <Num
-          label={tx('Tinggi baris grid (px)', 'Grid row height (px)')}
-          value={app.grid.rowHeight}
-          min={16}
-          max={80}
-          onChange={(v) => onChange((a) => ({ ...a, grid: { ...a.grid, rowHeight: v ?? 32 } }))}
-        />
-        <Num
-          label={tx('Jarak antar widget (px)', 'Gap between widgets (px)')}
-          value={app.grid.gap}
-          min={0}
-          max={32}
-          onChange={(v) => onChange((a) => ({ ...a, grid: { ...a.grid, gap: v ?? 12 } }))}
-        />
-        <Pick
-          label={tx('Lebar maksimum', 'Max width')}
-          value={String(app.grid.maxWidth ?? '')}
-          onChange={(v) =>
-            onChange((a) => ({ ...a, grid: { ...a.grid, maxWidth: v ? Number(v) : null } }))
-          }
-          options={[
-            { value: '', label: tx('Penuh', 'Full') },
-            { value: '1200', label: '1200 px' },
-            { value: '1440', label: '1440 px' },
-            { value: '1680', label: '1680 px' }
-          ]}
-        />
-        <button
-          className="gh-btn ghost small"
-          onClick={() =>
-            onChange((a) => ({ ...a, layouts: { ...a.layouts, sm: deriveSmall(a.layouts.lg) } }))
-          }
-        >
-          {tx(
-            'Susun ulang tata letak ponsel dari desktop',
-            'Rebuild the phone layout from desktop'
-          )}
-        </button>
-      </Section>
-    </div>
-  )
-}
-
 export function AppEditorPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -258,9 +110,16 @@ export function AppEditorPage() {
   const app = h.now
   const [saved, setSaved] = useState<string>('')
   const [selected, setSelected] = useState<string | null>(null)
-  const [device, setDevice] = useState<Device>('desktop')
+  const [device, setDevice] = useState<Device>(() =>
+    matchMedia('(max-width: 767px)').matches ? 'phone' : 'desktop'
+  )
   const [preview, setPreview] = useState(false)
-  const [palette, setPalette] = useState(true)
+  // Side by side on a wide screen; on a narrow one they lie over the canvas, one at a time.
+  const narrow = useMedia('(max-width: 1100px)')
+  const [panels, setPanels] = useState({ left: !narrow, right: !narrow })
+  useEffect(() => setPanels({ left: !narrow, right: !narrow }), [narrow])
+  const show = (side: 'left' | 'right', open: boolean) =>
+    setPanels((p) => ({ ...(open && narrow ? { left: false, right: false } : p), [side]: open }))
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -443,18 +302,6 @@ export function AppEditorPage() {
   }, [save, h, selected, remove, duplicate, preview])
 
   const selW = app && selected ? app.widgets[selected] : null
-  const { lang } = useLanguage()
-  // Category labels are language-dependent getters: recompute when the UI language changes.
-  const grouped = useMemo(
-    () =>
-      CATEGORIES.map((c) => ({
-        id: c.id,
-        label: c.label,
-        items: WIDGET_LIST.filter((d) => d.category === c.id)
-      })),
-    [lang]
-  ) // eslint-disable-line react-hooks/exhaustive-deps
-
   if (error)
     return (
       <div className="app-loading">
@@ -479,139 +326,140 @@ export function AppEditorPage() {
       <AppDataProvider design={!preview}>
         <div className="ab-editor-shell">
           <header className="ab-topbar">
-            <button
-              className="ui-icon-btn"
-              title={tx('Kembali ke App Builder', 'Back to App Builder')}
-              onClick={async () => {
-                if (
-                  dirty &&
-                  !(await confirmDialog({
-                    title: tx('Tinggalkan editor?', 'Leave the editor?'),
-                    message: tx('Ada perubahan yang belum disimpan.', 'You have unsaved changes.'),
-                    confirmLabel: tx('Tinggalkan', 'Leave'),
-                    danger: true
-                  }))
-                )
-                  return
-                navigate('/apps/app-builder')
-              }}
-            >
-              <ArrowLeft size={17} strokeWidth={1.75} />
-            </button>
-            <button
-              className={`ui-icon-btn ${palette ? 'on' : ''}`}
-              title={tx('Panel widget', 'Widget panel')}
-              onClick={() => setPalette((v) => !v)}
-            >
-              <PanelLeft size={17} strokeWidth={1.75} />
-            </button>
-            <input
-              className="ab-title-input"
-              value={app.header.title}
-              onChange={(e) =>
-                h.set((a) => ({ ...a, header: { ...a.header, title: e.target.value } }), true)
-              }
-              aria-label={tx('Judul aplikasi', 'App title')}
-            />
-            {dirty && <span className="ab-dirty">{tx('Belum disimpan', 'Unsaved')}</span>}
-            <span className="push" />
-            <div className="ab-seg">
+            <div className="ab-topbar-start">
               <button
-                className={!preview ? 'active' : ''}
-                onClick={() => setPreview(false)}
-                title={tx('Mode desain', 'Design mode')}
+                className="ui-icon-btn"
+                title={tx('Kembali ke App Builder', 'Back to App Builder')}
+                aria-label={tx('Kembali ke App Builder', 'Back to App Builder')}
+                onClick={async () => {
+                  if (
+                    dirty &&
+                    !(await confirmDialog({
+                      title: tx('Tinggalkan editor?', 'Leave the editor?'),
+                      message: tx(
+                        'Ada perubahan yang belum disimpan.',
+                        'You have unsaved changes.'
+                      ),
+                      confirmLabel: tx('Tinggalkan', 'Leave'),
+                      danger: true
+                    }))
+                  )
+                    return
+                  navigate('/apps/app-builder')
+                }}
               >
-                <MousePointer2 size={14} strokeWidth={1.75} /> <span>{tx('Desain', 'Design')}</span>
+                <ArrowLeft size={17} strokeWidth={1.75} />
               </button>
-              <button
-                className={preview ? 'active' : ''}
-                onClick={() => (setPreview(true), setSelected(null))}
-                title={tx('Mode pratinjau (interaktif)', 'Preview mode (interactive)')}
-              >
-                <Eye size={14} strokeWidth={1.75} /> <span>{tx('Pratinjau', 'Preview')}</span>
-              </button>
+              <input
+                className="ab-title-input"
+                value={app.header.title}
+                onChange={(e) =>
+                  h.set((a) => ({ ...a, header: { ...a.header, title: e.target.value } }), true)
+                }
+                aria-label={tx('Judul aplikasi', 'App title')}
+              />
+              <span className={`ab-saved${dirty ? ' dirty' : ''}`} role="status">
+                {dirty ? tx('Belum disimpan', 'Unsaved') : tx('Tersimpan', 'Saved')}
+              </span>
             </div>
-            <div className="ab-seg">
-              {(
-                [
-                  ['desktop', Monitor, 'Desktop'],
-                  ['tablet', Tablet, 'Tablet'],
-                  ['phone', Smartphone, tx('Ponsel', 'Phone')]
-                ] as const
-              ).map(([d, I, label]) => (
+            <div className="ab-topbar-mid">
+              <div className="ab-seg" role="group" aria-label={tx('Mode', 'Mode')}>
                 <button
-                  key={d}
-                  className={device === d ? 'active' : ''}
-                  onClick={() => setDevice(d)}
-                  title={label}
+                  className={!preview ? 'active' : ''}
+                  aria-pressed={!preview}
+                  onClick={() => setPreview(false)}
                 >
-                  <I size={14} strokeWidth={1.75} />
+                  <MousePointer2 size={14} strokeWidth={1.75} /> {tx('Desain', 'Design')}
                 </button>
-              ))}
+                <button
+                  className={preview ? 'active' : ''}
+                  aria-pressed={preview}
+                  onClick={() => (setPreview(true), setSelected(null))}
+                  title={tx(
+                    'Coba aplikasinya, termasuk perubahan yang belum disimpan',
+                    'Try the app, with the changes that are not saved yet'
+                  )}
+                >
+                  <Play size={14} strokeWidth={1.75} /> {tx('Pratinjau', 'Preview')}
+                </button>
+              </div>
+              <div className="ab-seg" role="group" aria-label={tx('Ukuran layar', 'Screen size')}>
+                {(
+                  [
+                    ['desktop', Monitor, 'Desktop'],
+                    ['tablet', Tablet, 'Tablet'],
+                    ['phone', Smartphone, tx('Ponsel', 'Phone')]
+                  ] as const
+                ).map(([d, I, label]) => (
+                  <button
+                    key={d}
+                    className={device === d ? 'active' : ''}
+                    aria-pressed={device === d}
+                    onClick={() => setDevice(d)}
+                    title={label}
+                    aria-label={label}
+                  >
+                    <I size={15} strokeWidth={1.75} />
+                  </button>
+                ))}
+              </div>
             </div>
-            <button
-              className="ui-icon-btn"
-              title={tx('Urungkan (Ctrl+Z)', 'Undo (Ctrl+Z)')}
-              disabled={!h.canUndo}
-              onClick={h.undo}
-            >
-              <Undo2 size={16} strokeWidth={1.75} />
-            </button>
-            <button
-              className="ui-icon-btn"
-              title={tx('Ulangi (Ctrl+Y)', 'Redo (Ctrl+Y)')}
-              disabled={!h.canRedo}
-              onClick={h.redo}
-            >
-              <Redo2 size={16} strokeWidth={1.75} />
-            </button>
-            <ThemeCycleButton />
-            <Link className="gh-btn ghost small" to={`/apps/view/${asset.id}`} target="_blank">
-              <Eye size={14} strokeWidth={1.75} /> {tx('Lihat', 'View')}
-            </Link>
-            <button
-              className="gh-btn small"
-              onClick={() => void save()}
-              disabled={saving || !dirty}
-            >
-              <Save size={14} strokeWidth={1.75} />{' '}
-              {saving ? tx('Menyimpan…', 'Saving…') : tx('Simpan', 'Save')}
-            </button>
+            <div className="ab-topbar-end">
+              <button
+                className="ui-icon-btn"
+                title={tx('Urungkan (Ctrl+Z)', 'Undo (Ctrl+Z)')}
+                aria-label={tx('Urungkan', 'Undo')}
+                disabled={!h.canUndo}
+                onClick={h.undo}
+              >
+                <Undo2 size={16} strokeWidth={1.75} />
+              </button>
+              <button
+                className="ui-icon-btn"
+                title={tx('Ulangi (Ctrl+Y)', 'Redo (Ctrl+Y)')}
+                aria-label={tx('Ulangi', 'Redo')}
+                disabled={!h.canRedo}
+                onClick={h.redo}
+              >
+                <Redo2 size={16} strokeWidth={1.75} />
+              </button>
+              <ThemeCycleButton />
+              <Link
+                className="gh-btn ghost small"
+                to={`/apps/view/${asset.id}`}
+                target="_blank"
+                title={tx(
+                  'Buka versi tersimpan di tab baru',
+                  'Open the saved version in a new tab'
+                )}
+              >
+                <ExternalLink size={14} strokeWidth={1.75} /> <span>{tx('Buka', 'Open')}</span>
+              </Link>
+              <button
+                className="gh-btn small"
+                onClick={() => void save()}
+                disabled={saving || !dirty}
+              >
+                <Save size={14} strokeWidth={1.75} />{' '}
+                {saving ? tx('Menyimpan…', 'Saving…') : tx('Simpan', 'Save')}
+              </button>
+            </div>
           </header>
 
           <div className="ab-editor-main">
-            {palette && !preview && (
-              <aside className="ab-palette">
-                {grouped.map((g) => (
-                  <div key={g.id} className="ab-palette-group">
-                    <h6>{g.label}</h6>
-                    <div className="ab-palette-items">
-                      {g.items.map((d) => (
-                        <button
-                          key={d.type}
-                          className="ab-palette-item"
-                          draggable
-                          unselectable="on"
-                          title={d.description}
-                          onDragStart={(e) => {
-                            dragging.type = d.type
-                            e.dataTransfer.setData(DRAG_MIME, d.type)
-                            e.dataTransfer.setData('text/plain', '')
-                            e.dataTransfer.effectAllowed = 'copy'
-                          }}
-                          onDragEnd={() => (dragging.type = null)}
-                          onClick={() =>
-                            addWidget(d.type, undefined, device === 'phone' ? 'sm' : 'lg')
-                          }
-                        >
-                          <d.icon size={18} strokeWidth={1.6} />
-                          <span>{d.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </aside>
+            {!preview && panels.left && (
+              <WidgetPalette
+                onAdd={(type) => {
+                  addWidget(type, undefined, device === 'phone' ? 'sm' : 'lg')
+                  if (narrow) show('left', false)
+                }}
+                onClose={() => show('left', false)}
+              />
+            )}
+            {!preview && !panels.left && (
+              <button className="ab-side-open left" onClick={() => show('left', true)}>
+                <Plus size={16} strokeWidth={1.75} /> {tx('Widget', 'Widgets')}
+              </button>
             )}
 
             <main
@@ -641,13 +489,19 @@ export function AppEditorPage() {
                     onDropWidget={(type, at, bp) => addWidget(type, at, bp)}
                     onRemove={remove}
                     onDuplicate={duplicate}
+                    onSettings={panels.right ? undefined : () => show('right', true)}
                   />
                 </AppView>
               </div>
             </main>
 
-            {!preview && (
-              <aside className="ab-settings">
+            {!preview && !panels.right && (
+              <button className="ab-side-open right" onClick={() => show('right', true)}>
+                <Settings2 size={16} strokeWidth={1.75} /> {tx('Pengaturan', 'Settings')}
+              </button>
+            )}
+            {!preview && panels.right && (
+              <aside className="ab-settings" aria-label={tx('Pengaturan', 'Settings')}>
                 {selW ? (
                   <WidgetPanel
                     key={selW.id}
@@ -665,12 +519,21 @@ export function AppEditorPage() {
                     }
                   />
                 ) : (
-                  <AppPanel app={app} onChange={(fn) => h.set(fn, true)} />
+                  <AppPanel
+                    app={app}
+                    asset={asset}
+                    onClose={() => show('right', false)}
+                    onChange={(fn) => h.set(fn, true)}
+                  />
                 )}
               </aside>
             )}
           </div>
-          {toast && <div className="ab-toast">{toast}</div>}
+          {toast && (
+            <div className="ab-toast" role="status">
+              {toast}
+            </div>
+          )}
         </div>
       </AppDataProvider>
     </AppConfigCtx.Provider>

@@ -35,6 +35,7 @@ import {
 } from '../data'
 import { useAppConfig } from '../controls'
 import type { WidgetConfig } from '../types'
+import { PALETTES } from '../palette'
 import { tx } from '../../i18n'
 import {
   queryableLayerIds,
@@ -156,7 +157,7 @@ function MapSource({
   // Create source + layers (again after each style change).
   useEffect(() => {
     if (!gen || map.getSource(sid)) return
-    const c = src.color || '#2563eb'
+    const c = src.color || PALETTES.light[0]
     map.addSource(sid, { type: 'geojson', data: EMPTY_FC })
     const poly = [
       'match',
@@ -257,7 +258,7 @@ function MapSource({
     if (!map.getLayer(`${sid}-fill`)) return
     for (const s of ['fill', 'line', 'pt', 'hl-line', 'hl-pt'])
       map.setLayoutProperty(`${sid}-${s}`, 'visibility', vis)
-    const c = src.color || '#2563eb'
+    const c = src.color || PALETTES.light[0]
     map.setPaintProperty(`${sid}-fill`, 'fill-color', c)
     map.setPaintProperty(`${sid}-line`, 'line-color', c)
     map.setPaintProperty(`${sid}-pt`, 'circle-color', c)

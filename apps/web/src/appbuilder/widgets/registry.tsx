@@ -20,7 +20,7 @@ import {
   Toggle
 } from '../controls'
 import { useAppData } from '../data'
-import { PALETTES } from '../EChart'
+import { PALETTES } from '../palette'
 import type { AppConfig, WidgetConfig, WidgetProps, WidgetType } from '../types'
 import { CATALOG_LIST, type WidgetMeta } from './catalog'
 import { CHART_KINDS, ChartWidget, GaugeWidget, KPI_ICONS, KpiWidget } from './charts'
@@ -485,7 +485,7 @@ function FilterSettings(props: SettingsProps) {
       <SourceOnly {...props} />
       <FieldPick
         source={w.props.source}
-        label="Field"
+        label={tx('Kolom', 'Field')}
         value={w.props.field}
         onChange={(v) => set({ field: v })}
         allowEmpty={false}
@@ -765,7 +765,7 @@ function KpiSettings(props: SettingsProps) {
       {p.agg && p.agg !== 'count' && (
         <FieldPick
           source={p.source}
-          label="Field"
+          label={tx('Kolom', 'Field')}
           value={p.field}
           onChange={(v) => set({ field: v })}
           types={p.agg === 'distinct' ? undefined : ['number']}
@@ -853,7 +853,7 @@ function GaugeSettings(props: SettingsProps) {
       {p.agg && p.agg !== 'count' && (
         <FieldPick
           source={p.source}
-          label="Field"
+          label={tx('Kolom', 'Field')}
           value={p.field}
           onChange={(v) => set({ field: v })}
           types={p.agg === 'distinct' ? undefined : ['number']}

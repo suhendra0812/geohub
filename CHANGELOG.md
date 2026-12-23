@@ -12,6 +12,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Map Studio: the basemap *Automatic (theme)* is light in the light theme and dark in the dark theme, also in App Builder. New maps start with it; saved maps keep theirs. GeoHub Field always shows the light one.
 - Map Studio: the map scale (1:n) and zoom level are in the toolbar, the attribute table can be collapsed to its header, and the top bar says whether the map is saved.
 - Map Studio: the lists of color palettes and ramps, also for rasters, show their colors.
+- App Builder: the order of the widgets on a phone can be set with up and down buttons in the app settings.
+- App Builder: widgets can be searched, and selected with the keyboard. The top bar says whether the app is saved.
 
 ### Changed
 - New look: slate surfaces, emerald actions, rounder cards and pill buttons, in both themes. The logo, the Map Studio icon and the icons of the installed app are emerald too. The font and the contour lines stay.
@@ -22,6 +24,8 @@ All notable changes to GeoHub are listed here. The format follows [Keep a Change
 - Map Studio: on a wide screen the layers and the properties panel both start open. Each closes with X (the properties with the X at the top of the settings bar, while the X in a panel closes that panel only) and opens again from a button in its corner of the map; the one for the layers shows how many there are. The map credits are in the bottom right corner; below 1280px they are an (i) button that opens them.
 - Map Studio on a phone: the buttons on the map are a bar at the top centre, as on a wide screen, instead of a column on the left.
 - Map Studio: layer cards have a switch to show the layer and one row of icon buttons. The settings bar is grouped into appearance (*Style*, *Labels*, *Pop-up*) and data (*Filter*, *Fields*, *Expressions*, *Source*).
+- App Builder: new editor. The widget and settings panels close, and float over the canvas below 1100px, so apps can be edited on a tablet or phone. Settings are in sections that fold, and the page without apps shows the templates.
+- App Builder: charts have new colors that start with emerald, also in saved apps. Colors set by hand stay. In a new *Operations Dashboard* the donut chart has a legend.
 - Every list of choices, on every page, looks like the other menus of GeoHub (Chrome and Edge; other browsers show their own list).
 - Creating an asset goes in steps, one part at a time, and ends with a review of everything before it is saved. This is the same for datasets, tables, file imports, rasters, files, services, tile services, databases and apps.
 - New vector dataset: a field is added with *Add* and then listed under the form, where it can be removed. A new table can have its fields from the start too.

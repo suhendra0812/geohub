@@ -1,9 +1,11 @@
 // Small form controls used by widget settings panels.
+import { ChevronDown } from 'lucide-react'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { isTable, searchAssets } from '../services/api'
 import type { PortalAsset } from '../types/portal'
 import { useDataset, type FieldType } from './data'
 import { isHostedDataset, layerSourceId, loadMap, parseLayerSource } from './layerSource'
+import { PALETTES } from './palette'
 import type { AppConfig } from './types'
 import { tx } from '../i18n'
 
@@ -84,10 +86,13 @@ export function Row({
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="ab-sec">
-      <h5>{title}</h5>
-      {children}
-    </section>
+    <details className="ab-sec" open>
+      <summary>
+        {title}
+        <ChevronDown size={14} strokeWidth={2} aria-hidden />
+      </summary>
+      <div className="ab-sec-body">{children}</div>
+    </details>
   )
 }
 
@@ -201,13 +206,14 @@ export function Seg<T extends string>({
   return (
     <div className="ab-field">
       <span className="ab-field-label">{label}</span>
-      <div className="ab-seg">
+      <div className="ab-seg" role="group" aria-label={label}>
         {options.map((o) => (
           <button
             key={o.value}
             type="button"
             title={o.title}
             className={value === o.value ? 'active' : ''}
+            aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
           >
             {o.label}
@@ -257,7 +263,11 @@ export function Color({
   return (
     <Row label={label}>
       <span className="ab-color">
-        <input type="color" value={value || '#2563eb'} onChange={(e) => onChange(e.target.value)} />
+        <input
+          type="color"
+          value={value || PALETTES.light[0]}
+          onChange={(e) => onChange(e.target.value)}
+        />
         <input
           className="ab-input"
           value={value || ''}
@@ -329,7 +339,7 @@ export function FieldPick({
   source,
   value,
   onChange,
-  label = 'Field',
+  label = tx('Kolom', 'Field'),
   types,
   allowEmpty = true,
   emptyLabel = tx('— tidak ada —', '— none —')
@@ -367,8 +377,8 @@ export function FieldsPick({
   source,
   value,
   onChange,
-  label = tx('Kolom', 'Columns'),
-  hint = tx('Kosong = semua kolom', 'Empty = all columns')
+  label = tx('Kolom', 'Fields'),
+  hint = tx('Kosong = semua kolom', 'Empty = all fields')
 }: {
   source: string
   value: string[]
@@ -399,7 +409,7 @@ export function FieldsPick({
         {!ds.fields.length && (
           <span className="ab-field-hint">
             {source
-              ? tx('Memuat kolom…', 'Loading columns…')
+              ? tx('Memuat kolom…', 'Loading fields…')
               : tx('Pilih sumber data dulu', 'Choose a data source first')}
           </span>
         )}

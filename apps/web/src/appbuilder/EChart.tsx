@@ -26,6 +26,7 @@ import {
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { useTheme } from '../theme'
+import { PALETTES } from './palette'
 
 echarts.use([
   BarChart,
@@ -50,31 +51,6 @@ echarts.use([
 
 export type EChartsOption = echarts.EChartsCoreOption
 
-export const PALETTES = {
-  light: [
-    '#2563eb',
-    '#0d9488',
-    '#d97706',
-    '#7c3aed',
-    '#db2777',
-    '#65a30d',
-    '#0891b2',
-    '#dc2626',
-    '#475569'
-  ],
-  dark: [
-    '#60a5fa',
-    '#2dd4bf',
-    '#fbbf24',
-    '#a78bfa',
-    '#f472b6',
-    '#a3e635',
-    '#22d3ee',
-    '#f87171',
-    '#94a3b8'
-  ]
-}
-
 export function tokens() {
   const cs = getComputedStyle(document.documentElement)
   const v = (n: string) => cs.getPropertyValue(n).trim()
@@ -94,7 +70,7 @@ function buildTheme(dark: boolean) {
   const axis = {
     axisLine: { show: true, lineStyle: { color: t.border } },
     axisTick: { show: false },
-    axisLabel: { color: t.text3, fontSize: 11 },
+    axisLabel: { color: t.text3, fontSize: 11, hideOverlap: true },
     splitLine: { lineStyle: { color: t.border, type: 'dashed' } },
     nameTextStyle: { color: t.text3 }
   }

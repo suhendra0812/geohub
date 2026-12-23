@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import type { IconType } from '../../components/ui'
 import type { WidgetConfig, WidgetProps, WidgetType } from '../types'
+import { PALETTES } from '../palette'
 import { tx } from '../../i18n'
 
 /** [Indonesian, English] */
@@ -81,7 +82,7 @@ export const CATALOG_LIST: WidgetMeta[] = [
       defaults: ({ source, mapId }) => ({
         ...(mapId
           ? { mapId, layerSource: 'map', sources: [] }
-          : { sources: source ? [{ id: source, color: '#2563eb' }] : [] }),
+          : { sources: source ? [{ id: source, color: PALETTES.light[0] }] : [] }),
         basemap: 'auto',
         tools: { zoom: true, scale: true, measure: true }
       })

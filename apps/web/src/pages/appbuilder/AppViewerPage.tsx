@@ -83,7 +83,7 @@ export function AppViewerPage() {
       )}
       {canEdit && (
         <Link className="gh-btn ghost small" to={`/apps/app-builder/${asset.id}/edit`}>
-          <PencilRuler size={14} strokeWidth={1.75} /> {tx('Edit', tx('Edit', 'Edit'))}
+          <PencilRuler size={14} strokeWidth={1.75} /> {tx('Ubah', 'Edit')}
         </Link>
       )}
       {!user && (

@@ -11,6 +11,10 @@ Build web apps and dashboards without code, from widgets bound to datasets or to
 ### Editor and widgets
 
 - Widgets sit on a drag-and-drop grid (react-grid-layout), with separate desktop and phone layouts.
+- The editor has the widgets on the left, the canvas in the middle and the settings on the right: of the selected widget, or of the app when none is selected. Both panels close. Below 1100px they float over the canvas, one at a time. Below 768px the editor starts in the phone layout.
+- *Phone layout* in the app settings moves widgets up and down without dragging (`appbuilder/phoneOrder.ts`). It is offered while the widgets are stacked in one column; *Rebuild from desktop* gets back to that.
+- *Save* puts the changes live for everyone with access: there is no separate draft. The badge beside the title says whether there are unsaved changes, and *Open* shows the saved version.
+- Chart colors are in `appbuilder/palette.ts`, one list per theme, always used in the same order. Each was checked for contrast with the card and for color blindness between neighbours.
 - Templates: Blank Canvas, Map Viewer, Showcase Map, KPI Dashboard, Operations Dashboard, Data Editor, Data Explorer, Analytic Report.
 - There are 21 widgets: map, legend, layer list, basemap gallery, search, bookmarks, coordinates, table, details, list, filter, editor, export, chart (13 kinds, Apache ECharts), KPI, gauge, text, image, embed, button, divider.
 - Filters, selection and map extent are shared across widgets, keyed by **source id**.
@@ -53,7 +57,7 @@ Build web apps and dashboards without code, from widgets bound to datasets or to
 
 ## Tests
 
-There is no web unit-test runner. Changes are checked with `npm run typecheck`, `npm run lint` and a browser check:
+`apps/web/src/appbuilder/appbuilder.test.ts` covers the contrast of the chart colors and the phone order (`npm test`). The rest is checked with `npm run typecheck`, `npm run lint` and in a browser:
 - a linked app matches Map Studio;
 - filters narrow the map;
 - clicking selects and highlights;

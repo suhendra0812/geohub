@@ -1,6 +1,6 @@
 # Design system
 
-The web app (`apps/web`) has one visual language: slate surfaces, one emerald for actions, indigo for information, amber and rose for status. Atkinson Hyperlegible and the contour-line motif are the GeoHub signature, and the logo keeps the brand teal.
+The web app (`apps/web`) has one visual language: slate surfaces, one emerald for actions, indigo for information, amber and rose for status. Atkinson Hyperlegible and the contour-line motif are the GeoHub signature, and the logo uses the same emerald (also `public/favicon.svg` and `public/icons/`, which have the hex value of the light theme). An organization can choose another accent: `styles/accents.css` sets the `--accent*`, `--ring` and `--hero-accent` values by `data-accent`, so use those names and never a green hex value.
 
 Everything is plain CSS custom properties, no CSS framework.
 
@@ -24,7 +24,7 @@ Everything is plain CSS custom properties, no CSS framework.
 
 ### Colour
 
-Use the role names, never the hex values: `--bg`, `--surface`, `--surface-2`, `--surface-hover`, `--surface-active`, `--border`, `--border-strong`, `--text`, `--text-2`, `--text-3`, `--accent` (+ `-hover`, `-fg`, `-soft`, `-soft-text`), `--ring`, `--brand` (logo only), `--hero-*` (the home hero, dark in both themes), `--contour`, `--info`, `--success`, `--warning`, `--danger` (each with `-soft`), and `--type-*` for asset types. Each name has a light and a dark value.
+Use the role names, never the hex values: `--bg`, `--surface`, `--surface-2`, `--surface-hover`, `--surface-active`, `--border`, `--border-strong`, `--text`, `--text-2`, `--text-3`, `--accent` (+ `-hover`, `-fg`, `-soft`, `-soft-text`), `--ring`, `--hero-*` (the home hero, dark in both themes), `--contour`, `--info`, `--success`, `--warning`, `--danger` (each with `-soft`), and `--type-*` for asset types. Each name has a light and a dark value.
 
 ### Type
 

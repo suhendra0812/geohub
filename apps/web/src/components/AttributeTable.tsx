@@ -35,6 +35,9 @@ interface AttributeTableProps {
   layer: LayerItem
   height: number
   onResize: (h: number) => void
+  /** Only the header is shown. */
+  collapsed?: boolean
+  onCollapse?: (collapsed: boolean) => void
   selectedFid: number | null
   onSelectFeature: (fid: number) => void
   onZoomToFeature: (feature: GeoJSON.Feature) => void
@@ -51,11 +54,13 @@ interface EditorState {
 
 const PAGE_SIZES = [25, 50, 100]
 
-/** Attribute table docked under the map for one layer (opened from the layer list). */
+/** Attribute table at the bottom of the map for one layer (opened from the layer list). */
 export const AttributeTable: React.FC<AttributeTableProps> = ({
   layer,
   height,
   onResize,
+  collapsed,
+  onCollapse,
   selectedFid,
   onSelectFeature,
   onZoomToFeature,
@@ -217,12 +222,18 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
   }
 
   return (
-    <section className="at-dock" style={{ height }} aria-label={`Tabel atribut ${layer.name}`}>
-      <div
-        className="at-grip"
-        onPointerDown={startResize}
-        title={tx('Seret untuk mengubah tinggi', 'Drag to resize')}
-      />
+    <section
+      className={`at-dock ${collapsed ? 'collapsed' : ''}`}
+      style={{ height: collapsed ? undefined : height }}
+      aria-label={tx('Tabel atribut {l}', 'Attribute table {l}', { l: layer.name })}
+    >
+      {!collapsed && (
+        <div
+          className="at-grip"
+          onPointerDown={startResize}
+          title={tx('Seret untuk mengubah tinggi', 'Drag to resize')}
+        />
+      )}
       <header className="at-head">
         <div className="at-title">
           <strong>{layer.name}</strong>
@@ -270,6 +281,21 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
           >
             <Download size={15} strokeWidth={1.75} />
           </button>
+          {onCollapse && (
+            <button
+              className="lp-icon"
+              onClick={() => onCollapse(!collapsed)}
+              aria-expanded={!collapsed}
+              title={
+                collapsed ? tx('Buka tabel', 'Expand table') : tx('Ciutkan tabel', 'Collapse table')
+              }
+              aria-label={
+                collapsed ? tx('Buka tabel', 'Expand table') : tx('Ciutkan tabel', 'Collapse table')
+              }
+            >
+              {collapsed ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+          )}
           <button
             className="lp-icon"
             onClick={onClose}
@@ -382,7 +408,7 @@ export const AttributeTable: React.FC<AttributeTableProps> = ({
         >
           {PAGE_SIZES.map((n) => (
             <option key={n} value={n}>
-              {n} / halaman
+              {tx('{n} / halaman', '{n} / page', { n })}
             </option>
           ))}
         </select>

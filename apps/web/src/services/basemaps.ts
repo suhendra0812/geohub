@@ -220,3 +220,12 @@ export const BASEMAPS: BasemapOption[] = [
 
 // Default: OpenFreeMap Liberty — no API key needed
 export const DEFAULT_BASEMAP = BASEMAPS[0]
+
+/** Saved as `basemapId` when a map follows the light or dark theme instead of one basemap. */
+export const AUTO_BASEMAP_ID = 'auto'
+
+/** The basemap to draw for a saved id. An unknown id (a basemap that was removed) gets the default. */
+export function basemapFor(id: string | undefined, dark: boolean): BasemapOption {
+  const key = !id || id === AUTO_BASEMAP_ID ? (dark ? 'ofm-dark' : 'ofm-positron') : id
+  return BASEMAPS.find((b) => b.id === key) ?? DEFAULT_BASEMAP
+}

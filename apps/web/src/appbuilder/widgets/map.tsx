@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { maplibregl, transformRequest } from '../../lib/maplibre'
-import { BASEMAPS } from '../../services/basemaps'
+import { BASEMAPS, basemapFor } from '../../services/basemaps'
 import { useTheme } from '../../theme'
 import {
   collectionBBox,
@@ -58,9 +58,7 @@ export interface MapSourceCfg {
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 
 function styleFor(id: string | undefined, dark: boolean) {
-  const key = !id || id === 'auto' ? (dark ? 'ofm-dark' : 'ofm-positron') : id
-  return (BASEMAPS.find((b) => b.id === key) ?? BASEMAPS[0]).styleSpec as unknown as
-    maplibregl.StyleSpecification | string
+  return basemapFor(id, dark).styleSpec as unknown as maplibregl.StyleSpecification | string
 }
 
 function haversine(a: [number, number], b: [number, number]) {

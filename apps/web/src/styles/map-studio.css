@@ -21,8 +21,8 @@
 }
 
 .brand-icon {
-  background: var(--brand);
-  color: var(--surface);
+  background: var(--accent);
+  color: var(--accent-fg);
   width: 36px;
   height: 36px;
   border-radius: var(--radius-lg);
@@ -432,21 +432,6 @@
   background: var(--accent-soft);
 }
 
-.collapse-toggle-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-3);
-  font-size: var(--text-sm);
-  padding: var(--space-1-5) var(--space-2);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-}
-
-.collapse-toggle-btn:hover {
-  color: var(--text);
-  background: var(--surface);
-}
-
 .sidebar-content {
   flex: 1;
   overflow-y: auto;
@@ -508,22 +493,9 @@
   gap: var(--space-2);
 }
 
-.visibility-toggle {
-  background: transparent;
-  border: none;
-  color: var(--accent);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.visibility-toggle.hidden {
-  color: var(--text-3);
-}
-
 .layer-title-info {
   flex: 1;
+  min-width: 0;
   cursor: pointer;
 }
 
@@ -531,7 +503,10 @@
   font-size: var(--text-base);
   font-weight: 600;
   color: var(--text);
-  line-height: 1.2;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .layer-meta {
@@ -608,42 +583,25 @@
   height: 4px;
 }
 
+.layer-card-opacity output {
+  min-width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .layer-card-actions {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+  justify-content: space-between;
   border-top: 1px solid var(--border);
   padding-top: var(--space-1-5);
 }
-
-.card-action-btn {
-  background: var(--surface-hover);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.card-action {
+  width: 34px;
+  height: 34px;
 }
-
-.card-action-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.card-action-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.card-action-btn.delete-btn:hover {
-  background: var(--danger-soft);
-  color: var(--danger);
-  border-color: var(--danger);
+.card-action.on {
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
 }
 
 /* Empty State */
@@ -1666,7 +1624,7 @@
   border-color: var(--success);
 }
 .crud-err {
-  background: var(--danger);
+  background: var(--danger-soft);
   color: var(--danger);
   border-color: var(--danger);
 }
@@ -2012,16 +1970,6 @@
   min-width: 0;
   flex: 1;
   line-height: 1.2;
-}
-
-.navbar-unsaved-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: var(--space-1-5);
-  border-radius: 50%;
-  background: var(--warning);
-  vertical-align: middle;
 }
 
 /* Save group (primary + caret dropdown) in the navbar */
@@ -2433,9 +2381,6 @@
    + attribute drawer open side-by-side.
    ========================================================= */
 @media (min-width: 769px) and (max-width: 1024px) {
-  :root {
-    --sidebar-width: 320px;
-  }
   .attribute-table-drawer {
     max-width: 56vw;
   }
@@ -2487,4 +2432,28 @@
   padding: var(--space-2) var(--space-2-5);
   border-radius: var(--radius-lg);
   background: var(--warning-soft);
+}
+
+/* Is the map saved? Under its name in the top bar. */
+.brand-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: 1px;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--text-3);
+}
+.brand-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.brand-status.unsaved {
+  color: var(--warning);
+}
+.brand-status.unsaved::before {
+  background: var(--warning);
 }

@@ -66,9 +66,9 @@
 
 .map-scale-line {
   height: 3px;
-  border-left: 1px solid white;
-  border-right: 1px solid white;
-  border-bottom: 1px solid white;
+  border-left: 1px solid var(--text-2);
+  border-right: 1px solid var(--text-2);
+  border-bottom: 1px solid var(--text-2);
   background: var(--surface-hover);
   box-sizing: border-box;
 }
@@ -86,33 +86,6 @@
    ========================================================= */
 
 /* Dropdowns inside the panel open to the left of the panel */
-
-/* =========================================================
-   SIDEBAR COLLAPSE TOGGLE - improved appearance (override)
-   ========================================================= */
-.collapse-toggle-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text-3);
-  padding: 0;
-  cursor: pointer;
-  border-radius: var(--radius-md);
-  flex-shrink: 0;
-  transition:
-    background 0.15s,
-    color 0.15s,
-    border-color 0.15s;
-}
-.collapse-toggle-btn:hover {
-  color: var(--text);
-  background: var(--surface-hover);
-  border-color: var(--accent);
-}
 
 /* =========================================================
    MAP STUDIO NAV SCHEME

@@ -1,4 +1,5 @@
-import React, { useRef } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import type { FieldInfo, FieldType } from '../../lib/layerView'
 import { tx } from '../../i18n'
 
@@ -27,18 +28,123 @@ export function Section({
 export function Row({
   label,
   children,
-  hint
+  hint,
+  group
 }: {
   label: string
   children: React.ReactNode
   hint?: string
+  /** For more than one control: a <label> can only name one. */
+  group?: boolean
 }) {
+  const Tag = group ? 'div' : 'label'
   return (
-    <label className="lp-row">
+    <Tag className="lp-row" {...(group ? { role: 'group', 'aria-label': label } : {})}>
       <span className="lp-row-label">{label}</span>
       <div className="lp-row-ctrl">{children}</div>
       {hint && <span className="lp-hint">{hint}</span>}
-    </label>
+    </Tag>
+  )
+}
+
+export interface PaletteOption {
+  id: string
+  name: string
+  /** CSS background that shows the colors, see stepsBackground and rampBackground. */
+  background: string
+}
+
+/** Separate colors side by side. */
+export const stepsBackground = (colors: string[]) =>
+  `linear-gradient(90deg, ${colors
+    .map((c, i) => `${c} ${(i / colors.length) * 100}% ${((i + 1) / colors.length) * 100}%`)
+    .join(', ')})`
+
+/** Colors that run into each other. */
+export const rampBackground = (colors: string[]) => `linear-gradient(90deg, ${colors.join(', ')})`
+
+/**
+ * A select whose options show their colors. The options are radio buttons, so the arrow keys try
+ * each one on the map; a click, Enter or Escape closes the list.
+ */
+export function PalettePicker({
+  label,
+  value,
+  options,
+  onChange
+}: {
+  label: string
+  value: string
+  options: PaletteOption[]
+  onChange: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const name = useId()
+  const current = options.find((o) => o.id === value) ?? options[0]
+
+  useEffect(() => {
+    if (!open) return
+    const list = box.current?.querySelector<HTMLElement>('.lp-pal-list')
+    list?.scrollIntoView({ block: 'nearest' })
+    list?.querySelector<HTMLInputElement>('input:checked')?.focus()
+    const outside = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener('pointerdown', outside)
+    return () => window.removeEventListener('pointerdown', outside)
+  }, [open])
+
+  const close = () => {
+    setOpen(false)
+    button.current?.focus()
+  }
+
+  return (
+    <div className="lp-pal" ref={box}>
+      <button
+        ref={button}
+        type="button"
+        className="lp-input lp-pal-btn"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`${label}: ${current.name}`}
+      >
+        <span className="lp-pal-name">{current.name}</span>
+        <span className="lp-pal-bar" style={{ background: current.background }} aria-hidden />
+        <ChevronDown size={14} strokeWidth={1.75} />
+      </button>
+      {open && (
+        <div
+          className="lp-pal-list"
+          role="radiogroup"
+          aria-label={label}
+          onKeyDown={(e) => {
+            if (e.key === 'Tab') setOpen(false)
+            if (e.key !== 'Enter' && e.key !== 'Escape') return
+            e.preventDefault()
+            e.stopPropagation()
+            close()
+          }}
+        >
+          {options.map((o) => (
+            <label key={o.id} className="lp-pal-opt">
+              <input
+                type="radio"
+                name={name}
+                checked={o.id === current.id}
+                onChange={() => onChange(o.id)}
+                // The arrow keys click too, but without a pointer (detail 0).
+                onClick={(e) => e.detail > 0 && close()}
+              />
+              <span className="lp-pal-name">{o.name}</span>
+              <span className="lp-pal-bar" style={{ background: o.background }} aria-hidden />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

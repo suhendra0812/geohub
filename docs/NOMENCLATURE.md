@@ -8,7 +8,7 @@ GeoHub uses its own terms. Rough ArcGIS Online equivalents:
 | `dataset` | Hosted Feature Layer | Vector data in the `features` table |
 | `map` | Web Map | Map configuration (layers, basemap, view) |
 | `service` | Map/Feature Service (external), shown as *Service* | WMS/WFS |
-| `tile` | Tile layer (*Tile Service*) | WMTS, XYZ, TMS |
+| `tile` | Tile layer (*Layanan Tile* / Tile Service) | WMTS, XYZ, TMS |
 | `datasource` | Connection to a database or external service, shown as *Database* or *Service* | read-only |
 | `file`, `app`, `form` | File, app, Survey | |
 | **Catalogue** | My Content | Single-level personal folders, like My Content |

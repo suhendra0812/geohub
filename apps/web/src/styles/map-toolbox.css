@@ -1,22 +1,73 @@
-/* Buttons on the map that move the view: one column in the top-left corner of the map. */
+/* The toolbar on the map: a pill at the top centre of the free part of the map. It drops the
+   scale, then the zoom level, when there is little room; a phone has neither. */
 .map-toolbox {
   position: absolute;
   top: 12px;
-  left: 12px;
+  left: var(--ms-left, 0px);
+  right: var(--ms-right, 0px);
   z-index: 30;
+  container-type: inline-size;
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: center;
   gap: var(--space-2);
+  padding: 0 var(--space-3);
+  pointer-events: none;
+}
+.map-toolbox > * {
+  pointer-events: auto;
 }
 .map-toolbox .mt-col {
-  display: grid;
+  display: flex;
+  align-items: center;
   gap: var(--space-0-5);
+  max-width: 100%;
   padding: var(--space-1);
-  background: var(--surface-overlay);
-  backdrop-filter: blur(8px);
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-lg);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .map-toolbox .mt-col {
+    background: var(--surface-overlay);
+    backdrop-filter: blur(12px);
+  }
+}
+.map-toolbox .mt-col .mt-btn {
+  border-radius: var(--radius-full);
+}
+.map-toolbox .mt-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-1);
+  background: color-mix(in srgb, var(--text-3) 45%, transparent);
+}
+.map-toolbox .mt-value {
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+}
+.map-toolbox .mt-zoom {
+  min-width: 34px;
+}
+.map-toolbox .mt-scale {
+  min-width: 92px;
+  padding: 0 var(--space-1);
+  color: var(--text-2);
+}
+@container (max-width: 500px) {
+  .map-toolbox .mt-scale {
+    display: none;
+  }
+}
+@container (max-width: 390px) {
+  .map-toolbox .mt-zoom {
+    display: none;
+  }
 }
 .map-toolbox .mt-btn,
 .map-tools-btn {
@@ -82,7 +133,8 @@
   animation: fadeIn 0.12s ease-out;
 }
 .map-tools-menu.wide {
-  width: 300px;
+  width: 340px;
+  max-height: min(76vh, 560px);
 }
 .map-tools-menu .basemap-item-text {
   flex: 1;
@@ -138,7 +190,11 @@
 @media (max-width: 768px), (max-height: 620px) {
   .map-toolbox {
     top: 8px;
-    left: 8px;
+    padding: 0 var(--space-2);
+  }
+  .map-toolbox .mt-wide,
+  .map-toolbox .mt-value {
+    display: none;
   }
   .map-toolbox .mt-btn {
     width: 42px;
@@ -156,11 +212,10 @@
     min-height: 44px;
   }
 }
-/* A phone on its side: two columns, so the buttons stay above the dock. */
-@media (max-height: 620px) {
-  .map-toolbox .mt-col {
-    grid-auto-flow: column;
-    grid-template-rows: repeat(4, max-content);
+/* The narrowest phones: seven buttons side by side. */
+@media (max-width: 340px) {
+  .map-toolbox .mt-btn {
+    width: 38px;
   }
 }
 @media (max-width: 480px) {
@@ -179,4 +234,61 @@
 }
 .map-studio-navbar .brand-title {
   max-width: 100%;
+}
+
+/* Basemap menu */
+.bm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1-5);
+}
+.bm-tile {
+  position: relative;
+  display: grid;
+  gap: var(--space-1-5);
+  padding: var(--space-1) var(--space-1) var(--space-1-5);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.bm-tile svg {
+  display: block;
+}
+.bm-tile > svg {
+  width: 100%;
+  height: 60px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.bm-tile > span {
+  padding: 0 var(--space-1);
+}
+.bm-tile:hover {
+  background: var(--surface-hover);
+}
+.bm-tile:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.bm-tile[aria-checked='true'] {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.bm-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
 }

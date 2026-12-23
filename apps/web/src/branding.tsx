@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode
@@ -14,10 +15,20 @@ import {
   type Branding
 } from './services/api/branding'
 import { useAuth } from './auth'
+import { DEFAULT_ACCENT } from './lib/accents'
+import { useTheme } from './theme'
 
 export const DEFAULT_APP_NAME = 'GeoHub'
 const CACHE_KEY = 'geohub.branding'
 const DEFAULT_ICON = '/favicon.svg'
+
+/** public/favicon.svg in the accent color of the page. */
+function markIcon(): string {
+  const css = getComputedStyle(document.documentElement)
+  const color = (name: string) => css.getPropertyValue(name).trim()
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="${color('--accent')}"/><g transform="translate(12 12) scale(.78) translate(-12 -12)" fill="none" stroke="${color('--accent-fg')}" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.5 9h17M3.5 15h17"/></g></svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
 
 interface BrandingCtx {
   branding: Branding
@@ -45,6 +56,7 @@ function cached(): Branding {
 /** Loads the branding (cached for offline use) and keeps the tab title in step. */
 export function BrandingProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
+  const { theme } = useTheme()
   const [branding, setState] = useState<Branding>(cached)
 
   const setBranding = useCallback((b: Branding) => {
@@ -83,7 +95,12 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.appName = title
   }, [appName, environment])
 
-  // The tab icon follows the organization's favicon, or the GeoHub default.
+  const accent = branding.accent || DEFAULT_ACCENT
+  useLayoutEffect(() => {
+    document.documentElement.dataset.accent = accent
+  }, [accent])
+
+  // The tab icon follows the organization's favicon, or the GeoHub mark in the accent color.
   const iconUrl = brandingAsset(branding.favicon_url)
   useEffect(() => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
@@ -93,9 +110,9 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       link.href = iconUrl
     } else {
       link.type = 'image/svg+xml'
-      link.href = DEFAULT_ICON
+      link.href = accent === DEFAULT_ACCENT ? DEFAULT_ICON : markIcon()
     }
-  }, [iconUrl])
+  }, [iconUrl, accent, theme])
 
   const value = useMemo(
     () => ({ branding, appName, setBranding }),

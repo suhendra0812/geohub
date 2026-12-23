@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Menu, Smartphone } from 'lucide-react'
-import { useLanguage } from '../i18n'
+import { tx, useLanguage } from '../i18n'
 
 interface NavbarProps {
   projectName?: string
@@ -60,9 +60,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="brand-text">
           <div className="brand-title" title={projectName || t('navbar.untitledProject')}>
             <span className="brand-map-name">{projectName || t('navbar.untitledProject')}</span>
-            {hasUnsavedChanges && (
-              <span className="navbar-unsaved-dot" title={t('navbar.unsavedTitle')} />
-            )}
+          </div>
+          <div className={`brand-status ${hasUnsavedChanges ? 'unsaved' : ''}`} role="status">
+            {hasUnsavedChanges
+              ? tx('Belum disimpan', 'Not saved')
+              : projectName
+                ? tx('Tersimpan', 'Saved')
+                : tx('Peta baru', 'New map')}
           </div>
         </div>
       </div>

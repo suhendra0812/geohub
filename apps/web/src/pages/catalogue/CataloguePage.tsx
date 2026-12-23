@@ -10,7 +10,6 @@ import {
   Folder as FolderIcon,
   FolderInput,
   FolderOpen,
-  Globe2,
   Grid3x3,
   Image as ImageIcon,
   LayoutGrid,
@@ -196,8 +195,7 @@ export function CataloguePage() {
   useEffect(() => localStorage.setItem('geohub_ws_view', view), [view])
 
   const open = (a: PortalAsset) => navigate(assetRoute(a))
-  const typeName = (x: string) =>
-    x === 'datasource' ? tx('Database & Layanan', 'Databases & Services') : t('typeLabel.' + x)
+  const typeName = (x: string) => t('typeLabel.' + x)
   const scopes: { id: TabId; label: string; icon: typeof Star }[] = [
     { id: 'all', label: tx('Semua Aset', 'All assets'), icon: FolderOpen },
     { id: 'mine', label: t('catalogue.tab.myAssets'), icon: UserRound },
@@ -477,7 +475,7 @@ export function CataloguePage() {
                       onClick={() => go('/catalogue/asset/add-ogc')}
                       title={tx('WMS dan WFS; hanya-baca', 'WMS and WFS; read-only')}
                     >
-                      <Globe2 size={16} strokeWidth={1.75} /> {tx('Layanan OGC', 'OGC service')}
+                      <Server size={16} strokeWidth={1.75} /> {tx('Layanan OGC', 'OGC service')}
                     </button>
                     {can(user, 'content:publish') && (
                       <button
@@ -490,7 +488,7 @@ export function CataloguePage() {
                         <Server size={16} strokeWidth={1.75} /> {tx('Layanan API', 'API service')}
                       </button>
                     )}
-                    <div className="menu-label">Tile Service</div>
+                    <div className="menu-label">{tx('Layanan tile', 'Tile service')}</div>
                     <button
                       onClick={() => go('/catalogue/asset/add-ogc?service=wmts')}
                       title={tx(

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FolderOpen, ImagePlus, Map as MapIcon, Trash2 } from 'lucide-react'
+import { Check, FolderOpen, ImagePlus, Map as MapIcon, Trash2 } from 'lucide-react'
 import { tx } from '../i18n'
 import { useAuth } from '../auth'
 import { DEFAULT_APP_NAME, useBranding } from '../branding'
@@ -13,6 +13,7 @@ import {
   uploadBrandingImage,
   type BrandingImage
 } from '../services/api/branding'
+import { ACCENTS, DEFAULT_ACCENT } from '../lib/accents'
 import { HomeHero } from './HomeHero'
 import { Logo } from './ui'
 
@@ -36,7 +37,7 @@ const errText = (e: unknown) =>
     ? e.message
     : tx('Tidak dapat menyimpan. Coba lagi.', "Couldn't save. Try again.")
 
-/** Organization branding: app name, logo and the home-page hero. Admins only. */
+/** Organization branding: app name, accent color, logo and the home-page hero. Admins only. */
 export function BrandingSettings() {
   const { user } = useAuth()
   const { branding, setBranding } = useBranding()
@@ -44,7 +45,8 @@ export function BrandingSettings() {
     app_name: branding.app_name,
     hero_title: branding.hero_title,
     hero_subtitle: branding.hero_subtitle,
-    show_app_name: branding.show_app_name
+    show_app_name: branding.show_app_name,
+    accent: branding.accent || DEFAULT_ACCENT
   })
   const [msg, setMsg] = useState<Msg>(null)
   const [busy, setBusy] = useState<'text' | BrandingImage | null>(null)
@@ -58,7 +60,8 @@ export function BrandingSettings() {
       app_name: branding.app_name,
       hero_title: branding.hero_title,
       hero_subtitle: branding.hero_subtitle,
-      show_app_name: branding.show_app_name
+      show_app_name: branding.show_app_name,
+      accent: branding.accent || DEFAULT_ACCENT
     })
   }, [branding])
 
@@ -66,7 +69,8 @@ export function BrandingSettings() {
     form.app_name.trim() !== branding.app_name ||
     form.hero_title.trim() !== branding.hero_title ||
     form.hero_subtitle.trim() !== branding.hero_subtitle ||
-    form.show_app_name !== branding.show_app_name
+    form.show_app_name !== branding.show_app_name ||
+    form.accent !== (branding.accent || DEFAULT_ACCENT)
 
   const saveText = async () => {
     setBusy('text')
@@ -76,14 +80,16 @@ export function BrandingSettings() {
         app_name: form.app_name.trim(),
         hero_title: form.hero_title.trim(),
         hero_subtitle: form.hero_subtitle.trim(),
-        show_app_name: form.show_app_name
+        show_app_name: form.show_app_name,
+        accent: form.accent
       })
       setBranding(b)
       setForm({
         app_name: b.app_name,
         hero_title: b.hero_title,
         hero_subtitle: b.hero_subtitle,
-        show_app_name: b.show_app_name
+        show_app_name: b.show_app_name,
+        accent: b.accent || DEFAULT_ACCENT
       })
       setMsg({ ok: true, text: tx('Branding disimpan.', 'Branding saved.') })
     } catch (e) {
@@ -209,6 +215,35 @@ export function BrandingSettings() {
         </section>
 
         <section className="panel">
+          <div className="panel-head">{tx('Tema', 'Theme')}</div>
+          <fieldset className="accent-field">
+            <legend>{tx('Warna utama', 'Accent color')}</legend>
+            <div className="accent-grid">
+              {ACCENTS.map((a) => (
+                <label key={a.id} className="accent-opt" data-accent={a.id}>
+                  <input
+                    type="radio"
+                    name="accent"
+                    checked={form.accent === a.id}
+                    onChange={() => setForm({ ...form, accent: a.id })}
+                  />
+                  <span className="accent-dot" aria-hidden>
+                    <Check size={14} strokeWidth={3} />
+                  </span>
+                  {a.label}
+                </label>
+              ))}
+            </div>
+            <span className="field-help">
+              {tx(
+                'Dipakai untuk logo bawaan, ikon Map Studio, tombol, dan tautan, di tema terang dan gelap. Berlaku untuk semua anggota setelah disimpan.',
+                'Used for the default logo, the Map Studio icon, buttons and links, in the light and the dark theme. Applies to every member once saved.'
+              )}
+            </span>
+          </fieldset>
+        </section>
+
+        <section className="panel">
           <div className="panel-head">{tx('Jumbotron beranda', 'Home page hero')}</div>
           <div className="form-stack">
             <label>
@@ -280,7 +315,7 @@ export function BrandingSettings() {
 
       <aside className="branding-preview" aria-label={tx('Pratinjau', 'Preview')}>
         <div className="branding-preview-label">{tx('Pratinjau beranda', 'Home page preview')}</div>
-        <div className="branding-preview-frame">
+        <div className="branding-preview-frame" data-accent={form.accent}>
           <div className="branding-preview-bar">
             <PreviewLogo name={previewName} showName={!branding.logo_url || form.show_app_name} />
           </div>

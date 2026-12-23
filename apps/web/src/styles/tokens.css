@@ -1,8 +1,9 @@
 /* ==========================================================================
    GeoHub design tokens.
-   Slate surfaces, one emerald for actions, indigo for links and information,
+   Slate surfaces, one accent for actions (emerald, or what the organization
+   chose: accents.css), indigo for links and information,
    amber and rose for status. Atkinson Hyperlegible and the contour-line motif
-   are the GeoHub signature; the logo keeps the brand teal. Text colours pass
+   are the GeoHub signature; the logo is the accent too. Text colours pass
    WCAG AA (4.5:1) on the surfaces they are used on. Theme is set on
    <html data-theme="light|dark"> by src/theme.tsx (public/theme-init.js
    applies it before first paint).
@@ -72,7 +73,7 @@
        1024px tablet landscape  1280px wide desktop */
 
   --header-height: 60px;
-  --sidebar-width: 360px;
+  --sidebar-width: 320px;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur: 150ms;
 
@@ -95,21 +96,13 @@
   --text-3: #5f6f86;
   --text-inverse: #ffffff;
 
-  --accent: #047857;
-  --accent-hover: #065f46;
-  --accent-fg: #ffffff;
-  --accent-soft: #ecfdf5;
-  --accent-soft-text: #047857;
-  --ring: rgba(5, 150, 105, 0.35);
   --info: #4f46e5;
   --info-soft: #eef2ff;
-  --brand: #0d6b85;
 
   /* the hero is a night map in both themes */
   --hero-bg: #0f172a;
   --hero-text: #f8fafc;
   --hero-text-2: #cbd5e1;
-  --hero-accent: #34d399;
   --hero-scrim: #0f172a;
 
   --contour: #5b8f86;
@@ -156,15 +149,8 @@
   --text-3: #9fb0c6;
   --text-inverse: #0f172a;
 
-  --accent: #34d399;
-  --accent-hover: #6ee7b7;
-  --accent-fg: #052e1f;
-  --accent-soft: rgba(52, 211, 153, 0.14);
-  --accent-soft-text: #6ee7b7;
-  --ring: rgba(52, 211, 153, 0.45);
   --info: #a5b4fc;
   --info-soft: rgba(129, 140, 248, 0.16);
-  --brand: #4fb3cc;
 
   --hero-bg: #1e293b;
 

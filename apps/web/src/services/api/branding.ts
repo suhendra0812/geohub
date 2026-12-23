@@ -8,6 +8,8 @@ export interface Branding {
   hero_subtitle: string
   /** False when the logo already contains the name. */
   show_app_name: boolean
+  /** One of lib/accents.ts. */
+  accent: string
   logo_url: string | null
   hero_image_url: string | null
   favicon_url: string | null
@@ -37,6 +39,7 @@ export const EMPTY_BRANDING: Branding = {
   hero_title: '',
   hero_subtitle: '',
   show_app_name: true,
+  accent: '',
   logo_url: null,
   hero_image_url: null,
   favicon_url: null,
@@ -49,7 +52,7 @@ export function fetchBranding(): Promise<Branding> {
 }
 
 export function saveBrandingText(
-  b: Pick<Branding, 'app_name' | 'hero_title' | 'hero_subtitle' | 'show_app_name'>
+  b: Pick<Branding, 'app_name' | 'hero_title' | 'hero_subtitle' | 'show_app_name' | 'accent'>
 ): Promise<Branding> {
   return send<Branding>('PUT', '/api/organization/branding', b)
 }

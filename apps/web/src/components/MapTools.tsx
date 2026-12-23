@@ -12,8 +12,8 @@ import {
   Ruler,
   Wrench
 } from 'lucide-react'
-import type { BasemapOption, MeasurementMode, SpatialBookmark } from '../types/map'
-import { BASEMAPS } from '../services/basemaps'
+import type { MeasurementMode, SpatialBookmark } from '../types/map'
+import { AUTO_BASEMAP_ID, BASEMAPS } from '../services/basemaps'
 import { useMobile } from '../lib/useMobile'
 import { useLanguage, tx } from '../i18n'
 import '../styles/map-toolbox.css'
@@ -94,8 +94,9 @@ const BOOKMARKS: SpatialBookmark[] = [
 ]
 
 export interface MapToolsProps {
-  currentBasemap: BasemapOption
-  onSelectBasemap: (basemap: BasemapOption) => void
+  /** Id of a basemap, or AUTO_BASEMAP_ID. */
+  basemapId: string
+  onSelectBasemap: (id: string) => void
   onSelectBookmark: (bookmark: SpatialBookmark) => void
   onExportScreenshot: () => void
   measurementMode: MeasurementMode
@@ -105,6 +106,24 @@ export interface MapToolsProps {
 type Menu = 'tools' | 'bookmarks' | 'basemap'
 
 const I = { size: 17, strokeWidth: 1.75 } as const
+
+/** A sketch of a map in the colour of the basemap; half light and half dark for the automatic one. */
+function BasemapThumb({ color }: { color: string }) {
+  const dark = '#1a1d24'
+  const ground = color || '#e0e0e0'
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(ground.slice(i, i + 2), 16))
+  const lines = (r * 299 + g * 587 + b * 114) / 1000 < 128 ? '#ffffff' : '#0f172a'
+  return (
+    <svg viewBox="0 0 120 60" preserveAspectRatio="xMidYMid slice" aria-hidden>
+      <rect width="120" height="60" fill={ground} />
+      {!color && <path d="M74 0H120V60H46Z" fill={dark} />}
+      <g fill="none" stroke={color ? lines : '#94a3b8'} strokeOpacity={color ? 0.28 : 0.7}>
+        <path d="M-4 44C24 30 44 52 70 34S108 20 126 24" strokeWidth="5" />
+        <path d="M30 -4 42 64M84 -4 76 64M-4 16 126 6" strokeWidth="2" />
+      </g>
+    </svg>
+  )
+}
 
 export function MapTools(p: MapToolsProps) {
   const { t } = useLanguage()
@@ -128,6 +147,20 @@ export function MapTools(p: MapToolsProps) {
     }
   }, [menu])
 
+  const basemaps = [
+    {
+      id: AUTO_BASEMAP_ID,
+      name: tx('Otomatis (tema)', 'Automatic (theme)'),
+      description: tx(
+        'Terang di tema terang, gelap di tema gelap',
+        'Light in the light theme, dark in the dark theme'
+      ),
+      previewColor: ''
+    },
+    ...BASEMAPS
+  ]
+  const basemapName = basemaps.find((b) => b.id === p.basemapId)?.name ?? ''
+
   const measure = (mode: 'distance' | 'area') => {
     p.onSetMeasurementMode(p.measurementMode === mode ? 'none' : mode)
     setMenu(null)
@@ -143,8 +176,8 @@ export function MapTools(p: MapToolsProps) {
     },
     {
       key: 'basemap',
-      title: t('navbar.basemap', { name: p.currentBasemap.name }),
-      label: t('navbar.basemap', { name: p.currentBasemap.name }),
+      title: t('navbar.basemap', { name: basemapName }),
+      label: t('navbar.basemap', { name: basemapName }),
       icon: <LayoutGrid {...I} />,
       active: menu === 'basemap',
       run: () => setMenu(menu === 'basemap' ? null : 'basemap')
@@ -261,28 +294,30 @@ export function MapTools(p: MapToolsProps) {
       {menu === 'basemap' && (
         <div className="map-tools-menu wide" role="menu">
           {header(t('navbar.chooseBasemap'))}
-          {BASEMAPS.map((bm) => (
-            <button
-              key={bm.id}
-              role="menuitem"
-              className={`dropdown-item basemap-item ${bm.id === p.currentBasemap.id ? 'active' : ''}`}
-              onClick={() => {
-                p.onSelectBasemap(bm)
-                setMenu(null)
-              }}
-            >
-              <div className="basemap-color-pill" style={{ backgroundColor: bm.previewColor }} />
-              <div className="basemap-item-text">
-                <div className="basemap-item-name">{bm.name}</div>
-                <div className="basemap-item-desc">{bm.description}</div>
-              </div>
-              {bm.id === p.currentBasemap.id && (
-                <span className="checkmark">
-                  <Check size={14} strokeWidth={1.75} />
-                </span>
-              )}
-            </button>
-          ))}
+          <div className="bm-grid">
+            {basemaps.map((bm) => (
+              <button
+                key={bm.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={bm.id === p.basemapId}
+                className="bm-tile"
+                title={bm.description}
+                onClick={() => {
+                  p.onSelectBasemap(bm.id)
+                  setMenu(null)
+                }}
+              >
+                <BasemapThumb color={bm.previewColor} />
+                <span>{bm.name}</span>
+                {bm.id === p.basemapId && (
+                  <i className="bm-check" aria-hidden>
+                    <Check size={12} strokeWidth={3} />
+                  </i>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
-// Buttons on the map of Map Studio that move the view: zoom, home, compass, GPS, 3D and full
-// screen. The measurement readout opens beside them; the other tools are in the top bar.
+// The toolbar on the map of Map Studio: zoom, scale, home, compass, GPS, 3D and full
+// screen. A pill at the top centre. The measurement readout opens with it;
+// the other tools are in the top bar.
 import React from 'react'
 import {
   Compass,
@@ -13,10 +14,13 @@ import {
   Ruler
 } from 'lucide-react'
 import type { MeasurementMode } from '../types/map'
-import { useLanguage, tx } from '../i18n'
+import { getLocale, useLanguage, tx } from '../i18n'
 import '../styles/map-toolbox.css'
 
 export interface MapControlsProps {
+  zoom: number
+  /** The n of 1:n. */
+  scale: number
   onZoomIn: () => void
   onZoomOut: () => void
   onHome: () => void
@@ -54,8 +58,18 @@ export const MapControls: React.FC<MapControlsProps> = (p) => {
   return (
     <div className="map-toolbox">
       <div className="mt-col">
-        {btn(tx('Perbesar', 'Zoom in'), <Plus {...I} />, p.onZoomIn)}
         {btn(tx('Perkecil', 'Zoom out'), <Minus {...I} />, p.onZoomOut)}
+        <span className="mt-value mt-zoom" title={tx('Tingkat zoom', 'Zoom level')}>
+          {p.zoom.toLocaleString(getLocale(), {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1
+          })}
+        </span>
+        {btn(tx('Perbesar', 'Zoom in'), <Plus {...I} />, p.onZoomIn)}
+        <span className="mt-value mt-scale" title={tx('Perkiraan skala', 'Approximate scale')}>
+          1:{p.scale.toLocaleString(getLocale())}
+        </span>
+        <i className="mt-sep mt-wide" aria-hidden />
         {btn(t('tools.resetTitle'), <House {...I} />, p.onHome)}
         {btn(
           t('tools.northTitle'),

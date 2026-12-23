@@ -1,0 +1,201 @@
+/* =========================================================
+   Map Studio on a wide screen: the map fills the window and
+   the panels float over it as cards.
+   App.tsx sets --ms-left, --ms-right and --ms-bottom: what the
+   open panels cover (lib/mapInsets.ts). The sizes here match
+   PANEL there. Narrow and short windows keep the sheets of
+   responsive.css (the same condition as MOBILE_QUERY).
+   ========================================================= */
+/* The credits leave room for the scale bar */
+.map-studio-app .maplibregl-ctrl-bottom-right {
+  max-width: calc(100% - 136px);
+}
+
+@media (min-width: 769px) and (min-height: 621px) {
+  .map-studio-app .map-center-col {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .map-studio-app .map-view-wrapper {
+    position: absolute;
+    inset: 0;
+  }
+
+  .map-studio-app .map-studio-sidebar,
+  .map-studio-app .lp-panel,
+  .map-studio-app .lp-strip,
+  .map-studio-app .at-dock {
+    position: absolute;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* Layers, on the left */
+  .map-studio-app .map-studio-sidebar {
+    top: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: 320px;
+    height: auto;
+    animation: msLeft 0.18s var(--ease);
+  }
+  .map-studio-app .map-studio-sidebar.collapsed {
+    display: none;
+  }
+  @keyframes msLeft {
+    from {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
+  }
+  .map-studio-app .sidebar-header {
+    flex: none;
+    background: transparent;
+  }
+
+  /* The settings bar and its panel, on the right */
+  .map-studio-app .lp-strip {
+    top: 12px;
+    right: 12px;
+    width: 72px;
+    max-height: calc(100% - 24px);
+    scrollbar-width: none;
+  }
+  .map-studio-app .lp-strip-btn {
+    min-height: 48px;
+  }
+  .map-studio-app .lp-strip-btn span {
+    font-size: var(--text-xs);
+  }
+  .map-studio-app .lp-panel {
+    top: 12px;
+    /* The map credits are below it */
+    bottom: 44px;
+    right: 96px;
+    width: 328px;
+    overflow: hidden;
+  }
+
+  /* Attribute table, between them */
+  .map-studio-app .at-dock {
+    left: calc(var(--ms-left) + 12px);
+    right: calc(var(--ms-right) + 12px);
+    bottom: 12px;
+    max-height: calc(100% - 24px);
+  }
+  .map-studio-app .at-dock.collapsed {
+    height: 48px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .map-studio-app .at-dock.collapsed > :not(.at-head),
+  .map-studio-app .at-dock.collapsed .at-chk,
+  .map-studio-app .at-dock.collapsed .at-search {
+    display: none;
+  }
+  .map-studio-app .at-dock.collapsed .at-head {
+    flex-wrap: nowrap;
+    height: 100%;
+    border-bottom: 0;
+  }
+  .map-studio-app .at-title {
+    overflow: hidden;
+  }
+  .map-studio-app .at-scroll {
+    border-radius: 0;
+  }
+
+  /* What lies on the map moves with the panels */
+  .map-studio-app .fp-floating {
+    top: 72px;
+    right: calc(var(--ms-right) + 12px);
+    max-width: calc(100% - var(--ms-left) - var(--ms-right) - 24px);
+    max-height: calc(100% - var(--ms-bottom) - 84px);
+  }
+  .map-studio-app .map-scale-bar {
+    left: calc(var(--ms-left) + 12px);
+    bottom: calc(var(--ms-bottom) + 12px);
+  }
+  /* The credits stay in the corner of the map: under the properties panel, or above the table
+     when that reaches the corner. A long text opens over the panel, never under it. */
+  .map-studio-app .maplibregl-ctrl-bottom-right {
+    right: 2px;
+    bottom: 0;
+    max-width: 414px;
+    z-index: 25;
+  }
+  .map-studio-app .table-open:not(.settings-open) .maplibregl-ctrl-bottom-right {
+    right: var(--ms-right);
+    bottom: var(--ms-bottom);
+  }
+  .map-studio-app .map-toolbox {
+    left: max(var(--ms-left), 64px);
+    right: max(var(--ms-right), 64px);
+  }
+
+  /* Opens a closed panel, in the corner where it will be. Looks like the buttons of MapDock. */
+  .map-corner {
+    position: absolute;
+    top: 12px;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text-2);
+    box-shadow: var(--shadow-lg);
+    cursor: pointer;
+  }
+  .map-corner.left {
+    left: 12px;
+  }
+  .map-corner.right {
+    right: 12px;
+  }
+  .map-corner:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+  .map-corner:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--ring);
+  }
+  .map-corner:disabled {
+    color: var(--text-3);
+    cursor: not-allowed;
+  }
+
+  /* Full screen shows the map alone */
+  .map-studio-app .map-view-wrapper:fullscreen {
+    --ms-left: 0px;
+    --ms-right: 0px;
+    --ms-bottom: 0px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-studio-app .map-studio-sidebar,
+  .map-studio-app .lp-panel {
+    animation: none;
+  }
+}
+
+/* The map credits follow the theme too */
+.map-studio-app .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: var(--surface-overlay);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+}
+.map-studio-app .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+[data-theme='dark'] .map-studio-app .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}

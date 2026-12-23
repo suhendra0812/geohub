@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { X, AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Layers, SlidersHorizontal, X } from 'lucide-react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import 'maplibre-gl-geo-editor/style.css'
 import '@geoman-io/maplibre-geoman-free/dist/maplibre-geoman.css'
 
-import { BASEMAPS, DEFAULT_BASEMAP } from './services/basemaps'
+import { AUTO_BASEMAP_ID, basemapFor } from './services/basemaps'
 import { useTheme } from './theme'
 import { updateAsset, replaceFeatures, fetchAsset, isTable } from './services/api'
 import { assetToDataset } from './services/datasets'
@@ -27,9 +27,10 @@ import {
 import { confirmDialog, errorDialog } from './components/dialogs'
 import { syncLayersToMap, removeLayerFromMap, styleReady } from './lib/mapSync'
 import { buildMeasurementGeoJson } from './lib/geometry'
-import { computeScaleBar } from './lib/scaleBar'
+import { computeScaleBar, scaleDenominator } from './lib/scaleBar'
+import { mapInsets, NO_INSETS, PANEL } from './lib/mapInsets'
 import { snappingSetting } from './lib/snapping'
-import { LayerItem, BasemapOption } from './types/map'
+import { LayerItem } from './types/map'
 
 import { useMap } from './app/hooks/useMap'
 import { useLayers } from './app/hooks/useLayers'
@@ -50,6 +51,7 @@ import { layerPopup } from './lib/layerView'
 import { MapMenu } from './components/MapMenu'
 import { MapDock } from './components/MapDock'
 import { useMobile } from './lib/useMobile'
+import { BP } from './lib/breakpoints'
 
 const studioSnapping = snappingSetting('geohub_studio_snapping')
 
@@ -59,15 +61,15 @@ const backendUrl = (path: string): string => {
   return `${base.replace(/\/$/, '')}${path}`
 }
 
+/** Wide enough for the layers and the properties panel with a usable map between them. */
+const roomForBoth = () => window.innerWidth >= BP.tablet + 76
+
 export default function MapStudioApp() {
   const { t } = useLanguage()
   const { theme } = useTheme()
-  // Default basemap follows the UI theme; a saved map's basemap (applied later) wins.
-  const [currentBasemap, setCurrentBasemap] = useState<BasemapOption>(
-    () =>
-      BASEMAPS.find((b) => b.id === (theme === 'dark' ? 'ofm-dark' : 'ofm-liberty')) ??
-      DEFAULT_BASEMAP
-  )
+  // A new map follows the UI theme; a saved map's own basemap (applied later) wins.
+  const [basemapId, setBasemapId] = useState(AUTO_BASEMAP_ID)
+  const currentBasemap = basemapFor(basemapId, theme === 'dark')
 
   const {
     mapContainer,
@@ -77,6 +79,7 @@ export default function MapStudioApp() {
     isWebGLSupported,
     mapCoords,
     setView,
+    setInsets,
     is3d,
     isFullscreen,
     setClickContext,
@@ -109,8 +112,12 @@ export default function MapStudioApp() {
   // ---- layer selection, properties panel and attribute table (per layer) ----
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null)
   const [panelTab, setPanelTab] = useState<LayerTab>('style')
-  const [panelOpen, setPanelOpen] = useState(false)
+  const isMobile = useMobile()
+  const [panelOpen, setPanelOpen] = useState(() => !isMobile && roomForBoth())
+  /** The settings bar on a wide screen. It stays when the panel beside it is closed. */
+  const [barOpen, setBarOpen] = useState(panelOpen)
   const [tableLayerId, setTableLayerId] = useState<string | null>(null)
+  const [tableCollapsed, setTableCollapsed] = useState(false)
   const [tableHeight, setTableHeight] = useState(() =>
     typeof window !== 'undefined'
       ? Math.round(Math.min(360, Math.max(220, window.innerHeight * 0.34)))
@@ -281,10 +288,10 @@ export default function MapStudioApp() {
     handleSaveAsMap,
     submitSaveMap
   } = useMapProject({
-    currentBasemap,
+    basemapId,
     mapCoords,
     layers,
-    setCurrentBasemap,
+    setBasemapId,
     setView,
     setLayers
   })
@@ -312,11 +319,16 @@ export default function MapStudioApp() {
   const openLayerSettings = useCallback((layerId: string, tab: LayerTab) => {
     setSelectedLayerId(layerId)
     setPanelTab(tab)
+    setEditOpen(false)
+    setEditFocus(null)
+    setEditPick(null)
     setPanelOpen(true)
+    setBarOpen(true)
   }, [])
 
   const openTable = useCallback((layerId: string) => {
     setSelectedLayerId(layerId)
+    setTableCollapsed(false)
     setTableLayerId((cur) => (cur === layerId ? null : layerId))
   }, [])
 
@@ -390,11 +402,12 @@ export default function MapStudioApp() {
     }
   }, [enqueue, loadFeaturesIntoEditor, setEditorMode, editorRef, snapperRef])
 
+  // On a wide screen the properties come back when editing ends.
   const openEdit = useCallback((focusLayerId: string | null = null) => {
-    setPanelOpen(false)
     setPopupHits(null)
     setEditFocus(focusLayerId)
     setEditOpen(true)
+    setBarOpen(true)
   }, [])
   const closeEdit = useCallback(() => {
     setEditOpen(false)
@@ -414,8 +427,8 @@ export default function MapStudioApp() {
   // The menu, the layers panel, the properties panel, the Edit panel and the attribute
   // table never pile up. On a phone every panel is a bottom sheet, so all of them
   // exclude each other. On a wide screen the layers panel (left) and the properties
-  // panel (right) stay open together, and the menu opens over them without closing them.
-  const isMobile = useMobile()
+  // panel (right) start open, together when the map between them is still wide enough, and the
+  // menu opens over them without closing them. A closed one leaves a button in its corner of the map.
   const [menuOpen, setMenuOpen] = useState(false)
   const [layersOpen, setLayersOpen] = useState(() => !isMobile)
   /* eslint-disable react-hooks/exhaustive-deps -- each effect reacts to one panel opening */
@@ -433,23 +446,32 @@ export default function MapStudioApp() {
       setPanelOpen(false)
       closeEdit()
       setTableLayerId(null)
+    } else if (!roomForBoth()) {
+      setPanelOpen(false)
+      closeEdit()
     }
   }, [layersOpen])
+  useEffect(() => {
+    if (!isMobile) return
+    setLayersOpen(false)
+    setPanelOpen(false)
+  }, [isMobile])
   useEffect(() => {
     if (!panelOpen) return
     setMenuOpen(false)
     if (isMobile) {
       setLayersOpen(false)
       setTableLayerId(null)
-    }
+    } else if (!roomForBoth()) setLayersOpen(false)
   }, [panelOpen])
   useEffect(() => {
     if (!editOpen) return
     setMenuOpen(false)
     if (isMobile) {
+      setPanelOpen(false)
       setLayersOpen(false)
       setTableLayerId(null)
-    }
+    } else if (!roomForBoth()) setLayersOpen(false)
   }, [editOpen])
   useEffect(() => {
     if (!tableLayerId || !isMobile) return
@@ -460,6 +482,22 @@ export default function MapStudioApp() {
   }, [tableLayerId])
   /* eslint-enable react-hooks/exhaustive-deps */
   const propertiesShown = !editOpen && panelOpen && !!selectedLayer
+  const settingsShown = editOpen || propertiesShown
+  const barShown = settingsShown || (barOpen && !!selectedLayer)
+  // Room the floating panels take on a wide screen (on a phone they are sheets over the map).
+  const insets =
+    isMobile || isFullscreen
+      ? NO_INSETS
+      : mapInsets({
+          layersOpen,
+          barOpen: barShown,
+          settingsOpen: settingsShown,
+          table: tableLayer ? (tableCollapsed ? PANEL.tableHead : tableHeight) : null
+        })
+  const { left, right, bottom } = insets
+  useEffect(() => {
+    setInsets({ top: 0, left, right, bottom })
+  }, [setInsets, left, right, bottom])
   const toggleProperties = useCallback(() => {
     if (propertiesShown) setPanelOpen(false)
     else if (selectedLayer) {
@@ -557,6 +595,12 @@ export default function MapStudioApp() {
   }
 
   const scale = computeScaleBar(mapCoords.lat, mapCoords.zoom)
+  // Only on a wide screen: the panels there float over the map (see map-layout.css).
+  const panelVars = {
+    '--ms-left': `${left}px`,
+    '--ms-right': `${right}px`,
+    '--ms-bottom': `${bottom}px`
+  } as React.CSSProperties
 
   return (
     <div className="map-studio-app">
@@ -571,8 +615,8 @@ export default function MapStudioApp() {
           onToggleMenu={() => setMenuOpen((v) => !v)}
           tools={
             <MapTools
-              currentBasemap={currentBasemap}
-              onSelectBasemap={setCurrentBasemap}
+              basemapId={basemapId}
+              onSelectBasemap={setBasemapId}
               onSelectBookmark={(bm) => selectBookmark(bm.center, bm.zoom, bm.pitch, bm.bearing)}
               onExportScreenshot={exportScreenshot}
               measurementMode={measurementMode}
@@ -587,7 +631,10 @@ export default function MapStudioApp() {
           onBeforeNavigate={handleBeforeNavigate}
         />
 
-        <div className="map-studio-main">
+        <div
+          className={`map-studio-main ${settingsShown ? 'settings-open' : ''} ${tableLayer ? 'table-open' : ''}`}
+          style={panelVars}
+        >
           <Sidebar
             layers={layers}
             onToggleLayerVisibility={handleToggleLayerVisibility}
@@ -612,6 +659,8 @@ export default function MapStudioApp() {
               <div ref={mapContainer} className="map-canvas" />
 
               <MapControls
+                zoom={mapCoords.zoom}
+                scale={scaleDenominator(mapCoords.lat, mapCoords.zoom)}
                 onZoomIn={zoomIn}
                 onZoomOut={zoomOut}
                 onHome={() => goHome(savedView)}
@@ -628,6 +677,37 @@ export default function MapStudioApp() {
                 measurementValue={measurementValue}
               />
 
+              {!isMobile && !isFullscreen && !layersOpen && (
+                <button
+                  type="button"
+                  className="map-corner left"
+                  onClick={() => setLayersOpen(true)}
+                  title={tx('Buka panel layer', 'Open layer panel')}
+                  aria-label={tx('Buka panel layer ({n})', 'Open layer panel ({n})', {
+                    n: layers.length
+                  })}
+                >
+                  <Layers size={22} strokeWidth={1.75} />
+                  <span className="map-dock-badge">{layers.length}</span>
+                </button>
+              )}
+              {!isMobile && !isFullscreen && !barShown && (
+                <button
+                  type="button"
+                  className="map-corner right"
+                  onClick={() => setBarOpen(true)}
+                  disabled={!selectedLayer}
+                  title={
+                    selectedLayer
+                      ? tx('Buka properti', 'Open properties')
+                      : tx('Tambahkan layer dulu', 'Add a layer first')
+                  }
+                  aria-label={tx('Buka properti', 'Open properties')}
+                >
+                  <SlidersHorizontal size={22} strokeWidth={1.75} />
+                </button>
+              )}
+
               {popupHits && popupHits.length > 0 && (
                 <FeaturePopup
                   hits={popupHits}
@@ -639,10 +719,7 @@ export default function MapStudioApp() {
                 />
               )}
 
-              <div
-                className="map-scale-bar"
-                title={tx('Perkiraan skala', tx('Perkiraan skala', 'Approximate scale'))}
-              >
+              <div className="map-scale-bar" title={tx('Perkiraan skala', 'Approximate scale')}>
                 <div className="map-scale-line" style={{ width: `${scale.width}px` }}></div>
                 <span className="map-scale-label">{scale.label}</span>
               </div>
@@ -653,6 +730,8 @@ export default function MapStudioApp() {
                 layer={tableLayer}
                 height={tableHeight}
                 onResize={setTableHeight}
+                collapsed={tableCollapsed && !isMobile}
+                onCollapse={isMobile ? undefined : setTableCollapsed}
                 selectedFid={
                   highlight && highlight.layerId === tableLayer.id ? highlight.fid : null
                 }
@@ -682,7 +761,10 @@ export default function MapStudioApp() {
               onApply={applyFeatureEdit}
               onHighlight={(h) => setHighlight(h)}
               onZoom={handleZoomToFeature}
-              onClose={closeEdit}
+              onClose={() => {
+                setPanelOpen(false)
+                closeEdit()
+              }}
             />
           )}
           {!editOpen && panelOpen && selectedLayer && (
@@ -694,20 +776,24 @@ export default function MapStudioApp() {
               onClose={() => setPanelOpen(false)}
             />
           )}
-          <LayerSettingsStrip
-            layer={selectedLayer}
-            tab={panelTab}
-            open={!editOpen && panelOpen && !!selectedLayer}
-            onPick={(tab) => {
-              if (!editOpen && panelOpen && tab === panelTab) setPanelOpen(false)
-              else if (selectedLayer) {
+          {barShown && (
+            <LayerSettingsStrip
+              layer={selectedLayer}
+              tab={panelTab}
+              open={propertiesShown}
+              onPick={(tab) => {
+                if (propertiesShown && tab === panelTab) setPanelOpen(false)
+                else if (selectedLayer) openLayerSettings(selectedLayer.id, tab)
+              }}
+              editOpen={editOpen}
+              onEdit={() => (editOpen ? closeEdit() : openEdit(selectedLayerId))}
+              onClose={() => {
+                setBarOpen(false)
+                setPanelOpen(false)
                 closeEdit()
-                openLayerSettings(selectedLayer.id, tab)
-              }
-            }}
-            editOpen={editOpen}
-            onEdit={() => (editOpen ? closeEdit() : openEdit(selectedLayerId))}
-          />
+              }}
+            />
+          )}
         </div>
 
         <MapDock
@@ -801,7 +887,7 @@ function WebGLErrorScreen() {
         <button
           onClick={() => window.location.reload()}
           style={{
-            background: '#0284c7',
+            background: '#047857',
             color: 'white',
             border: 'none',
             padding: '8px 16px',

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { tx } from '../../i18n'
 import { useSearchParams } from 'react-router-dom'
-import { LayerItem, BasemapOption, MapProjectConfig } from '../../types/map'
-import { BASEMAPS } from '../../services/basemaps'
+import { LayerItem, MapProjectConfig } from '../../types/map'
+import { AUTO_BASEMAP_ID, BASEMAPS } from '../../services/basemaps'
 import { isHostedLayer } from '../../lib/featureEdits'
 import { createAsset, updateAsset, fetchAsset, fetchFeatures } from '../../services/api'
 import { APP_VERSION } from '../../config/version'
@@ -71,14 +71,15 @@ const savedLayer = (l: LayerItem) => ({
 })
 
 export function useMapProject(options: {
-  currentBasemap: BasemapOption
+  /** Id of a basemap, or AUTO_BASEMAP_ID. */
+  basemapId: string
   mapCoords: MapCoordsLike
   layers: LayerItem[]
-  setCurrentBasemap: (bm: BasemapOption) => void
+  setBasemapId: (id: string) => void
   setView: (view: Partial<MapCoordsLike>) => void
   setLayers: React.Dispatch<React.SetStateAction<LayerItem[]>>
 }) {
-  const { currentBasemap, mapCoords, layers, setCurrentBasemap, setView, setLayers } = options
+  const { basemapId, mapCoords, layers, setBasemapId, setView, setLayers } = options
   const [searchParams] = useSearchParams()
 
   const [currentAssetId, setCurrentAssetId] = useState<string | null>(null)
@@ -106,8 +107,8 @@ export function useMapProject(options: {
     (config: any, title?: string, markClean = true) => {
       if (!config) return
       if (config.basemapId) {
-        const bm = BASEMAPS.find((b) => b.id === config.basemapId)
-        if (bm) setCurrentBasemap(bm)
+        const id = config.basemapId
+        if (id === AUTO_BASEMAP_ID || BASEMAPS.some((b) => b.id === id)) setBasemapId(id)
       }
       setView({
         ...(Array.isArray(config.center) ? { lng: config.center[0], lat: config.center[1] } : {}),
@@ -157,7 +158,7 @@ export function useMapProject(options: {
         setHasUnsavedChanges(false)
       }
     },
-    [setCurrentBasemap, setView, setLayers]
+    [setBasemapId, setView, setLayers]
   )
 
   // Load asset from ?asset=<id> or auto-restore from localStorage on mount
@@ -202,7 +203,7 @@ export function useMapProject(options: {
       projectName,
       assetId: currentAssetId,
       config: {
-        basemapId: currentBasemap.id,
+        basemapId,
         center: [lng, lat],
         zoom,
         pitch,
@@ -216,16 +217,16 @@ export function useMapProject(options: {
       } catch {}
     }, 400)
     return () => clearTimeout(t)
-  }, [layers, mapCoords, currentBasemap, projectName, currentAssetId, assetLoading])
+  }, [layers, mapCoords, basemapId, projectName, currentAssetId, assetLoading])
 
   const currentSnapshotString = useCallback((): string => {
     const { lng, lat, zoom, pitch, bearing } = mapCoords
     return JSON.stringify({
-      basemapId: currentBasemap.id,
+      basemapId,
       view: viewKey(lng, lat, zoom, pitch, bearing),
       layers: layers.map(savedLayer)
     })
-  }, [currentBasemap.id, mapCoords, layers])
+  }, [basemapId, mapCoords, layers])
 
   // Recompute dirty state whenever the map document changes
   useEffect(() => {
@@ -260,14 +261,14 @@ export function useMapProject(options: {
       description,
       version: APP_VERSION,
       createdAt: new Date().toISOString(),
-      basemapId: currentBasemap.id,
+      basemapId,
       center: [mapCoords.lng, mapCoords.lat],
       zoom: mapCoords.zoom,
       pitch: mapCoords.pitch,
       bearing: mapCoords.bearing,
       layers: layers.map(savedLayer)
     }),
-    [currentBasemap.id, mapCoords, layers]
+    [basemapId, mapCoords, layers]
   )
 
   const handleSaveMap = useCallback(() => {

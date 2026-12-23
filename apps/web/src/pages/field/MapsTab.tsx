@@ -331,7 +331,7 @@ export function MapsTab({
           {deployments.length
             ? tx('Tidak ada peta lain.', 'No other maps.')
             : tx(
-                'Belum ada peta untuk Anda. Minta pengelola membuat deployment lewat “Deploy ke Field” di Map Studio dan membagikannya.',
+                'Belum ada peta untuk Anda. Minta pengelola membuat peta Field lewat “Deploy ke Field” di Map Studio dan membagikannya.',
                 'No maps for you yet. Ask a manager to create a deployment with “Deploy to Field” in Map Studio and to share it.'
               )}
         </p>

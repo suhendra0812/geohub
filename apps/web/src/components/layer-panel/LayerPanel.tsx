@@ -21,19 +21,17 @@ import { isCogLayer } from '../../lib/cogUrl'
 
 export type LayerTab = 'filter' | 'style' | 'popup' | 'labels' | 'fields' | 'expression' | 'source'
 
-export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: IconType }[] = [
-  {
-    id: 'filter',
-    get label() {
-      return tx('Filter', 'Filter')
-    },
-    get title() {
-      return tx('Filter — atur data yang tampil', 'Filter — choose which data is shown')
-    },
-    icon: Filter
-  },
+/** In the order of the bar: how the layer looks, then what is in it. */
+export const LAYER_TABS: {
+  id: LayerTab
+  group: 'look' | 'data'
+  label: string
+  title: string
+  icon: IconType
+}[] = [
   {
     id: 'style',
+    group: 'look',
     get label() {
       return tx('Gaya', 'Style')
     },
@@ -46,17 +44,8 @@ export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: Ico
     icon: Palette
   },
   {
-    id: 'popup',
-    get label() {
-      return tx('Pop-up', 'Pop-up')
-    },
-    get title() {
-      return tx('Pop-up — templat informasi fitur', 'Pop-up — feature info template')
-    },
-    icon: MessageSquareText
-  },
-  {
     id: 'labels',
+    group: 'look',
     get label() {
       return tx('Label', 'Labels')
     },
@@ -66,7 +55,30 @@ export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: Ico
     icon: Tag
   },
   {
+    id: 'popup',
+    group: 'look',
+    get label() {
+      return tx('Pop-up', 'Pop-up')
+    },
+    get title() {
+      return tx('Pop-up — templat informasi fitur', 'Pop-up — feature info template')
+    },
+    icon: MessageSquareText
+  },
+  {
+    id: 'filter',
+    group: 'data',
+    get label() {
+      return tx('Filter', 'Filter')
+    },
+    get title() {
+      return tx('Filter — atur data yang tampil', 'Filter — choose which data is shown')
+    },
+    icon: Filter
+  },
+  {
     id: 'fields',
+    group: 'data',
     get label() {
       return tx('Kolom', 'Fields')
     },
@@ -77,6 +89,7 @@ export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: Ico
   },
   {
     id: 'expression',
+    group: 'data',
     get label() {
       return tx('Ekspresi', 'Expressions')
     },
@@ -87,6 +100,7 @@ export const LAYER_TABS: { id: LayerTab; label: string; title: string; icon: Ico
   },
   {
     id: 'source',
+    group: 'data',
     get label() {
       return tx('Sumber', 'Source')
     },
@@ -139,7 +153,8 @@ export function LayerSettingsStrip({
   open,
   onPick,
   editOpen,
-  onEdit
+  onEdit,
+  onClose
 }: {
   layer: LayerItem | null
   tab: LayerTab
@@ -148,9 +163,20 @@ export function LayerSettingsStrip({
   /** Map-level Edit tool (create / update / delete features). */
   editOpen: boolean
   onEdit: () => void
+  /** Closes the bar and whatever panel is open beside it. */
+  onClose: () => void
 }) {
   return (
     <nav className="lp-strip" aria-label={tx('Pengaturan layer', 'Layer settings')}>
+      <button
+        type="button"
+        className="lp-icon lp-strip-close"
+        onClick={onClose}
+        title={tx('Tutup properti', 'Close properties')}
+        aria-label={tx('Tutup properti', 'Close properties')}
+      >
+        <X size={16} />
+      </button>
       <button
         type="button"
         className={`lp-strip-btn ${editOpen ? 'on' : ''}`}
@@ -164,26 +190,41 @@ export function LayerSettingsStrip({
         <Pencil size={18} strokeWidth={1.6} />
         <span>{tx('Edit', 'Edit')}</span>
       </button>
-      <i className="lp-strip-sep" aria-hidden />
-      {LAYER_TABS.filter((t) => layerTabs(layer).includes(t.id)).map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          className={`lp-strip-btn ${open && tab === t.id ? 'on' : ''}`}
-          onClick={() => onPick(t.id)}
-          disabled={!layer}
-          title={
-            layer
-              ? t.title
-              : tx('Pilih layer di daftar Layer dulu', 'Select a layer in the Layers list first')
-          }
-          aria-pressed={open && tab === t.id}
-        >
-          <t.icon size={18} strokeWidth={1.6} />
-          <span>{t.label}</span>
-          {tabActive(layer, t.id) && <i className="lp-dot" aria-hidden />}
-        </button>
-      ))}
+      {(['look', 'data'] as const).map((group) => {
+        const tabs = LAYER_TABS.filter((t) => t.group === group && layerTabs(layer).includes(t.id))
+        if (!tabs.length) return null
+        return (
+          <div
+            key={group}
+            role="group"
+            className="lp-strip-group"
+            aria-label={group === 'look' ? tx('Tampilan', 'Appearance') : 'Data'}
+          >
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`lp-strip-btn ${open && tab === t.id ? 'on' : ''}`}
+                onClick={() => onPick(t.id)}
+                disabled={!layer}
+                title={
+                  layer
+                    ? t.title
+                    : tx(
+                        'Pilih layer di daftar Layer dulu',
+                        'Select a layer in the Layers list first'
+                      )
+                }
+                aria-pressed={open && tab === t.id}
+              >
+                <t.icon size={18} strokeWidth={1.6} />
+                <span>{t.label}</span>
+                {tabActive(layer, t.id) && <i className="lp-dot" aria-hidden />}
+              </button>
+            ))}
+          </div>
+        )
+      })}
     </nav>
   )
 }

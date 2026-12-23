@@ -54,7 +54,7 @@ export function AddOgcAssetPage() {
       if (!tile && found === 'WMTS')
         throw new Error(
           tx(
-            'Ini layanan WMTS. Tambahkan lewat Buat Baru → Tile Service → Layanan WMTS.',
+            'Ini layanan WMTS. Tambahkan lewat Buat Baru → Layanan Tile → Layanan WMTS.',
             'This is a WMTS service. Add it via Create → Tile Service → WMTS service.'
           )
         )

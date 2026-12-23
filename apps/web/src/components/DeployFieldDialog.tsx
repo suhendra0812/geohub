@@ -78,7 +78,7 @@ export function DeployFieldDialog({
         {created ? (
           <div className="save-map-body">
             <div className="save-map-msg ok">
-              {tx('Deployment dibuat.', 'Deployment created.')} {link(created)}
+              {tx('Peta Field dibuat.', 'Deployment created.')} {link(created)}
             </div>
             <p className="lp-hint block">
               {tx(
@@ -115,7 +115,7 @@ export function DeployFieldDialog({
             </div>
             {existing.length > 0 && (
               <div className="deploy-layers">
-                <strong>{tx('Deployment peta ini', 'Deployments of this map')}</strong>
+                <strong>{tx('Peta Field dari peta ini', 'Deployments of this map')}</strong>
                 <ul>
                   {existing.map((a) => (
                     <li key={a.id}>{link(a)}</li>
@@ -124,7 +124,7 @@ export function DeployFieldDialog({
               </div>
             )}
             <label className="save-map-field">
-              <span>{tx('Judul deployment', 'Deployment title')}</span>
+              <span>{tx('Judul peta Field', 'Deployment title')}</span>
               <input
                 type="text"
                 value={title}
@@ -167,7 +167,7 @@ export function DeployFieldDialog({
               onClick={() => void submit()}
               disabled={busy || !title.trim()}
             >
-              {busy ? tx('Membuat…', 'Creating…') : tx('Buat deployment', 'Create deployment')}
+              {busy ? tx('Membuat…', 'Creating…') : tx('Buat peta Field', 'Create deployment')}
             </button>
           )}
         </div>

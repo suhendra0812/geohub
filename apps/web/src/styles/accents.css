@@ -1,0 +1,142 @@
+/* ==========================================================================
+   Accent colors an organization can choose (Organisasi -> Branding).
+   src/branding.tsx sets <html data-accent>, and public/theme-init.js does so
+   before first paint. The attribute works on any element, so a swatch or a
+   preview can show a choice that is not saved. Emerald is the default.
+   The names are checked by the API: ACCENTS in apps/api/src/routes/branding.rs.
+   accents.test.ts checks the contrast of each one.
+   ========================================================================== */
+
+:root,
+[data-accent='emerald'] {
+  --accent: #047857;
+  --accent-hover: #065f46;
+  --accent-fg: #ffffff;
+  --accent-soft: #ecfdf5;
+  --accent-soft-text: #047857;
+  --ring: rgba(5, 150, 105, 0.35);
+  --hero-accent: #34d399;
+}
+:root[data-theme='dark'],
+[data-theme='dark'] [data-accent='emerald'] {
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+  --accent-fg: #052e1f;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --accent-soft-text: #6ee7b7;
+  --ring: rgba(52, 211, 153, 0.45);
+}
+
+[data-accent='teal'] {
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-fg: #ffffff;
+  --accent-soft: #f0fdfa;
+  --accent-soft-text: #0f766e;
+  --ring: rgba(13, 148, 136, 0.35);
+  --hero-accent: #2dd4bf;
+}
+[data-theme='dark'][data-accent='teal'],
+[data-theme='dark'] [data-accent='teal'] {
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-fg: #042f2e;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --accent-soft-text: #5eead4;
+  --ring: rgba(45, 212, 191, 0.45);
+}
+
+[data-accent='blue'] {
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-fg: #ffffff;
+  --accent-soft: #eff6ff;
+  --accent-soft-text: #1d4ed8;
+  --ring: rgba(37, 99, 235, 0.35);
+  --hero-accent: #60a5fa;
+}
+[data-theme='dark'][data-accent='blue'],
+[data-theme='dark'] [data-accent='blue'] {
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-fg: #0b1b3f;
+  --accent-soft: rgba(96, 165, 250, 0.14);
+  --accent-soft-text: #93c5fd;
+  --ring: rgba(96, 165, 250, 0.45);
+}
+
+[data-accent='violet'] {
+  --accent: #6d28d9;
+  --accent-hover: #5b21b6;
+  --accent-fg: #ffffff;
+  --accent-soft: #f5f3ff;
+  --accent-soft-text: #6d28d9;
+  --ring: rgba(124, 58, 237, 0.35);
+  --hero-accent: #a78bfa;
+}
+[data-theme='dark'][data-accent='violet'],
+[data-theme='dark'] [data-accent='violet'] {
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --accent-fg: #1e0b45;
+  --accent-soft: rgba(167, 139, 250, 0.14);
+  --accent-soft-text: #c4b5fd;
+  --ring: rgba(167, 139, 250, 0.45);
+}
+
+[data-accent='magenta'] {
+  --accent: #a21caf;
+  --accent-hover: #86198f;
+  --accent-fg: #ffffff;
+  --accent-soft: #fdf4ff;
+  --accent-soft-text: #a21caf;
+  --ring: rgba(192, 38, 211, 0.35);
+  --hero-accent: #e879f9;
+}
+[data-theme='dark'][data-accent='magenta'],
+[data-theme='dark'] [data-accent='magenta'] {
+  --accent: #e879f9;
+  --accent-hover: #f0abfc;
+  --accent-fg: #3b0341;
+  --accent-soft: rgba(232, 121, 249, 0.14);
+  --accent-soft-text: #f0abfc;
+  --ring: rgba(232, 121, 249, 0.45);
+}
+
+[data-accent='orange'] {
+  --accent: #c2410c;
+  --accent-hover: #9a3412;
+  --accent-fg: #ffffff;
+  --accent-soft: #fff7ed;
+  --accent-soft-text: #c2410c;
+  --ring: rgba(234, 88, 12, 0.35);
+  --hero-accent: #fb923c;
+}
+[data-theme='dark'][data-accent='orange'],
+[data-theme='dark'] [data-accent='orange'] {
+  --accent: #fb923c;
+  --accent-hover: #fdba74;
+  --accent-fg: #431407;
+  --accent-soft: rgba(251, 146, 60, 0.14);
+  --accent-soft-text: #fdba74;
+  --ring: rgba(251, 146, 60, 0.45);
+}
+
+[data-accent='slate'] {
+  --accent: #334155;
+  --accent-hover: #1e293b;
+  --accent-fg: #ffffff;
+  --accent-soft: #f1f5f9;
+  --accent-soft-text: #334155;
+  --ring: rgba(71, 85, 105, 0.35);
+  --hero-accent: #cbd5e1;
+}
+[data-theme='dark'][data-accent='slate'],
+[data-theme='dark'] [data-accent='slate'] {
+  --accent: #cbd5e1;
+  --accent-hover: #e2e8f0;
+  --accent-fg: #0f172a;
+  --accent-soft: rgba(203, 213, 225, 0.14);
+  --accent-soft-text: #e2e8f0;
+  --ring: rgba(203, 213, 225, 0.45);
+}

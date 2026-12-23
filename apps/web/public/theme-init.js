@@ -1,4 +1,4 @@
-// Applies the saved theme before first paint (no flash). Kept as an external
+// Applies the saved theme and the organization's accent color before first paint (no flash). Kept as an external
 // file because the Content-Security-Policy forbids inline scripts.
 (function () {
   try {
@@ -8,4 +8,8 @@
   } catch (e) {
     document.documentElement.dataset.theme = 'light';
   }
+  try {
+    var b = JSON.parse(localStorage.getItem('geohub.branding') || '{}');
+    document.documentElement.dataset.accent = b.accent || 'emerald';
+  } catch (e) {}
 })();

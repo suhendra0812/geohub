@@ -9,8 +9,6 @@ import { useTheme } from '../../theme'
 import type { PortalAsset } from '../../types/portal'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-const ACCENT = '#059669'
-
 export default function AssetPreviewMap({
   asset,
   hosted
@@ -45,6 +43,7 @@ export default function AssetPreviewMap({
         maxZoom: 16
       })
     map.on('load', () => {
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()
       if (hosted) {
         map.addSource('asset', {
           type: 'vector',
@@ -58,7 +57,7 @@ export default function AssetPreviewMap({
           source: 'asset',
           'source-layer': 'features',
           filter: ['==', ['geometry-type'], 'Polygon'],
-          paint: { 'fill-color': ACCENT, 'fill-opacity': 0.22 }
+          paint: { 'fill-color': accent, 'fill-opacity': 0.22 }
         })
         map.addLayer({
           id: 'asset-line',
@@ -66,7 +65,7 @@ export default function AssetPreviewMap({
           source: 'asset',
           'source-layer': 'features',
           filter: ['!=', ['geometry-type'], 'Point'],
-          paint: { 'line-color': ACCENT, 'line-width': 1.4 }
+          paint: { 'line-color': accent, 'line-width': 1.4 }
         })
         map.addLayer({
           id: 'asset-pt',
@@ -75,7 +74,7 @@ export default function AssetPreviewMap({
           'source-layer': 'features',
           filter: ['==', ['geometry-type'], 'Point'],
           paint: {
-            'circle-color': ACCENT,
+            'circle-color': accent,
             'circle-radius': 4,
             'circle-stroke-color': '#fff',
             'circle-stroke-width': 1.2
@@ -106,13 +105,13 @@ export default function AssetPreviewMap({
           id: 'extent-fill',
           type: 'fill',
           source: 'extent',
-          paint: { 'fill-color': ACCENT, 'fill-opacity': 0.08 }
+          paint: { 'fill-color': accent, 'fill-opacity': 0.08 }
         })
         map.addLayer({
           id: 'extent-line',
           type: 'line',
           source: 'extent',
-          paint: { 'line-color': ACCENT, 'line-width': 1.5, 'line-dasharray': [2, 2] }
+          paint: { 'line-color': accent, 'line-width': 1.5, 'line-dasharray': [2, 2] }
         })
       }
     })
